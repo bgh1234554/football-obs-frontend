@@ -1004,6 +1004,10 @@ window.lpStatInjuryContentChanged = () => {
   if (_lpStatCycle.mode === 'injuries') _lpAutoClear();
   lpStatUpdateVisibility();
 };
+/** container 안의 목록이 자동 스크롤 중일 때만 사용자 스크롤과 같은 방식으로 자동 스크롤을 멈춘다. */
+window.lpStatCancelPanelScrollByUser = container => {
+  if (_lpAuto.scrollEl && container?.contains?.(_lpAuto.scrollEl)) _lpCancelEventsScrollByUser();
+};
 window.lpStatCycleNext = lpStatCycleNext;
 window.lpStatShowTeamFixturesPage = index => {
   _lpAutoClear();

@@ -341,7 +341,12 @@
           correctedKeys.add(newKey);
         }
       }
-      queue.forEach((row, i) => { queue[i] = latestByKey.get(row.dataset.evKey) || row; });
+      // 대기 중인 행은 최신 렌더의 행으로 바꾸고, 숨김/삭제/필터로 최신 렌더에서 빠진 행은 버린다.
+      // 구간 마커는 이벤트 키가 없으므로 마커 키로 따로 대조한다.
+      const latestMarkers = new Map(markers.map(row => [row.dataset.evMarkerKey, row]));
+      queue = queue.map(row => (row.dataset.evMarkerKey
+        ? latestMarkers.get(row.dataset.evMarkerKey)
+        : latestByKey.get(row.dataset.evKey))).filter(Boolean);
     }
     previousGoals = goals;
     const freshEvents = sameFixture && pendingNew && enabled()

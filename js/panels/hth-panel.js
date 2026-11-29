@@ -556,6 +556,9 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       more.textContent = '더보기';
       more.setAttribute('aria-label', `이전 상대 전적 ${nextCount}경기 더보기`);
       more.addEventListener('click', () => {
+        // 더보기는 사용자 조작이다. 펼치기 전 길이로 계산된 캠 큰 패널 자동 스크롤이
+        // 늘어난 목록 위치를 덮어쓰지 않도록, 직접 스크롤할 때와 같이 자동 스크롤을 멈춘다.
+        window.lpStatCancelPanelScrollByUser?.(container);
         _hthState.extraMatchCount += nextCount;
         hthRerenderCurrent();
         const firstOlderRow = container.querySelectorAll('.hth-row')[matches.length];
