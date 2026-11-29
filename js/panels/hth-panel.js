@@ -32,6 +32,8 @@ const _hthState = {
   hthData: null,       // HthResponseDto { matches: HthMatchDto[] }
   fixtureData: null,   // 마지막 fixture 데이터 — 팀 ID 비교용
   cacheKey: '',
+  expandedFixtureKey: '',
+  extraMatchCount: 0,
   fetchedAt: 0,
   expiresAt: 0,
   fetchPromise: null,
@@ -507,21 +509,31 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
   _hthState.cacheKey = meta.cacheKey || hthGetCacheKey(fixtureData);
   _hthState.fetchedAt = Number(meta.fetchedAt) || Date.now();
   _hthState.expiresAt = Number(meta.expiresAt) || (_hthState.fetchedAt + HTH_CACHE_TTL_MS);
-  // 오늘 포함 이후 예정 경기는 제외한 표시용 목록 — 렌더링과 stat-cycle.js의 스크롤 속도 계산이
-  // 둘 다 이 필터링된 배열을 기준으로 삼는다(원본 hthData.matches는 캐시 용도로 그대로 보존).
-  _hthState.displayMatches = hthFilterPastMatches(hthData?.matches);
+  const fixtureKey = `${_hthState.cacheKey}:${fixtureData?.matchInfo?.fixtureId || ''}`;
+  if (_hthState.expandedFixtureKey !== fixtureKey) {
+    _hthState.expandedFixtureKey = fixtureKey;
+    _hthState.extraMatchCount = 0;
+  }
+  const matchTime = match => Date.parse(match?.date) || 0;
+  const pastMatches = hthFilterPastMatches(hthData?.matches);
+  const cameraMatches = [...pastMatches].sort((a, b) => matchTime(b) - matchTime(a));
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  cutoff.setFullYear(cutoff.getFullYear() - 5);
+  const recentCount = pastMatches.filter(match => matchTime(match) >= cutoff.getTime()).length;
+  // 자동 스크롤 시간도 펼침 상태에 따라 실제로 표시하는 경기 수를 사용한다.
+  _hthState.displayMatches = cameraMatches.slice(0, Math.max(10, recentCount) + _hthState.extraMatchCount);
 
   // 2) 각 패널의 제목과 경기 목록을 교체한다. 표시할 경기가 없으면 빈 상태 메시지를 넣는다.
   document.querySelectorAll('[data-hth-panel]').forEach(container => {
     // 캐시는 같은 팀 조합을 공유하지만 사용자가 보는 경기는 서로 다를 수 있다.
     // 팀 조합과 fixtureId가 모두 같을 때만 위치를 유지해, 색상 변경이나 재렌더에서는
     // 읽던 위치를 보존하고 다른 경기를 선택하면 맨 위에서 시작하도록 한다.
-    const fixtureKey = `${_hthState.cacheKey}:${fixtureData?.matchInfo?.fixtureId || ''}`;
     const scrollTop = container._hthScrollFixtureKey === fixtureKey
       ? container.querySelector('.hth-list')?.scrollTop || 0 : 0;
     container._hthScrollFixtureKey = fixtureKey;
     const titleBar = hthCreateTitleBar(container);
-    const matches = _hthState.displayMatches;
+    const matches = container.closest('.lp-stat') ? _hthState.displayMatches : pastMatches;
     if (!matches.length) {
       const empty = document.createElement('div');
       empty.className = 'ev-empty';
@@ -536,6 +548,25 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
     matches.forEach(m => list.appendChild(hthCreateRow(m, fixtureData, panelBackground)));
     if (titleBar) container.replaceChildren(titleBar, list);
     else container.replaceChildren(list);
+    if (matches.length < pastMatches.length) {
+      const nextCount = Math.min(10, pastMatches.length - matches.length);
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'hth-more';
+      more.textContent = '더보기';
+      more.setAttribute('aria-label', `이전 상대 전적 ${nextCount}경기 더보기`);
+      more.addEventListener('click', () => {
+        _hthState.extraMatchCount += nextCount;
+        hthRerenderCurrent();
+        const firstOlderRow = container.querySelectorAll('.hth-row')[matches.length];
+        if (firstOlderRow) {
+          firstOlderRow.tabIndex = -1;
+          firstOlderRow.focus({ preventScroll: true });
+        }
+        hthScheduleMetaWrap();
+      });
+      list.appendChild(more);
+    }
     list.scrollTop = scrollTop;
     // 작은 레이아웃의 수동 위치는 위에서 복원하고, 큰 레이아웃의 진행 중인 자동 이동은
     // 이 이벤트를 받은 stat-cycle.js가 새 목록으로 연결한다. 전환 타이머는 다시 시작하지 않는다.
@@ -689,6 +720,7 @@ function hthReset() {
   window.teamFixturesReset?.();
   _hthState.hthData = null;
   _hthState.displayMatches = [];
+  _hthState.expandedFixtureKey = '';
   _hthState.fixtureData = null;
   _hthState.cacheKey = '';
   _hthState.fetchedAt = 0;
@@ -701,8 +733,8 @@ function hthReset() {
   document.querySelectorAll('[data-hth-panel]').forEach(el => { el.replaceChildren(); });
 }
 
-// 색상/배경 설정 변경 시 저장된 상대 전적을 재렌더한다. API 재조회는 하지 않는다.
-function hthRerenderColors() {
+// 현재 조회 시각과 데이터를 유지한 채 상대 전적 패널을 다시 그린다.
+function hthRerenderCurrent() {
   if (_hthState.hthData && _hthState.fixtureData) {
     applyHthPanel(_hthState.hthData, _hthState.fixtureData, {
       cacheKey: _hthState.cacheKey,
@@ -711,13 +743,13 @@ function hthRerenderColors() {
     });
   }
 }
-document.addEventListener('team-nicknames:change', hthRerenderColors);
+document.addEventListener('team-nicknames:change', hthRerenderCurrent);
 document.addEventListener('settings:change', e => {
   if (['hthNameSize', 'teamName'].includes(e.detail?.category)) hthScheduleMetaWrap();
   if (!['teamLogo', 'panelColor', 'panelAlpha', 'bgColor', 'bgAlpha'].includes(e.detail?.category)) return;
-  hthRerenderColors();
+  hthRerenderCurrent();
 });
-document.addEventListener('theme:colors-changed', hthRerenderColors);
+document.addEventListener('theme:colors-changed', hthRerenderCurrent);
 
 window.applyHthPanel = applyHthPanel;
 window.hthCanLoadForFixture = hthCanLoadForFixture;

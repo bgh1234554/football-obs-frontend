@@ -25,6 +25,42 @@
 [data-hth-panel] .hth-list::-webkit-scrollbar { display: block; width: 6px; height: 6px; }
 [data-hth-panel] .hth-list::-webkit-scrollbar-thumb { background: rgba(var(--ui-ink-rgb, 255, 255, 255), .25); border-radius: 3px; }
 
+.hth-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6em;
+  width: fit-content;
+  min-height: 30px;
+  margin: 6px auto;
+  padding: .35em 1.15em;
+  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .18);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(var(--ui-ink-rgb, 255, 255, 255), max(var(--ui-min-text-alpha, 0), .85));
+  font: inherit;
+  font-size: calc(12px * var(--hth-ui-scale, 1));
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.hth-more::after {
+  content: '';
+  width: .45em;
+  height: .45em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.12em) rotate(45deg);
+}
+.hth-more:hover, .hth-more:focus-visible {
+  background: rgba(var(--ui-ink-rgb, 255, 255, 255), .1);
+  border-color: currentColor;
+}
+.hth-more:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .hth-row {
   display: flex;
   align-items: stretch;
