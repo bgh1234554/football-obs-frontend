@@ -1836,20 +1836,58 @@ function adjustScoreboardWidth() {
     mls: ['#e1e3e7', '#000000'], wc26: ['#A0FBDC', '#000000'],
   });
 
+  // 점수판의 팀명·점수·시계·추가시간에 쓰이는 색에서 메뉴 배경과 글자색을 고른다.
+  // 승부차기 색을 뒤집어도 본판과 일치하는 테마는 아래에 중복 등록하지 않는다.
+  const BOARD_MENU_PALETTES = Object.freeze({
+    seriea: ['#04235e', '#ffffff'],
+    eflchampionship: ['#b69b42', '#ffffff'],
+    eflleagueone: ['#7f8384', '#ffffff'],
+    facup: ['#434343', '#ffffff'],
+    carabao: ['#008f5e', '#ffffff'],
+    laliga: ['#ff4b44', '#ffffff'],
+    laliga2: ['#00d4d6', '#000000'],
+    // 리그1/리그2: 가운데 리그 로고 칸 배경 + 리그 로고 색(리그1 흰 로고, 리그2 검은 로고)
+    ligue1: ['#085fff', '#ffffff'],
+    ligue2: ['#00fcd0', '#000000'],
+    cdr: ['#231c35', '#ffffff'],
+    thirdliga: ['#000000', '#1caf82'],
+    superlig: ['#151c2f', '#ffffff'],
+    fnl2a: ['#000000', '#ffffff'],
+    cafcl: ['#282825', '#d3b80c'],
+    saudikingscup: ['#22242a', '#b7993c'],
+    fifaintercontinental: ['#2a3146', '#d3c296'],
+    belarus: ['#233434', '#14eb4b'],
+    ligamx: ['#002237', '#54e663'],
+    ukrainian: ['#0f244f', '#fcd480'],
+    romanian: ['#ffffff', '#ea0f0a'],
+    fnl2b: ['#ffffff', '#e31d29'],
+    bundes2: ['#333333', '#ffffff'],
+    danish: ['#000000', '#c8f063'],
+    azerbaijan: ['#ffffff', '#134b83'],
+    korcup: ['#ffffff', '#011261'],
+    acle: ['#200734', '#e4dae6'],
+    acl2: ['#191557', '#75bef7'],
+  });
+
   /** PSO 띠 아래의 빠른 입력과 기존 테마 입력 버튼을 연결한다. */
   function initPsoQuickControls(board) {
     const status = board.querySelector('.pso-status');
     const main = status.querySelector('.pso-main');
-    let panel = status.querySelector('#boardPsoControls');
+    let panel = document.getElementById('boardPsoControls');
     if (!panel) {
       panel = document.createElement('div');
       panel.id = 'boardPsoControls';
       panel.hidden = true;
       panel.innerHTML = `<div class="pso-quick-row"><div class="pso-quick-team"><button type="button" data-pso-action="pkHomeGoal" aria-label="홈 성공">S</button><button type="button" data-pso-action="pkHomeMiss" aria-label="홈 실패">F</button></div><div class="pso-quick-middle"><button type="button" data-pso-action="pkUndo" aria-label="되돌리기" title="되돌리기">↶</button><button type="button" data-pso-action="pkReset" aria-label="초기화" title="초기화">×</button></div><div class="pso-quick-team"><button type="button" data-pso-action="pkAwayGoal" aria-label="원정 성공">S</button><button type="button" data-pso-action="pkAwayMiss" aria-label="원정 실패">F</button></div></div><div class="pso-quick-hint"></div>`;
-      status.append(panel);
+      // 배율로 축소되는 점수판 레이어 밖(점수판 메뉴 레이어)에서 승부차기 띠 바로 아래·같은 폭으로 띄운다.
+      floatBoardMenu(panel, () => ({ anchor: status, y: status.offsetHeight, width: status.offsetWidth }));
       /** 클릭·포커스 이동·Esc가 같은 닫힘 상태와 접근성 속성을 사용한다. */
       const close = () => { panel.hidden = true; main.setAttribute('aria-expanded', 'false'); };
-      const toggle = () => { panel.hidden = !panel.hidden; main.setAttribute('aria-expanded', String(!panel.hidden)); };
+      const toggle = () => {
+        panel.hidden = !panel.hidden;
+        main.setAttribute('aria-expanded', String(!panel.hidden));
+        window.syncBoardFloatingMenus();
+      };
       main.tabIndex = 0;
       main.setAttribute('role', 'button');
       main.setAttribute('aria-label', '승부차기 입력 열기');
@@ -1863,8 +1901,9 @@ function adjustScoreboardWidth() {
         const action = event.target.closest('[data-pso-action]')?.dataset.psoAction;
         if (action && state.half === 'PK') document.getElementById(action)?.click();
       });
-      document.addEventListener('pointerdown', event => { if (!status.contains(event.target)) close(); });
-      document.addEventListener('focusin', event => { if (!status.contains(event.target)) close(); });
+      const inside = target => status.contains(target) || panel.contains(target);
+      document.addEventListener('pointerdown', event => { if (!inside(event.target)) close(); });
+      document.addEventListener('focusin', event => { if (!inside(event.target)) close(); });
       document.addEventListener('keydown', event => {
         if (event.key === 'Escape' && !panel.hidden) { close(); main.focus({preventScroll: true}); }
       });
@@ -1907,11 +1946,13 @@ function adjustScoreboardWidth() {
   /**
    * 점수 영역(경기 점수·합계 칸·구분 칸) 클릭 시 점수판 아래에 합계 점수 빠른 입력을 엽니다.
    * 테마 탭의 '합계 점수 표시'(aggToggle/aggHomeBase/aggAwayBase)와 같은 state 값을 바꾸며,
-   * 색상·버튼 모양은 승부차기 빠른 입력(#boardPsoControls)과 같은 테마 팔레트를 씁니다.
+   * 메뉴 색상은 팀·로고·득점자 편집과 같은 리그 팔레트를 사용한다.
    */
+  // 합계 점수 메뉴의 점수판 기준 위치(점수 영역 가운데 아래). syncAggQuickControls가 열 때마다 갱신한다.
+  let aggPlace = { anchor: null };
   function syncAggQuickControls(board) {
     const main = board.querySelector('.scoreboard-main');
-    let panel = board.querySelector('#boardAggControls');
+    let panel = document.getElementById('boardAggControls');
     if (!panel) {
       panel = document.createElement('div');
       panel.id = 'boardAggControls';
@@ -1950,7 +1991,8 @@ function adjustScoreboardWidth() {
         if (!state.manualMode || state.half === 'PK' || !action) return;
         document.getElementById(`manual${action[0].toUpperCase()}${action.slice(1)}`)?.click();
       });
-      board.append(panel);
+      // 배율로 축소되는 점수판 레이어 밖(점수판 메뉴 레이어)에 띄우고 위치는 아래에서 계산한 aggPlace를 따른다.
+      floatBoardMenu(panel, () => aggPlace);
       const targets = '.team-score, .score-div, .total-score';
       /** 클릭·Esc·바깥 클릭이 같은 닫힘 상태를 사용한다. */
       const scoreNodes = [...main.querySelectorAll(targets)];
@@ -2004,10 +2046,21 @@ function adjustScoreboardWidth() {
         if (event.key === 'Escape' && !panel.hidden) close();
       });
     }
-    // 승부차기 빠른 입력과 같은 테마 팔레트로 칠한다.
     const [background, ink] = FSM_PSO_PALETTES[_currentTheme] || FSM_PSO_PALETTES.default;
-    panel.style.setProperty('--fsm-pso-background', chromaSafe(background));
-    panel.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
+    // 득점자와 팀 메뉴는 점수판 DOM 밖에서도 같은 리그 색상을 상속한다.
+    const [surface, text] = BOARD_MENU_PALETTES[_currentTheme] || [ink, background];
+    const menuSurface = chromaSafe(surface);
+    const menuText = chromaSafeText(text);
+    const root = document.documentElement.style;
+    if (root.getPropertyValue('--board-menu-surface') !== menuSurface ||
+        root.getPropertyValue('--board-menu-text') !== menuText) {
+      root.setProperty('--board-menu-surface', menuSurface);
+      root.setProperty('--board-menu-text', menuText);
+      const { r, g, b } = parseAnyColor(menuText);
+      root.setProperty('--board-menu-text-rgb', `${r}, ${g}, ${b}`);
+    }
+    panel.style.setProperty('--fsm-pso-background', 'var(--board-menu-text)');
+    panel.style.setProperty('--fsm-pso-ink', 'var(--board-menu-surface)');
     const toggle = panel.querySelector('.agg-quick-toggle');
     toggle.setAttribute('aria-pressed', String(!!state.aggEnabled));
     toggle.textContent = state.aggEnabled ? '합계 점수 표시 중' : '합계 점수 표시 안 함';
@@ -2066,7 +2119,8 @@ function adjustScoreboardWidth() {
     });
     if (!menuEnabled) panel.hidden = true;
     if (panel.hidden) return;
-    if (window.fsmScaleDrag?.panel === panel) { window.syncFsmScaleDrag(); return; }
+    // 배율 드래그 중에는 메뉴를 처음 자리에 둔다(syncBoardFloatingMenus도 드래그 중에는 멈춤).
+    if (window.fsmScaleDrag?.panel === panel) return;
     // 점수 영역 가운데 아래(타이머 아래)에 열고, 좁은 점수 칸에서도 입력이 잘리지 않게 최소 폭을 둡니다.
     const boardRect = board.getBoundingClientRect();
     const scale = boardRect.width / board.offsetWidth || 1;
@@ -2076,8 +2130,8 @@ function adjustScoreboardWidth() {
     const right = Math.max(...areas.map(rect => rect.right));
     const center = areas.length ? ((left + right) / 2 - boardRect.left) / scale : board.offsetWidth / 2;
     const width = Math.max(280, areas.length ? (right - left) / scale : 0);
-    panel.style.width = `${width}px`;
-    panel.style.left = `${center - width / 2}px`;
+    aggPlace = { anchor: board, x: center - width / 2, y: board.offsetHeight, width };
+    window.syncBoardFloatingMenus();
   }
 
   /** 승부차기 상태에서만 타이머 위치에 PSO를 표시하고 기록·테마 색상·서든데스 폭을 맞춥니다. */
@@ -2099,6 +2153,10 @@ function adjustScoreboardWidth() {
     const [background, ink] = FSM_PSO_PALETTES[_currentTheme] || FSM_PSO_PALETTES.default;
     board.style.setProperty('--fsm-pso-background', chromaSafe(background));
     board.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
+    // 승부차기 입력은 점수판 밖 메뉴 레이어에 있어 팔레트 변수를 직접 받는다.
+    const psoPanel = document.getElementById('boardPsoControls');
+    psoPanel?.style.setProperty('--fsm-pso-background', chromaSafe(background));
+    psoPanel?.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
     const homePso = toPsoArr(state.pk.home);  // 'G'/'M' → [1,0,-1,...] 변환
     const awayPso = toPsoArr(state.pk.away);
 
@@ -2117,9 +2175,10 @@ function adjustScoreboardWidth() {
     const circle = board.querySelector('.pso-circle');
     const circleStyle = getComputedStyle(circle);
     const slotWidth = circle.offsetWidth + parseFloat(circleStyle.marginLeft) + parseFloat(circleStyle.marginRight);
-    const middleWidth = parseFloat(board.querySelector('#boardPsoControls').style.getPropertyValue('--pso-middle-width'));
+    const middleWidth = parseFloat(document.getElementById('boardPsoControls').style.getPropertyValue('--pso-middle-width'));
     const count = Math.max(homePso.length, awayPso.length);
     board.querySelector('.pso-status').style.width = `${Math.max(360, 5 * slotWidth * 2 + middleWidth) + Math.max(0, count - 5) * slotWidth * 2}px`;
+    window.syncBoardFloatingMenus();
   }
 
   /**
@@ -2214,10 +2273,10 @@ function createScoreboardScaleControl(key, label) {
     const panel = control.closest('#boardAggControls');
     const stage = document.getElementById('boardStageInner');
     const scale = stage.getBoundingClientRect().width / stage.offsetWidth || 1;
+    // 메뉴는 점수판 메뉴 레이어에 있어 드래그 중에는 위치를 갱신하지 않으면 그 자리에 그대로 남는다.
     window.fsmScaleDrag = {
-      panel, rect: panel?.getBoundingClientRect(),
+      panel,
       naturalHeight: document.getElementById('boardStageWrap').getBoundingClientRect().height / scale,
-      styles: panel ? ['left', 'top', 'width', 'transform', 'transformOrigin'].map(key => [key, panel.style[key]]) : []
     };
   });
   control.querySelector('input').addEventListener('pointercancel', finishScoreboardScaleDrag);
@@ -2235,26 +2294,11 @@ function finishScoreboardScaleDrag() {
   const drag = window.fsmScaleDrag;
   if (!drag) return;
   window.fsmScaleDrag = null;
-  if (drag.panel) drag.styles.forEach(([key, value]) => { drag.panel.style[key] = value; });
   syncAggQuickControls(document.querySelector('.fsm-board'));
   window.reapplyBoardScale?.();
   persist();
 }
 window.addEventListener('pointerup', finishScoreboardScaleDrag);
-
-/** 배율을 바꾸는 동안 조작 중인 메뉴는 화면의 같은 위치·크기를 유지한다. */
-window.syncFsmScaleDrag = () => {
-  const drag = window.fsmScaleDrag;
-  if (!drag?.panel) return;
-  const board = document.querySelector('.fsm-board');
-  const bounds = board.getBoundingClientRect();
-  const scale = bounds.width / board.offsetWidth || 1;
-  Object.assign(drag.panel.style, {
-    left: `${(drag.rect.left - bounds.left) / scale}px`,
-    top: `${(drag.rect.top - bounds.top) / scale}px`,
-    width: `${drag.rect.width}px`, transformOrigin: '0 0', transform: `scale(${1 / scale})`
-  });
-};
 
 if (document.fonts) {
   let fontRenderRaf = 0;

@@ -57,10 +57,8 @@
       box-shadow: 0 6px 24px rgba(0,0,0,.4); font: 16px/1.5 var(--font-family);
       white-space: normal; cursor: default;
     }
-    .note-side > .note-quick-menu { position: absolute; top: calc(100% + 6px); width: max-content; min-width: 280px; }
-    #homeNoteSide > .note-quick-menu { right: 0; }
-    #awayNoteSide > .note-quick-menu { left: 0; }
-    .note-inline-editor > .note-quick-menu { grid-column: 1 / -1; width: 100%; }
+    /* 위치·폭·배율은 점수판 메뉴 레이어(render.js floatBoardMenu)가 득점자 박스/편집창 기준으로 맞춘다. */
+    #boardMenuLayer > .note-quick-menu { width: max-content; min-width: 280px; }
     .note-quick-row { display: flex; align-items: center; gap: 5px; }
     .note-quick-row > span { margin-right: auto; white-space: nowrap; }
     .note-quick-menu button { padding: 3px 6px; min-width: 25px; border: 1px solid rgba(255,255,255,.24); border-radius: 5px; background: rgba(255,255,255,.08); color: inherit; font: inherit; cursor: pointer; }

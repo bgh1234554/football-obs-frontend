@@ -181,6 +181,41 @@
   teamColorDialog.popover = 'auto';
   teamColorDialog.setAttribute('role', 'dialog');
   document.body.append(teamColorDialog);
+  /** 팀 메뉴를 시계 중심에서 좌우 대칭으로 배치하고 추가시간과 화면 가장자리를 피한다. */
+  function positionTeamMenu(menu, side) {
+    const topLayer = menu === teamColorDialog;
+    const rect = element => topLayer ? element.getBoundingClientRect() : getDisplayLayoutRect(element);
+    const home = rect(document.getElementById('homeName'));
+    const away = rect(document.getElementById('awayName'));
+    const clock = rect(document.getElementById('clock'));
+    const extra = rect(document.getElementById('extra'));
+    const center = clock.width ? clock.left + clock.width / 2 : (home.right + away.left) / 2;
+    const showExtra = state.extraShown && state.extra > 0 && extra.width > 0;
+    const radius = Math.max(clock.width / 2, center - home.right, away.left - center,
+      showExtra ? Math.max(extra.right - center, center - extra.left) : 0) + 8;
+    const width = menu.offsetWidth;
+    const maxLeft = (topLayer ? innerWidth : document.body.clientWidth) - width - 8;
+    const left = Math.max(8, Math.min(side === 'home' ? center - radius - width : center + radius, maxLeft));
+    let top = (side === 'home' ? home : away).bottom + 6;
+    if (left < center + radius - 1 && left + width > center - radius + 1) {
+      top = Math.max(top, clock.bottom + 6, showExtra ? extra.bottom + 6 : 0);
+    }
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    if (!topLayer) pmClampPopupToViewport(menu);
+  }
+  window.syncScoreboardMenuPosition = () => {
+    if (window.fsmScaleDrag) return;
+    const menu = document.querySelector('#pmContainer [data-board-menu-side], .team-color-dialog[data-board-menu-side]:popover-open');
+    if (menu) positionTeamMenu(menu, menu.dataset.boardMenuSide);
+    const logoMenu = document.getElementById('scoreboardLogoMenu');
+    if (logoMenu) {
+      const bounds = getDisplayLayoutRect(document.getElementById(logoMenu.dataset.logoAnchor));
+      logoMenu.style.left = (bounds.left + (bounds.width - logoMenu.offsetWidth) / 2) + 'px';
+      logoMenu.style.top = (bounds.bottom + 2) + 'px';
+      pmClampPopupToViewport(logoMenu);
+    }
+  };
   let quickColorAbort;
   /** 닫힌 팝업의 동기화 이벤트를 해제해 다음 편집창에 이전 입력기가 남지 않게 한다. */
   const restoreColorEditors = () => {
@@ -197,7 +232,7 @@
     chip.setAttribute('role', 'button');
     chip.setAttribute('aria-label', side === 'home' ? '홈 팀컬러 편집' : '원정 팀컬러 편집');
     /** 해당 팀의 편집 입력기를 새로 만들고 클릭 위치에서 화면을 벗어나지 않도록 엽니다. */
-    const open = (event) => {
+    const open = (event, boardAnchor = false) => {
       teamColorDialog.hidePopover();
       restoreColorEditors();
       teamColorDialog.replaceChildren();
@@ -243,6 +278,12 @@
       actions.append(close, swap, reset);
       teamColorDialog.append(actions);
       teamColorDialog.showPopover();
+      delete teamColorDialog.dataset.boardMenuSide;
+      if (boardAnchor) {
+        teamColorDialog.dataset.boardMenuSide = side;
+        positionTeamMenu(teamColorDialog, side);
+        return;
+      }
       const rect = chip.getBoundingClientRect();
       // 최상위 popover는 body 배율이 아닌 화면 좌표로 배치한다.
       const popupRect = teamColorDialog.getBoundingClientRect();
@@ -254,7 +295,8 @@
     const choose = event => {
       event.stopPropagation?.();
       const rect = document.getElementById(side + 'Card').getBoundingClientRect();
-      window.openScoreboardTeamEditMenu(side, event.clientX ?? rect.left, event.clientY ?? rect.bottom);
+      window.openScoreboardTeamEditMenu(side, event.clientX ?? rect.left, event.clientY ?? rect.bottom,
+        event.currentTarget !== chip || !!chip.closest('#board'));
     };
     chip.addEventListener('click', choose);
     chip.openColorEditor = open;
@@ -308,7 +350,7 @@
    * @param {number} x 메뉴를 열 화면의 가로 좌표이다.
    * @param {number} y 메뉴를 열 화면의 세로 좌표이다.
    */
-  window.openScoreboardTeamEditMenu = (side, x, y) => {
+  window.openScoreboardTeamEditMenu = (side, x, y, boardAnchor = true) => {
     pmHideAll();
     pmContainer().innerHTML = `<div class="pm-popup" id="scoreboardTeamEditMenu" role="dialog" aria-label="팀 수정 선택">
       <button type="button" class="pm-btn" data-team-edit="name">팀이름 수정</button>
@@ -318,13 +360,21 @@
     menu.prepend(createScoreboardScaleControl('boardScale', '점수판 배율'));
     menu.querySelector('.fsm-scale-control').after(createQuickSettingRow('teamName', true));
     syncSwitchUi('teamName');
-    pmPositionPopup(menu, x, y);
+    if (boardAnchor) {
+      menu.dataset.boardMenuSide = side;
+      positionTeamMenu(menu, side);
+    } else pmPositionPopup(menu, x, y);
     menu.querySelector('[data-team-edit="name"]').onclick = () => {
       showTeamNicknameEditor(scoreboardTeamIdentity(side), x, y);
+      const editor = document.getElementById('teamNickPopup');
+      if (boardAnchor && editor) {
+        editor.dataset.boardMenuSide = side;
+        positionTeamMenu(editor, side);
+      }
     };
     menu.querySelector('[data-team-edit="color"]').onclick = () => {
       pmHideAll();
-      document.getElementById(side + 'Color').openColorEditor({ clientX: x, clientY: y });
+      document.getElementById(side + 'Color').openColorEditor({ clientX: x, clientY: y }, boardAnchor);
     };
     menu.querySelector('button').focus();
     return true;
@@ -559,8 +609,8 @@
         <button type="button" class="pm-btn" data-logo-action="restore">원래 로고</button>
       </div>`;
       const menu = document.getElementById('scoreboardLogoMenu');
-      const bounds = box.getBoundingClientRect();
-      pmPositionPopup(menu, bounds.left, bounds.bottom);
+      menu.dataset.logoAnchor = box.id;
+      window.syncScoreboardMenuPosition();
       menu.querySelector('[data-logo-action="upload"]').onclick = () => { pmHideAll(); upload(); };
       menu.querySelector('[data-logo-action="restore"]').onclick = () => { pmHideAll(); restore(); };
       menu.querySelector('button').focus();

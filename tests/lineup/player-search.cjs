@@ -230,7 +230,8 @@ const root = path.resolve(__dirname, '../..');
     });
     const benchRow = index => page.locator(`.dp-bench-row[data-slot-index="${index}"]`);
     assert.equal(await benchRow(0).locator('input').count(), 0, 'Existing bench player must be a fixed label');
-    assert((await benchRow(0).innerText()).includes('Original bench'));
+    // API 선수의 라틴 이름은 표시 단계에서 단어 첫 글자를 대문자로 보정한다(직접 입력한 이름과 저장값은 그대로).
+    assert((await benchRow(0).innerText()).includes('Original Bench'));
     await page.locator('[name="bench-coach"]').fill('Manual coach');
     await page.locator('#manualPanelSave').click();
     assert.equal(await page.evaluate(() => getManualEntry('search-test').home.bench), undefined, 'Coach-only save must not override API players');
@@ -272,7 +273,8 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(savedBench.length, 5);
     assert.equal(savedBench[0].playerId, 501);
     assert(savedBench[0].photoUrl.endsWith('?original'));
-    assert.equal(savedBench[1].name, 'Zero ID bench');
+    // 수동 입력 창은 패널에 표시된 이름(getPrefillName)을 그대로 저장하므로 대소문자 보정된 이름이 저장된다.
+    assert.equal(savedBench[1].name, 'Zero ID Bench');
     assert.equal(savedBench[2].name, 'Manual bench');
     assert.equal(savedBench[2].playerId, 0, 'ID is optional');
     assert.equal(savedBench[2].number, '77');
@@ -412,7 +414,7 @@ const root = path.resolve(__dirname, '../..');
     });
     assert.deepEqual(missing, { fullName: null, age: null, minutes: null });
     await page.evaluate(() => pmShowSeasonStats(777, { playerId: 777, name: 'Valid player', number: '' }));
-    await page.waitForFunction(() => document.querySelector('#pmSznProfile')?.textContent.includes('Valid player'));
+    await page.waitForFunction(() => document.querySelector('#pmSznProfile')?.textContent.includes('Valid Player'));
     const missingText = await page.locator('#pmBackdrop').innerText();
     assert(!/\b(null|undefined|NaN)\b/i.test(missingText));
     assert(!missingText.includes('nullcm'));

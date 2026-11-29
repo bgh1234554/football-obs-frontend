@@ -27,6 +27,8 @@ const { openPage, settle } = require('../tactics/helpers');
       await page.locator('#team-score-left').click();
       await settle(page);
       assert.equal(await panel.isVisible(), true, `${theme}: opens on score click`);
+      // 배율 레이어(will-change: transform)는 축소 이미지로 그려 글씨가 번지므로 메뉴는 그 밖에 띄운다.
+      assert.equal(await panel.evaluate(node => document.getElementById('boardStageInner').contains(node)), false, `${theme}: menu outside scaled board layer`);
       const sound = panel.getByRole('checkbox', { name: '점수·득점자 알림음' });
       await sound.locator('..').click();
       assert.equal(await page.evaluate(() => getSetting('boardFlashSound')), 'on');
@@ -47,7 +49,7 @@ const { openPage, settle } = require('../tactics/helpers');
       await panel.locator('.fsm-scale-control button').click();
       assert.equal(await scoreRange.inputValue(), '85');
       // 실제 포인터 드래그 중 메뉴가 움직이거나 숨겨져 range 조작이 끊기면 안 됩니다.
-      await page.evaluate(() => { state.manualMode = true; activatePage('main-small'); });
+      await page.evaluate(() => { state.manualMode = true; activatePage('main-small'); fsmBoardRender(); });
       await settle(page);
       if (await panel.isHidden()) await page.locator('#team-score-left').click();
       const scores = panel.locator('.manual-score-quick');
@@ -407,6 +409,43 @@ const { openPage, settle } = require('../tactics/helpers');
     for (const theme of await modes.evaluate(() => Object.keys(FSM_THEMES))) {
       await modes.evaluate(theme => applyTheme(theme, null), theme);
       await modes.waitForFunction(() => !pendingThemeLink);
+      const { contrast, foreign, boardPair } = await modes.evaluate(() => {
+        // 추가시간 칸까지 보이는 상태의 점수판 색과 비교한다.
+        const previousExtra = [state.extra, state.extraShown];
+        state.extra = 3; state.extraShown = true;
+        render(); fsmBoardRender();
+        // 테마 전환 애니메이션 중간색이 아니라 최종 점수판 색과 비교한다.
+        document.getAnimations().forEach(animation => animation.finish());
+        const menu = getComputedStyle(document.getElementById('boardAggControls'));
+        // 메뉴 배경·글자색은 점수판 요소가 실제로 칠하는 색(배경·글자·테두리·그라디언트) 중에서만 고른다.
+        const probe = document.createElement('i');
+        document.body.append(probe);
+        const rgb = value => { probe.style.color = ''; probe.style.color = value; return getComputedStyle(probe).color; };
+        const used = new Set();
+        const pairs = new Set();
+        const boardParts = [...document.querySelectorAll('#board *')]
+          .filter(node => !node.closest('#boardAggControls, #boardPsoControls'));
+        for (const node of [document.getElementById('board'), ...boardParts]) {
+          for (const pseudo of [null, '::before', '::after']) {
+            const style = getComputedStyle(node, pseudo);
+            const text = [style.color, style.backgroundColor, style.borderTopColor, style.borderBottomColor,
+              style.borderLeftColor, style.borderRightColor, style.backgroundImage].join(' ');
+            for (const color of text.match(/rgba?\([^)]*\)/g) || []) used.add(rgb(color));
+            if (!pseudo) pairs.add(`${rgb(style.backgroundColor)}|${rgb(style.color)}`);
+          }
+        }
+        const root = getComputedStyle(document.documentElement);
+        const [surface, text] = ['--board-menu-surface', '--board-menu-text'].map(name => rgb(root.getPropertyValue(name).trim()));
+        const foreign = [surface, text].filter(color => !used.has(color));
+        probe.remove();
+        [state.extra, state.extraShown] = previousExtra;
+        render(); fsmBoardRender();
+        return { contrast: teamColorContrastRatio(menu.color, menu.backgroundColor), foreign, boardPair: pairs.has(`${surface}|${text}`) };
+      });
+      // 글자 대비 4.5:1 이상이거나, 타이머처럼 점수판 한 칸이 실제로 쓰는 배경·글자 조합을 그대로 쓴다
+      // (EFL 챔피언십·리그 원·EFL 컵은 타이머 칸 조합).
+      assert(contrast >= 4.5 || boardPair, `${theme}: menu text contrast ${contrast}`);
+      assert.deepEqual(foreign, [], `${theme}: menu colors not used by the scoreboard`);
       for (const view of ['main-big', 'main-small']) {
         await modes.evaluate(view => activatePage(view), view);
         for (const fullscreen of [true, false]) {

@@ -66,6 +66,7 @@
   let activeNoteMenu = null;
   function closeNoteMenu() {
     if (!activeNoteMenu) return;
+    // 점수판 메뉴 레이어로 옮긴 메뉴라 noteSide와 별개로 제거한다.
     activeNoteMenu.menu.remove();
     activeNoteMenu.noteSide.classList.remove('note-menu-open');
     activeNoteMenu = null;
@@ -139,7 +140,8 @@
 
   /** 좌우 끝의 텍스트에서 열어도 편집창과 메뉴가 화면 안에 남도록 보정한다. */
   function positionNoteMenus() {
-    const targets = [activeNoteMenu?.menu, activeNoteEditor?.editorWrap].filter(Boolean);
+    // 표시 설정 메뉴는 점수판 메뉴 레이어에서 따로 화면 안으로 보정한다(syncBoardFloatingMenus).
+    const targets = [activeNoteEditor?.editorWrap].filter(Boolean);
     targets.forEach(node => {
       node.style.translate = 'none';
       const rect = node.getBoundingClientRect();
@@ -147,10 +149,11 @@
       const shift = Math.max(8 - rect.left, Math.min(0, document.documentElement.clientWidth - 8 - rect.right));
       node.style.translate = `${shift / scale}px 0`;
     });
+    syncBoardFloatingMenus();
   }
 
   document.addEventListener('mousedown', event => {
-    if (activeNoteMenu && !activeNoteMenu.noteSide.contains(event.target)) closeNoteMenu();
+    if (activeNoteMenu && !activeNoteMenu.noteSide.contains(event.target) && !activeNoteMenu.menu.contains(event.target)) closeNoteMenu();
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') closeNoteMenu();
@@ -174,6 +177,7 @@
 
     cleanup?.();
     editorWrap?.remove();
+    activeNoteEditor.menu?.remove();
     if (note) note.style.display = '';
     if (noteSide) {
       noteSide.classList.remove('editing');
@@ -234,16 +238,19 @@
     confirmBtn.textContent = '✓';
     confirmBtn.setAttribute('aria-label', '득점자 저장');
 
-    editorWrap.append(textarea, confirmBtn, createNoteMenu());
+    editorWrap.append(textarea, confirmBtn);
+    const menu = createNoteMenu();
     note.style.display = 'none';
     noteSide.classList.add('editing');
     noteSide.style.width = `${lockedWidth}px`;
     noteSide.appendChild(editorWrap);
+    // 표시 설정 메뉴는 편집창 바로 아래(기존 grid 간격 6px)에 편집창 폭으로 띄운다.
+    floatBoardMenu(menu, () => ({ anchor: editorWrap, y: editorWrap.offsetHeight + 6, width: editorWrap.offsetWidth }));
     syncNoteMenus();
 
     const onOutsideClick = event => {
       if (!activeNoteEditor || activeNoteEditor.side !== side) return;
-      if (editorWrap.contains(event.target)) return;
+      if (editorWrap.contains(event.target) || menu.contains(event.target)) return;
       closeNoteEditor();
     };
 
@@ -251,7 +258,7 @@
       document.removeEventListener('mousedown', onOutsideClick);
     };
 
-    activeNoteEditor = { side, note, noteSide, editorWrap, textarea, cleanup };
+    activeNoteEditor = { side, note, noteSide, editorWrap, textarea, menu, cleanup };
     positionNoteMenus();
 
     confirmBtn.addEventListener('click', () => closeNoteEditor({ save: true }));
@@ -282,9 +289,13 @@
       if (activeNoteMenu?.noteSide === noteSide) { closeNoteMenu(); return; }
       closeNoteMenu();
       const menu = createNoteMenu();
-      noteSide.append(menu);
       noteSide.classList.add('note-menu-open');
       activeNoteMenu = { menu, noteSide };
+      // 득점자 박스 아래 6px, 홈은 박스 오른쪽 끝·원정은 왼쪽 끝에 맞춘다(점수판 쪽으로 펼침).
+      floatBoardMenu(menu, () => ({
+        anchor: noteSide, x: side === 'home' ? noteSide.offsetWidth : 0, y: noteSide.offsetHeight + 6,
+        align: side === 'home' ? 'right' : 'left'
+      }));
       syncNoteMenus();
     });
   });
@@ -1103,6 +1114,61 @@
     }
     return s;
   }
+  /**
+   * [점수판 메뉴 레이어]
+   * .board-stage-inner는 will-change: transform + scale(배율)이라 Chrome이 내용을 100% 크기로 그린 뒤
+   * 이미지처럼 축소한다. 그 안에 있던 메뉴(득점자 표시 설정, 점수판 배율·합계 점수, 승부차기)는 배율이
+   * 100% 미만이면 글씨가 번져 보였다. 메뉴를 body의 별도 레이어로 옮기고, 기준 요소의 실제 배율만큼
+   * 메뉴 자체를 transform으로 줄여 같은 위치·크기에 놓는다(별도 합성 레이어가 아니라 선명하게 그려짐).
+   * place()는 기준 요소(anchor)의 배율 적용 전 CSS px 좌표로 { anchor, x, y, width?, align? }를 돌려준다.
+   * align='right'면 x가 메뉴 오른쪽 끝이다.
+   */
+  const boardFloatingMenus = new Map();
+  function boardMenuLayer() {
+    let layer = document.getElementById('boardMenuLayer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'boardMenuLayer';
+      document.body.append(layer);
+    }
+    return layer;
+  }
+  /** 메뉴를 점수판 메뉴 레이어로 옮기고 place() 기준 위치에 맞춘다. 메뉴를 DOM에서 빼면 자동 해제된다. */
+  window.floatBoardMenu = (menu, place) => {
+    if (menu.parentElement !== boardMenuLayer()) boardMenuLayer().append(menu);
+    boardFloatingMenus.set(menu, place);
+    syncBoardFloatingMenus();
+  };
+  /** 열린 점수판 메뉴의 위치·폭·배율을 기준 요소의 현재 화면 배치에 맞추고 화면 밖으로 넘치지 않게 한다. */
+  function syncBoardFloatingMenus() {
+    // 배율 슬라이더를 끄는 동안 조작 중인 메뉴는 화면의 같은 자리·크기를 유지한다.
+    if (window.fsmScaleDrag) return;
+    for (const [menu, place] of boardFloatingMenus) {
+      if (!menu.isConnected) { boardFloatingMenus.delete(menu); continue; }
+      if (menu.hidden) continue;
+      const { anchor, x = 0, y = 0, width, align = 'left' } = place();
+      if (!anchor?.isConnected || !anchor.offsetWidth) continue;
+      const bounds = getDisplayLayoutRect(anchor);
+      const scale = bounds.width / anchor.offsetWidth || 1;
+      menu.style.width = width == null ? '' : `${width}px`;
+      menu.style.transform = `scale(${scale})`;
+      const menuWidth = menu.offsetWidth * scale;
+      let left = bounds.left + x * scale - (align === 'right' ? menuWidth : 0);
+      left = Math.max(8, Math.min(left, document.body.clientWidth - 8 - menuWidth));
+      menu.style.left = `${left}px`;
+      menu.style.top = `${bounds.top + y * scale}px`;
+    }
+  }
+  window.syncBoardFloatingMenus = syncBoardFloatingMenus;
+  if (window.ResizeObserver) {
+    // 테마 전환 애니메이션처럼 점수판 크기가 바뀌는 동안 열린 메뉴가 따라간다.
+    new ResizeObserver(syncBoardFloatingMenus).observe(document.getElementById('board') || boardStageInner);
+  }
+  // 배율 변경은 transform 전환(.2s)이라 크기 감지가 없으므로 전환이 끝난 뒤 맞춘다.
+  boardStageInner?.addEventListener('transitionend', event => {
+    if (event.target === boardStageInner) syncBoardFloatingMenus();
+  });
+
   let appliedBoardScale = 1;
   /**
    * 보드의 자연 높이에 마지막으로 적용한 배율을 곱해 래퍼의 높이를 동기화한다.
@@ -1117,10 +1183,10 @@
     // 두 뷰 모두 드래그 중에는 주변 패널을 고정하고 종료 시 최종 높이를 적용한다.
     if (window.fsmScaleDrag) return;
     // wrap 높이를 실제 축소 높이에 맞게 조정.
-    // 점수판 아래로 펼쳐지는 빠른 입력 메뉴(합계 점수·승부차기)는 아래 패널 위에 겹쳐 띄우는 것이라
-    // scrollHeight에 들어가지 않도록 잠깐 숨기고 잰다. 안 그러면 메뉴를 열 때마다 아래 패널이 밀려난다.
-    // 타이머와 득점자 편집창, 표시 설정 메뉴도 아래 패널 위에 겹치므로 높이 측정에서 제외한다.
-    const quickMenus = [...boardStageInner.querySelectorAll('#boardAggControls:not([hidden]), #boardPsoControls:not([hidden]), #clockEditor.active, .note-inline-editor, .note-quick-menu')];
+    // 타이머와 득점자 편집창은 아래 패널 위에 겹쳐 띄우는 것이라 scrollHeight에 들어가지 않도록
+    // 잠깐 숨기고 잰다. 안 그러면 편집창을 열 때마다 아래 패널이 밀려난다.
+    // 합계 점수·승부차기·득점자 표시 설정 메뉴는 점수판 메뉴 레이어(#boardMenuLayer)에 있어 측정 대상이 아니다.
+    const quickMenus = [...boardStageInner.querySelectorAll('#clockEditor.active, .note-inline-editor')];
     const dragging = window.fsmScaleDrag;
     if (!dragging) quickMenus.forEach(menu => { menu.style.display = 'none'; });
     const naturalH = dragging ? dragging.naturalHeight : boardStageInner.scrollHeight;
@@ -1164,7 +1230,6 @@
       control.querySelector('output').textContent = `${pct}%`;
     });
     syncBoardPosition();
-    window.syncFsmScaleDrag?.();
     window.syncBelarusBoundaryPixelGrid?.();
     window.syncEkstraklasaBoundaryPixelGrid?.();
   }
@@ -1211,6 +1276,8 @@
     stage.dataset.positionShift = shift / surfaceScale;
     const shiftY = boardPixelSnapShiftY(stage, board, surfaceScale);
     stage.style.translate = `${shift / surfaceScale}px ${shiftY}px`;
+    window.syncScoreboardMenuPosition?.();
+    syncBoardFloatingMenus();
   }
 
   // 띠 위아래 경계의 가로선을 화면 픽셀에 맞출 테마와 그 선의 굵기(CSS px, 배율 적용 전).

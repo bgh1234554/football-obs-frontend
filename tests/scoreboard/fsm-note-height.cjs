@@ -179,6 +179,7 @@ const root = path.resolve(__dirname, '../..');
           await page.locator(`#${side}Note`).click();
           const menu = page.getByRole('group', { name: '득점자 표시 설정', exact: true });
           assert.equal(await menu.isVisible(), true);
+          assert.equal(await menu.evaluate(node => document.getElementById('boardStageInner').contains(node)), false, 'note menu outside scaled board layer');
           assert.equal(await menu.locator('.note-quick-shortcuts .kbd').count(), 2);
           assert.equal(await menu.locator('.note-edit-shortcuts').count(), manual ? 1 : 0);
           const fullName = menu.locator('input[data-settings-cat="scorer"]');
@@ -193,7 +194,7 @@ const root = path.resolve(__dirname, '../..');
           if (manual) assert.deepEqual(await menu.locator('.note-edit-shortcuts .kbd').allTextContents(), ['Enter', 'Ctrl+Enter', 'Esc']);
           if (manual) {
             await page.locator('.note-inline-textarea').fill('draft text');
-            const bounds = await menu.evaluate(node => ({ menu: node.getBoundingClientRect().width, editor: node.parentElement.querySelector('textarea').getBoundingClientRect().width }));
+            const bounds = await menu.evaluate(node => ({ menu: node.getBoundingClientRect().width, editor: document.querySelector('.note-inline-textarea').getBoundingClientRect().width }));
             assert(Math.abs(bounds.menu - bounds.editor) < 1, 'manual menu matches editor width');
           }
           await menu.getByRole('button', { name: '글자 크기 키우기', exact: true }).click();

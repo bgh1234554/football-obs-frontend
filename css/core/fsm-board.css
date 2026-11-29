@@ -599,11 +599,13 @@
   }
 }
 
-/* 빠른 입력은 점수판과 같은 좌표계에서 배율을 함께 적용받습니다. */
+/* 빠른 입력은 점수판 메뉴 레이어(#boardMenuLayer)에서 점수판과 같은 배율로 줄여 띄운다(render.js floatBoardMenu). */
 .board.fsm-board .pso-main[role="button"] { cursor: pointer; }
 #boardPsoControls[hidden], #boardAggControls[hidden] { display: none; }
+/* 점수판 배율 레이어는 will-change로 축소 이미지가 되어 글씨가 번지므로 메뉴는 body 쪽 레이어에 둔다. */
+#boardMenuLayer { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 11990; pointer-events: none; }
+#boardMenuLayer > * { position: absolute; margin: 0; transform-origin: 0 0; pointer-events: auto; box-sizing: border-box; }
 :is(#boardPsoControls, #boardAggControls) {
-  position: absolute; top: 100%; left: 0; width: 100%;
   background: var(--fsm-pso-ink); color: var(--fsm-pso-background); border-radius: 0 0 6px 6px;
   box-shadow: 0 3px 10px #0006; padding: 4px 0 6px;
   font-family: 'NanumGothic', sans-serif; text-shadow: none;
