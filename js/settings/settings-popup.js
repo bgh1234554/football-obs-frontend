@@ -1498,7 +1498,6 @@ function createQuickSettingRow(category, compact = false) {
   const row = document.createElement('div');
   row.className = 'sp-row quick-setting-row';
   row.append(source.querySelector('.sp-row-label').cloneNode(true), source.querySelector('.sp-toggle-cluster').cloneNode(true));
-  if (compact) row.querySelector('.sp-label-sub')?.remove();
   const input = row.querySelector('input');
   input.dataset.settingsCat = category;
   if (category === 'lineupShowFormationButton') {
@@ -1507,6 +1506,14 @@ function createQuickSettingRow(category, compact = false) {
   }
   input.setAttribute('aria-label', row.querySelector('.sp-label-main').textContent);
   if (compact) {
+    const sub = row.querySelector('.sp-label-sub');
+    const description = category === 'lineupShowFormationButton'
+      ? '라인업 피치에 포메이션 설정 버튼을 표시합니다.' : sub?.textContent.trim();
+    if (description) {
+      row.title = description;
+      input.setAttribute('aria-description', description);
+    }
+    sub?.remove();
     input.closest('.sp-switch').classList.add('sp-switch-mini');
     row.querySelector('.sp-label-main').textContent = {
       lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', roster: '이름 풀네임 표기',
@@ -1576,16 +1583,16 @@ function openPanelFontPopup(title, clickPoint = null) {
   cluster.append(input, value);
   const heading = document.createElement('div');
   heading.className = 'panel-font-heading';
+  heading.title = source.closest('.sp-row')?.querySelector('.sp-label-sub')?.textContent.trim() || '';
   heading.textContent = isSpotlight ? '신규 이벤트 표시 크기' : category === 'lineupNameSize' ? '선발 라인업 이름 크기'
     : ['benchInjuryNameSize', 'eventNameSize'].includes(category) ? '이름 크기' : '글자 크기';
   popup.append(heading);
   popup.append(cluster, reset);
-  const nameSettings = category === 'lineupNameSize' ? ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton']
+  const nameSettings = category === 'lineupNameSize' ? ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']
     : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event'] : [];
   if (nameSettings.length) popup.classList.add('has-name-settings');
   if (category === 'lineupNameSize') {
     const row = document.querySelector('[data-settings-slider="lineupTokenScale"]').closest('.sp-row').cloneNode(true);
-    row.querySelector('.sp-label-sub')?.remove();
     row.querySelector('[data-settings-slider-reset]')?.remove();
     const tokenInput = row.querySelector('input');
     const tokenValue = row.querySelector('.sp-slider-value');
@@ -1601,6 +1608,7 @@ function openPanelFontPopup(title, clickPoint = null) {
     tokenReset.addEventListener('click', () => { resetPanelFontSetting('lineupTokenScale'); sync(); });
     const tokenHeading = document.createElement('div');
     tokenHeading.className = 'panel-font-heading';
+    tokenHeading.title = row.querySelector('.sp-label-sub').textContent.trim();
     tokenHeading.textContent = row.querySelector('.sp-label-main').textContent;
     popup.append(tokenHeading, row.querySelector('.sp-slider-cluster'), tokenReset);
     popup._syncToken = sync;
@@ -1616,6 +1624,7 @@ function openPanelFontPopup(title, clickPoint = null) {
     transparencyInput.setAttribute('aria-label', transparencyLabel);
     const transparencyHeading = document.createElement('div');
     transparencyHeading.className = 'panel-font-heading';
+    transparencyHeading.title = transparencySource.closest('.sp-row').querySelector('.sp-label-sub').textContent.trim();
     transparencyHeading.textContent = transparencyLabel;
     const transparencyCluster = document.createElement('label');
     transparencyCluster.className = 'sp-slider-cluster';

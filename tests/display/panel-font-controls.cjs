@@ -339,7 +339,7 @@ const root = path.resolve(__dirname, '../..');
     const hideFormation = popup.getByRole('checkbox', { name: '포메이션 설정 버튼', exact: true });
     // 공간이 부족한 메뉴는 행을 줄이지 않고 마지막 설정까지 내부 스크롤로 접근한다.
     await popup.evaluate(el => { el.style.maxHeight = '180px'; pmClampPopupToViewport(el); });
-    await hideFormation.locator('..').scrollIntoViewIfNeeded();
+    await popup.getByRole('checkbox', { name: '선수 얼굴 표시' }).locator('..').scrollIntoViewIfNeeded();
     assert(await popup.evaluate(el => el.scrollHeight > el.clientHeight && el.scrollTop > 0), 'quick menu scroll reaches the last setting');
     const scrollBounds = await popup.evaluate(el => {
       const r = el.getBoundingClientRect();
@@ -348,7 +348,7 @@ const root = path.resolve(__dirname, '../..');
     assert(scrollBounds, 'scrollable quick menu remains inside the viewport');
     await popup.evaluate(el => { el.style.removeProperty('max-height'); el.scrollTop = 0; pmClampPopupToViewport(el); });
     assert.equal(await hideFormation.isChecked(), true);
-    assert.equal(await popup.locator('.quick-setting-row').last().getByRole('checkbox').getAttribute('aria-label'), '포메이션 설정 버튼');
+    assert.equal(await popup.locator('.quick-setting-row').last().getByRole('checkbox').getAttribute('aria-label'), '선수 얼굴 표시');
     assert(await page.locator('[data-formation-edit]').count() > 0);
     await hideFormation.locator('..').click();
     assert.equal(await page.evaluate(() => getSetting('lineupShowFormationButton')), 'off');
@@ -356,7 +356,7 @@ const root = path.resolve(__dirname, '../..');
     await page.evaluate(() => setSetting('lineupShowFormationButton', 'on'));
     assert.equal(await hideFormation.isChecked(), true);
     assert.equal(await page.locator('[data-formation-edit]').evaluateAll(buttons => buttons.every(button => getComputedStyle(button).display !== 'none')), true);
-    for (const category of ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers']) {
+    for (const category of ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupNode']) {
       const toggle = popup.locator(`input[data-settings-cat="${category}"]`);
       const setting = page.locator(`#settingsBackdrop input[data-settings-cat="${category}"]`);
       const before = await toggle.isChecked();
@@ -412,7 +412,7 @@ const root = path.resolve(__dirname, '../..');
       await lines.nth(i).focus();
       await page.keyboard.press('Enter');
       assert.deepEqual(await popup.locator('input[type="checkbox"]').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton']);
+        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']);
       await change(19 + i);
       assert.equal(await page.evaluate(() => getSetting('lineupNameSize')), 19 + i);
       await close();
