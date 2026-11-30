@@ -293,11 +293,13 @@ const { openPage, settle } = require('../tactics/helpers');
       range.dispatchEvent(new Event('input', { bubbles: true }));
       finishScoreboardScaleDrag();
       await new Promise(resolve => requestAnimationFrame(resolve));
-      return { deferred, preview, final: document.getElementById('boardStageInner').style.transform };
+      const stage = document.getElementById('boardStageInner');
+      return { deferred, preview, final: Number(stage.style.zoom), transform: stage.style.transform };
     });
     assert.ok(burst.deferred, 'scale burst waits for the next frame');
     assert.equal(burst.preview, 'scale(0.7)', 'scale burst previews the latest value');
-    assert.equal(burst.final, 'scale(0.8)', 'release flushes the final value before pending preview');
+    assert.equal(burst.final, .8, 'release lays out the board at the final scale');
+    assert.equal(burst.transform, '', 'release removes the preview transform');
     assert.equal(await page.evaluate(() => {
       const original = window.addEventListener;
       let added = 0;

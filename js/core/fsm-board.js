@@ -982,22 +982,7 @@ function applyTheme(theme, logoUrl) {
     setFsmStyle('.fsm-board .extra-time', {
       marginLeft: '0px', left: `calc(50% + ${clock.offsetWidth / 2 + (_currentTheme === 'romanian' ? 6 : 0)}px)`
     });
-    // 두 박스에 같은 숫자 기준을 사용하여 추가시간과 타이머의 기준선을 맞춥니다.
-    // 각 값을 따로 측정하면 높이가 낮은 글자가 90:00보다 아래로 이동한다.
-    const timerPadding = Array.from(board.querySelectorAll('.time, .extra-time'), element => {
-      const style = getComputedStyle(element);
-      const context = document.createElement('canvas').getContext('2d');
-      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const metrics = context.measureText('0123456789');
-      const shift = Number.isFinite(metrics.fontBoundingBoxAscent)
-        ? (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent - metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent) / 2 : 0;
-      return { element, shift };
-    });
-    // 양쪽 글꼴 측정을 마친 뒤 적용해 앞 박스 쓰기가 다음 측정을 강제하지 않게 한다.
-    timerPadding.forEach(({ element, shift }) => {
-      element.style.paddingTop = Math.max(0, 2 * shift) + 'px';
-      element.style.paddingBottom = Math.max(0, -2 * shift) + 'px';
-    });
+    syncFsmTimerInk(board);
 
     if(state.half == 'PK') {
        setFsmStyle('.pso-main', {height: 'auto'});
@@ -1188,6 +1173,45 @@ const FSM_WIDTH_LIMITS = Object.freeze({
  * 두 팀 이름이 원래 글꼴 크기로 들어가도록 점수판 너비를 조정한다(FSM_WIDTH_LIMITS 범위 안).
  * 테마별로 점수 영역·로고와 겹치는 폭을 팀명 영역에서 빼고, 그래도 넘치면 글꼴을 줄인다.
  */
+/**
+ * 시계와 추가시간 숫자의 잉크 중심을 칸 가운데에 맞춘다.
+ * 점수판 배율은 zoom이라 글자가 줄어든 실제 크기로 그려지고, 그 크기에서 ascent/descent와
+ * 줄 높이 여백이 각각 정수 px로 반올림된다. 글꼴 수치만으로 계산하면 85%에서 1px 넘게 위로 뜨므로
+ * 보정을 지운 상태의 실제 줄 위치를 읽어 남은 차이만큼 위아래 padding을 준다.
+ * 두 박스 모두 '0123456789' 기준을 써서 추가시간과 타이머의 기준선을 맞춘다.
+ * 각 값을 따로 측정하면 높이가 낮은 글자가 90:00보다 아래로 이동한다.
+ * @param {HTMLElement} board 점수판 요소.
+ */
+function syncFsmTimerInk(board) {
+  const boxes = Array.from(board.querySelectorAll('.time, .extra-time'));
+  boxes.forEach(element => { element.style.paddingTop = '0px'; element.style.paddingBottom = '0px'; });
+  // 모두 지운 뒤 한 번에 측정하고 나중에 한 번에 써서 박스마다 레이아웃을 다시 강제하지 않는다.
+  const shifts = boxes.map(element => {
+    const zoom = element.currentCSSZoom || 1;
+    const rect = element.getBoundingClientRect();
+    const renderScale = rect.height / element.offsetHeight || zoom;
+    if (!element.firstChild || !element.offsetHeight) return 0;
+    const style = getComputedStyle(element);
+    const context = document.createElement('canvas').getContext('2d');
+    context.font = `${style.fontWeight} ${parseFloat(style.fontSize) * zoom}px ${style.fontFamily}`;
+    const metrics = context.measureText('0123456789');
+    if (!Number.isFinite(metrics.fontBoundingBoxAscent)) return 0;
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    // 실제로 그려지는 크기(zoom 적용 후, 미리보기 transform 적용 전) 단위로 계산한다.
+    const toZoomed = zoom / renderScale;
+    const lineTop = (range.getBoundingClientRect().top - rect.top) * toZoomed;
+    const inkCenter = lineTop + metrics.fontBoundingBoxAscent - (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+    return (element.offsetHeight * zoom / 2 - inkCenter) / zoom;
+  });
+  boxes.forEach((element, index) => {
+    // flex 가운데 정렬이라 padding 차이의 절반만큼 글자가 움직인다.
+    element.style.paddingTop = Math.max(0, 2 * shifts[index]) + 'px';
+    element.style.paddingBottom = Math.max(0, -2 * shifts[index]) + 'px';
+  });
+}
+window.syncFsmTimerInk = syncFsmTimerInk;
+
 /** 팀명 글자가 실제로 그려진 픽셀의 상하 경계로 세로 보정값을 구한다. 같은 글꼴·문자열·배율은 다시 그리지 않는다. */
 const fsmNameInkOffsetCache = new Map();
 function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
@@ -2270,14 +2294,8 @@ function createScoreboardScaleControl(key, label) {
   };
   control.querySelector('input').addEventListener('input', event => update(event.target.value));
   control.querySelector('input').addEventListener('pointerdown', () => {
-    const panel = control.closest('#boardAggControls');
-    const stage = document.getElementById('boardStageInner');
-    const scale = stage.getBoundingClientRect().width / stage.offsetWidth || 1;
     // 메뉴는 점수판 메뉴 레이어에 있어 드래그 중에는 위치를 갱신하지 않으면 그 자리에 그대로 남는다.
-    window.fsmScaleDrag = {
-      panel,
-      naturalHeight: document.getElementById('boardStageWrap').getBoundingClientRect().height / scale,
-    };
+    window.fsmScaleDrag = { panel: control.closest('#boardAggControls') };
   });
   control.querySelector('input').addEventListener('pointercancel', finishScoreboardScaleDrag);
   control.querySelector('input').addEventListener('lostpointercapture', finishScoreboardScaleDrag);
@@ -2299,6 +2317,10 @@ function finishScoreboardScaleDrag() {
   persist();
 }
 window.addEventListener('pointerup', finishScoreboardScaleDrag);
+const settingsScaleSlider = document.getElementById('boardScaleRange');
+settingsScaleSlider?.addEventListener('pointerdown', () => { window.fsmScaleDrag = { panel: null }; });
+settingsScaleSlider?.addEventListener('pointercancel', finishScoreboardScaleDrag);
+settingsScaleSlider?.addEventListener('lostpointercapture', finishScoreboardScaleDrag);
 
 if (document.fonts) {
   let fontRenderRaf = 0;

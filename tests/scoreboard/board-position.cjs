@@ -63,7 +63,7 @@ const root = path.resolve(__dirname, '../..');
         render();fsmBoardRender();
         const note=document.getElementById(side+'Note');
         const small=parseFloat(getComputedStyle(note).fontSize);
-        const scale=new DOMMatrix(getComputedStyle(document.getElementById('boardStageInner')).transform).a;
+        const scale=Number(getComputedStyle(document.getElementById('boardStageInner')).zoom);
         state.notes[side]="12' A";render();fsmBoardRender();
         return {small,large:parseFloat(getComputedStyle(note).fontSize),scale,setting:state.noteFontSize};
       },position);
@@ -97,7 +97,7 @@ const root = path.resolve(__dirname, '../..');
         const r=await page.evaluate(()=>{
           const wrap=document.getElementById('boardStageWrap').getBoundingClientRect();
           const boxes=['board','homeNoteSide','awayNoteSide'].map(id=>document.getElementById(id).getBoundingClientRect());
-          return {left:Math.min(...boxes.map(r=>r.left)),right:Math.max(...boxes.map(r=>r.right)),wl:wrap.left,wr:wrap.right,scale:new DOMMatrix(getComputedStyle(document.getElementById('boardStageInner')).transform).a};
+          return {left:Math.min(...boxes.map(r=>r.left)),right:Math.max(...boxes.map(r=>r.right)),wl:wrap.left,wr:wrap.right,scale:Number(getComputedStyle(document.getElementById('boardStageInner')).zoom)};
         });
         assert(Math.abs(r.scale-.25)<.001,'Board scale stays unchanged');
         assert(r.left>=r.wl+7&&r.right<=r.wr-7,'Resize keeps group in bounds');

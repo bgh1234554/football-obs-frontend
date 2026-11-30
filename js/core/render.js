@@ -1116,9 +1116,8 @@
   }
   /**
    * [점수판 메뉴 레이어]
-   * .board-stage-inner는 will-change: transform + scale(배율)이라 Chrome이 내용을 100% 크기로 그린 뒤
-   * 이미지처럼 축소한다. 그 안에 있던 메뉴(득점자 표시 설정, 점수판 배율·합계 점수, 승부차기)는 배율이
-   * 100% 미만이면 글씨가 번져 보였다. 메뉴를 body의 별도 레이어로 옮기고, 기준 요소의 실제 배율만큼
+   * 점수판 배율을 드래그하는 동안에도 메뉴가 함께 래스터화되지 않도록 득점자 표시 설정,
+   * 점수판 배율·합계 점수, 승부차기 메뉴를 body의 별도 레이어로 옮기고, 기준 요소의 실제 배율만큼
    * 메뉴 자체를 transform으로 줄여 같은 위치·크기에 놓는다(별도 합성 레이어가 아니라 선명하게 그려짐).
    * place()는 기준 요소(anchor)의 배율 적용 전 CSS px 좌표로 { anchor, x, y, width?, align? }를 돌려준다.
    * align='right'면 x가 메뉴 오른쪽 끝이다.
@@ -1187,10 +1186,9 @@
     // 잠깐 숨기고 잰다. 안 그러면 편집창을 열 때마다 아래 패널이 밀려난다.
     // 합계 점수·승부차기·득점자 표시 설정 메뉴는 점수판 메뉴 레이어(#boardMenuLayer)에 있어 측정 대상이 아니다.
     const quickMenus = [...boardStageInner.querySelectorAll('#clockEditor.active, .note-inline-editor')];
-    const dragging = window.fsmScaleDrag;
-    if (!dragging) quickMenus.forEach(menu => { menu.style.display = 'none'; });
-    const naturalH = dragging ? dragging.naturalHeight : boardStageInner.scrollHeight;
-    if (!dragging) quickMenus.forEach(menu => { menu.style.display = ''; });
+    quickMenus.forEach(menu => { menu.style.display = 'none'; });
+    const naturalH = boardStageInner.scrollHeight;
+    quickMenus.forEach(menu => { menu.style.display = ''; });
     const height = (naturalH * appliedBoardScale) + 'px';
     if (boardStageWrap.style.height !== height) {
       boardStageWrap.style.height = height;
@@ -1220,8 +1218,24 @@
     const s = boardScaleFactor(pct);
     appliedBoardScale = s;
     boardStageInner.style.transition = 'none';
-    const transform = `scale(${s})`;
+    // 드래그 중에는 기존 배치를 확대하고, 놓으면 글자와 이미지의 실제 배치 크기를 바꾼다.
+    const preview = Boolean(window.fsmScaleDrag);
+    const zoom = preview ? 1 : s;
+    const transform = preview ? `scale(${s})` : '';
+    const layoutChanged = Number(boardStageInner.style.zoom || 1) !== zoom;
+    if (layoutChanged) {
+      boardStageInner.style.zoom = String(zoom);
+      boardStageInner.style.translate = '';
+      boardStageInner.dataset.positionShift = '0';
+      boardStageInner.dataset.positionShiftY = '0';
+    }
     if (boardStageInner.style.transform !== transform) boardStageInner.style.transform = transform;
+    if (layoutChanged) {
+      const board = $('board');
+      if (board) positionNoteSides(board, board.querySelector('.scoreboard-main'));
+      // 글자가 새 배율의 실제 크기로 다시 그려지므로 시계 숫자의 세로 가운데도 다시 맞춘다.
+      if (board?.classList.contains('fsm-board')) window.syncFsmTimerInk?.(board);
+    }
     syncBoardStageHeight();
     if(boardScaleLabel) boardScaleLabel.textContent = pct;
     if(boardScaleRange) boardScaleRange.value = pct;
@@ -1275,7 +1289,8 @@
     }
     stage.dataset.positionShift = shift / surfaceScale;
     const shiftY = boardPixelSnapShiftY(stage, board, surfaceScale);
-    stage.style.translate = `${shift / surfaceScale}px ${shiftY}px`;
+    const zoom = Number(stage.style.zoom || 1);
+    stage.style.translate = `${shift / surfaceScale / zoom}px ${shiftY / zoom}px`;
     window.syncScoreboardMenuPosition?.();
     syncBoardFloatingMenus();
   }

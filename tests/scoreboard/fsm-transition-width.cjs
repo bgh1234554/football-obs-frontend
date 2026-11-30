@@ -169,7 +169,7 @@ const { openPage, settle } = require('../tactics/helpers');
         let maxError = 0;
         const end = performance.now() + 1000;
         function sample() {
-          const scale = new DOMMatrixReadOnly(getComputedStyle(stage).transform).a;
+          const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
           maxError = Math.max(maxError, Math.abs(parseFloat(wrap.style.height) - stage.scrollHeight * scale));
           if (performance.now() < end) requestAnimationFrame(afterLayout);
           else resolve(maxError);

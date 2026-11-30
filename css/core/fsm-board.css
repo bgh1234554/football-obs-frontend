@@ -142,6 +142,11 @@
 }
 /* 단색은 같은 도형의 그림자로 이어 별도 마스크의 안티앨리어싱 경계도 없앱니다. */
 .board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]::after { content: none; }
+.board.fsm-board:is([data-fsm-theme="ligaportugal"], [data-fsm-theme="saudikingscup"])[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]::after {
+  /* 축소할 때 합계 칸의 안쪽 경계에도 불투명한 배경이 이어지게 한다. */
+  content: '';
+  background: var(--fsm-aggregate-join-color);
+}
 .board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]:where(:has(#totalScoreLeft)) {
   box-shadow: var(--fsm-aggregate-join-bleed, 2px) 0 0 var(--fsm-aggregate-join-color);
 }
@@ -290,13 +295,17 @@
   color: #ffffff;
 }
 .fsm-board .jleague-arc, .fsm-board .danish-triangle, .fsm-board .cnl-curve, .fsm-board .russiancup-triangle, .fsm-board .az-chevron { display: none; }
-.board.fsm-board[data-fsm-theme="carabao"] #team-logo-left {
-  /* 원형 외곽은 유지하고 팀명 쪽만 겹쳐 소수 픽셀 접합부를 메웁니다. */
-  box-shadow: 2px 0 var(--carabao-logo-color);
+/* 같은 팀색의 두 면을 불투명한 띠로 이어 최종 배율에서 접합선을 다시 그릴 때의 틈을 메운다. */
+.board.fsm-board[data-fsm-theme="carabao"] .team-logo::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: 6px;
+  background: var(--carabao-logo-color);
+  pointer-events: none;
 }
-.board.fsm-board[data-fsm-theme="carabao"] #team-logo-right {
-  box-shadow: -2px 0 var(--carabao-logo-color);
-}
+.board.fsm-board[data-fsm-theme="carabao"] #team-logo-left::after { right: -3px; }
+.board.fsm-board[data-fsm-theme="carabao"] #team-logo-right::after { left: -3px; }
 /* EFL은 부모 띠를 점수 칸과 같은 색으로 채워 소수 픽셀 경계에서도 배경이 이어지게 합니다. */
 .board.fsm-board:is([data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) .scoreboard-main {
   background: #E4E4E4;
@@ -315,6 +324,10 @@
    바깥 사선은 그대로 두고 최소 40px인 합계 칸 안쪽에서만 겹칩니다. */
 .board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-left::before { right: -15px; }
 .board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-right::before { left: -15px; }
+.board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .score-div {
+  /* 중앙 칸 양옆의 흰 합계 배경이 소수 배율에서도 끊기지 않도록 이어 칠한다. */
+  box-shadow: -4px 0 #fff, 4px 0 #fff;
+}
 /* 축소 배율에서 별도로 그려지는 배경 사이의 소수 픽셀 이음선을 덮는다.
    실제 칸 너비와 팀명 배치는 바꾸지 않고 중앙 배경만 양옆으로 겹친다. */
 .board.fsm-board:is([data-fsm-theme="er24"], [data-fsm-theme="unl"]) .score-div {
@@ -324,6 +337,9 @@
 }
 .board.fsm-board[data-fsm-theme="er24"] { --fsm-center-join-color: #ffffff; }
 .board.fsm-board[data-fsm-theme="unl"] { --fsm-center-join-color: #48516E; }
+.board.fsm-board[data-fsm-theme="unl"] .score-div {
+  box-shadow: -4px 0 var(--fsm-center-join-color), 4px 0 var(--fsm-center-join-color);
+}
 /* 글꼴의 줄 높이 대신 공통 48px 박스를 사용해 중앙 칸의 상하 경계를 맞춘다. */
 .board.fsm-board:not([data-fsm-theme="pl"]) .team-score {
   box-sizing: border-box;
@@ -366,18 +382,20 @@
 .board.fsm-board .team-logo > img {
   position: absolute;
   top: 50%; left: 50%;
-  width: min(calc(var(--fsm-logo-width, 48px) * var(--logo-fit-width, 1)), calc(var(--fsm-logo-height, 48px) * var(--logo-fit-height, 1) * var(--logo-fit-aspect, 1)));
-  height: min(calc(var(--fsm-logo-height, 48px) * var(--logo-fit-height, 1)), calc(var(--fsm-logo-width, 48px) * var(--logo-fit-width, 1) / var(--logo-fit-aspect, 1)));
+  width: min(calc(var(--fsm-logo-width, 48px) * var(--team-logo-scale, 1) * var(--logo-fit-width, 1)), calc(var(--fsm-logo-height, 48px) * var(--team-logo-scale, 1) * var(--logo-fit-height, 1) * var(--logo-fit-aspect, 1)));
+  height: min(calc(var(--fsm-logo-height, 48px) * var(--team-logo-scale, 1) * var(--logo-fit-height, 1)), calc(var(--fsm-logo-width, 48px) * var(--team-logo-scale, 1) * var(--logo-fit-width, 1) / var(--logo-fit-aspect, 1)));
   max-width: none; max-height: none;
   object-fit: contain;
   transform-origin: center;
 }
 
 .board.fsm-board #homeLogo {
-  transform: translate(calc(-50% + var(--home-logo-x, 0px)), calc(-50% + var(--home-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) scale(var(--home-logo-scale, 1)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
+  --team-logo-scale: var(--home-logo-scale, 1);
+  transform: translate(calc(-50% + var(--home-logo-x, 0px)), calc(-50% + var(--home-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
 }
 .board.fsm-board #awayLogo {
-  transform: translate(calc(-50% + var(--away-logo-x, 0px)), calc(-50% + var(--away-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) scale(var(--away-logo-scale, 1)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
+  --team-logo-scale: var(--away-logo-scale, 1);
+  transform: translate(calc(-50% + var(--away-logo-x, 0px)), calc(-50% + var(--away-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
 }
 /* 프리미어리그 배경의 밝은 중앙 영역은 너비 194px이며, 팀마다 97px씩 제외합니다. */
 .board.fsm-board[data-fsm-theme="pl"] { --fsm-name-reserved-width: 97px; }
