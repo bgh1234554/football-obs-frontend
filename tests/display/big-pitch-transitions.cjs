@@ -95,9 +95,9 @@ async function roundTrip(page, dpr, base, other) {
   if (dpr === 1 && base === 960 && before.stored[1] == null) {
     await page.screenshot({ path: 'screenshots/big-pitch-entry.png' });
   }
-  near(changed.width, before.width, 'transition preserves width');
-  if (base === 960) near(changed.height, before.height, 'fullscreen entry preserves height');
-  else near(changed.fraction, before.fraction, 'fullscreen edit is normalized on regular return', 0.003);
+  // 선발 라인업 피치는 일반 화면과 전체화면에서 같은 픽셀 크기를 쓰고, 공간이 모자라면 모양을 유지한 채 줄인다.
+  near(changed.height, Math.min(before.height, changed.maxHeight), 'transition preserves pixel height');
+  near(changed.width / changed.height, before.width / before.height, 'transition preserves pitch ratio', 0.003);
   const back = await viewport(page, dpr, base);
   near(back.width, before.width, 'return restores width');
   near(back.height, before.height, 'return restores height');
@@ -255,8 +255,8 @@ async function fullscreenApi(browser) {
   const edited = await drag(page, 'lp-lineup-top-edge', 80);
   await page.evaluate(() => document.exitFullscreen());
   const returned = await viewport(page, 1, 960);
-  near(returned.width, edited.width, 'Fullscreen API return width');
-  near(returned.fraction, edited.fraction, 'Fullscreen API edit is normalized on return', 0.003);
+  near(returned.height, Math.min(edited.height, returned.maxHeight), 'Fullscreen API edit keeps its pixel height on return');
+  near(returned.width / returned.height, edited.width / edited.height, 'Fullscreen API return preserves pitch ratio', 0.003);
   // 피치 초기화와 전체화면 전환은 사용자가 설정한 이름 크기를 보존한다.
   for (const split of ['on', 'off']) {
     await page.locator('.layout-big .lp-lineup-resize').dblclick(); await settle(page);
@@ -295,9 +295,46 @@ async function fullscreenApi(browser) {
   await page.close();
   console.log('PASS: real Fullscreen API entry, edit and return');
 }
+/** 전체화면 기본 크기는 일반 화면 기본 크기에서 전체화면에 들어온 크기와 같고, 어느 경로로 와도 같은 모양이다. */
+async function fullscreenDefaultSize(browser) {
+  const { page } = await openPage(browser, 1);
+  try {
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page); await settle(page);
+    const regular = await check(page);
+    const entered = await viewport(page, 1, 1080);
+    near(entered.height, regular.height, 'fullscreen entry keeps the regular default size');
+    await drag(page, 'lp-lineup-resize', -2000);
+    await page.locator('.layout-big .lp-lineup-resize').dblclick(); await settle(page);
+    const reset = await check(page);
+    near(reset.height, regular.height, 'fullscreen reset returns to the regular default size');
+    near(reset.width, regular.width, 'fullscreen reset restores the default width');
+    await drag(page, 'lp-lineup-top-edge', 120);
+    await page.locator('.layout-big .lp-lineup-top-edge').dblclick(); await settle(page);
+    near((await check(page)).height, regular.height, 'fullscreen height reset returns to the regular default size');
+    await page.evaluate(() => setSetting('lineupScale', 80)); await settle(page);
+    near((await check(page)).height, regular.height * 0.8, 'fullscreen scale setting uses the regular screen height', 2);
+    await page.evaluate(() => setSetting('lineupScale', 100)); await settle(page);
+    // 일반 화면 기록이 없는 상태에서 전체화면으로 처음 열어도 돌아갈 때 모양을 유지하고 이후 기본 크기는 일반 화면 기준이 된다.
+    await page.evaluate(() => { resetAllLayoutSizes(); localStorage.removeItem(LINEUP_WINDOWED_BASIS_KEY); });
+    await page.reload();
+    await page.evaluate(() => { window.testFullscreen = true; });
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page); await settle(page);
+    const firstFull = await check(page);
+    const back = await viewport(page, 1, 960);
+    near(back.width / back.height, firstFull.width / firstFull.height, 'first fullscreen load keeps the pitch ratio on return', 0.003);
+    near(back.width, regular.width, 'first fullscreen load returns to the regular default width');
+    near(back.height, regular.height, 'first fullscreen load returns to the regular default height');
+    near((await viewport(page, 1, 1080)).height, regular.height, 'fullscreen default follows the recorded regular screen');
+    console.log('PASS: fullscreen default and reset keep the regular pitch size');
+  } finally { await page.close(); }
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
+    await fullscreenDefaultSize(browser);
     await independentPitchModes(browser);
     await reloadAfterBoardScale(browser);
     if (process.argv.includes('--reload-only')) return;
@@ -343,7 +380,7 @@ async function fullscreenApi(browser) {
       await page.evaluate(() => activatePage('main-big')); await fillLineups(page); await settle(page);
       const restored = await check(page);
       near(restored.width, before.width, 'reload restores width');
-      near(restored.fraction, before.fraction, 'reload restores fraction', 0.003);
+      near(restored.height, Math.min(before.height, restored.maxHeight), 'reload restores pixel height');
       console.log('PASS: default, all handles, split/combined, viewport round trips and reload at ' + dpr * 100 + '%');
       await page.close();
     }

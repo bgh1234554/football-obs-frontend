@@ -1537,6 +1537,7 @@ function applyStoredLineupEdgeOverrides() {
     const available = _lineupGetMaxHeight(panel);
     const rect = getDisplayLayoutRect(panel);
     let reference = lineupHeightReferences.get(panel);
+    let freshDefault = false;
     if (!reference) {
       try {
         const saved = JSON.parse(localStorage.getItem(_lineupSizeKey(LINEUP_HEIGHT_REFERENCE_KEY)));
@@ -1549,27 +1550,61 @@ function applyStoredLineupEdgeOverrides() {
       if (!reference) {
         const fraction = _lineupEdgeLoad(LINEUP_HEIGHT_FRACTION_KEY, LINEUP_RESIZE_MIN / 100);
         const legacy = _lineupEdgeLoad(LINEUP_EDGE_H_KEY, LINEUP_EDGE_MIN_H);
-        const height = fraction != null ? Math.min(1, fraction) * available : (legacy ?? rect.height);
-        reference = { height: Math.min(available, Math.max(available * LINEUP_RESIZE_MIN / 100, height)),
-          available, fullscreen: _lineupIsFullscreen(), viewportHeight: window.innerHeight };
+        // 기본 크기와 비율 설정은 일반 화면 높이를 기준으로 한다. 전체화면에서 처음 열거나 초기화해도
+        // 일반 화면 기본 크기에서 전체화면에 들어온 것과 같은 픽셀 크기가 된다.
+        const basis = _lineupWindowedBasis(available);
+        const height = fraction != null ? Math.min(1, fraction) * basis.available
+          : (legacy ?? rect.height / available * basis.available);
+        reference = { height: Math.max(basis.available * LINEUP_RESIZE_MIN / 100, Math.min(basis.available, height)),
+          available: basis.available, fullscreen: basis.fullscreen, viewportHeight: basis.viewportHeight };
+        // 일반 화면 기록이 없어 전체화면 높이로 임시 계산한 기본값은 보관하지 않는다.
+        // 일반 화면을 한 번 거치면 그 기준으로 다시 계산된다.
+        if (basis.fullscreen) reference.provisional = true;
+        freshDefault = true;
       }
-      lineupHeightReferences.set(panel, reference);
+      if (!reference.provisional) lineupHeightReferences.set(panel, reference);
     }
-    // 전체화면 진입은 크기 유지. 일반 화면 복귀는 원본 화면의 높이 비율로 환산한다.
-    // 점수판 배율이 창모드/전체화면별로 달라 뷰포트 높이가 같아도 전체화면에서 돌아오면 원본 비율로 환산한다.
-    const sameViewport = (!reference.viewportHeight || reference.viewportHeight === window.innerHeight)
-      && !(reference.fullscreen && !_lineupIsFullscreen());
-    const height = Math.min(available, _lineupIsFullscreen() || sameViewport
-      ? reference.height : reference.height * available / reference.available);
+    if (!_lineupIsFullscreen()) _lineupSaveWindowedBasis(available);
+    // 선발 라인업 피치는 일반 화면과 전체화면에서 같은 픽셀 크기를 사용한다(전체화면의 남는 공간은 캠이 사용).
+    // 일반 화면 창 크기 자체가 바뀐 경우에만 그 일반 화면의 높이 비율로 환산한다.
+    const windowResized = !_lineupIsFullscreen() && !reference.fullscreen
+      && reference.viewportHeight && reference.viewportHeight !== window.innerHeight;
+    const height = Math.min(available, windowResized ? reference.height * available / reference.available : reference.height);
+    // 폭은 항상 높이와 같은 비율로 바꿔 피치 모양을 유지한다. 위 가장자리로 직접 바꾼 비율도 그대로 간다.
     const storedW = _lineupEdgeLoad(LINEUP_EDGE_W_KEY, LINEUP_EDGE_MIN_W);
-    const width = storedW ?? (Number(panel.dataset.lineupWindowWidth)
-      || (panel.classList.contains('has-edge-override') ? rect.width : rect.height * _lineupNaturalAspectRatio(panel)));
+    // 새로 계산한 기본 크기는 이전 화면에서 고정해 둔 폭을 이어받지 않고 기본 피치 비율을 쓴다.
+    const width = storedW ?? ((!freshDefault && Number(panel.dataset.lineupWindowWidth))
+      || (!freshDefault && panel.classList.contains('has-edge-override') && rect.height > 0
+        ? rect.width * reference.height / rect.height
+        : reference.height * _lineupNaturalAspectRatio(panel)));
     panel.dataset.lineupWindowWidth = String(width);
     _lineupApplyHeightOverride(panel, height, width);
-    const fitWidth = Math.min(width * (sameViewport ? height / reference.height : 1), _lineupGetMaxWidth(panel));
+    const fitWidth = Math.min(width * height / reference.height, _lineupGetMaxWidth(panel));
     panel.style.width = `${fitWidth}px`;
     if (storedW != null) _lineupApplyWidthOverride(panel, fitWidth, height);
   });
+}
+
+const LINEUP_WINDOWED_BASIS_KEY = 'obs.lineup.windowedBasis.v1';
+/** 일반 화면의 라인업 가용 높이와 뷰포트 높이를 기록한다. 전체화면 기본 크기의 기준이 된다. */
+function _lineupSaveWindowedBasis(available) {
+  const value = JSON.stringify({ available: Math.round(available), viewportHeight: window.innerHeight });
+  try { if (localStorage.getItem(LINEUP_WINDOWED_BASIS_KEY) !== value) localStorage.setItem(LINEUP_WINDOWED_BASIS_KEY, value); } catch {}
+}
+/**
+ * 기본 크기를 계산할 일반 화면 기준을 반환한다. 일반 화면이면 현재 값, 전체화면이면 마지막 일반 화면 기록을 쓴다.
+ * 일반 화면 기록이 한 번도 없으면 현재 전체화면 높이를 기준으로 삼는다(돌아갈 때 비율 그대로 맞춰진다).
+ */
+function _lineupWindowedBasis(available) {
+  const current = { available, fullscreen: _lineupIsFullscreen(), viewportHeight: window.innerHeight };
+  if (!current.fullscreen) return current;
+  try {
+    const saved = JSON.parse(localStorage.getItem(LINEUP_WINDOWED_BASIS_KEY));
+    if (saved && saved.available > 0 && saved.viewportHeight > 0) {
+      return { available: saved.available, fullscreen: false, viewportHeight: saved.viewportHeight };
+    }
+  } catch {}
+  return current;
 }
 
 /** 사용자 조작이 끝난 경우에만 저장한다. 숨겨진 페이지나 창 전환은 저장 경로에 들어오지 않는다. */
@@ -1589,6 +1624,7 @@ document.addEventListener('settings:change', event => {
   _lineupEdgeClear(LINEUP_HEIGHT_FRACTION_KEY);
   _lineupEdgeClear(LINEUP_EDGE_H_KEY);
   document.querySelectorAll('.layout-big .lp-lineup').forEach(panel => _lineupClearHeightOverride(panel));
+  _lineupApplyFullscreenDefault();
 });
 
 // ── 드래그: 오른쪽 엣지 → 너비 ──
@@ -1742,8 +1778,11 @@ function resetLineupWidthOnly(event, panel) {
   _lineupClearWidthOverride(panel);
   // 높이를 줄인 뒤에도 너비 초기화는 기본 피치 크기를 기준으로 한다.
   // 현재 높이에 비율을 곱하면 줄어든 너비로 돌아가므로 높이와 독립해서 복원한다.
-  const defaultWidth = Math.min(_lineupGetMaxWidth(panel),
-    _lineupGetMaxHeight(panel) * _lineupResetScalePct(panel) / 100 * _lineupNaturalAspectRatio(panel));
+  // 전체화면에서도 일반 화면 기본 피치 폭으로 돌아간다(두 화면이 같은 픽셀 크기를 쓰므로).
+  // 공간이 모자라 전체 초기화가 피치를 줄여 맞추는 경우와 같은 폭이 되도록 현재 가용 높이로 제한한다.
+  const available = _lineupGetMaxHeight(panel);
+  const defaultHeight = Math.min(available, _lineupWindowedBasis(available).available * _lineupResetScalePct(panel) / 100);
+  const defaultWidth = Math.min(_lineupGetMaxWidth(panel), defaultHeight * _lineupNaturalAspectRatio(panel));
   panel.dataset.lineupWindowWidth = String(defaultWidth);
   panel.style.width = `${defaultWidth}px`;
   if (panel.classList.contains('has-h-frozen-width')) panel.dataset.lineupFrozenWidth = `${defaultWidth}px`;
@@ -1757,7 +1796,13 @@ function resetLineupHeightOnly(event, panel) {
   _lineupEdgeClear(LINEUP_EDGE_H_KEY);
   _lineupEdgeClear(LINEUP_HEIGHT_FRACTION_KEY);
   _lineupClearHeightOverride(panel);
+  _lineupApplyFullscreenDefault();
   requestAnimationFrame(() => window.fitLineupNamePills?.());
+}
+
+/** 전체화면에서 초기화하면 CSS 기본 높이(전체화면 100%)가 한 번 보였다가 줄어들지 않게 바로 일반 화면 기준 크기를 적용한다. */
+function _lineupApplyFullscreenDefault() {
+  if (_lineupIsFullscreen()) applyStoredLineupEdgeOverrides();
 }
 
 /** 라인업 수동 너비·높이를 모두 지우고 피치 모드별 기본 배율을 적용한 뒤 이름 배치를 다시 계산한다. */
@@ -1772,6 +1817,7 @@ function resetLineupAllSizes(event, panel) {
   const resetScalePct = _lineupResetScalePct(panel);
   if (typeof setSetting === 'function') setSetting('lineupScale', resetScalePct);
   else document.documentElement.style.setProperty('--lp-lineup-scale', String(resetScalePct / 100));
+  _lineupApplyFullscreenDefault();
   requestAnimationFrame(() => window.fitLineupNamePills?.());
 }
 
