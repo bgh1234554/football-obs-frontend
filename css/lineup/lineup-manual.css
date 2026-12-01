@@ -442,6 +442,82 @@
   font-size: 12px;
   width: 100%;
 }
+/* 행·바둑알 끌기는 포인터 이벤트(lineup-manual-modal.js bindManualGridPitch). 터치에서는 핸들로만 시작한다. */
+.dp-grid-handle,
+.dp-grid-token { touch-action: none; }
+.dp-grid-row.is-dragging {
+  position: relative;
+  z-index: 5;
+  opacity: .9;
+  box-shadow: 0 6px 18px rgba(0,0,0,.45);
+  transition: none;
+}
+.dp-grid-row.is-linked {
+  border-color: rgba(var(--control-accent-rgb),.55);
+  background: rgba(var(--control-accent-rgb),.10);
+}
+
+/* ─── 그리드 모드 미니 피치: 목록 오른쪽, 높이는 목록과 같고 폭은 JS가 피치 비율로 맞춘다 ─── */
+.dp-grid-layout {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+.dp-grid-layout > .dp-grid-list { flex: 1 1 auto; min-width: 0; }
+.dp-grid-pitch-wrap { flex: 0 0 auto; }
+.dp-grid-pitch-wrap[hidden] { display: none; }
+.dp-lineup-vertical-pitch.dp-grid-pitch {
+  /* 정보 패널 투명도·크로마키 모드와 무관하게 편집 창 안에서는 피치를 그대로 보여준다. */
+  --lp-pitch-alpha: 1;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  aspect-ratio: auto;
+  margin: 0;
+  border-radius: 10px;
+  overflow: visible;
+}
+.dp-grid-token {
+  position: absolute;
+  z-index: 3;
+  /* 지름은 syncManualGridPitch가 피치 폭 비율로 정한다. 글자는 카메라 뷰 원(42px/16px)과 같은 비율. */
+  width: var(--dp-grid-token-size, 34px);
+  height: var(--dp-grid-token-size, 34px);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid rgba(255,255,255,.85);
+  border-radius: 50%;
+  background: var(--dp-grid-token-bg, #2563eb);
+  color: var(--dp-grid-token-text, #fff);
+  font: 800 calc(var(--dp-grid-token-size, 34px) * 16 / 42)/1 var(--font-family, sans-serif);
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 6px rgba(0,0,0,.45);
+  cursor: grab;
+  user-select: none;
+}
+.dp-grid-token.is-empty {
+  background: rgba(0,0,0,.25);
+  border-style: dashed;
+}
+.dp-grid-token:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+.dp-grid-token.is-linked,
+.dp-grid-token.is-drop-target { box-shadow: 0 0 0 3px rgba(var(--control-accent-rgb),.85), 0 2px 6px rgba(0,0,0,.45); }
+.dp-grid-token.is-selected { box-shadow: 0 0 0 3px #facc15, 0 2px 6px rgba(0,0,0,.45); }
+.dp-grid-token.is-dragging {
+  z-index: 6;
+  cursor: grabbing;
+  box-shadow: 0 6px 16px rgba(0,0,0,.55);
+}
+.dp-manual-pitch-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .78));
+}
+.dp-manual-pitch-toggle[hidden] { display: none; }
 @container display-viewport (max-width: 900px) {
   .dp-manual-row,
   .dp-manual-row.is-injury {

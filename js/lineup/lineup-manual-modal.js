@@ -269,7 +269,7 @@ function buildGridRowHtml(pidStr, slotIndex) {
       ? `<input type="text" class="dp-input dp-grid-name-input" data-player-id="${p.playerId}" placeholder="선수 이름 입력 (이벤트 자동 연계용)" value="" draggable="false">`
       : `${p.manualCaptain ? '<span class="dp-roster-captain" title="주장">C</span>' : ''}${dpEscape(resolvedName)}${subHtml ? ` ${subHtml}` : ''}`;
   const emptyCls = p ? '' : ' dp-grid-empty'; // "(빈 슬롯)" 텍스트 전용 — 입력창 렌더링일 땐 부여 안 함
-  return `<div class="dp-grid-row${p?._manualSlot && !lineupPanelState.gridState.fixedSlots?.[pidStr] ? ' has-slot-input' : ''}" data-slot-index="${slotIndex}" draggable="true">
+  return `<div class="dp-grid-row${p?._manualSlot && !lineupPanelState.gridState.fixedSlots?.[pidStr] ? ' has-slot-input' : ''}" data-slot-index="${slotIndex}">
     <span class="dp-grid-handle" aria-hidden="true">⠿</span>
     <span class="dp-grid-slot-label">${dpEscape(labels[slotIndex] || `${slotIndex + 1}`)}</span>
     <span class="dp-grid-photo${photoCls}"${photoStyle}></span>
@@ -333,8 +333,209 @@ function buildLineupGridFormHtml() {
           ${buildFormationOptionsHtml(formation, !lineupPanelState.gridState.fullFormRows)}
         </select>
       </label>
-      <div class="dp-grid-list" id="manualGridList">${rows}</div>
+      <div class="dp-grid-layout" id="manualGridLayout">
+        <div class="dp-grid-list" id="manualGridList">${rows}</div>
+        <div class="dp-grid-pitch-wrap" id="manualGridPitchWrap" hidden>${buildManualGridPitchHtml()}</div>
+      </div>
     </div>`;
+}
+
+// ─── 그리드 모드 미니 피치 (목록 오른쪽, 등번호 바둑알 드래그로 자리 교환) ───────
+const MANUAL_GRID_PITCH_STORAGE_KEY = 'obs.lineup.manualMiniPitch.v1';
+// 목록 폭이 이보다 좁아지면(새 창·좁은 화면) 토글과 무관하게 피치를 숨기고 목록만 보여준다.
+const MANUAL_GRID_PITCH_MIN_LAYOUT_WIDTH = 640;
+// 카메라 뷰 분할 라인업 실측: 원 지름 / 피치 폭 = 35/353, 28/282 (약 0.099). 1920px 화면은 원이 최대 42px로 묶여 0.114.
+const MANUAL_GRID_TOKEN_TO_PITCH_WIDTH = 0.1;
+
+/** 미니 피치 표시 설정. 기본 ON, 사용자가 끈 경우만 'off'로 저장한다. */
+function isManualGridPitchEnabled() {
+  try { return localStorage.getItem(MANUAL_GRID_PITCH_STORAGE_KEY) !== 'off'; } catch { return true; }
+}
+
+/**
+ * 슬롯 좌표(TACTICS_FM)를 세로 피치 위치(%)로 바꾼다. GK가 아래, 공격 방향이 위.
+ * 위를 보고 공격하므로 오른쪽 선수(y 작음)가 화면 오른쪽에 온다.
+ */
+function mapManualGridPitchPosition(coord) {
+  const depth = Math.max(0, Math.min(1, ((Number(coord?.x) || 5) - 5) / 39));
+  const lateral = Number(coord?.y) || 50;
+  return { left: 10 + (100 - lateral) * 0.8, top: 90 - depth * 78 };
+}
+
+/** 미니 피치 HTML — 카메라 뷰 라인업 피치와 같은 마킹/피치 톤에 등번호 바둑알만 올린다. */
+function buildManualGridPitchHtml() {
+  const grid = lineupPanelState.gridState;
+  const coords = getTacticsFormationMap()[grid?.formation] || [];
+  if (!grid || !coords.length) return '';
+  const cs = typeof chromaSafe === 'function' ? chromaSafe : (value => value);
+  const fallback = grid.side === 'away' ? ['#dc2626', '#ffffff'] : ['#2563eb', '#ffffff'];
+  const bg = cs(normalizeHexColor(state?.colors?.[`${grid.side}Bg`], fallback[0]));
+  const text = cs(normalizeHexColor(state?.colors?.[`${grid.side}Text`], fallback[1]));
+  const labels = getFormationSlotLabels(grid.formation);
+  const tokens = coords.map((coord, index) => {
+    const { left, top } = mapManualGridPitchPosition(coord);
+    const player = grid.players[grid.slotPlayerIds[index]];
+    const name = player ? (grid.fullFormRows ? player.name : (pickName(player, 'lineup') || player.name || '')) : '';
+    const title = `${labels[index] || index + 1}${player ? ` · ${player.number ?? ''} ${name}`.trimEnd() : ' · 빈 슬롯'}`;
+    return `<button type="button" class="dp-grid-token${player ? '' : ' is-empty'}" data-slot-index="${index}"
+      style="left:${left}%;top:${top}%" title="${dpEscape(title)}" aria-label="${dpEscape(title)}">${player ? dpEscape(player.number ?? '') : ''}</button>`;
+  }).join('');
+  return `<div class="dp-lineup-vertical-pitch dp-grid-pitch" style="--dp-grid-token-bg:${bg};--dp-grid-token-text:${text}">
+    <div class="dp-lineup-markings">
+      <div class="dp-lineup-marking dp-lineup-marking-top-box"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-top-goal"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-top-arc"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-midline"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-center-circle"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-bottom-box"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-bottom-goal"></div>
+      <div class="dp-lineup-marking dp-lineup-marking-bottom-arc"></div>
+    </div>
+    ${tokens}
+  </div>`;
+}
+
+/**
+ * 피치 표시 여부·크기와 하단 ON/OFF 토글 상태를 맞춘다.
+ * 피치 높이는 슬롯 목록 높이와 같고 폭은 피치 비율로 정한다. 포메이션이 없거나 공간이 좁으면 숨긴다.
+ */
+function syncManualGridPitch() {
+  const layout = document.getElementById('manualGridLayout');
+  const list = document.getElementById('manualGridList');
+  const wrap = document.getElementById('manualGridPitchWrap');
+  const toggleRow = document.getElementById('manualPanelPitchToggleRow');
+  const grid = lineupPanelState.gridState;
+  // 보충 선수 이름·검색 입력 중인 행은 목록 폭이 더 필요하므로 그동안은 피치를 접는다.
+  const available = !!(layout && list && wrap && grid && getTacticsFormationMap()[grid.formation]?.length)
+    && layout.clientWidth >= MANUAL_GRID_PITCH_MIN_LAYOUT_WIDTH
+    && !list.querySelector('.dp-grid-row.has-slot-input');
+  const enabled = isManualGridPitchEnabled();
+  if (toggleRow) {
+    toggleRow.hidden = !available;
+    const input = toggleRow.querySelector('input');
+    input.checked = enabled;
+    toggleRow.querySelectorAll('.sp-toggle-side').forEach(side =>
+      side.classList.toggle('is-active', (side.dataset.side === 'on') === enabled));
+  }
+  if (!wrap) return;
+  wrap.hidden = !(available && enabled);
+  layout?.classList.toggle('has-pitch', !wrap.hidden);
+  if (wrap.hidden) return;
+  const width = Math.round(list.offsetHeight * 68 / 105);
+  wrap.style.width = `${width}px`;
+  // 바둑알 지름은 카메라 뷰 분할 라인업에서 원이 피치 폭에서 차지하는 비율(약 10%)을 따른다.
+  wrap.style.setProperty('--dp-grid-token-size', `${Math.round(width * MANUAL_GRID_TOKEN_TO_PITCH_WIDTH)}px`);
+}
+
+/** 목록 행과 피치 바둑알 중 같은 슬롯을 함께 강조한다. index가 null이면 강조를 지운다. */
+function highlightManualGridSlot(index) {
+  document.querySelectorAll('#manualGridLayout .is-linked').forEach(el => el.classList.remove('is-linked'));
+  if (index == null) return;
+  document.querySelectorAll(`#manualGridLayout [data-slot-index="${index}"]:is(.dp-grid-row, .dp-grid-token)`)
+    .forEach(el => el.classList.add('is-linked'));
+}
+
+/** 두 슬롯의 선수를 맞바꾸고 목록과 피치를 다시 그린다(목록 드래그와 같은 상태를 쓴다). */
+function swapManualGridSlots(sourceIdx, targetIdx) {
+  const ids = lineupPanelState.gridState?.slotPlayerIds;
+  if (!ids || sourceIdx === targetIdx || ids[sourceIdx] === undefined || ids[targetIdx] === undefined) return;
+  [ids[sourceIdx], ids[targetIdx]] = [ids[targetIdx], ids[sourceIdx]];
+  rerenderGridList();
+}
+
+/**
+ * 목록 행과 피치 바둑알의 자리 교환 조작. 포인터 이벤트라 마우스와 터치 모두 동작한다.
+ * - 행이나 바둑알을 다른 행/바둑알 위에 놓으면 두 선수 자리를 바꾸고, 빈 곳에 놓으면 제자리로 돌아간다.
+ *   행을 피치 바둑알에, 바둑알을 행에 놓아도 같은 슬롯끼리 바뀐다.
+ * - 터치에서는 목록 스크롤을 막지 않도록 행은 핸들(⠿)로만 끈다. 마우스는 행 어디서나 끌 수 있다.
+ * - 바둑알은 끌지 않고 누르면 선택되고, 다른 바둑알을 누르면 바꾼다(키보드 Enter/Space도 같은 경로).
+ * 레이아웃 요소는 목록을 다시 그려도 유지되므로 위임 핸들러를 한 번만 연결한다.
+ */
+function bindManualGridPitch() {
+  const layout = document.getElementById('manualGridLayout');
+  if (!layout || layout.dataset.bound) return;
+  layout.dataset.bound = 'true';
+  const ITEM = '.dp-grid-row, .dp-grid-token';
+  let drag = null;
+  let selected = null;
+  const clearSelected = () => { selected = null; layout.querySelectorAll('.is-selected').forEach(el => el.classList.remove('is-selected')); };
+  const targetAt = (x, y, except) => document.elementsFromPoint(x, y)
+    .map(el => el.closest?.(ITEM))
+    .find(el => el && el !== except && layout.contains(el));
+  layout.addEventListener('pointerdown', event => {
+    const item = event.target.closest(ITEM);
+    if (!item || event.button !== 0) return;
+    if (item.classList.contains('dp-grid-row')) {
+      // 입력칸·버튼 조작과 텍스트 선택은 그대로 두고, 터치는 핸들에서만 끌기를 시작한다.
+      if (event.target.closest('input, button, select, textarea, a')) return;
+      if (event.pointerType !== 'mouse' && !event.target.closest('.dp-grid-handle')) return;
+    }
+    event.preventDefault();
+    try { item.setPointerCapture(event.pointerId); } catch { /* 이미 끝난 포인터면 캡처 없이 위임 이벤트로 처리 */ }
+    drag = { item, x: event.clientX, y: event.clientY, moved: false };
+  });
+  layout.addEventListener('pointermove', event => {
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    drag.item.classList.add('is-dragging');
+    drag.item.style.translate = `${dx}px ${dy}px`;
+    const target = targetAt(event.clientX, event.clientY, drag.item);
+    layout.querySelectorAll('.is-drop-target').forEach(el => el !== target && el.classList.remove('is-drop-target'));
+    target?.classList.add('is-drop-target');
+  });
+  const finish = event => {
+    if (!drag) return;
+    const { item, moved } = drag;
+    drag = null;
+    const source = Number(item.dataset.slotIndex);
+    if (!moved) {
+      // 누르기만 한 바둑알은 선택/교환한다. 행은 누르기만으로는 아무 동작도 하지 않는다.
+      if (event.type === 'pointercancel' || !item.classList.contains('dp-grid-token')) return;
+      if (selected == null) { selected = source; item.classList.add('is-selected'); return; }
+      const first = selected;
+      clearSelected();
+      if (first !== source) swapManualGridSlots(first, source);
+      return;
+    }
+    const target = event.type === 'pointerup' ? targetAt(event.clientX, event.clientY, item) : null;
+    item.classList.remove('is-dragging');
+    item.style.translate = '';
+    layout.querySelectorAll('.is-drop-target').forEach(el => el.classList.remove('is-drop-target'));
+    clearSelected();
+    if (target) swapManualGridSlots(source, Number(target.dataset.slotIndex));
+  };
+  layout.addEventListener('pointerup', finish);
+  layout.addEventListener('pointercancel', finish);
+  layout.addEventListener('keydown', event => {
+    const token = event.target.closest('.dp-grid-token');
+    if (!token || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    const source = Number(token.dataset.slotIndex);
+    if (selected == null) { selected = source; token.classList.add('is-selected'); return; }
+    const first = selected;
+    clearSelected();
+    if (first === source) return;
+    swapManualGridSlots(first, source);
+    layout.querySelector(`.dp-grid-token[data-slot-index="${source}"]`)?.focus();
+  });
+  // 목록 행 ↔ 바둑알 연결 강조.
+  layout.addEventListener('pointerover', event => {
+    const item = event.target.closest(ITEM);
+    highlightManualGridSlot(item ? item.dataset.slotIndex : null);
+  });
+  layout.addEventListener('pointerleave', () => highlightManualGridSlot(null));
+  // 행 안 입력칸이 열리거나 모달 크기가 바뀌면 피치 높이를 다시 맞춘다.
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+      if (!layout.isConnected) { observer.disconnect(); return; }
+      syncManualGridPitch();
+    });
+    observer.observe(layout);
+    observer.observe(document.getElementById('manualGridList'));
+  }
 }
 
 /** 풀폼의 미저장 입력을 보존한 채 기존 슬롯 이동 UI를 켜고 끈다. 저장 형식은 풀폼을 유지한다. */
@@ -360,6 +561,7 @@ function toggleManualLineupGrid() {
     document.getElementById('manualLineupGridView')?.remove();
     fullForm.hidden = false;
     lineupPanelState.gridState = null;
+    syncManualGridPitch();
     toggle.setAttribute('aria-pressed', 'false');
     return;
   }
@@ -396,43 +598,19 @@ function rerenderGridList() {
   if (!list || !lineupPanelState.gridState) return;
   const { slotPlayerIds } = lineupPanelState.gridState;
   list.innerHTML = slotPlayerIds.map((pid, idx) => buildGridRowHtml(pid, idx)).join('');
+  const pitchWrap = document.getElementById('manualGridPitchWrap');
+  if (pitchWrap) pitchWrap.innerHTML = buildManualGridPitchHtml();
   bindLineupGridDragDrop();
 }
 
-/** 슬롯 행끼리 드래그&드롭으로 자리 교환 (HTML5 DnD). */
+/**
+ * 그리드 목록을 그린 뒤 호출한다. 자리 교환 조작(행·바둑알 공통 포인터 드래그)을 연결하고
+ * 미니 피치 크기와 토글 상태를 맞춘다. (예전 HTML5 드래그앤드롭은 터치에서 동작하지 않아 교체)
+ */
 function bindLineupGridDragDrop() {
-  const list = document.getElementById('manualGridList');
-  if (!list) return;
-  list.querySelectorAll('.dp-grid-row').forEach(row => {
-    row.addEventListener('dragstart', event => {
-      // 이름 입력 칸에서 텍스트를 드래그-선택하는 동작이 행 자체의 드래그로 오인되지 않도록.
-      if (event.target.closest('input, button')) { event.preventDefault(); return; }
-      event.dataTransfer.setData('text/plain', row.dataset.slotIndex);
-      event.dataTransfer.effectAllowed = 'move';
-      row.classList.add('is-dragging');
-    });
-    row.addEventListener('dragend', () => {
-      row.classList.remove('is-dragging');
-      list.querySelectorAll('.is-drop-target').forEach(el => el.classList.remove('is-drop-target'));
-    });
-    row.addEventListener('dragover', event => {
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'move';
-      row.classList.add('is-drop-target');
-    });
-    row.addEventListener('dragleave', () => row.classList.remove('is-drop-target'));
-    row.addEventListener('drop', event => {
-      event.preventDefault();
-      row.classList.remove('is-drop-target');
-      const sourceIdx = Number(event.dataTransfer.getData('text/plain'));
-      const targetIdx = Number(row.dataset.slotIndex);
-      if (Number.isNaN(sourceIdx) || Number.isNaN(targetIdx) || sourceIdx === targetIdx) return;
-      const ids = lineupPanelState.gridState?.slotPlayerIds;
-      if (!ids) return;
-      [ids[sourceIdx], ids[targetIdx]] = [ids[targetIdx], ids[sourceIdx]];
-      rerenderGridList();
-    });
-  });
+  if (!document.getElementById('manualGridList')) return;
+  bindManualGridPitch();
+  syncManualGridPitch();
 }
 
 /** 현재 gridState를 저장 형식({formation, gridByPlayerId})으로 변환. 빈 슬롯뿐이면 null. */
@@ -618,6 +796,9 @@ function renderManualPanelForm(kind, side) {
     gridToggle.hidden = true;
     gridToggle.setAttribute('aria-pressed', 'false');
   }
+  // 미니 피치 토글은 그리드 목록이 그려진 뒤 syncManualGridPitch가 다시 보여준다.
+  const pitchToggleRow = document.getElementById('manualPanelPitchToggleRow');
+  if (pitchToggleRow) pitchToggleRow.hidden = true;
 
   // 1) 선발 라인업은 grid-only override와 full form override를 구분해 렌더한다.
   if (kind === 'lineup') {
@@ -1165,6 +1346,12 @@ document.addEventListener('keydown', event => {
 });
 
 document.addEventListener('change', event => {
+  // 미니 피치 ON/OFF는 모든 경기에 공통으로 저장한다.
+  if (event.target?.id === 'manualPanelPitchToggle') {
+    try { localStorage.setItem(MANUAL_GRID_PITCH_STORAGE_KEY, event.target.checked ? 'on' : 'off'); } catch {}
+    syncManualGridPitch();
+    return;
+  }
   if (event.target?.classList?.contains('dp-grid-number-input')) {
     const state = lineupPanelState.gridState;
     const key = event.target.dataset.rosterKey;
@@ -1178,6 +1365,9 @@ document.addEventListener('change', event => {
     state.numberEdits ||= {};
     if (number) state.numberEdits[key] = number;
     else delete state.numberEdits[key]; // 빈 값으로 저장하면 공급자의 등번호로 돌아간다.
+    // 입력 포커스를 잃지 않도록 목록은 두고 피치 바둑알 번호만 다시 그린다.
+    const pitchWrap = document.getElementById('manualGridPitchWrap');
+    if (pitchWrap) pitchWrap.innerHTML = buildManualGridPitchHtml();
     return;
   }
   if (event.target?.matches('#manualLineupFullForm input[name^="lineup-captain-"]') && event.target.checked) {
