@@ -503,7 +503,9 @@
     #themePanel small { color: #a8b6cc; font-size: 11px; line-height: 1.5; }
     #themePanel .theme-selector-card small { margin-top: 4px; }
     /* 점수판 둘러보기 버튼: 진행 중에는 강조색으로 표시 */
-    #themePanel .fsm-theme-tour-btn { display: block; box-sizing: border-box; width: 100%; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 둘러보기 단축키 안내는 버튼 아래 줄에 두어 버튼 글자(진행 중 "n/N · 멈추기" 포함)가 잘리지 않게 한다 */
+    #themePanel .fsm-theme-tour-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin-top: 8px; min-width: 0; }
+    #themePanel .fsm-theme-tour-btn { display: block; box-sizing: border-box; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #themePanel .fsm-theme-tour-btn[aria-pressed="true"] { background: var(--control-accent); border-color: var(--control-accent); color: var(--control-accent-on); }
     #themePanel .theme-card button.ghost {
       background: var(--ui-control-surface, #19273e); border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), 0.1412);

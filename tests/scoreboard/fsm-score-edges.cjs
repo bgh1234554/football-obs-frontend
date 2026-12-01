@@ -154,7 +154,56 @@ async function checkLogoBackgroundJoins(browser) {
  }
 }
 
-(async()=>{const browser=await chromium.launch();try{const page=await openPage(browser,{dpr:1,platform:'Win32',viewport:{width:1920,height:1080}});await checkLogoBackgroundJoins(browser);await checkScoreBackgroundJoins(browser);await checkAggregateScoreJoins(browser);const themes=await page.evaluate(()=>Object.keys(FSM_THEMES));for(const theme of themes){await page.evaluate(theme=>{state.homeName='Home Team';state.awayName='Away Team';state.homeScore=10;state.awayScore=2;applyTheme(theme,null);render();},theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);for(const scale of [60,75,100,125,150]){await page.evaluate(scale=>{state.boardScale=scale;render();fsmBoardRender();},scale);await settle(page);const m=await page.evaluate(()=>{const rect=sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {scores:[rect('#team-score-left'),rect('#team-score-right')],center:rect('.score-div'),card:rect('.teams-left')};});if(theme==='pl'||theme==='seriea'||theme==='dfb'){/* 가운데 로고가 점수판 위아래로 나오는 디자인(DFB-포칼 트로피 포함) */assert(m.center.height>m.card.height);}else{for(const r of [...m.scores,m.center]){assert(Math.abs(r.top-m.card.top)<.1,JSON.stringify({theme,scale,m}));assert(Math.abs(r.bottom-m.card.bottom)<.1,JSON.stringify({theme,scale,m}));}}}if(['kleague','seriea'].includes(theme)){
+// 팀명 칸의 팀 컬러 줄을 점수 칸 곡선 아래까지 잇는 연장부(::after)가 있는 테마는
+// 소수 배율에서도 연장부 줄의 아래 끝이 팀명 칸 줄과 같은 높이여야 합니다(계단 없음).
+async function checkTeamStripExtensions(browser) {
+ for (const dpr of [1, 1.25]) {
+  const page = await openPage(browser, {dpr, platform:'Win32', viewport:{width:1335,height:650}});
+  try {
+   await page.addStyleTag({content:'#board :is(img,.team-name,.score-left,.score-right,.total) {visibility:hidden!important}'});
+   const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+   for (const theme of themes) {
+    await page.evaluate(theme => { state.fsmTheme=theme; state.aggEnabled=false; state.colors.homeBg='#00aaff'; state.colors.awayBg='#00aaff'; applyTheme(theme,null); render(); fsmBoardRender(); }, theme);
+    await page.waitForFunction(() => !pendingThemeLink);
+    const has = await page.evaluate(() => ['left','right'].every(side => { const s=getComputedStyle(document.querySelector('.fsm-board .teams-'+side),'::after'); return s.content!=='none' && parseFloat(s.borderBottomWidth)>0 && s.borderBottomColor==='rgb(0, 170, 255)'; }));
+    if (!has) continue;
+    const scales = dpr === 1 ? Array.from({length:76},(_,i)=>50+i) : [50,67,70,75,80,85,90,100,110,125];
+    for (const scale of scales) {
+     await page.evaluate(scale => { state.boardScale=scale; render(); fsmBoardRender(); }, scale);
+     await settle(page);
+     const g = await page.evaluate(() => ['left','right'].map(side => {
+      const panel=document.querySelector('.fsm-board .teams-'+side).getBoundingClientRect(),score=document.getElementById('team-score-'+side).getBoundingClientRect();
+      const ext=parseFloat(getComputedStyle(document.querySelector('.fsm-board .teams-'+side),'::after').width)*panel.height/document.querySelector('.fsm-board .teams-'+side).offsetHeight;
+      const edge=side==='left'?score.left:score.right,dir=side==='left'?1:-1;
+      return {edge,dir,ext,top:panel.top,bottom:panel.bottom};
+     }));
+     for (const s of g) {
+      const x=Math.floor(Math.min(s.edge-20, s.edge+s.dir*s.ext))-1,y=Math.floor(s.top);
+      const clip={x,y,width:Math.ceil(Math.abs(s.ext)+22)+2,height:Math.ceil(s.bottom-s.top)};
+      const png=await page.screenshot({clip});
+      const bottoms=await page.evaluate(async ({png,edge,dir,clipX,dpr}) => {
+       const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+       const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const d=ctx.getImageData(0,0,c.width,c.height).data;
+       const out={panel:new Set(),extension:new Set()};
+       for(let i=0;i<c.width;i++){
+        const offset=(i/dpr+clipX-edge)*dir;if(Math.abs(offset)<1.5)continue;
+        let bottom=-1;for(let j=0;j<c.height;j++){const k=(j*c.width+i)*4;if(d[k+2]>150&&d[k+2]-d[k]>120&&d[k+1]>90)bottom=j;}
+        if(bottom>=0)out[offset<0?'panel':'extension'].add(bottom);
+       }
+       return {panel:[...out.panel],extension:[...out.extension]};
+      },{png:png.toString('base64'),edge:s.edge,dir:s.dir,clipX:clip.x,dpr});
+      const context=JSON.stringify({theme,scale,dpr,side:s.dir>0?'home':'away',bottoms});
+      assert(bottoms.panel.length===1&&bottoms.extension.length>0,context);
+      assert(bottoms.extension.every(b=>b===bottoms.panel[0]),context);
+     }
+    }
+    console.log('PASS team strip extension',theme,'DPR',dpr);
+   }
+  } finally { await page.close(); }
+ }
+}
+
+(async()=>{const browser=await chromium.launch();try{const page=await openPage(browser,{dpr:1,platform:'Win32',viewport:{width:1920,height:1080}});await checkTeamStripExtensions(browser);await checkLogoBackgroundJoins(browser);await checkScoreBackgroundJoins(browser);await checkAggregateScoreJoins(browser);const themes=await page.evaluate(()=>Object.keys(FSM_THEMES));for(const theme of themes){await page.evaluate(theme=>{state.homeName='Home Team';state.awayName='Away Team';state.homeScore=10;state.awayScore=2;applyTheme(theme,null);render();},theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);for(const scale of [60,75,100,125,150]){await page.evaluate(scale=>{state.boardScale=scale;render();fsmBoardRender();},scale);await settle(page);const m=await page.evaluate(()=>{const rect=sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {scores:[rect('#team-score-left'),rect('#team-score-right')],center:rect('.score-div'),card:rect('.teams-left')};});if(theme==='pl'||theme==='seriea'||theme==='dfb'){/* 가운데 로고가 점수판 위아래로 나오는 디자인(DFB-포칼 트로피 포함) */assert(m.center.height>m.card.height);}else{for(const r of [...m.scores,m.center]){assert(Math.abs(r.top-m.card.top)<.1,JSON.stringify({theme,scale,m}));assert(Math.abs(r.bottom-m.card.bottom)<.1,JSON.stringify({theme,scale,m}));}}}if(['kleague','seriea'].includes(theme)){
 const edges=await page.evaluate(()=>['home','away'].map(side=>{
  const score=document.getElementById(side==='home'?'team-score-left':'team-score-right');
  const box=score.getBoundingClientRect();const scale=box.height/score.offsetHeight;
