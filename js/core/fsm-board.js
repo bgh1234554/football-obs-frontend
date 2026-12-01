@@ -342,10 +342,13 @@ function stopFsmThemeTour({ restore = true } = {}) {
   if (restore) { window.autoApplyTemplateByLeagueId(state.leagueId, state.leagueLogoUrl); render(); }
 }
 
+/** 둘러보기 버튼과 단축키(기본 Shift+\)가 함께 쓰는 토글. 진행 중이면 멈추고 원래 점수판으로 돌아온다. */
+function toggleFsmThemeTour() {
+  if (fsmThemeTour) stopFsmThemeTour(); else startFsmThemeTour();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('fsmThemeTourBtn')?.addEventListener('click', () => {
-    if (fsmThemeTour) stopFsmThemeTour(); else startFsmThemeTour();
-  });
+  document.getElementById('fsmThemeTourBtn')?.addEventListener('click', toggleFsmThemeTour);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && fsmThemeTour) stopFsmThemeTour();
   });

@@ -37,6 +37,15 @@ for(const key of ['Shift+BracketLeft','Shift+BracketRight']){
 await page.keyboard.press('Shift+BracketRight');await page.keyboard.press('Shift+BracketRight');
 await page.waitForFunction(()=>!pendingThemeLink);
 assert.equal(await page.locator('#copy-toast').textContent(),await themeNotice());
+// 둘러보기 단축키는 버튼과 같은 토글: 한 번 누르면 시작, 다시 누르면 멈추고 원래 점수판으로 돌아온다.
+const themeBeforeTour=await page.evaluate(()=>_currentTheme);
+assert.match(await page.locator('#themeTourShortcutHint').textContent(),/Shift \+ \\/);
+await page.keyboard.press('Shift+Backslash');
+await page.waitForFunction(()=>document.getElementById('fsmThemeTourBtn').getAttribute('aria-pressed')==='true');
+await page.keyboard.press('Shift+Backslash');
+await page.waitForFunction(()=>document.getElementById('fsmThemeTourBtn').getAttribute('aria-pressed')==='false');
+await page.waitForFunction(()=>!pendingThemeLink);
+assert.equal(await page.evaluate(()=>_currentTheme),themeBeforeTour);
 
 
 
@@ -45,7 +54,7 @@ assert.equal(await page.locator('#copy-toast').textContent(),await themeNotice()
 await page.locator('#settingsGearBtn').evaluate(n=>n.click());await page.locator('[data-sp-tab="general"]').click();
 await page.locator('#shortcutManageBtn').click();
 assert(await page.locator('#shortcutSettings').isVisible());
-assert.equal(await page.locator('.sc-key').count(),35);
+assert.equal(await page.locator('.sc-key').count(),36);
 const originalAction=await page.evaluate(()=>{const a=shortcutActions[0];const original=a.slice();a[1]='Clock Group';a[2]='Timer Action';renderShortcutSettings();return original;});
 for(const query of ['  cLoCk GrOuP  ','tIMER aCTION','GROUPtimer']){
   await page.locator('#shortcutSearch').fill(query);

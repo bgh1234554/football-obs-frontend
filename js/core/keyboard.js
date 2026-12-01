@@ -28,6 +28,8 @@ const shortcutActions = [
   ['fullscreen','전술판','전체화면 전환','Backslash',()=>{if(document.getElementById('page-tactics')?.classList.contains('active'))tacticsToggleFullscreen();}],
   ['themePrevious','점수판','이전 점수판','Shift+BracketLeft',()=>cycleFsmTheme(-1)],
   ['themeNext','점수판','다음 점수판','Shift+BracketRight',()=>cycleFsmTheme(1)],
+  // 둘러보기 버튼과 같은 토글: 진행 중에 한 번 더 누르면 멈추고 원래 점수판으로 돌아온다.
+  ['themeTour','점수판','점수판 둘러보기 / 멈추기','Shift+Backslash',()=>toggleFsmThemeTour()],
   ...[['noteSizePlus','글자 크기 +1px','Shift+Equal',1],['noteSizeMinus','글자 크기 −1px','Shift+Minus',-1]].map(([id,label,key,delta])=>[id,'득점자 표시',label,key,()=>{state.noteFontSize=Math.max(10,(state.noteFontSize??18)+delta);render();persist();}]),
   ['tabs','화면 이동','탭바 표시 / 숨기기','KeyH',()=>toggleTabsAndPages()],
   ...['main-big','main-small','theme','schedule','tactics','about'].map((page,i)=>['page'+i,'화면 이동',['카메라 뷰','대시보드 뷰','테마','일정 확인','전술판','About'][i]+(i < 2 ? '' : ' 화면'),'Digit'+(i+1),()=>activatePage(page)]),
@@ -71,6 +73,13 @@ function updateThemeCycleShortcutHint(){
     const row=document.createElement('span');
     const key=document.createElement('span');key.className='kbd';key.textContent=shortcutLabel(shortcutBinding(action));
     row.append(key,' '+label);hint.append(row);
+  }
+  // 둘러보기 버튼 옆에도 현재 지정된 키를 보여 준다.
+  const tourHint=document.getElementById('themeTourShortcutHint');
+  if(tourHint){
+    const action=shortcutActions.find(action=>action[0]==='themeTour');
+    const key=document.createElement('span');key.className='kbd';key.textContent=shortcutLabel(shortcutBinding(action));
+    tourHint.replaceChildren(key,' 시작 / 멈추기');
   }
 }
 /** 테마 전환 안내와 전술판 되돌리기·다시 실행 버튼의 툴팁을 함께 갱신한다. */
