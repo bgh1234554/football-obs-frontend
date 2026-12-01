@@ -194,14 +194,14 @@ const root = path.resolve(__dirname, '../..');
           if (manual) assert.deepEqual(await menu.locator('.note-edit-shortcuts .kbd').allTextContents(), ['Enter', 'Ctrl+Enter', 'Esc']);
           if (manual) {
             await page.locator('.note-inline-textarea').fill('draft text');
-            // 메뉴는 점수판 배율과 무관한 고정 크기: 100% 이상에서는 편집창 화면 폭, 미만에서는 편집창의 100% 폭.
+            // 메뉴는 점수판 배율과 무관한 고정 크기: 편집창의 100% 배율 폭.
             const bounds = await menu.evaluate(node => {
               const editor = document.querySelector('.note-inline-textarea');
               const rect = editor.getBoundingClientRect();
               return { menu: node.getBoundingClientRect().width, editor: rect.width, scale: rect.width / editor.offsetWidth, transform: getComputedStyle(node).transform };
             });
             assert.equal(bounds.transform, 'none', 'note menu is not scaled with the board');
-            assert(Math.abs(bounds.menu - bounds.editor * Math.max(bounds.scale, 1) / bounds.scale) < 1, 'manual menu matches editor width');
+            assert(Math.abs(bounds.menu - bounds.editor / bounds.scale) < 1, 'manual menu matches editor width');
           }
           await menu.getByRole('button', { name: '글자 크기 키우기', exact: true }).click();
           assert.equal(await page.evaluate(() => state.noteFontSize), 19);

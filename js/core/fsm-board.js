@@ -1910,7 +1910,7 @@ function adjustScoreboardWidth() {
       panel.hidden = true;
       panel.innerHTML = `<div class="pso-quick-row"><div class="pso-quick-team"><button type="button" data-pso-action="pkHomeGoal" aria-label="홈 성공">S</button><button type="button" data-pso-action="pkHomeMiss" aria-label="홈 실패">F</button></div><div class="pso-quick-middle"><button type="button" data-pso-action="pkUndo" aria-label="되돌리기" title="되돌리기">↶</button><button type="button" data-pso-action="pkReset" aria-label="초기화" title="초기화">×</button></div><div class="pso-quick-team"><button type="button" data-pso-action="pkAwayGoal" aria-label="원정 성공">S</button><button type="button" data-pso-action="pkAwayMiss" aria-label="원정 실패">F</button></div></div><div class="pso-quick-hint"></div>`;
       // 배율로 축소되는 점수판 레이어 밖(점수판 메뉴 레이어)에서 승부차기 띠 바로 아래·같은 폭으로 띄운다.
-      floatBoardMenu(panel, () => ({ anchor: status, y: status.offsetHeight, width: status.offsetWidth }));
+      floatBoardMenu(panel, () => ({ anchor: status, y: status.offsetHeight, width: status.offsetWidth, stretch: true }));
       /** 클릭·포커스 이동·Esc가 같은 닫힘 상태와 접근성 속성을 사용한다. */
       const close = () => { panel.hidden = true; main.setAttribute('aria-expanded', 'false'); };
       const toggle = () => {

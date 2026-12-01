@@ -581,10 +581,64 @@
     input.id = side + 'ScoreboardLogoUpload';
     document.body.append(input);
     let target;
+    /** 메뉴를 연 시점의 모드·경기. 파일을 읽거나 링크를 확인하는 동안 바뀌면 적용하지 않는다. */
+    const captureTarget = () => ({ manual: !!state.manualMode, fixtureId: String(getLastFixtureId() ?? '') });
+    const isTargetCurrent = selected => selected.manual === !!state.manualMode
+      && (selected.manual || selected.fixtureId === String(getLastFixtureId() ?? ''));
+    /** 파일·링크 공통: 수동 모드는 수동 로고로, 자동 모드는 현재 경기 전용 교체 로고로 저장한다. */
+    const applyLogo = (selected, url) => {
+      if (!isTargetCurrent(selected)) return;
+      if (selected.manual) state[side + 'LogoManual'] = url;
+      else state[side + 'LogoUpload'] = { fixtureId: selected.fixtureId, url };
+      state[side + 'Logo'] = url;
+      syncManualInputs();
+      render(); persist();
+    };
     const upload = () => {
-      target = { manual: !!state.manualMode, fixtureId: String(getLastFixtureId() ?? '') };
+      target = captureTarget();
       input.value = '';
       input.click();
+    };
+    /**
+     * 메뉴를 링크 입력 한 줄(입력 칸 + 적용)로 바꾼다. 배경 이미지 URL과 같이 이미지를 먼저 불러와 본 뒤
+     * 성공하면 적용하고 메뉴를 닫으며, 실패하면 입력 줄 아래에 안내를 표시한다.
+     */
+    const openLinkForm = menu => {
+      const selected = captureTarget();
+      const current = selected.manual
+        ? state[side + 'LogoManual']
+        : (state[side + 'LogoUpload']?.fixtureId === selected.fixtureId ? state[side + 'LogoUpload'].url : '');
+      const form = document.createElement('form');
+      form.className = 'logo-url-form';
+      form.noValidate = true;
+      form.innerHTML = `<input type="url" class="pm-nick-input" aria-label="로고 이미지 링크" placeholder="https://example.com/logo.png" autocomplete="off">
+        <button type="submit" class="pm-btn">적용</button>
+        <p class="logo-url-status" role="status"></p>`;
+      const urlInput = form.querySelector('input');
+      const status = form.querySelector('.logo-url-status');
+      urlInput.value = /^https?:\/\//i.test(current || '') ? current : '';
+      let request = 0;
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const url = urlInput.value.trim();
+        const ticket = ++request;
+        if (!url) { status.textContent = '이미지 링크를 입력하세요.'; urlInput.focus(); return; }
+        status.textContent = '이미지를 불러오고 있습니다.';
+        const image = new Image();
+        image.onload = () => {
+          if (ticket !== request || !form.isConnected) return;
+          pmHideAll();
+          applyLogo(selected, url);
+        };
+        image.onerror = () => {
+          if (ticket === request && form.isConnected) status.textContent = '이미지를 불러오지 못했습니다. 링크를 확인하세요.';
+        };
+        image.src = url;
+      });
+      menu.replaceChildren(form);
+      window.syncScoreboardMenuPosition();
+      urlInput.focus();
+      urlInput.select();
     };
     box.setAttribute('role', 'button');
     box.tabIndex = 0;
@@ -606,12 +660,14 @@
       pmHideAll();
       pmContainer().innerHTML = `<div class="pm-popup" id="scoreboardLogoMenu" role="dialog" aria-label="${box.title}">
         <button type="button" class="pm-btn" data-logo-action="upload">업로드</button>
+        <button type="button" class="pm-btn" data-logo-action="link">링크 입력</button>
         <button type="button" class="pm-btn" data-logo-action="restore">원래 로고</button>
       </div>`;
       const menu = document.getElementById('scoreboardLogoMenu');
       menu.dataset.logoAnchor = box.id;
       window.syncScoreboardMenuPosition();
       menu.querySelector('[data-logo-action="upload"]').onclick = () => { pmHideAll(); upload(); };
+      menu.querySelector('[data-logo-action="link"]').onclick = () => openLinkForm(menu);
       menu.querySelector('[data-logo-action="restore"]').onclick = () => { pmHideAll(); restore(); };
       menu.querySelector('button').focus();
     };
@@ -623,15 +679,7 @@
       const file = input.files?.[0];
       if (!file || !file.type.startsWith('image/')) return;
       const selected = target;
-      readLogoFile(file, url => {
-        // 파일을 읽는 동안 경기나 모드가 바뀌면 이전 업로드를 적용하지 않는다.
-        if (selected.manual !== !!state.manualMode || (!selected.manual && selected.fixtureId !== String(getLastFixtureId() ?? ''))) return;
-        if (selected.manual) state[side + 'LogoManual'] = url;
-        else state[side + 'LogoUpload'] = { fixtureId: selected.fixtureId, url };
-        state[side + 'Logo'] = url;
-        syncManualInputs();
-        render(); persist();
-      });
+      readLogoFile(file, url => applyLogo(selected, url));
     });
   }
   // [이벤트 등록] 수동 모드 — 로고 파일 업로드 (파일 선택 시 URL 입력란 초기화)

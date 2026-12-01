@@ -1119,10 +1119,10 @@
    * 점수판 배율을 드래그하는 동안에도 메뉴가 함께 래스터화되지 않도록 득점자 표시 설정,
    * 점수판 배율·합계 점수, 승부차기 메뉴를 body의 별도 레이어로 옮기고 기준 요소 아래에 놓는다.
    * 메뉴는 운영자 조작용이라 팀 이름·로고 메뉴처럼 점수판 배율과 무관하게 글자·버튼 크기를 고정한다.
-   * place()는 기준 요소(anchor)의 배율 적용 전 CSS px 좌표로 { anchor, x, y, width?, align? }를 돌려준다.
-   * width가 있으면 [x, x+width] 칸에 붙는 메뉴다. 점수판이 100%보다 크면 칸의 화면 폭까지 늘리고,
-   * 작으면 100% 폭을 유지한 채 칸 가운데에 맞춘다. 늘린 비율은 --board-menu-fit으로 넘겨
-   * 승부차기 메뉴의 가운데 열처럼 점수판 칸과 정렬되는 요소가 같은 비율을 쓰게 한다.
+   * place()는 기준 요소(anchor)의 배율 적용 전 CSS px 좌표로 { anchor, x, y, width?, stretch?, align? }를 돌려준다.
+   * width가 있으면 [x, x+width] 칸 가운데 아래에 100% 배율 기준 width 폭으로 놓는다.
+   * stretch=true(승부차기 메뉴처럼 버튼 열을 점수판 칸과 맞춰야 하는 메뉴)만 점수판이 100%보다 크면
+   * 칸의 화면 폭까지 늘리고, 늘린 비율을 --board-menu-fit으로 넘겨 가운데 열 폭도 같은 비율을 쓰게 한다.
    * width가 없으면 내용 폭을 쓰고, align='right'면 x가 메뉴 오른쪽 끝이다.
    */
   const boardFloatingMenus = new Map();
@@ -1148,11 +1148,11 @@
     for (const [menu, place] of boardFloatingMenus) {
       if (!menu.isConnected) { boardFloatingMenus.delete(menu); continue; }
       if (menu.hidden) continue;
-      const { anchor, x = 0, y = 0, width, align = 'left' } = place();
+      const { anchor, x = 0, y = 0, width, stretch = false, align = 'left' } = place();
       if (!anchor?.isConnected || !anchor.offsetWidth) continue;
       const bounds = getDisplayLayoutRect(anchor);
       const scale = bounds.width / anchor.offsetWidth || 1;
-      const fit = Math.max(scale, 1);
+      const fit = stretch ? Math.max(scale, 1) : 1;
       menu.style.setProperty('--board-menu-fit', String(fit));
       menu.style.width = width == null ? '' : `${width * fit}px`;
       const menuWidth = menu.offsetWidth;

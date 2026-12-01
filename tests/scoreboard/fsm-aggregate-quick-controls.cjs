@@ -122,6 +122,9 @@ const { openPage, settle } = require('../tactics/helpers');
       await page.mouse.up();
       assert((await wrapHeight()) > heightBeforeDrag, 'final height applied after release');
       assert(await page.evaluate(() => window.scaleStorageWrites > 0), 'final scale persisted');
+      // 메뉴는 점수판 배율과 무관한 고정 크기라 배율을 키운 뒤에도 폭이 같다.
+      await settle(page);
+      assert(Math.abs((await panel.boundingBox()).width - menuBox.width) < 1, `${theme}: menu width does not follow the board scale`);
       await page.evaluate(() => { Storage.prototype.setItem = window.scaleOriginalSetItem; });
       await panel.locator('.fsm-scale-control button').click();
       await page.locator('#team-score-right').click();

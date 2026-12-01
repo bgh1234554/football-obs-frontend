@@ -71,6 +71,25 @@ const { openPage, settle } = require('../tactics/helpers');
           return state.manualMode ? saved[side + 'LogoManual'] === state[side + 'Logo'] : saved[side + 'LogoUpload'].url === state[side + 'Logo'];
         }, side), true);
       }
+      // 링크 입력: 불러오지 못한 링크는 메뉴에 안내만 하고, 불러온 링크는 업로드와 같은 범위로 저장한다.
+      await page.locator('#team-logo-left').click();
+      await page.locator('[data-logo-action="link"]').click();
+      const linkInput = page.getByRole('textbox', { name: '로고 이미지 링크' });
+      assert.equal(await linkInput.evaluate(node => node === document.activeElement), true, 'link input receives focus');
+      const beforeLink = await page.evaluate(() => state.homeLogo);
+      await linkInput.fill('data:image/png;base64,AAAA');
+      await linkInput.press('Enter');
+      await page.waitForFunction(() => document.querySelector('#scoreboardLogoMenu .logo-url-status')?.textContent.includes('불러오지 못했습니다'));
+      assert.equal(await page.evaluate(() => state.homeLogo), beforeLink, 'failed link keeps the current logo');
+      const linkUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="blue"/></svg>');
+      await linkInput.fill(linkUrl);
+      await page.locator('#scoreboardLogoMenu .logo-url-form button').click();
+      await page.waitForFunction(url => state.homeLogo === url, linkUrl);
+      assert.equal(await page.locator('#scoreboardLogoMenu').count(), 0, 'applied link closes the menu');
+      assert.equal(await page.evaluate(url => {
+        const saved = JSON.parse(localStorage.getItem(SKEY));
+        return state.manualMode ? saved.homeLogoManual === url : saved.homeLogoUpload.url === url;
+      }, linkUrl), true, 'link logo persists in the same scope as uploads');
       if (!manual) {
         assert.equal(await page.evaluate(() => {
           reapplyFixtureLogos();
@@ -86,7 +105,7 @@ const { openPage, settle } = require('../tactics/helpers');
           return state.homeLogo === 'next-home' && state.awayLogo === 'next-away';
         }), true, 'another fixture uses its own logos');
       }
-      console.log('PASS scoreboard logo upload, persistence and scope:', manual ? 'manual' : 'automatic');
+      console.log('PASS scoreboard logo upload, link, persistence and scope:', manual ? 'manual' : 'automatic');
     }
     if (process.argv.includes('--controls-only')) return;
     await page.evaluate(() => { state.manualMode = false; state.homeLogoUpload = state.awayLogoUpload = ''; });

@@ -1083,8 +1083,16 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .theme-color-editor .sp-color-code { margin-left: 0 !important; }
 
 .team-color-dialog > button { color: var(--ui-text, #e5e7eb); background: var(--ui-control-surface, #19273e); border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), 0.1882); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
-#scoreboardLogoMenu { display: flex; gap: 3px; width: max-content; min-width: 0; padding: 5px; border-radius: 7px; }
+#scoreboardLogoMenu { display: flex; flex-wrap: wrap; gap: 3px; width: max-content; min-width: 0; max-width: calc(100vw - 16px); padding: 5px; border-radius: 7px; }
 #scoreboardLogoMenu .pm-btn { padding: 4px 8px; font-size: 12px; line-height: 1.4; }
+/* 링크 입력: 메뉴 버튼 대신 입력 칸과 적용 버튼 한 줄로 바뀌고, 불러오기 안내는 그 아래 줄에 둔다. */
+#scoreboardLogoMenu .logo-url-form { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; width: 300px; max-width: 100%; margin: 0; }
+#scoreboardLogoMenu .logo-url-form .pm-nick-input { flex: 1 1 0; width: 0; min-width: 0; margin: 0; padding: 4px 8px; font-size: 13px; }
+#scoreboardLogoMenu .logo-url-form .pm-btn { flex: none; }
+#scoreboardLogoMenu .logo-url-form .pm-nick-input:focus { border-color: currentColor; }
+#scoreboardLogoMenu .logo-url-form .pm-nick-input::placeholder { color: color-mix(in srgb, currentColor 55%, transparent); }
+#scoreboardLogoMenu .logo-url-status { flex: 1 0 100%; margin: 0; font-size: 12px; line-height: 1.4; }
+#scoreboardLogoMenu .logo-url-status:empty { display: none; }
 #scoreboardTeamEditMenu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 238px; min-width: 0; padding: 6px; box-sizing: border-box; }
 #scoreboardTeamEditMenu .fsm-scale-control { grid-column: 1 / -1; }
 #scoreboardTeamEditMenu .quick-setting-row { grid-column: 1 / -1; gap: 6px; padding-inline: 8px; }
