@@ -400,12 +400,12 @@
     #page-schedule api-sports-widget.initialized {
       --primary-color: var(--control-accent);
       --success-color: var(--overlay-green, #22c55e);
-      --warning-color: #f59e0b;
-      --danger-color: #ef4444;
+      --warning-color: var(--overlay-event-warning, #f59e0b);
+      --danger-color: var(--overlay-event-red, #ef4444);
       --light-color: rgba(var(--ui-ink-rgb, 255, 255, 255),.45);
 
       --home-color: var(--primary-color);
-      --away-color: #ffc107;
+      --away-color: var(--overlay-event-away, #ffc107);
 
       --text-color: rgba(var(--ui-ink-rgb, 255, 255, 255),.90);
       --text-color-info: rgba(var(--ui-ink-rgb, 255, 255, 255),.50);
@@ -701,8 +701,8 @@
 
     /* ── markdown-it-mark — ==형광펜 강조== */
     .md-body mark {
-      background: rgba(250, 204, 21, .25);
-      color: #fde68a;
+      background: var(--overlay-event-warning-mark-bg, rgba(250, 204, 21, .25));
+      color: var(--overlay-event-warning-text, #fde68a);
       padding: 1px 4px;
       border-radius: 3px;
     }
@@ -741,10 +741,10 @@
     }
     .md-body .custom-block.info .custom-block-title { color: #c4b5fd; }
     .md-body .custom-block.warning {
-      border-left-color: #facc15;
-      background: rgba(250, 204, 21, .08);
+      border-left-color: var(--overlay-event-warning-border, #facc15);
+      background: var(--overlay-event-warning-bg, rgba(250, 204, 21, .08));
     }
-    .md-body .custom-block.warning .custom-block-title { color: #fde68a; }
+    .md-body .custom-block.warning .custom-block-title { color: var(--overlay-event-warning-text, #fde68a); }
     .md-body .custom-block.danger {
       border-left-color: #ef4444;
       background: rgba(239, 68, 68, .08);
@@ -761,7 +761,7 @@
     .api-badge .dot { width: 8px; height: 8px; border-radius: 50%; }
     .api-badge .dot.ok { background: var(--overlay-green, #22c55e); }
     .api-badge .dot.idle { background: #6b7280; }
-    .api-badge .dot.loading { background: #f59e0b; animation: blink .7s infinite; }
+    .api-badge .dot.loading { background: var(--overlay-event-warning, #f59e0b); animation: blink .7s infinite; }
     @keyframes blink { 50% { opacity: .2; } }
 
     /* 점수/득점자 갱신 깜빡임 — opacity로 3회 사라졌다가 보였다가 반복.

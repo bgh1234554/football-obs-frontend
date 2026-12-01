@@ -940,8 +940,8 @@
           <div class="sp-section-title">크로마키</div>
           <div class="sp-row">
             <div class="sp-row-label">
-              <span class="sp-label-main">그린스크린 모드</span>
-              <span class="sp-label-sub">배경 자체를 초록색 단색으로 사용 시, 크로마키에서 초록 계열이 빠지지 않게 오버레이 색만 바꿉니다.</span>
+              <span class="sp-label-main">크로마키 모드</span>
+              <span class="sp-label-sub">크로마키 배경과 같은 계열의 오버레이 색이 함께 제거되지 않도록 색상을 보정합니다.</span>
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
@@ -951,16 +951,29 @@
           </div>
           <div class="sp-row">
             <div class="sp-row-label">
-              <span class="sp-label-main">크로마키 안전도</span>
-              <span class="sp-label-sub">크로마키로 투명해지는 색깔을 어느 색으로 대체할지 정합니다. 마젠타에 가까워질수록 크로마키에 안전합니다.</span>
+              <span class="sp-label-main">크로마키 기준색</span>
+              <span class="sp-label-sub">OBS 크로마키 필터에서 제거할 배경 색을 선택합니다. 초기값은 #00FF00입니다.</span>
             </div>
-            <select class="sp-select" data-settings-select="greenscreenIntensity">
-              <option value="strong">마젠타 (가장 안전)</option>
-              <option value="purple">보라</option>
-              <option value="moderate">파랑</option>
-              <option value="mild">어두운 시안</option>
-              <option value="natural">어두운 초록 (키잉 위험)</option>
-            </select>
+            <div class="sp-bg-input-cluster">
+              <label class="sp-rating-color-item"><span>색상</span><input type="color" data-settings-color="chromaKeyColor" aria-label="크로마키 기준색" /></label>
+              <button type="button" class="sp-secondary-btn" data-chroma-key-reset>초기화</button>
+            </div>
+          </div>
+          <div class="sp-row">
+            <div class="sp-row-label">
+              <span class="sp-label-main">크로마키 안전도</span>
+              <span class="sp-label-sub">단계가 높을수록 크로마키에 안전하지만, 기준색과의 차이가 커집니다.</span>
+            </div>
+            <div class="sp-bg-input-cluster sp-chroma-intensity-cluster">
+              <span class="sp-chroma-intensity-swatch" data-chroma-intensity-preview role="img" aria-label="현재 크로마키 안전도 색상 견본"></span>
+              <select class="sp-select" data-settings-select="greenscreenIntensity" data-obs-select-width="content" aria-label="크로마키 안전도">
+                <option value="natural">어두운 초록 (가장 위험)</option>
+                <option value="mild">어두운 시안</option>
+                <option value="moderate">파랑</option>
+                <option value="purple">보라</option>
+                <option value="strong">마젠타 (가장 안전)</option>
+              </select>
+            </div>
           </div>
           <div class="sp-section-title">앱 테마</div>
           <div class="sp-row">
@@ -1735,7 +1748,7 @@
   [JS] 로드 순서대로 (전역 스코프 공유)
   js/core/popout-early.js          — 팝업 분리 창 조기 감지 (head 맨 앞에서 동기 실행)
   js/core/display-scale.js         — 화면 크기별 표시 배율 CSS 변수 (전술판 전체화면 배율 포함)
-  js/core/utils.js                 — 공통 유틸 ($, setCSS, fmtClock, clampNum, downloadBlob 등) + 팀 컬러 함수 + 그린스크린 색 변환
+  js/core/utils.js                 — 공통 유틸 ($, setCSS, fmtClock, clampNum, downloadBlob 등) + 팀 컬러 함수 + 크로마키 색 변환
   js/core/event-icons.js           — 이벤트 아이콘 이미지 정의 (원본을 렌더 시 잘라서 사용)
   js/core/state.js                 — 전역 state 객체, DOM el 참조, LocalStorage 저장/복원
   js/core/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록

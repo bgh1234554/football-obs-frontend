@@ -226,14 +226,14 @@
     .td-tl-event.kind-subst .td-tl-glyph { color: var(--overlay-timeline-glyph, #4ade80); }
 
     .td-tl-event.kind-red {
-      background: rgba(239,68,68,.14);
-      border-color: rgba(239,68,68,.38);
+      background: var(--overlay-timeline-red-bg, rgba(239,68,68,.14));
+      border-color: var(--overlay-timeline-red-border, rgba(239,68,68,.38));
     }
     .td-tl-event.kind-red:hover {
-      background: rgba(239,68,68,.24);
-      border-color: rgba(239,68,68,.6);
+      background: var(--overlay-timeline-red-hover-bg, rgba(239,68,68,.24));
+      border-color: var(--overlay-timeline-red-hover-border, rgba(239,68,68,.6));
     }
-    .td-tl-event.kind-red .td-tl-glyph { color: #f87171; }
+    .td-tl-event.kind-red .td-tl-glyph { color: var(--overlay-timeline-red-glyph, #f87171); }
 
 
     /* 0'/max 경계 라벨 (슬라이더 아래) */

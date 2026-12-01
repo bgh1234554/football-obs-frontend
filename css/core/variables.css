@@ -58,7 +58,7 @@
       --note-font-size-home: 18px;
       --note-font-size-away: 18px;
       --note-gap: 2px;
-      --lineup-red-text: #FF6B6B;       /* 퇴장/레드카드 강조색 */
+      --lineup-red-text: var(--overlay-event-red-card-text, #FF6B6B); /* 퇴장/레드카드 강조색 */
       --lineup-red-text-rgb: 255, 107, 107;
 
       /* ---- 둥근 모서리 ---- */
@@ -87,7 +87,7 @@
       /* ---- 레드카드 레일 (.rc-rail — board 위 절대 배치) ---- */
       --rc-size: 14px;
       --rc-gap: 6px;
-      --rc-color: #ef4444;
+      --rc-color: var(--overlay-event-red, #ef4444);
       --rc-border: #ffffff80;
       --rc-top: -25px;          /* board 위쪽으로 올라가는 거리 */
       --rc-home-inset: 6px;

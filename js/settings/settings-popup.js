@@ -22,7 +22,7 @@
 const SETTINGS_STORAGE_KEY = 'obs.settings.v3';
 const SETTINGS_LEGACY_STORAGE_KEYS = ['obs.settings.v2'];
 
-// 원래 오버레이 색을 보관하고 그린스크린 안전도 변경 시 함께 변환한다.
+// 원래 오버레이 색을 보관하고 크로마키 안전도 변경 시 함께 변환한다.
 const OVERLAY_CHROMA_COLORS = {
   '--overlay-green': '#22c55e',
   '--overlay-label-bg': 'rgba(34,197,94,.30)',
@@ -36,6 +36,52 @@ const OVERLAY_CHROMA_COLORS = {
   '--overlay-timeline-hover-bg': 'rgba(34,197,94,.22)',
   '--overlay-timeline-hover-border': 'rgba(34,197,94,.55)',
   '--overlay-timeline-glyph': '#4ade80',
+  '--overlay-event-blue': '#3b82f6',
+  '--overlay-event-yellow': '#f5c518',
+  '--overlay-event-red': '#ef4444',
+  '--overlay-event-red-dark': '#991b1b',
+  '--overlay-event-orange': '#f97316',
+  '--overlay-event-warning': '#f59e0b',
+  '--overlay-event-warning-text': '#fde68a',
+  '--overlay-event-warning-mark-bg': 'rgba(250,204,21,.25)',
+  '--overlay-event-warning-border': '#facc15',
+  '--overlay-event-warning-bg': 'rgba(250,204,21,.08)',
+  '--overlay-event-away': '#ffc107',
+  '--overlay-event-blue-label-bg': 'rgba(59,130,246,.30)',
+  '--overlay-event-blue-label-text': '#bfdbfe',
+  '--overlay-event-blue-label-bg-light': '#d9e5f5',
+  '--overlay-event-blue-label-text-light': '#173f80',
+  '--overlay-event-blue-label-bg-dark': '#20324d',
+  '--overlay-event-yellow-label-bg': 'rgba(245,197,24,.30)',
+  '--overlay-event-yellow-label-text': '#fde68a',
+  '--overlay-event-yellow-label-bg-light': '#f3e4ad',
+  '--overlay-event-yellow-label-text-light': '#665000',
+  '--overlay-event-yellow-label-bg-dark': '#4b3c18',
+  '--overlay-event-red-label-bg': 'rgba(239,68,68,.30)',
+  '--overlay-event-red-label-text': '#fecaca',
+  '--overlay-event-red-label-bg-light': '#f0d1d6',
+  '--overlay-event-red-label-text-light': '#852432',
+  '--overlay-event-red-label-bg-dark': '#4a252c',
+  '--overlay-event-orange-label-bg': 'rgba(249,115,22,.30)',
+  '--overlay-event-orange-label-text': '#fed7aa',
+  '--overlay-event-orange-label-bg-light': '#efdbc8',
+  '--overlay-event-orange-label-text-light': '#783a13',
+  '--overlay-event-orange-label-bg-dark': '#493222',
+  '--overlay-event-red-text': '#f87171',
+  '--overlay-event-red-card-text': '#ff6b6b',
+  '--overlay-event-red-card-text-light': '#9f2638',
+  '--overlay-event-red-card-bg': 'rgba(255,59,48,.18)',
+  '--overlay-event-red-card-border': 'rgba(255,90,105,.45)',
+  '--overlay-event-red-card-border-hover': '#ff5a69',
+  '--overlay-event-red-loss-bg': '#f87171',
+  '--overlay-event-yellow-text': '#ffd93d',
+  '--overlay-event-captain-bg': '#ffd400',
+  '--overlay-event-sub-out-text': '#f4b5b5',
+  '--overlay-timeline-red-bg': 'rgba(239,68,68,.14)',
+  '--overlay-timeline-red-border': 'rgba(239,68,68,.38)',
+  '--overlay-timeline-red-hover-bg': 'rgba(239,68,68,.24)',
+  '--overlay-timeline-red-hover-border': 'rgba(239,68,68,.6)',
+  '--overlay-timeline-red-glyph': '#f87171',
 };
 
 // 유효성 검사와 실제 배경 적용이 같은 이미지 목록을 사용한다.
@@ -214,16 +260,12 @@ const SETTINGS_DEFAULTS = {
   alphaTransparencyMode: 'transparency',
   // 그리기 도구 크기 기본값 100% -> 150% 변경 마이그레이션 완료 표시. 이전 기본값(100)이 저장된 브라우저를 1회만 150으로 올린다.
   tacticsDrawtoolsScaleRev: 'v150',
-  // 그린스크린 모드. ON시 초록 계열 중 OBS 기본 유사성의 CbCr 거리 기준에 해당하는 색만 치환.
-  // OBS 크로마키와 충돌 방지용.
+  // 크로마키 기준색. 기존 초록 배경 설정과 호환되는 순수 초록을 기본으로 사용한다.
+  chromaKeyColor: '#00ff00',
+  // 크로마키 모드. ON시 선택한 기준색과 겹치는 오버레이 색을 안전한 색으로 치환한다.
   // 팀 컬러·평점·교체 표시·이벤트·전술판은 같은 greenscreenIntensity를 따른다.
   greenscreen:    'off',
-  // 그린스크린 치환 강도 (Iter 5-7).
-  // 안전 순서 (가장 안전 → 가장 위험): strong > moderate > mild > natural
-  //   strong   → 마젠타 (가장 안전 + 어떤 색과도 충돌 X. 단, 초록 팀 컬러엔 다소 부자연스러움)
-  //   moderate → 파랑 (중립적, 차분)
-  //   mild     → 어두운 청록 (그린 느낌 유지, 자연스러움 — 기본값)
-  //   natural  → 어두운 초록 (가장 자연스러움. chromakey 위험 — strict 키 설정엔 키잉될 수 있음)
+  // 기존 enum 값을 유지해 저장된 설정과 호환한다. UI 순서는 natural(1)에서 strong(5)까지다.
   // 적용 범위: 팀 컬러 / PK / 평점 / 이벤트 / 교체 표시 / 피치 / 경기 정보 항목명.
   greenscreenIntensity: 'purple',
   // 캠 큰 우측 패널 연결. on=두 패널 합계가 칼럼 높이를 꽉 채움, off=각 패널 독립 리사이즈.
@@ -470,6 +512,7 @@ const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
   "tacticsTokenScale": 100,
   "alphaTransparencyMode": "transparency",
   "tacticsDrawtoolsScaleRev": "v150",
+  "chromaKeyColor": "#00ff00",
   "greenscreen": "off",
   "greenscreenIntensity": "purple",
   "bigPanelLinked": "on"
@@ -556,6 +599,7 @@ function syncAllSettingsUi() {
     syncTextUi(category);
     syncSelectUi(category);
   });
+  syncChromaIntensityOptions();
 }
 
 /**
@@ -637,6 +681,7 @@ function isValidSetting(category, value) {
   if (category === 'lineupPitchTone' || category === 'lightLineupPitchTone') return LINEUP_PITCH_TONES.includes(value);
   if (category === 'statCycleAuto') return value === 'on' || value === 'off';
   if (category === 'statsAutoSwipe') return value === 'on' || value === 'off';
+  if (category === 'chromaKeyColor') return typeof value === 'string' && HEX_COLOR_RE.test(value);
   if (category === 'greenscreenIntensity') return ['strong','purple','moderate','mild','natural'].includes(value);
   if (category === 'alphaTransparencyMode') return value === 'transparency';
   if (category === 'tacticsDrawtoolsScaleRev') return value === 'v150';
@@ -845,6 +890,7 @@ function syncSettingUi(category) {
   syncColorUi(category);
   syncTextUi(category);
   syncSelectUi(category);
+  if (category === 'chromaKeyColor' || category === 'greenscreenIntensity') syncChromaIntensityOptions();
   syncGroupedSettingExamples();
 }
 
@@ -1012,8 +1058,8 @@ function applySettingSideEffects(category) {
   if (category === 'bigPanelLinked') {
     window.applyStoredBigPanelHeights?.();
   }
-  // Iter 5-7: 그린스크린 토글 또는 강도 변경 → 모든 색상(피치 톤/배경/팀컬러/평점) 일괄 재적용.
-  if (category === 'greenscreen' || category === 'greenscreenIntensity') {
+  // 크로마키 토글·기준색·안전도 변경 → 모든 색상(피치 톤/배경/팀컬러/평점) 일괄 재적용.
+  if (category === 'greenscreen' || category === 'greenscreenIntensity' || category === 'chromaKeyColor') {
     applyLayoutSettings();
     ['panelAlpha', 'pitchAlpha', 'tacticsAlpha'].forEach(syncSliderUi);
     if (typeof render === 'function') render();
@@ -1132,17 +1178,21 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
   const pitchTone = LINEUP_PITCH_TONE_STYLES[getSetting('lineupPitchTone')]
     || LINEUP_PITCH_TONE_STYLES[SETTINGS_DEFAULTS.lineupPitchTone];
   const root = document.documentElement;
-  root.style.setProperty('--lp-sub-in-name-color', isGreenscreenOn() ? '#60a5fa' : '#33c771');
+  const controlAccent = getComputedStyle(root).getPropertyValue('--control-accent').trim() || '#60a5fa';
+  root.style.setProperty('--overlay-result-win-bg', chromaSafe(controlAccent));
+  root.style.setProperty('--lp-sub-in-name-color', chromaSafeText('#33c771'));
+  // 퇴장 글자색의 rgb 변수는 보정한 값에서 바로 만든다(설정 직후 computed style을 다시 읽지 않음).
+  const rgbVariables = {
+    '--overlay-event-red-card-text': '--lineup-red-text-rgb',
+    '--overlay-event-red-card-text-light': '--lineup-red-text-light-rgb',
+  };
   Object.entries(OVERLAY_CHROMA_COLORS).forEach(([variable, color]) => {
-    const isText = variable.endsWith('-text') || variable.endsWith('-glyph');
-    const safeColor = variable === '--overlay-in-text' && isGreenscreenOn() && getGreenscreenIntensity() === 'natural'
-      ? '#7dd3fc'
-      : (isText ? chromaSafeText(color) : chromaSafe(color));
+    const isText = /-text(?:-|$)|-glyph$/.test(variable);
+    const safeColor = isText ? chromaSafeText(color) : chromaSafe(color);
     root.style.setProperty(variable, safeColor);
+    const rgb = rgbVariables[variable] && parseAnyColor(safeColor);
+    if (rgb) root.style.setProperty(rgbVariables[variable], `${rgb.r}, ${rgb.g}, ${rgb.b}`);
   });
-  if (isGreenscreenOn() && getGreenscreenIntensity() === 'purple') {
-    root.style.setProperty('--overlay-node-in-text', '#d8b4fe');
-  }
   root.style.setProperty('--match-info-ui-scale', String(getSetting('matchInfoNameSize') / 13));
   root.style.setProperty('--hth-ui-scale', String(getSetting('hthNameSize') / 12));
   root.style.setProperty('--tf-ui-scale', String(getSetting('teamFixturesNameSize') / 11));
@@ -1173,8 +1223,7 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
     'tactics-fullscreen-panels-left',
     getSetting('tacticsFullscreenAlign') === 'right'
   );
-  // 그린스크린 ON일 때 피치 톤의 모든 색을 시안으로 자동 치환 (gradient/단색 모두 처리).
-  // 사용자가 'green' 톤을 골라뒀어도 OBS 크로마키와 충돌하지 않게 보호.
+  // 크로마키 ON일 때 선택된 기준색 계열이 피치 톤에 남지 않도록 gradient/단색 색상을 보정.
   root.style.setProperty('--lp-pitch-bg',          chromaSafeGradient(pitchTone.background));
   root.style.setProperty('--lp-pitch-stripe-color', chromaSafe(pitchTone.stripe));
   root.style.setProperty('--lp-pitch-border-color', chromaSafe(pitchTone.border));
@@ -1191,7 +1240,7 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
   root.style.setProperty('--td-pitch-marking-faint', chromaSafe(pitchTone.tacticsMarkingFaint || pitchTone.tacticsMarkingSoft || pitchTone.tacticsMarking || pitchTone.marking));
 
   // Iter 5-7: 배경 색 + 배경 이미지 적용.
-  // greenscreen 모드는 오버레이 요소 색만 바꾸고, 크로마키용 단색 배경은 그대로 둔다.
+  // 크로마키 모드는 오버레이 요소 색만 바꾸고, 크로마키용 단색 배경은 그대로 둔다.
   applyBackgroundSettings();
 
   // Iter 5-3: per-feature 토글 → body 클래스. CSS에서 .layout-big에서만 적용해 큰 캠 숨김.
@@ -1246,21 +1295,35 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
   }
 }
 
-/** 사용자가 초록색 단색 배경을 확정했을 때만 그린스크린 모드 사용을 권장한다. */
+/** 크로마키 모드 사용 중에는 다른 선명한 단색으로 바꿀 때도 기준색 갱신을 제안한다. */
+function isVividChromaBackground(value) {
+  const rgb = parseAnyColor(value);
+  if (!rgb) return false;
+  const { s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+  return s >= 0.65 && l >= 0.18 && l <= 0.82;
+}
+
+/** 사용자가 지원되는 크로마키 단색 배경을 확정했을 때만 모드 사용을 권장한다. */
 function commitBackgroundColor(value, recommendGreenscreen = true) {
   if (!setSetting('bgColor', value)) return false;
-  if (!recommendGreenscreen || getSetting('greenscreen') === 'on' || getSetting('bgTeamDirection') !== 'off'
+  if (!recommendGreenscreen || getSetting('bgTeamDirection') !== 'off'
     || getSetting('bgPreset') !== 'off'
     || String(getSetting('bgImageUrl') || '').trim()
     || String(getSetting('bgImageData') || '').trim()
     || Number(getSetting('bgAlpha')) >= 100) return true;
-  const [r, g, b] = [1, 3, 5].map(start => parseInt(value.slice(start, start + 2), 16));
-  // #00ff00 근처의 밝고 선명한 초록색만 감지하며, 어두운 초록색과 다른 색상은 제외한다.
-  if (r > 64 || g < 200 || b > 64) return true;
-  if (confirm('단색 초록색 배경에 크로마키를 사용할 때는 그린스크린 모드 ON을 권장합니다.\n\n'
-    + '그린스크린 모드를 켜면 초록 계열의 팀컬러·평점·교체 표시·이벤트·전술판 색상을 크로마키 제거에 적합한 색상으로 치환합니다.\n'
+  const modeEnabled = getSetting('greenscreen') === 'on';
+  // 오버레이 색 보정과 같은 기준(OBS 기본 유사성)으로 배경이 기준색 계열인지 판정한다.
+  const matchesKey = isChromaKeyColorLike(value);
+  if (!matchesKey && !(modeEnabled && isVividChromaBackground(value))) return true;
+  if (matchesKey && modeEnabled) return true;
+  const colorHex = value.toUpperCase();
+  if (confirm(`단색 배경 ${colorHex}에 크로마키를 사용하시겠습니까?\n\n`
+    + `크로마키 모드를 켜면 기준색 ${colorHex}과 겹치는 팀 컬러·평점·교체 표시·이벤트·전술판 색상을 크로마키 제거에 적합하게 치환합니다.\n`
     + '패널·피치·전술판 투명도는 0%로 고정되며, 직접 선택한 배경색은 유지됩니다.\n\n'
-    + '그린스크린 모드를 켤까요?')) setSetting('greenscreen', 'on');
+    + '크로마키 기준색을 배경에 맞추고 모드를 켤까요?')) {
+    setSetting('chromaKeyColor', value.toLowerCase());
+    setSetting('greenscreen', 'on');
+  }
   return true;
 }
 
@@ -1874,6 +1937,66 @@ function syncSelectUi(category) {
   const value = String(getSetting(category) || '');
   if (select.value !== value) select.value = value;
   if (category === 'bgPreset') syncBackgroundImageUi();
+}
+
+const CHROMA_INTENSITY_ORDER = ['natural', 'mild', 'moderate', 'purple', 'strong'];
+const CHROMA_GREEN_INTENSITY_LABELS = {
+  natural: '어두운 초록 (가장 위험)',
+  mild: '어두운 시안',
+  moderate: '파랑',
+  purple: '보라',
+  strong: '마젠타 (가장 안전)',
+};
+
+/** 기준색에 맞춰 크로마키 안전 단계의 이름과 미리보기 색을 동기화한다. */
+function syncChromaIntensityOptions() {
+  const select = document.querySelector('select[data-settings-select="greenscreenIntensity"]');
+  const keyColor = String(getSetting('chromaKeyColor') || '#00ff00').toLowerCase();
+  if (select) {
+    const isDefault = keyColor === '#00ff00';
+    [...select.options].forEach(option => {
+      const level = CHROMA_INTENSITY_ORDER.indexOf(option.value) + 1;
+      if (isDefault) {
+        option.textContent = `${level}단계 - ${CHROMA_GREEN_INTENSITY_LABELS[option.value]}`;
+        delete option.dataset.swatch;
+        return;
+      }
+      option.textContent = `${level}단계${level === 1 ? ' (가장 위험)' : level === 5 ? ' (가장 안전)' : ''}`;
+      option.dataset.swatch = chromaReplacementPreviewColor(option.value, keyColor);
+    });
+    if (select.options.length) {
+      const style = getComputedStyle(select);
+      const measure = document.createElement('span');
+      Object.assign(measure.style, {
+        position: 'fixed',
+        visibility: 'hidden',
+        whiteSpace: 'nowrap',
+        font: style.font,
+        letterSpacing: style.letterSpacing,
+      });
+      document.body.append(measure);
+      // 기준색을 바꿔도 select 폭이 흔들리지 않도록 가장 긴 초록 기준 라벨에 맞춘다.
+      const labels = CHROMA_INTENSITY_ORDER.map((intensity, index) =>
+        `${index + 1}단계 - ${CHROMA_GREEN_INTENSITY_LABELS[intensity]}`);
+      const labelWidth = Math.max(...labels.map(label => {
+        measure.textContent = label;
+        return measure.offsetWidth;
+      }));
+      measure.remove();
+      const horizontalSpace = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth']
+        .reduce((width, property) => width + (parseFloat(style[property]) || 0), 0);
+      select.style.width = `${Math.max(parseFloat(style.minWidth) || 0, Math.ceil(labelWidth + horizontalSpace + 24))}px`;
+    }
+  }
+  const preview = document.querySelector('[data-chroma-intensity-preview]');
+  if (preview) {
+    const intensity = getSetting('greenscreenIntensity');
+    const color = chromaReplacementPreviewColor(intensity, keyColor);
+    const level = CHROMA_INTENSITY_ORDER.indexOf(intensity) + 1;
+    preview.style.backgroundColor = color;
+    preview.title = color.toUpperCase();
+    preview.setAttribute('aria-label', `크로마키 안전도 ${level}단계 색상 견본 ${color.toUpperCase()}`);
+  }
 }
 
 /** 배경은 적용 전까지 갤러리 안에서만 미리 보고, 취소하면 기존 선택을 유지한다. */
@@ -3280,6 +3403,9 @@ function initSettingsPopup() {
   });
   document.getElementById('panelColorResetBtn')?.addEventListener('click', () => {
     setSetting('panelColor', SETTINGS_DEFAULTS.panelColor);
+  });
+  document.querySelector('[data-chroma-key-reset]')?.addEventListener('click', () => {
+    setSetting('chromaKeyColor', SETTINGS_DEFAULTS.chromaKeyColor);
   });
 
   if (settingsResetBtn) {

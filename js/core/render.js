@@ -1117,10 +1117,13 @@
   /**
    * [점수판 메뉴 레이어]
    * 점수판 배율을 드래그하는 동안에도 메뉴가 함께 래스터화되지 않도록 득점자 표시 설정,
-   * 점수판 배율·합계 점수, 승부차기 메뉴를 body의 별도 레이어로 옮기고, 기준 요소의 실제 배율만큼
-   * 메뉴 자체를 transform으로 줄여 같은 위치·크기에 놓는다(별도 합성 레이어가 아니라 선명하게 그려짐).
+   * 점수판 배율·합계 점수, 승부차기 메뉴를 body의 별도 레이어로 옮기고 기준 요소 아래에 놓는다.
+   * 메뉴는 운영자 조작용이라 팀 이름·로고 메뉴처럼 점수판 배율과 무관하게 글자·버튼 크기를 고정한다.
    * place()는 기준 요소(anchor)의 배율 적용 전 CSS px 좌표로 { anchor, x, y, width?, align? }를 돌려준다.
-   * align='right'면 x가 메뉴 오른쪽 끝이다.
+   * width가 있으면 [x, x+width] 칸에 붙는 메뉴다. 점수판이 100%보다 크면 칸의 화면 폭까지 늘리고,
+   * 작으면 100% 폭을 유지한 채 칸 가운데에 맞춘다. 늘린 비율은 --board-menu-fit으로 넘겨
+   * 승부차기 메뉴의 가운데 열처럼 점수판 칸과 정렬되는 요소가 같은 비율을 쓰게 한다.
+   * width가 없으면 내용 폭을 쓰고, align='right'면 x가 메뉴 오른쪽 끝이다.
    */
   const boardFloatingMenus = new Map();
   function boardMenuLayer() {
@@ -1138,7 +1141,7 @@
     boardFloatingMenus.set(menu, place);
     syncBoardFloatingMenus();
   };
-  /** 열린 점수판 메뉴의 위치·폭·배율을 기준 요소의 현재 화면 배치에 맞추고 화면 밖으로 넘치지 않게 한다. */
+  /** 열린 점수판 메뉴의 위치·폭을 기준 요소의 현재 화면 배치에 맞추고 화면 밖으로 넘치지 않게 한다. */
   function syncBoardFloatingMenus() {
     // 배율 슬라이더를 끄는 동안 조작 중인 메뉴는 화면의 같은 자리·크기를 유지한다.
     if (window.fsmScaleDrag) return;
@@ -1149,10 +1152,13 @@
       if (!anchor?.isConnected || !anchor.offsetWidth) continue;
       const bounds = getDisplayLayoutRect(anchor);
       const scale = bounds.width / anchor.offsetWidth || 1;
-      menu.style.width = width == null ? '' : `${width}px`;
-      menu.style.transform = `scale(${scale})`;
-      const menuWidth = menu.offsetWidth * scale;
-      let left = bounds.left + x * scale - (align === 'right' ? menuWidth : 0);
+      const fit = Math.max(scale, 1);
+      menu.style.setProperty('--board-menu-fit', String(fit));
+      menu.style.width = width == null ? '' : `${width * fit}px`;
+      const menuWidth = menu.offsetWidth;
+      let left = width == null
+        ? bounds.left + x * scale - (align === 'right' ? menuWidth : 0)
+        : bounds.left + (x + width / 2) * scale - menuWidth / 2;
       left = Math.max(8, Math.min(left, document.body.clientWidth - 8 - menuWidth));
       menu.style.left = `${left}px`;
       menu.style.top = `${bounds.top + y * scale}px`;

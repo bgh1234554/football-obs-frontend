@@ -133,7 +133,7 @@
   margin-right: 4px;
   padding: 0 3px;
   border-radius: 2px;
-  background: #FFD400;
+  background: var(--overlay-event-captain-bg, #FFD400);
   color: #111;
   font-size: .82em;
   font-weight: 800;
@@ -207,8 +207,8 @@
   white-space: nowrap;
 }
 .dp-sub-marker.is-out {
-  color: #ff8a8a;
-  background: rgba(255,59,48,.18);
+  color: var(--overlay-event-red-text, #ff8a8a);
+  background: var(--overlay-event-red-card-bg, rgba(255,59,48,.18));
 }
 .dp-sub-marker.is-in {
   color: var(--overlay-in-text, #7CFC8E);
@@ -279,7 +279,7 @@
 /* 빠진 선수 (벤치 외 영역에서만 사용 — 라인업 그리드용) */
 .dp-item-name.is-sub-out  { color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .40)); text-decoration: line-through; }
 /* 경고 — 노랑 */
-.dp-item-name.is-yellow   { color: #FFD93D; }
+.dp-item-name.is-yellow   { color: var(--overlay-event-yellow-text, #FFD93D); }
 /* 퇴장 — 빨강 */
 .dp-item-name.is-red      { color: var(--lineup-red-text); }
 
@@ -371,7 +371,7 @@
 .dp-item.has-inline-reason .dp-item-name.ic-reason-newline .ic-reason { display: block; }
 #injuryPanel .dp-item.has-inline-reason { flex-wrap: nowrap; }
 #injuryPanel .dp-item.has-inline-reason .dp-item-name { flex: 1 1 auto; }
-.ic-reason { color: #f87171; font-size: .85em; }
+.ic-reason { color: var(--overlay-event-red-text, #f87171); font-size: .85em; }
 .ic-reason.is-questionable { color: #FFD93D; }
 
 .dp-injury-name {

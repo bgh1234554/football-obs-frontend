@@ -709,8 +709,8 @@ document.addEventListener('settings:change', e => {
 document.addEventListener('theme:colors-changed', e => {
   if (statsLastFixtureData == null) return;
   const key = e.detail?.key;
-  // 팀 컬러 4종 + greenscreen / 강도 변경 시 재렌더.
-  if (!['homeBg', 'homeText', 'awayBg', 'awayText', 'greenscreen', 'greenscreenIntensity'].includes(key)) return;
+  // 팀 컬러 4종 + 크로마키 모드/색상/강도 변경 시 재렌더.
+  if (!['homeBg', 'homeText', 'awayBg', 'awayText', 'greenscreen', 'greenscreenIntensity', 'chromaKeyColor'].includes(key)) return;
   applyStatsPanel(statsLastFixtureData);
 });
 

@@ -76,9 +76,8 @@
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  // [그린스크린 안전 색상 변환] (Iter 5-7)
-  // OBS에서 크로마키(초록색 투명화) 사용 시, 화면 안의 초록 계열 색깔이 함께 투명해지는 문제 방지.
-  // greenscreen 모드 ON일 때 이 함수를 거치면 초록 계열만 시안/청록으로 hue shift됨.
+  // [크로마키 안전 색상 변환]
+  // OBS에서 크로마키 사용 시, 화면 안의 기준색 계열이 함께 투명해지는 문제를 방지한다.
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   /**
@@ -500,35 +499,68 @@
     return promise;
   }
 
+  /** OBS 크로마키 필터가 쓰는 BT.601 CbCr 성분. 공통 오프셋은 거리 비교에서 상쇄되므로 생략한다. */
+  function chromaComponents(rgb) {
+    const r = rgb.r / 255, g = rgb.g / 255, b = rgb.b / 255;
+    return {
+      cb: -0.100644 * r - 0.338572 * g + 0.439216 * b,
+      cr: 0.439216 * r - 0.398942 * g - 0.040274 * b,
+    };
+  }
+
   /**
-   * 기존 초록 계열 중 OBS 기본 유사성(400)에서 제거되는 색상인지 판정.
-   * - HSL hue가 60~170° 범위이며 #00ff00과의 CbCr 거리가 0.4 이하
-   * - 채도 ≥ 18% (회색·검정·흰색은 제외)
-   * - 명도 5%~95% (순수 흑/백 제외)
+   * 크로마키 기준색 해석 결과({ color, hue, cb, cr }).
+   * 색 변환이 오버레이 변수·점수판 테마 규칙마다 반복 호출되므로 마지막 기준색 하나만 캐시한다.
+   * 인자를 생략하면 현재 설정(chromaKeyColor)을 쓰고, 이미 해석된 객체는 그대로 돌려준다.
    */
-  function isGreenLike(input) {
-    const rgb = parseAnyColor(input);
-    if (!rgb) return false;
-    return isChromaKeyGreen(rgb);
+  let chromaKeySpecCache = null;
+  function chromaKeySpec(value) {
+    if (value && typeof value === 'object' && value.hue !== undefined) return value;
+    const selected = value || (typeof getSetting === 'function' ? getSetting('chromaKeyColor') : '#00ff00');
+    if (chromaKeySpecCache?.source === selected) return chromaKeySpecCache;
+    const rgb = parseAnyColor(selected) || parseAnyColor('#00ff00');
+    const { h } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    chromaKeySpecCache = { source: selected, color: rgbToHex(rgb.r, rgb.g, rgb.b), hue: h, ...chromaComponents(rgb) };
+    return chromaKeySpecCache;
   }
 
-  function isChromaKeyGreen(rgb) {
-    const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    if (!(h >= 60 && h <= 170 && s >= 0.18 && l > 0.05 && l < 0.95)) return false;
-    // OBS의 CbCr 계수로 순수 초록과의 거리를 구한다. 공통 오프셋은 상쇄된다.
-    // 부드러움·스필에 의한 부분 영향까지 포함하면 노란색도 과도하게 치환될 수 있다.
-    const r = rgb.r / 255, g = rgb.g / 255 - 1, b = rgb.b / 255;
-    const cb = -0.100644 * r - 0.338572 * g + 0.439216 * b;
-    const cr = 0.439216 * r - 0.398942 * g - 0.040274 * b;
-    return Math.hypot(cb, cr) <= 0.4;
+  /** 기준 hue의 -60~+50° 범위를 0~1 위치로 돌려준다. 범위 밖이면 null. */
+  function chromaKeyHuePosition(hue, keyColor) {
+    const spec = chromaKeySpec(keyColor);
+    const offset = ((hue - spec.hue + 540) % 360) - 180;
+    if (offset < -60 || offset > 50) return null;
+    return (offset + 60) / 110;
+  }
+
+  /** 그라데이션 묶음 판정용. includeLowerBound=false면 범위 시작 hue(초록 기준 60°, 노랑)는 제외한다. */
+  function isChromaKeyHue(hue, keyColor, includeLowerBound = true) {
+    const position = chromaKeyHuePosition(hue, keyColor);
+    return position !== null && (includeLowerBound || position > 0);
   }
 
   /**
-   * 강도 프리셋별 hue/S/L 매핑 정의 (Iter 5-7).
-   * 안전 순서 (가장 안전 → 가장 위험): strong → moderate → mild → natural.
-   * 치환 대상으로 판정된 초록만 다른 영역으로 이동시킨다.
+   * 기준색과 OBS 기본 유사성(400)에서 함께 제거되는 색인지 판정한다.
+   * - 기준 hue 범위 안, 채도 18% 이상, 명도 5~95% (무채색·순흑/백 제외)
+   * - 기준색과의 CbCr 거리 0.4 이하
+   */
+  function isChromaKeyColor(rgb, keyColor) {
+    const spec = chromaKeySpec(keyColor);
+    const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    if (chromaKeyHuePosition(h, spec) === null || s < 0.18 || l <= 0.05 || l >= 0.95) return false;
+    const sample = chromaComponents(rgb);
+    return Math.hypot(sample.cb - spec.cb, sample.cr - spec.cr) <= 0.4;
+  }
+
+  /** 문자열 색 입력용 isChromaKeyColor. 파싱할 수 없는 값은 false. */
+  function isChromaKeyColorLike(input, keyColor) {
+    const rgb = parseAnyColor(input);
+    return !!rgb && isChromaKeyColor(rgb, keyColor);
+  }
+
+  /**
+   * 안전 프리셋별 hue/S/L 매핑. 기준색의 hue를 기준으로 출력색을 함께 이동한다.
    *
-   *   start, end : 입력 hue 60° / 170°에 매핑되는 출력 hue
+   *   start, end : 기준 hue의 -60° / +50°에 매핑되는 출력 hue
    *   sScale     : 채도 배율 (1 = 그대로)
    *   lDelta     : 명도 가산값 (음수면 어둡게)
    *   lCap       : 명도 상한값 (있으면 출력 l이 이 값을 넘지 못하게 강제 — 강한 어둡게 효과)
@@ -538,16 +570,11 @@
     purple:   { start: 260, end: 285, sScale: 0.95, lDelta:  0.00 },                    // 보라
     moderate: { start: 215, end: 245, sScale: 0.95, lDelta:  0.00 },                    // 파랑/네이비
     mild:     { start: 175, end: 200, sScale: 0.85, lDelta: -0.08 },                    // 어두운 청록
-    // 어두운 포레스트 그린.
-    //   - 채도 45%까지 낮추는 이유: 약간의 R 성분이 추가되며 Cr 값이 높아져 chromakey green(Cr=21)과
-    //     의 거리가 102→110으로 증가 (default similarity 400 기준, 안전 여유 +8). 시각적으론 G가
-    //     여전히 우세해서 "초록"으로 인식됨 (예: #00C424 → #185838 forest green, #15662f → #234d39 pine).
-    //   - hue 140~155°는 yellow-green(120°) 대신 약간 teal 쪽으로 — Cb 값이 커져 더 안전.
-    //   - lCap 0.22로 명도 강제 (모든 입력이 다크 톤으로 통일).
+    // 가장 낮은 안전도. 밝기를 제한해 배경색과 구분되기 어려운 밝은 순수 초록을 피한다.
     natural:  { start: 140, end: 155, sScale: 0.45, lDelta:  0.00, lCap: 0.22 },
   };
 
-  /** 현재 사용자 설정의 그린스크린 강도. 미설정 시 기본 'purple'. */
+  /** 현재 사용자 설정의 크로마키 안전도. 미설정 시 기본 'purple'. */
   function getGreenscreenIntensity() {
     if (typeof getSetting !== 'function') return 'purple';
     const v = getSetting('greenscreenIntensity');
@@ -555,7 +582,7 @@
   }
 
   /**
-   * 그린스크린 안전 변환 — 입력 색이 초록 계열이면 사용자 강도 설정에 따라 다른 영역으로 이동.
+   * 크로마키 안전 변환 — 입력 색이 기준색 계열이면 선택한 안전도에 따라 다른 영역으로 이동.
    * - 채도/명도/투명도(a)는 그대로 보존 (preset이 sScale/lDelta로 보정 가능)
    * - hex/rgb/rgba 모두 입력 가능, 출력은 hex 또는 rgba (입력에 alpha 있으면 rgba)
    * - 입력이 파싱 불가능하면 원본 그대로 반환 (CSS 변수, 'transparent', linear-gradient 등은 그대로 통과)
@@ -564,32 +591,40 @@
    * @param {string=} forcedIntensity  카테고리별 강제 강도 (예: 'strong' 마젠타 고정). 미지정 시 사용자 설정.
    * @param {number|null=} gradientLightnessScale 그라데이션의 초록을 함께 변환할 때 사용하는 공통 명도 배율.
    */
+  function transformChromaSafeColor(rgb, intensity, gradientLightnessScale, keyColor) {
+    const spec = chromaKeySpec(keyColor);
+    const preset = CHROMA_SAFE_PRESETS[intensity] || CHROMA_SAFE_PRESETS.purple;
+    const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    const t = chromaKeyHuePosition(h, spec);
+    const hueShift = spec.hue - 120;
+    const newH = preset.start + t * (preset.end - preset.start) + hueShift;
+    const newS = Math.max(0, Math.min(1, s * preset.sScale));
+    let newL = Math.max(0, Math.min(1, l + preset.lDelta));
+    if (gradientLightnessScale !== null) newL *= gradientLightnessScale;
+    if (typeof preset.lCap === 'number') newL = Math.min(newL, preset.lCap);
+    const out = hslToRgb(newH, newS, newL);
+    if (rgb.a < 1) return `rgba(${out.r}, ${out.g}, ${out.b}, ${rgb.a})`;
+    return rgbToHex(out.r, out.g, out.b);
+  }
+
+  function chromaReplacementPreviewColor(intensity, keyColor) {
+    const spec = chromaKeySpec(keyColor);
+    return transformChromaSafeColor(parseAnyColor(spec.color), intensity, null, spec);
+  }
+
   function toChromaSafeColor(input, forcedIntensity, gradientLightnessScale = null) {
     if (!input) return input;
     const rgb = parseAnyColor(input);
     if (!rgb) return input;
-    const { h, s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
-    // 같은 초록 그라데이션의 어두운 색도 함께 이동하되 노랑·무채색은 유지한다.
-    const groupedGreen = gradientLightnessScale !== null && h > 60 && h <= 170 && s >= 0.18;
-    if (!isChromaKeyGreen(rgb) && !groupedGreen) return input;
+    const keyColor = chromaKeySpec();
+    const { h, s } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    const groupedKeyColor = gradientLightnessScale !== null && isChromaKeyHue(h, keyColor, false) && s >= 0.18;
+    if (!isChromaKeyColor(rgb, keyColor) && !groupedKeyColor) return input;
 
     const intensity = forcedIntensity && CHROMA_SAFE_PRESETS[forcedIntensity]
       ? forcedIntensity
       : getGreenscreenIntensity();
-    const preset = CHROMA_SAFE_PRESETS[intensity] || CHROMA_SAFE_PRESETS.purple;
-
-    // 60~170° → preset.start~end로 선형 매핑.
-    const t = (h - 60) / (170 - 60);   // 0~1
-    const newH = preset.start + t * (preset.end - preset.start);
-    const newS = Math.max(0, Math.min(1, s * preset.sScale));
-    let newL = Math.max(0, Math.min(1, l + preset.lDelta));
-    if (gradientLightnessScale !== null) newL *= gradientLightnessScale;
-    // lCap이 지정되면 그 값을 절대 상한으로 사용 — 'natural'에서 항상 매우 어둡게 강제.
-    if (typeof preset.lCap === 'number') newL = Math.min(newL, preset.lCap);
-    const out = hslToRgb(newH, newS, newL);
-
-    if (rgb.a < 1) return `rgba(${out.r}, ${out.g}, ${out.b}, ${rgb.a})`;
-    return rgbToHex(out.r, out.g, out.b);
+    return transformChromaSafeColor(rgb, intensity, gradientLightnessScale, keyColor);
   }
 
   /**
@@ -601,7 +636,10 @@
     const colorPattern = /#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)/g;
     const gradients = [];
     const gradientPattern = /(?:repeating-)?(?:linear|radial|conic)-gradient\(/gi;
-    const preset = CHROMA_SAFE_PRESETS[forcedIntensity] || CHROMA_SAFE_PRESETS[getGreenscreenIntensity()];
+    const keyColor = chromaKeySpec();
+    const intensity = forcedIntensity && CHROMA_SAFE_PRESETS[forcedIntensity]
+      ? forcedIntensity : getGreenscreenIntensity();
+    const preset = CHROMA_SAFE_PRESETS[intensity] || CHROMA_SAFE_PRESETS.purple;
     let match;
     while ((match = gradientPattern.exec(input))) {
       let end = gradientPattern.lastIndex, depth = 1;
@@ -612,10 +650,10 @@
       }
       if (depth) break;
       const colors = (input.slice(match.index, end).match(colorPattern) || []).map(parseAnyColor).filter(Boolean);
-      if (colors.some(color => color.a > 0 && isChromaKeyGreen(color))) {
+      if (colors.some(color => color.a > 0 && isChromaKeyColor(color, keyColor))) {
         const lightness = colors.filter(color => {
           const { h, s } = rgbToHsl(color.r, color.g, color.b);
-          return color.a > 0 && h > 60 && h <= 170 && s >= 0.18;
+          return color.a > 0 && isChromaKeyHue(h, keyColor, false) && s >= 0.18;
         }).map(color => rgbToHsl(color.r, color.g, color.b).l);
         // 어두운 초록 프리셋도 밝은 색을 개별 상한으로 잘라 평평해지지 않게 같은 비율로 낮춥니다.
         const maxLightness = Math.max(...lightness);
@@ -626,17 +664,17 @@
     }
     return input.replace(colorPattern, (color, offset) => {
       const gradient = gradients.find(range => offset >= range.start && offset < range.end);
-      return toChromaSafeColor(color, forcedIntensity, gradient ? gradient.scale : null);
+      return toChromaSafeColor(color, intensity, gradient ? gradient.scale : null);
     });
   }
 
-  /** 그린스크린 모드가 켜져 있는지 — settings-popup.js의 getSetting을 사용. 없으면 false. */
+  /** 크로마키 모드가 켜져 있는지 — settings-popup.js의 getSetting을 사용. 없으면 false. */
   function isGreenscreenOn() {
     return typeof getSetting === 'function' && getSetting('greenscreen') === 'on';
   }
 
   /**
-   * greenscreen ON일 때만 toChromaSafeColor 적용. OFF면 그대로 반환. 단일 색상용.
+   * 크로마키 모드 ON일 때만 toChromaSafeColor 적용. OFF면 그대로 반환. 단일 색상용.
    * forcedIntensity로 카테고리별 강도 고정 가능 (예: 이벤트 라벨은 항상 'strong').
    */
   function chromaSafe(input, forcedIntensity) {
@@ -646,7 +684,7 @@
   /** 어두운 초록 프리셋의 글자는 흰색으로 분리해 라벨 안에서도 읽히게 한다. */
   function chromaSafeText(input) {
     const color = chromaSafe(input);
-    if (!isGreenscreenOn() || getGreenscreenIntensity() !== 'natural' || !isGreenLike(input)) return color;
+    if (!isGreenscreenOn() || getGreenscreenIntensity() !== 'natural' || !isChromaKeyColorLike(input)) return color;
     const rgb = parseAnyColor(color);
     if (!rgb) return color;
     return rgb.a < 1 ? `rgba(255, 255, 255, ${rgb.a})` : '#ffffff';

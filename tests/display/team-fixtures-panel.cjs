@@ -33,6 +33,22 @@ const { openPage } = require('../tactics/helpers');
     assert.equal(await panel.locator('.hth-score').filter({ hasText: '99' }).count(), 0);
     assert.equal(await panel.locator('.tf-loss').count() > 0, true);
     await page.evaluate(() => {
+      setSetting('chromaKeyColor', '#ff0000');
+      setSetting('greenscreenIntensity', 'strong');
+      setSetting('greenscreen', 'on');
+    });
+    const chromaLoss = await panel.locator('.tf-loss').first().evaluate(element => {
+      const probe = document.createElement('span');
+      probe.style.color = chromaSafe('#f87171');
+      return { actual: getComputedStyle(element).backgroundColor, expected: probe.style.color };
+    });
+    assert.equal(chromaLoss.actual, chromaLoss.expected, 'red loss badges use the selected red chroma key transform');
+    await page.evaluate(() => {
+      setSetting('greenscreen', 'off');
+      setSetting('chromaKeyColor', '#00ff00');
+    });
+    assert.equal(await panel.locator('.tf-loss').first().evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(248, 113, 113)');
+    await page.evaluate(() => {
       const el = document.querySelector('.lp-events-s');
       el.style.height = '400px';
       el.style.flex = '0 0 400px';

@@ -14,7 +14,7 @@
 }
 .football-icon-subst { stroke-width: 3; }
 .football-icon-in, .football-icon-check { stroke: var(--overlay-in-text, #22c55e); }
-.football-icon-out { stroke: #ef4444; }
+.football-icon-out { stroke: var(--overlay-event-red, #ef4444); }
 .football-icon-check { stroke-width: 100; }
 .football-icon-confirm-chroma { display: none; }
 .greenscreen-mode .football-icon-confirm-original { display: none; }

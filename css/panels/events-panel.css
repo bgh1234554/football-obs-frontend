@@ -176,11 +176,11 @@
       border-radius: 999px;
       background: rgba(var(--ui-ink-rgb, 255, 255, 255),.55);
     }
-    .ev-filter-swatch-blue { background: #3b82f6; }
-    .ev-filter-swatch-yellow { background: #f5c518; }
-    .ev-filter-swatch-red { background: #ef4444; }
+    .ev-filter-swatch-blue { background: var(--overlay-event-blue, #3b82f6); }
+    .ev-filter-swatch-yellow { background: var(--overlay-event-yellow, #f5c518); }
+    .ev-filter-swatch-red { background: var(--overlay-event-red, #ef4444); }
     .ev-filter-swatch-green { background: var(--overlay-green, #22c55e); }
-    .ev-filter-swatch-orange { background: #f97316; }
+    .ev-filter-swatch-orange { background: var(--overlay-event-orange, #f97316); }
     .ev-filter-swatch-white { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.92); }
     .ev-filter-option-text {
       flex: 1 1 auto;
@@ -690,19 +690,19 @@
       background: rgba(var(--ui-ink-rgb, 255, 255, 255),.6);
     }
     /* Green overlay colors follow the selected chroma safety preset. */
-    .ev-bar-blue   .ev-bar { background: #3b82f6; }
-    .ev-bar-yellow .ev-bar { background: #f5c518; }
-    .ev-bar-red    .ev-bar { background: #ef4444; }
+    .ev-bar-blue   .ev-bar { background: var(--overlay-event-blue, #3b82f6); }
+    .ev-bar-yellow .ev-bar { background: var(--overlay-event-yellow, #f5c518); }
+    .ev-bar-red    .ev-bar { background: var(--overlay-event-red, #ef4444); }
     .ev-bar-green  .ev-bar { background: var(--overlay-green, #22c55e); }
-    .ev-bar-orange .ev-bar { background: #f97316; }
+    .ev-bar-orange .ev-bar { background: var(--overlay-event-orange, #f97316); }
     .ev-bar-white  .ev-bar { background: rgba(var(--ui-ink-rgb, 255, 255, 255), 0.925); }
     /* Green overlay colors follow the selected chroma safety preset. */
     /* 새 이벤트 글로우 색 — 위 막대 색과 동일하게, 종류별로 --ev-new-glow만 재정의. */
-    .ev-row-new.ev-bar-blue   { --ev-new-glow: #3b82f6; }
-    .ev-row-new.ev-bar-yellow { --ev-new-glow: #f5c518; }
-    .ev-row-new.ev-bar-red    { --ev-new-glow: #ef4444; }
+    .ev-row-new.ev-bar-blue   { --ev-new-glow: var(--overlay-event-blue, #3b82f6); }
+    .ev-row-new.ev-bar-yellow { --ev-new-glow: var(--overlay-event-yellow, #f5c518); }
+    .ev-row-new.ev-bar-red    { --ev-new-glow: var(--overlay-event-red, #ef4444); }
     .ev-row-new.ev-bar-green  { --ev-new-glow: var(--overlay-green, #22c55e); }
-    .ev-row-new.ev-bar-orange { --ev-new-glow: #f97316; }
+    .ev-row-new.ev-bar-orange { --ev-new-glow: var(--overlay-event-orange, #f97316); }
     .ev-row-new.ev-bar-white  { --ev-new-glow: rgba(var(--ui-ink-rgb, 255, 255, 255), 0.925); }
 
     /* 메인 줄 (단일 flex row): 시간 + 라벨 + 아이콘 + 텍스트 + 인라인 코멘트 + 팀 로고 */
@@ -736,11 +736,11 @@
       text-align: center;
       box-sizing: border-box;
     }
-    .ev-label-blue   { background: rgba(59,130,246,.30);  color: #bfdbfe; }
-    .ev-label-yellow { background: rgba(245,197,24,.30);  color: #fde68a; }
-    .ev-label-red    { background: rgba(239,68,68,.30);   color: #fecaca; }
+    .ev-label-blue   { background: var(--overlay-event-blue-label-bg, rgba(59,130,246,.30)); color: var(--overlay-event-blue-label-text, #bfdbfe); }
+    .ev-label-yellow { background: var(--overlay-event-yellow-label-bg, rgba(245,197,24,.30)); color: var(--overlay-event-yellow-label-text, #fde68a); }
+    .ev-label-red    { background: var(--overlay-event-red-label-bg, rgba(239,68,68,.30)); color: var(--overlay-event-red-label-text, #fecaca); }
     .ev-label-green  { background: var(--overlay-label-bg, rgba(34,197,94,.30)); color: var(--overlay-label-text, #bbf7d0); }
-    .ev-label-orange { background: rgba(249,115,22,.30);  color: #fed7aa; }
+    .ev-label-orange { background: var(--overlay-event-orange-label-bg, rgba(249,115,22,.30)); color: var(--overlay-event-orange-label-text, #fed7aa); }
     .ev-label-white  { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.18); color: var(--ui-text, #fff); }
     /* Green overlay colors follow the selected chroma safety preset. */
     .ev-icon {

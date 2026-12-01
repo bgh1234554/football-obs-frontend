@@ -588,7 +588,7 @@ body.no-lineup-subtime .layout-big .lp-lineup .dp-node-sub-out { display: none; 
   margin: 0 3px;
   padding: 0 3px;
   border-radius: 2px;
-  background: #FFD400;
+  background: var(--overlay-event-captain-bg, #FFD400);
   color: #111;
   font-size: 0.82em;
   font-weight: 800;
@@ -614,14 +614,14 @@ body.no-lineup-subtime .layout-big .lp-lineup .dp-node-sub-out { display: none; 
   white-space: nowrap;
 }
 .dp-lineup-name.is-yellow {
-  color: #FFD93D;
+  color: var(--overlay-event-yellow-text, #FFD93D);
 }
 /* 카드 이름색이 우선이며 피치 옆 OUT 공격포인트 선수는 렌더 단계에서 제외한다. */
 body.lineup-sub-name-highlight .dp-lineup-name.is-sub-in:not(.is-yellow):not(.is-red) {
   color: var(--lp-sub-in-name-color, #33C771);
 }
 body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.is-red) {
-  color: #F4B5B5;
+  color: var(--overlay-event-sub-out-text, #F4B5B5);
 }
 .dp-lineup-name.is-red {
   color: var(--lineup-red-text);

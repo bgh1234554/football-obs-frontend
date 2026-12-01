@@ -74,7 +74,19 @@
       if (option.hidden || group?.hidden) return;
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = option.label;
+      if (option.dataset.swatch) {
+        button.classList.add('has-swatch');
+        const label = document.createElement('span');
+        label.className = 'obs-select-option-label';
+        label.textContent = option.label;
+        const swatch = document.createElement('span');
+        swatch.className = 'obs-select-swatch';
+        swatch.style.backgroundColor = option.dataset.swatch;
+        swatch.setAttribute('aria-hidden', 'true');
+        button.append(label, swatch);
+      } else {
+        button.textContent = option.label;
+      }
       button.disabled = option.disabled || !!group?.disabled;
       button.setAttribute('role', 'option');
       button.setAttribute('aria-selected', String(option.selected));
@@ -93,7 +105,29 @@
       popup.append(button);
     });
     const rect = select.getBoundingClientRect();
-    popup.style.width = `${Math.min(Math.max(rect.width, 160), innerWidth - 16)}px`;
+    let popupWidth = Math.max(rect.width, 160);
+    if (select.dataset.obsSelectWidth === 'content') {
+      const buttons = [...popup.querySelectorAll('button')];
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      const style = buttons[0] && getComputedStyle(buttons[0]);
+      if (context && style) {
+        context.font = style.font;
+        const contentWidth = Math.max(...buttons.map(button => {
+          const buttonStyle = getComputedStyle(button);
+          const swatch = button.querySelector('.obs-select-swatch');
+          const swatchWidth = swatch
+            ? (parseFloat(getComputedStyle(swatch).width) || 0) + (parseFloat(buttonStyle.columnGap) || 0)
+            : 0;
+          return context.measureText(button.textContent).width
+            + (parseFloat(buttonStyle.paddingLeft) || 0)
+            + (parseFloat(buttonStyle.paddingRight) || 0)
+            + swatchWidth;
+        }));
+        popupWidth = Math.max(160, Math.ceil(contentWidth) + 10);
+      }
+    }
+    popup.style.width = `${Math.min(popupWidth, innerWidth - 16)}px`;
     popup.style.maxHeight = `${Math.min(300, Math.max(rect.top, innerHeight - rect.bottom) - 12)}px`;
     // 팝오버를 연 뒤 실제 높이를 측정해야 화면 아래 공간이 모자랄 때 위쪽에 배치할 수 있다.
     popup.showPopover();

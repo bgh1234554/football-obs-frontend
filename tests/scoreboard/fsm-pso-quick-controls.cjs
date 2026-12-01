@@ -7,6 +7,7 @@ try {
 const page=await openPage(browser,{dpr:1,viewport:{width:1920,height:1080}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 const themes=process.env.PSO_THEMES?.split(',') || await page.evaluate(()=>Object.keys(FSM_THEMES));
+/* 처음 승부차기에 들어와 메뉴 패널이 만들어지는 렌더에서도 팔레트 변수가 들어간다. */assert(await page.evaluate(()=>{state.manualMode=true;state.half='PK';fsmBoardRender();return document.getElementById('boardPsoControls').style.getPropertyValue('--fsm-pso-ink')!=='';}),'first PSO render applies menu palette');
 for(const theme of themes) for(const scale of [50,75,100,150]) {
 await page.evaluate(({theme,scale})=>{state.manualMode=true;state.half='PK';state.pk={home:[],away:[]};state.fsmTheme=theme;autoApplyTemplateByLeagueId(39,null);state.boardScale=scale;render();applyBoardScale(scale)}, {theme,scale});
 await page.waitForFunction(()=>!pendingThemeLink);
@@ -32,9 +33,15 @@ for(const id of ['pkHomeGoal','pkHomeMiss','pkAwayGoal','pkAwayMiss'])await page
 assert.deepEqual(await page.evaluate(()=>state.pk),{home:['G','M'],away:['G','M']});
 const geometry=await page.evaluate(()=>{
 const rect=s=>document.querySelector(s).getBoundingClientRect();
-const home=rect('#pso-left'),away=rect('#pso-right'),buttons=[...document.querySelectorAll('.pso-quick-team')].map(n=>n.getBoundingClientRect());
-return Math.max(Math.abs(home.left-buttons[0].left),Math.abs(home.width-buttons[0].width),Math.abs(away.left-buttons[1].left),Math.abs(away.width-buttons[1].width));
-});assert(geometry<2,theme+' geometry '+geometry);
+const status=document.querySelector('.pso-status'),band=status.getBoundingClientRect(),scale=band.width/status.offsetWidth;
+/* 메뉴는 고정 크기: 100% 이상이면 승부차기 띠에 그대로 맞고, 미만이면 100% 크기로 띠 가운데에 놓인다. */
+const k=Math.max(scale,1)/scale,center=band.left+band.width/2;
+const expected=r=>({left:center+(r.left-center)*k,width:r.width*k});
+const home=expected(rect('#pso-left')),away=expected(rect('#pso-right')),buttons=[...document.querySelectorAll('.pso-quick-team')].map(n=>n.getBoundingClientRect());
+const button=document.querySelector('#boardPsoControls button');
+/* 축소된 띠에서 100% 크기를 역산하면 반올림 오차도 k배가 되므로 허용 오차를 같이 늘린다. */return {tolerance:2*k,fixed:getComputedStyle(document.getElementById('boardPsoControls')).transform==='none'&&Math.abs(button.getBoundingClientRect().height-button.offsetHeight)<.5,
+ diff:Math.max(Math.abs(home.left-buttons[0].left),Math.abs(home.width-buttons[0].width),Math.abs(away.left-buttons[1].left),Math.abs(away.width-buttons[1].width))};
+});assert(geometry.fixed,theme+' fixed-size menu');assert(geometry.diff<geometry.tolerance,theme+' geometry '+geometry.diff);
 await page.locator('[data-pso-action=pkUndo]').click();
 assert.equal(await page.evaluate(()=>state.pk.home.length+state.pk.away.length),3);
 await page.locator('[data-pso-action=pkReset]').click();

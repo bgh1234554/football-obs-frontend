@@ -587,11 +587,13 @@ function swapThemeLink(newlink, requestedTheme) {
 
 let fsmChromaSheet = null;
 let fsmChromaMode = '';
+let fsmChromaKeyColor = '';
 /** 현재 테마의 색상 선언을 크로마키 안전색으로 보정하는 추가 스타일을 갱신한다. */
 function applyFsmChromaTheme() {
   const sheet = oldlink?.sheet;
   const mode = isGreenscreenOn() ? getGreenscreenIntensity() : 'off';
-  if (!sheet || (sheet === fsmChromaSheet && mode === fsmChromaMode)) return;
+  const keyColor = getSetting('chromaKeyColor');
+  if (!sheet || (sheet === fsmChromaSheet && mode === fsmChromaMode && keyColor === fsmChromaKeyColor)) return;
   let style = document.getElementById('fsm-chroma-colors');
   if (!style) { style = document.createElement('style'); style.id = 'fsm-chroma-colors'; }
   oldlink.after(style);
@@ -619,6 +621,7 @@ function applyFsmChromaTheme() {
   style.textContent = rules.join('\n');
   fsmChromaSheet = sheet;
   fsmChromaMode = mode;
+  fsmChromaKeyColor = keyColor;
 }
 
 /**
@@ -2181,13 +2184,14 @@ function adjustScoreboardWidth() {
     board.style.setProperty('--fsm-pso-background', chromaSafe(background));
     board.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
     // 승부차기 입력은 점수판 밖 메뉴 레이어에 있어 팔레트 변수를 직접 받는다.
+    // 처음 승부차기에 들어올 때도 색이 들어가도록 패널을 먼저 만든 뒤 변수를 설정한다.
+    initPsoQuickControls(board);
     const psoPanel = document.getElementById('boardPsoControls');
-    psoPanel?.style.setProperty('--fsm-pso-background', chromaSafe(background));
-    psoPanel?.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
+    psoPanel.style.setProperty('--fsm-pso-background', chromaSafe(background));
+    psoPanel.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
     const homePso = toPsoArr(state.pk.home);  // 'G'/'M' → [1,0,-1,...] 변환
     const awayPso = toPsoArr(state.pk.away);
 
-    initPsoQuickControls(board);
     [homePso, awayPso].forEach((attempts, side) => {
       const list = document.querySelector(side === 0 ? '#pso-left ul' : '#pso-right ul');
       if (!list) return;

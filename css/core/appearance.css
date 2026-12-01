@@ -85,17 +85,17 @@
   --overlay-label-text: var(--info-emphasis-text);
   --overlay-in-text: var(--info-emphasis-text);
 }
-:root[data-info-tone="light"] .ev-label-blue { background: #d9e5f5; color: #173f80; }
-:root[data-info-tone="light"] .ev-label-yellow { background: #f3e4ad; color: #665000; }
-:root[data-info-tone="light"] .ev-label-red { background: #f0d1d6; color: #852432; }
-:root[data-info-tone="light"] .ev-label-orange { background: #efdbc8; color: #783a13; }
+:root[data-info-tone="light"] .ev-label-blue { background: var(--overlay-event-blue-label-bg-light, #d9e5f5); color: var(--overlay-event-blue-label-text-light, #173f80); }
+:root[data-info-tone="light"] .ev-label-yellow { background: var(--overlay-event-yellow-label-bg-light, #f3e4ad); color: var(--overlay-event-yellow-label-text-light, #665000); }
+:root[data-info-tone="light"] .ev-label-red { background: var(--overlay-event-red-label-bg-light, #f0d1d6); color: var(--overlay-event-red-label-text-light, #852432); }
+:root[data-info-tone="light"] .ev-label-orange { background: var(--overlay-event-orange-label-bg-light, #efdbc8); color: var(--overlay-event-orange-label-text-light, #783a13); }
 :root[data-info-tone="light"] .ev-label-green { background: var(--event-green-label-bg); color: var(--event-green-label-text); }
 :root[data-info-tone="light"] .ev-label-white { background: #dce3ec; color: #334155; }
 /* 배지 자체 표면을 함께 정해 사용자 지정 패널색 위에서도 대비를 유지한다. */
-:root[data-info-tone="dark"] .ev-label-blue { background: #20324d; }
-:root[data-info-tone="dark"] .ev-label-yellow { background: #4b3c18; }
-:root[data-info-tone="dark"] .ev-label-red { background: #4a252c; }
-:root[data-info-tone="dark"] .ev-label-orange { background: #493222; }
+:root[data-info-tone="dark"] .ev-label-blue { background: var(--overlay-event-blue-label-bg-dark, #20324d); }
+:root[data-info-tone="dark"] .ev-label-yellow { background: var(--overlay-event-yellow-label-bg-dark, #4b3c18); }
+:root[data-info-tone="dark"] .ev-label-red { background: var(--overlay-event-red-label-bg-dark, #4a252c); }
+:root[data-info-tone="dark"] .ev-label-orange { background: var(--overlay-event-orange-label-bg-dark, #493222); }
 :root[data-info-tone="dark"] .ev-label-green { background: var(--event-dark-green-bg); color: var(--event-dark-green-text); }
 :root[data-info-tone="dark"] .ev-label-white { background: #374151; color: #f0f0f0; }
 :root[data-info-tone="light"] .ev-subst-fix-btn { background: #efdbc8; color: #783a13; border-color: #b88f65; -webkit-text-stroke: 0; }
@@ -112,7 +112,10 @@
 }
 :root .lp:not(.lp-lineup):not(.lp-lineup-s) .dp-sub-marker.is-in { color: var(--roster-in-text); }
 :root .lp:not(.lp-lineup):not(.lp-lineup-s) .dp-sub-marker.is-out { color: var(--roster-out-text); }
-:root[data-info-tone="light"] .lp:not(.lp-lineup):not(.lp-lineup-s) { --lineup-red-text: #9f2638; }
+:root[data-info-tone="light"] .lp:not(.lp-lineup):not(.lp-lineup-s) {
+  --lineup-red-text: var(--overlay-event-red-card-text-light, #9f2638);
+  --lineup-red-text-rgb: var(--lineup-red-text-light-rgb, 159, 38, 56);
+}
 :root[data-ui-mode="light"] :is(.ev-row-menu, .ev-edit-reason-menu, .ev-edit-time input) {
   background: var(--ui-surface-raised);
   color: var(--ui-text);
@@ -130,7 +133,7 @@
   --primary-color: #1e3a8a;
   --success-color: #14532d;
   --warning-color: #6b4c00;
-  --danger-color: #991b1b;
+  --danger-color: var(--overlay-event-red-dark, #991b1b);
   --away-color: #6b4c00;
   --light-color: #526176;
   --text-color-info: #405069;

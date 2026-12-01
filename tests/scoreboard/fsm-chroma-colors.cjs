@@ -45,7 +45,7 @@ const { openPage, settle } = require('../tactics/helpers');
       await settle(page);
       const boundary = await page.evaluate(() => ({
         preserved: ['#ffff00', '#fcdb2c', '#d9af00'].map(color => ({
-          color, converted: chromaSafe(color), text: chromaSafeText(color), green: isGreenLike(color),
+          color, converted: chromaSafe(color), text: chromaSafeText(color), green: isChromaKeyColorLike(color),
         })),
         green: chromaSafe('#00ff00'),
         // 같은 색상각이어도 키 색에서 먼 어두운 색은 유지한다.
@@ -154,8 +154,75 @@ const { openPage, settle } = require('../tactics/helpers');
       if (on) assert.notEqual(gradients.actual, originalGradient);
       else assert.equal(gradients.actual, originalGradient);
     }
+    await page.evaluate(() => {
+      setSetting('chromaKeyColor', '#00ff00');
+      setSetting('greenscreen', 'off');
+      oldlink.sheet.insertRule('#board.fsm-board { --test-red-chroma-gradient: linear-gradient(#ff0000, #ee4433); }', oldlink.sheet.cssRules.length);
+      oldlink.sheet.insertRule('#board.fsm-board .teams-left { background-image: var(--test-red-chroma-gradient); }', oldlink.sheet.cssRules.length);
+    });
+    const originalRedGradient = await page.locator('.teams-left').evaluate(node => getComputedStyle(node).backgroundImage);
+    await page.evaluate(() => {
+      setSetting('chromaKeyColor', '#ff0000');
+      setSetting('greenscreenIntensity', 'strong');
+      setSetting('greenscreen', 'on');
+    });
+    await settle(page);
+    const customKeyGradient = await page.evaluate(original => {
+      const probe = document.createElement('div');
+      probe.style.backgroundImage = chromaSafeGradient(original);
+      document.body.append(probe);
+      const expected = getComputedStyle(probe).backgroundImage;
+      probe.remove();
+      return { actual: getComputedStyle(document.querySelector('.teams-left')).backgroundImage, expected };
+    }, originalRedGradient);
+    assert.equal(customKeyGradient.actual, customKeyGradient.expected, 'FSM stylesheet cache refreshes when the custom key color changes');
+    await page.evaluate(() => {
+      setSetting('greenscreen', 'off');
+      setSetting('chromaKeyColor', '#00ff00');
+    });
+    const blueChroma = await page.evaluate(() => {
+      setSetting('chromaKeyColor', '#0011ee');
+      setSetting('greenscreenIntensity', 'natural');
+      setSetting('greenscreen', 'on');
+      const colors = {
+        key: chromaSafe('#0011ee'),
+        keyPreview: chromaReplacementPreviewColor('natural', '#0011ee'),
+        green: chromaSafe('#00ff00'),
+        detectsKey: isChromaKeyColorLike('#0011ee'),
+        detectsGreen: isChromaKeyColorLike('#00ff00'),
+        gradient: chromaSafeGradient('linear-gradient(#0011ee, #3366ff)'),
+      };
+      setSetting('chromaKeyColor', '#1973d2');
+      setSetting('greenscreen', 'off');
+      setSetting('bgPreset', 'off');
+      setSetting('bgTeamDirection', 'off');
+      setSetting('bgImageUrl', '');
+      setSetting('bgImageData', '');
+      setSetting('bgAlpha', 0);
+      const prompts = [];
+      window.confirm = text => { prompts.push(text); return true; };
+      commitBackgroundColor('#1973d2');
+      commitBackgroundColor('#00ff00');
+      return {
+        ...colors,
+        prompts,
+        finalKeyColor: getSetting('chromaKeyColor'),
+        mode: getSetting('greenscreen'),
+      };
+    });
+    assert.equal(blueChroma.key, blueChroma.keyPreview, 'UI preview uses the same custom-key transform');
+    assert.notEqual(blueChroma.key, '#0011ee', 'The selected key color is transformed');
+    assert.equal(blueChroma.green, '#00ff00', 'Unrelated green remains unchanged for a custom key');
+    assert.equal(blueChroma.detectsKey, true);
+    assert.equal(blueChroma.detectsGreen, false);
+    assert.notEqual(blueChroma.gradient, 'linear-gradient(#0011ee, #3366ff)', 'Custom-key gradients are transformed');
+    assert.equal(blueChroma.prompts.length, 2);
+    assert(blueChroma.prompts[0].includes('#1973D2'), 'Custom background recommendation shows its color');
+    assert(blueChroma.prompts[1].includes('#00FF00'), 'Changed background recommendation shows its color');
+    assert.equal(blueChroma.finalKeyColor, '#00ff00', 'Accepting the recommendation aligns the key color');
+    assert.equal(blueChroma.mode, 'on');
     await page.reload();
     assert.equal(await page.evaluate(() => state.colors.pkGoal), '#2266dd');
-    console.log('PASS 5 chroma presets/OFF, grouped and CSS-variable gradients, strip/fixed/PK colors, mint preservation and HEX persistence');
+    console.log('PASS chroma presets/OFF, custom-key transforms and gradients, dynamic background recommendations, and HEX persistence');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
