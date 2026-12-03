@@ -81,6 +81,7 @@
     'Twisted Knee':      '무릎 접질림',
     'Ligament Injury':   '인대 부상',
     'ACL Injury':        '전방십자인대 부상',
+    'Knee Injury - ACL': '무릎 부상 - 십자인대',
     'Meniscus Injury':   '반월판 부상',
     'Heel Injury':       '발뒤꿈치 부상',
     'Jumpers Knee':      '슬개건염',
