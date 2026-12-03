@@ -1,7 +1,7 @@
 ﻿const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const path=require('node:path');
 /** 저장소 루트 기준 경로의 파일 내용을 읽는다. */
-const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8');
+const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8').replace(/\r\n/g,'\n');
 // 이전 기본 배율은 한 번만 전환하며, 다른 배율과 전환 후 수동 선택은 보존한다.
 {
  for(const saved of [null,{boardScale:75},{boardScale:90},{boardScale:75,boardScaleDefault85Migrated:true}]){
@@ -74,6 +74,16 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
   assert.equal(c.formatLatinPlayerName(input),expected);
   assert.equal(c.formatLatinPlayerName(expected),expected);
  }
+ vm.runInContext(extract('js/player/player-menu.js','pmFormatPlayerName','function pmEsc('),c);
+ vm.runInContext(extract('js/panels/events-panel.js','evNormalizeDisplayName','function evMainText('),c);
+ const koreanFullName='장-필리프 메인틀런드-나일스';
+ const visibleFullName='장필리프 메인틀런드나일스';
+ assert.equal(c.pmFormatPlayerName(koreanFullName),visibleFullName);
+ c.getSetting=()=> 'long';
+ const event={playerNameKoLong:koreanFullName,assistNameKoLong:'Jean-Philippe Mateta'};
+ assert.equal(c.evPickPlayerName(event,'player'),visibleFullName);
+ assert.equal(c.evPickPlayerName(event,'assist'),'Jean-Philippe Mateta');
+ assert.equal(c.pickName({nameKoLong:koreanFullName},'lineup',{preserveSurnameBreaks:true}),koreanFullName);
  const player={playerId:12,name:'b. ettienne',nameKoLong:'benjamin ettienne',origName:'benjamin ettienne'};
  const before=JSON.stringify(player);
  for(const category of ['lineup','roster','scorer','event']) assert.equal(c.pickName(player,category),'Benjamin Ettienne');

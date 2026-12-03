@@ -297,8 +297,8 @@ function ttRenderMarkers() {
 
     // 툴팁: 각 이벤트를 줄바꿈으로 나열
     const lines = group.items.map(ev => {
-      const playerName = ev.playerNameKoLong || ev.playerName || '';
-      const assistName = ev.assistNameKoLong || ev.assistName || '';
+      const playerName = formatPlayerDisplayName(ev.playerNameKoLong || ev.playerName);
+      const assistName = formatPlayerDisplayName(ev.assistNameKoLong || ev.assistName);
       if (ev._kind === 'subst') {
         return `교체 — OUT: ${playerName}${assistName ? ' / IN: ' + assistName : ''}\n${ev._timeExplanation}`;
       }

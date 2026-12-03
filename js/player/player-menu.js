@@ -199,12 +199,12 @@ function clearAllPlayerNicknames() {
 
 // ── HTML 특수문자 이스케이프 ───────────────────────────────────────────────────────────────
 
-/** HTML에 삽입할 값을 문자열로 바꾸고 특수문자를 이스케이프한다. nullish 값은 빈 문자열이다. */
-/** 프로필 등 공통 이름 선택을 거치지 않는 화면도 같은 라틴 표시 규칙을 적용한다. */
+/** 프로필 등 이름 선택 설정을 거치지 않는 화면에도 공통 선수명 표기 규칙을 적용한다. */
 function pmFormatPlayerName(name) {
-  return typeof formatLatinPlayerName === 'function' ? formatLatinPlayerName(name) : name;
+  return typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(name) : name;
 }
 
+/** HTML에 삽입할 값을 문자열로 바꾸고 특수문자를 이스케이프한다. nullish 값은 빈 문자열이다. */
 function pmEsc(v) {
   return displayText(v).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

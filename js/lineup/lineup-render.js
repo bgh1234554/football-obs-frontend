@@ -154,7 +154,7 @@ function lpBuildRosterRowHtml(player, kind, side) {
   const isOff = !!(events?.red);
 
   const title = player.nameKoLong && player.nameKoLong !== player.name
-    ? ` title="${dpEscape(formatLatinPlayerName(player.nameKoLong))}"`
+    ? ` title="${dpEscape(formatPlayerDisplayName(player.nameKoLong))}"`
     : '';
   const nameClass = `dp-item-name${cardKind === 'yellow' ? ' is-yellow' : ''}${isOff ? ' is-red' : ''}`;
   const itemClass = `dp-item${isOff ? ' is-sent-off' : ''}`;
@@ -688,7 +688,7 @@ function buildLineupNodePairHtml(player, effectiveData, side, position, extraCla
   const colors = getLineupSideColors(effectiveData, side);
   const name = pickName(player, 'lineup', { preserveSurnameBreaks: true }) || player.name || '';
   const title = player.nameKoLong && player.nameKoLong !== player.name
-    ? ` title="${dpEscape(formatLatinPlayerName(player.nameKoLong))}"`
+    ? ` title="${dpEscape(formatPlayerDisplayName(player.nameKoLong))}"`
     : '';
   const colorVars = `--dp-node-bg:${colors.bg};--dp-node-text:${colors.text};--dp-node-glow:${withAlpha(colors.bg, '44')};--dp-node-border:${withAlpha(colors.text, '66')};`;
   const posStyle = `left:${position.left}%;top:${position.top}%;`;

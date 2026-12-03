@@ -2360,6 +2360,11 @@ function formatLatinPlayerName(name) {
     particles.has(word) ? word : word[0].toUpperCase() + word.slice(1));
 }
 
+/** 한글 이름의 경계 표시를 숨기고 라틴 이름의 대소문자와 구분자를 정리한다. */
+function formatPlayerDisplayName(name) {
+  return formatLatinPlayerName(stripKoreanSurnameBreaks(name));
+}
+
 function getLineupShortName(player) {
   return stripKoreanSurnameBreaks(player?.name || player?.playerName || '');
 }
@@ -2444,7 +2449,7 @@ function shouldKeepLineupInitial(shortName) {
 function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
   if (!player) return '';
   // 포메이션 pill만 원본 경계를 받아 피팅 단계에서 사용한다.
-  const display = name => formatLatinPlayerName(preserveSurnameBreaks ? name : stripKoreanSurnameBreaks(name));
+  const display = preserveSurnameBreaks ? formatLatinPlayerName : formatPlayerDisplayName;
   // Iter 6-1: 닉네임 override (player-menu.js가 로드된 경우)
   // 닉네임은 사용자가 자유 입력한 텍스트라 성 경계 하이픈 규칙 대상이 아니다 — 그대로 반환.
   const pid = player.playerId || player.id;

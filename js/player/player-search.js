@@ -125,7 +125,7 @@ function createPlayerSearch({ onChange, onSelect, isActive = () => true }) {
 function playerSearchResultsHtml(search) {
   const s = search.state;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const name = value => typeof formatLatinPlayerName === 'function' ? formatLatinPlayerName(value) : value;
+  const name = value => typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(value) : value;
   const players = s.pages.get(s.rawPage) || [];
   const start = s.localPage * s.pageSize;
   const selected = s.selected;

@@ -236,7 +236,7 @@ function evSubstHasUnlinkedId(ev, field) {
  */
 function evGetSubstDisplayName(ev, field, fixtureId) {
   const override = evGetSubstOverride(fixtureId, ev, field);
-  if (override) return typeof formatLatinPlayerName === 'function' ? formatLatinPlayerName(override.name) : override.name || '';
+  if (override) return typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(override.name) : override.name || '';
   return evPickPlayerName(ev, field);
 }
 
@@ -587,7 +587,7 @@ function evOpenSubstPicker(ev, field, fixtureData) {
       const rawDisplayName = useLong
         ? (player.nameKoLong || player.name || String(player.playerId ?? '-'))
         : (player.name || player.nameKoLong || String(player.playerId ?? '-'));
-      const displayName = typeof formatLatinPlayerName === 'function' ? formatLatinPlayerName(rawDisplayName) : rawDisplayName;
+      const displayName = typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(rawDisplayName) : rawDisplayName;
 
       const nameEl = document.createElement('span');
       nameEl.className = 'ev-subst-picker-name';
@@ -865,7 +865,7 @@ function evPickPlayerName(ev, kind /* 'player'|'assist' */, fallback = '') {
     if (nick) return nick;
   }
   // 라틴 이름의 가운뎃점 구분자를 공백으로(settings-popup.js normalizeLatinNameSeparators, 점수판/라인업과 동일).
-  const sep = v => (typeof formatLatinPlayerName === 'function' ? formatLatinPlayerName(v)
+  const sep = v => (typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(v)
     : typeof normalizeLatinNameSeparators === 'function' ? normalizeLatinNameSeparators(v) : v);
   if (kind === 'assist') {
     const long = evNormalizeDisplayName(sep(ev.assistNameKoLong || ''));

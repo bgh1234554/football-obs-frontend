@@ -1077,7 +1077,7 @@ function pirShowMenu(side, origName, clientX, clientY) {
     </div>
     <div id="pirPreview" style="margin-top:8px;min-height:22px;font-size:11.5px;color:#aaa">
       ${existing
-        ? `연결됨${existing.name ? ' - ' + pirEsc(existing.name) : ''} · 다른 선수를 선택하고 저장하면 변경됩니다.`
+        ? `연결됨${existing.name ? ' - ' + pirEsc(formatPlayerDisplayName(existing.name)) : ''} · 다른 선수를 선택하고 저장하면 변경됩니다.`
         : '검색 결과에서 선수를 선택한 뒤 저장하세요.'}
     </div>
     <div class="pm-nick-btns">
@@ -1114,7 +1114,7 @@ function pirShowMenu(side, origName, clientX, clientY) {
     onSelect: p => {
       _fetched = { player: p };
       _fetchedPid = Number(p.id);
-      const pname = p.fullName || p.name || '';
+      const pname = formatPlayerDisplayName(p.fullName || p.name);
       const photoHtml = p.photoUrl
         ? `<img src="${pirEsc(p.photoUrl)}" style="width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:5px">`
         : '';
