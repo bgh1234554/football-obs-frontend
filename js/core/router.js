@@ -49,6 +49,9 @@
     const gamesList = document.getElementById('games-list');
     if (gamesList) {
       _scheduleMountGamesWidget(gamesList);
+      document.getElementById('games-refresh-btn').addEventListener('click', () => {
+        _scheduleMountGamesWidget(gamesList, gamesList.querySelector(':scope > api-sports-widget')?.dataset);
+      });
       _scheduleBindGamesHomeButton(gamesList);
     }
 
@@ -60,10 +63,10 @@
     }
   }
 
-  /** Games 칸에 날짜별 경기 위젯을 새로 넣는다. 기존 내용(리그 위젯 등)은 지운다. */
-  function _scheduleMountGamesWidget(gamesList) {
+  /** Games 칸에 새 위젯을 넣는다. 새로고침 시 현재 위젯의 리그 ID 등 조회 조건을 이어받는다. */
+  function _scheduleMountGamesWidget(gamesList, settings) {
     const w = document.createElement('api-sports-widget');
-    w.setAttribute('data-type', 'games');
+    Object.assign(w.dataset, { type: 'games' }, settings);
     gamesList.replaceChildren(w);
   }
 
