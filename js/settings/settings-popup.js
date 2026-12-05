@@ -683,7 +683,8 @@ function isValidSetting(category, value) {
   if (category === 'lineupPitchTone' || category === 'lightLineupPitchTone') return LINEUP_PITCH_TONES.includes(value);
   if (category === 'statCycleAuto') return value === 'on' || value === 'off';
   if (category === 'statsAutoSwipe') return value === 'on' || value === 'off';
-  if (category === 'chromaKeyColor') return typeof value === 'string' && HEX_COLOR_RE.test(value);
+  // 무채색·순흑/백은 오버레이 보호 변환이 동작하지 않으므로 기준색으로 받지 않는다.
+  if (category === 'chromaKeyColor') return typeof value === 'string' && HEX_COLOR_RE.test(value) && isSupportedChromaKeyColor(value);
   if (category === 'greenscreenIntensity') return ['strong','purple','moderate','mild','natural'].includes(value);
   if (category === 'alphaTransparencyMode') return value === 'transparency';
   if (category === 'tacticsDrawtoolsScaleRev') return value === 'v150';
@@ -1838,6 +1839,15 @@ function previewSettingsColor(category, value) {
   }
 }
 
+/** 무채색·순흑/백처럼 지원하지 않는 크로마키 기준색을 거부했을 때 이유를 알린다. */
+function notifyRejectedChromaKey(category, value) {
+  if (category !== 'chromaKeyColor' || isSupportedChromaKeyColor(value)) return;
+  alert(`${value.toUpperCase()}은(는) 크로마키 기준색으로 사용할 수 없습니다.
+
+`
+    + '회색·검정·흰색에 가까운 색은 같은 색의 점수판·득점자 색을 보호할 수 없습니다. 초록·파랑처럼 선명한 색을 선택하세요.');
+}
+
 function initSettingsColorEditors() {
   document.querySelectorAll('input[data-settings-color]').forEach(swatch => {
     const category = swatch.dataset.settingsColor;
@@ -1902,18 +1912,25 @@ function initSettingsColorEditors() {
     });
     hex.addEventListener('change', () => {
       const value = hex.value.trim().toLowerCase();
-      if (HEX_COLOR_RE.test(value)) setSetting(category, value);
+      if (HEX_COLOR_RE.test(value) && !setSetting(category, value)) notifyRejectedChromaKey(category, value);
       syncColorUi(category);
     });
+    /** 채널이 모두 유효하면 저장을 시도한다. 저장되면 true, 거부되면 그 색 값, 입력이 미완성이면 null. */
     const commitRgb = () => {
       const channels = [...rgb.querySelectorAll('input')];
-      if (channels.some(channel => !channel.value || !channel.validity.valid)) return false;
-      setSetting(category, '#' + channels.map(channel => Number(channel.value).toString(16).padStart(2, '0')).join(''));
-      return true;
+      if (channels.some(channel => !channel.value || !channel.validity.valid)) return null;
+      const value = '#' + channels.map(channel => Number(channel.value).toString(16).padStart(2, '0')).join('');
+      return setSetting(category, value) || value;
     };
     rgb.querySelectorAll('input').forEach(channel => {
       channel.addEventListener('input', commitRgb);
-      channel.addEventListener('change', () => { if (!commitRgb()) syncColorUi(category); });
+      // 입력 중(input)에는 조용히 거르고, 확정(change) 시점에만 지원하지 않는 기준색을 안내한다.
+      channel.addEventListener('change', () => {
+        const result = commitRgb();
+        if (result === true) return;
+        if (result) notifyRejectedChromaKey(category, result);
+        syncColorUi(category);
+      });
     });
     syncColorUi(category);
   });
@@ -3330,7 +3347,7 @@ function initSettingsPopup() {
       const v = String(input.value || '').toLowerCase();
       if (HEX_COLOR_RE.test(v)) {
         if (category === 'bgColor') commitBackgroundColor(v);
-        else setSetting(category, v);
+        else if (!setSetting(category, v)) { notifyRejectedChromaKey(category, v); syncColorUi(category); }
       }
     });
   });

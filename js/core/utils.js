@@ -551,6 +551,17 @@
     return Math.hypot(sample.cb - spec.cb, sample.cr - spec.cr) <= 0.4;
   }
 
+  /**
+   * 기준색으로 쓸 수 있는 색인지 판정한다. isChromaKeyColor가 무채색·순흑/백을 보호 대상에서 빼므로
+   * 그런 색을 기준색으로 고르면 같은 색의 오버레이가 변환되지 않고 함께 제거된다.
+   */
+  function isSupportedChromaKeyColor(input) {
+    const rgb = parseAnyColor(input);
+    if (!rgb) return false;
+    const { s, l } = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    return s >= 0.18 && l > 0.05 && l < 0.95;
+  }
+
   /** 문자열 색 입력용 isChromaKeyColor. 파싱할 수 없는 값은 false. */
   function isChromaKeyColorLike(input, keyColor) {
     const rgb = parseAnyColor(input);
@@ -602,9 +613,38 @@
     let newL = Math.max(0, Math.min(1, l + preset.lDelta));
     if (gradientLightnessScale !== null) newL *= gradientLightnessScale;
     if (typeof preset.lCap === 'number') newL = Math.min(newL, preset.lCap);
-    const out = hslToRgb(newH, newS, newL);
+    const out = chromaSafeFallback(hslToRgb(newH, newS, newL), newH, newS, newL, spec);
     if (rgb.a < 1) return `rgba(${out.r}, ${out.g}, ${out.b}, ${rgb.a})`;
     return rgbToHex(out.r, out.g, out.b);
+  }
+
+  // 치환색이 기준색과 이 거리 이하이면 OBS 기본 유사성(0.4)에 함께 제거된다(isChromaKeyColor와 같은 기준).
+  const CHROMA_SAFE_MIN_DISTANCE = 0.4;
+  /**
+   * hue를 돌리는 매핑은 CbCr 거리를 보존하지 않아, 초록이 아닌 기준색(예: #808000)에서는 치환색이
+   * 여전히 제거 범위에 남을 수 있다. 입력 hue 판정 없이 치환색의 실제 CbCr 거리만 검사해, 가까우면
+   * 프리셋 hue·명도에서 가까운 순서로 다른 색을 찾는다(기본 초록 기준색은 항상 첫 후보가 통과).
+   */
+  function chromaSafeFallback(out, h, s, l, spec) {
+    const distance = rgb => {
+      const c = chromaComponents(rgb);
+      return Math.hypot(c.cb - spec.cb, c.cr - spec.cr);
+    };
+    if (distance(out) > CHROMA_SAFE_MIN_DISTANCE) return out;
+    let best = out, bestDistance = distance(out);
+    for (const sat of [s, 1]) {
+      for (const lightness of [l, 0.35, 0.5, 0.65]) {
+        for (let step = 0; step <= 180; step += 10) {
+          for (const hue of step ? [h + step, h - step] : [h]) {
+            const candidate = hslToRgb(hue, sat, lightness);
+            const d = distance(candidate);
+            if (d > CHROMA_SAFE_MIN_DISTANCE) return candidate;
+            if (d > bestDistance) { best = candidate; bestDistance = d; }
+          }
+        }
+      }
+    }
+    return best;
   }
 
   function chromaReplacementPreviewColor(intensity, keyColor) {

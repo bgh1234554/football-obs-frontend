@@ -377,7 +377,9 @@ function buildManualGridPitchHtml() {
     const player = grid.players[grid.slotPlayerIds[index]];
     const name = player ? (grid.fullFormRows ? player.name : (pickName(player, 'lineup') || player.name || '')) : '';
     const title = `${labels[index] || index + 1}${player ? ` · ${player.number ?? ''} ${name}`.trimEnd() : ' · 빈 슬롯'}`;
-    return `<button type="button" class="dp-grid-token${player ? '' : ' is-empty'}" data-slot-index="${index}"
+    // 선택 상태는 gridState에 두어 등번호 수정 등으로 바둑알을 다시 그려도 표시가 유지된다.
+    const selected = grid.selectedSlot === index ? ' is-selected' : '';
+    return `<button type="button" class="dp-grid-token${player ? '' : ' is-empty'}${selected}" data-slot-index="${index}"
       style="left:${left}%;top:${top}%" title="${dpEscape(title)}" aria-label="${dpEscape(title)}">${player ? dpEscape(player.number ?? '') : ''}</button>`;
   }).join('');
   return `<div class="dp-lineup-vertical-pitch dp-grid-pitch" style="--dp-grid-token-bg:${bg};--dp-grid-token-text:${text}">
@@ -457,18 +459,38 @@ function bindManualGridPitch() {
   layout.dataset.bound = 'true';
   const ITEM = '.dp-grid-row, .dp-grid-token';
   let drag = null;
-  let selected = null;
-  const clearSelected = () => { selected = null; layout.querySelectorAll('.is-selected').forEach(el => el.classList.remove('is-selected')); };
+  // 선택한 바둑알은 gridState.selectedSlot에 둔다. 바둑알을 다시 그리는 경로(등번호 수정 등)가
+  // 표시를 새로 만들어도 선택 상태와 화면이 어긋나지 않는다.
+  const getSelected = () => lineupPanelState.gridState?.selectedSlot ?? null;
+  const select = (index, el) => {
+    if (lineupPanelState.gridState) lineupPanelState.gridState.selectedSlot = index;
+    el.classList.add('is-selected');
+  };
+  const clearSelected = () => {
+    if (lineupPanelState.gridState) delete lineupPanelState.gridState.selectedSlot;
+    layout.querySelectorAll('.is-selected').forEach(el => el.classList.remove('is-selected'));
+  };
   const targetAt = (x, y, except) => document.elementsFromPoint(x, y)
     .map(el => el.closest?.(ITEM))
     .find(el => el && el !== except && layout.contains(el));
   layout.addEventListener('pointerdown', event => {
-    const item = event.target.closest(ITEM);
+    let item = event.target.closest(ITEM);
     if (!item || event.button !== 0) return;
     if (item.classList.contains('dp-grid-row')) {
       // 입력칸·버튼 조작과 텍스트 선택은 그대로 두고, 터치는 핸들에서만 끌기를 시작한다.
       if (event.target.closest('input, button, select, textarea, a')) return;
       if (event.pointerType !== 'mouse' && !event.target.closest('.dp-grid-handle')) return;
+    }
+    // preventDefault는 포커스 이동도 막으므로, 입력 중인 등번호·이름 칸을 먼저 확정(change)한다.
+    // 그러지 않으면 자리 교환이 저장 전 값으로 목록을 다시 그려 방금 입력한 값이 사라진다.
+    const focused = document.activeElement;
+    if (focused !== item && layout.contains(focused) && focused.matches('input, select, textarea')) {
+      const slot = item.dataset.slotIndex;
+      const isToken = item.classList.contains('dp-grid-token');
+      focused.blur();
+      // 등번호 확정은 피치 바둑알을 다시 그리므로 끌던 바둑알을 새 요소로 다시 찾는다.
+      if (!item.isConnected) item = layout.querySelector(`${isToken ? '.dp-grid-token' : '.dp-grid-row'}[data-slot-index="${slot}"]`);
+      if (!item) return;
     }
     event.preventDefault();
     try { item.setPointerCapture(event.pointerId); } catch { /* 이미 끝난 포인터면 캡처 없이 위임 이벤트로 처리 */ }
@@ -494,8 +516,8 @@ function bindManualGridPitch() {
     if (!moved) {
       // 누르기만 한 바둑알은 선택/교환한다. 행은 누르기만으로는 아무 동작도 하지 않는다.
       if (event.type === 'pointercancel' || !item.classList.contains('dp-grid-token')) return;
-      if (selected == null) { selected = source; item.classList.add('is-selected'); return; }
-      const first = selected;
+      if (getSelected() == null) { select(source, item); return; }
+      const first = getSelected();
       clearSelected();
       if (first !== source) swapManualGridSlots(first, source);
       return;
@@ -514,8 +536,8 @@ function bindManualGridPitch() {
     if (!token || (event.key !== 'Enter' && event.key !== ' ')) return;
     event.preventDefault();
     const source = Number(token.dataset.slotIndex);
-    if (selected == null) { selected = source; token.classList.add('is-selected'); return; }
-    const first = selected;
+    if (getSelected() == null) { select(source, token); return; }
+    const first = getSelected();
     clearSelected();
     if (first === source) return;
     swapManualGridSlots(first, source);
@@ -1387,6 +1409,7 @@ document.addEventListener('change', event => {
     const state = lineupPanelState.gridState;
     state.slotPlayerIds = recomputeGridSlotsForFormation(state.side, event.target.value);
     state.formation = event.target.value;
+    delete state.selectedSlot; // 포메이션이 바뀌면 같은 번호의 슬롯도 다른 자리이므로 선택을 푼다.
     rerenderGridList();
   }
 });

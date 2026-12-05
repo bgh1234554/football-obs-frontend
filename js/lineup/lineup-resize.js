@@ -1578,7 +1578,12 @@ function applyStoredLineupEdgeOverrides() {
     // 일반 화면 창 크기 자체가 바뀐 경우에만 그 일반 화면의 높이 비율로 환산한다.
     const windowResized = !_lineupIsFullscreen() && !reference.fullscreen
       && reference.viewportHeight && reference.viewportHeight !== window.innerHeight;
-    const height = Math.min(available, windowResized ? reference.height * available / reference.available : reference.height);
+    // 전체화면은 직전 일반 화면에 실제로 보이던 높이를 그대로 쓴다. 일반 창 크기를 바꿔 환산된 높이가
+    // 원본(reference.height)으로 되돌아가지 않게 한다. 원본 자체는 환산 오차가 쌓이지 않도록 그대로 둔다.
+    const windowed = panel._lineupWindowedHeight?.reference === reference ? panel._lineupWindowedHeight.height : null;
+    const height = Math.min(available, windowResized ? reference.height * available / reference.available
+      : (_lineupIsFullscreen() && !reference.fullscreen && windowed) || reference.height);
+    if (!_lineupIsFullscreen()) panel._lineupWindowedHeight = { reference, height };
     // 폭은 항상 높이와 같은 비율로 바꿔 피치 모양을 유지한다. 위 가장자리로 직접 바꾼 비율도 그대로 간다.
     const storedW = _lineupEdgeLoad(LINEUP_EDGE_W_KEY, LINEUP_EDGE_MIN_W);
     // 새로 계산한 기본 크기는 이전 화면에서 고정해 둔 폭을 이어받지 않고 기본 피치 비율을 쓴다.

@@ -54,6 +54,7 @@
     'Elbow Injury':      '팔꿈치 부상',
     'Arm Injury':        '팔 부상',
     'Wrist Injury':      '손목 부상',
+    'Wirst Injury':      '손목 부상', //오타 대비
     'Hand Injury':       '손 부상',
     'Broken Hand':       '손 골절',
     'Hip Injury':        '엉덩이 부상',
@@ -91,6 +92,7 @@
     'Contusion':         '타박상',
     'Illness':           '질병',
     'Virus':             '바이러스',
+    'Cold':              '감기',
     'Fever':             '발열',
     'Fitness':           '몸상태 문제',
     'Overload':          '과부하',
