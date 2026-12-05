@@ -1,0 +1,11 @@
+@import url('./result_style_COPPA_ITALIA.css');
+
+.fsm-board[data-fsm-theme="supercoppaitaliana"] {
+    --italian-cup-team-bg: #0875D7;
+    --italian-cup-score-color: #175897;
+}
+
+.fsm-board .extra-time {
+    background: #1FAAEC;
+    color: #ffffff;
+}

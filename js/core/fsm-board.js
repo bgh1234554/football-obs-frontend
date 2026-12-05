@@ -46,6 +46,7 @@ const LEAGUE_THEME_MAP = {
   135: { theme: 'seriea',  logoUrl: 'https://indvel.github.io/utils/fsm/logos/SerieA/Serie_A_symbol_stroke.svg', type: 'club' },
   136: { theme: 'serieb', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/SerieB.svg', type: 'club' },
   137: { theme: 'coppaitalia', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/CoppaItalia.svg', type: 'club' },
+  547: { theme: 'supercoppaitaliana', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/SupercoppaItalianaScoreboard.svg', type: 'club' },
   140: { theme: 'laliga', logoUrl: 'https://indvel.github.io/utils/fsm/logos/Laliga/LL_RGB_white.png', type: 'club' }, // 라리가
   141: { theme: 'laliga2', logoUrl: 'https://indvel.github.io/utils/fsm/logos/Laliga/LL_RGB_white.png', type: 'club' }, // 라리가 2
   143:  { theme: 'cdr', logoUrl: "https://indvel.github.io/utils/fsm/logos/Cups/Copa_del_Rey_logo_(2021)_white.svg", type: 'club' }, // 코파 델 레이
@@ -143,7 +144,7 @@ const FSM_THEMES = Object.freeze({
   //잉글랜드
   pl: '프리미어 리그', eflchampionship: 'EFL 챔피언십', eflleagueone: 'EFL 리그 원', eflleaguetwo: 'EFL 리그 투', nationalleague: '내셔널리그', facup: 'FA 컵', carabao: 'EFL 컵',
   //UEFA 계수 2,3위
-  seriea: '세리에 A', serieb: '세리에 B', coppaitalia: '코파 이탈리아', laliga: '라리가', laliga2: '세군다 디비시온', cdr: '코파 델 레이',
+  seriea: '세리에 A', serieb: '세리에 B', coppaitalia: '코파 이탈리아', supercoppaitaliana: '수페르코파 이탈리아나', laliga: '라리가', laliga2: '세군다 디비시온', cdr: '코파 델 레이',
   //UEFA 계수 4,5위
   bundes: '분데스리가', bundes2: '2. 분데스리가', thirdliga: '3. 리가', dfb: 'DFB-포칼', ligue1: '리그 1', ligue2: '리그 2', coupedefrance: '쿠프 드 프랑스',
   //UEFA 계수 6~9위
@@ -195,7 +196,7 @@ const FSM_SCORE_OVERLAP_THEMES = Object.freeze([
   'fnl', 'fnl2a', 'fnl2b', 'nationalleague', 'allsvenskan', 'scottishcup',
   'spfl', 'eflchampionship', 'eflleagueone', 'eflleaguetwo', 'libertadores', 'sudamericana',
   'recopa', 'cafcl', 'cafcc', 'concacafcc', 'concacafcentral', 'concacafcaribbean',
-  'coppaitalia', 'coupedefrance', 'dfb'
+  'coppaitalia', 'supercoppaitaliana', 'coupedefrance', 'dfb'
 ]);
 
 // 점수 칸 바깥에 8px 팀컬러 칩을 더 확보하는 테마이다.
@@ -665,6 +666,10 @@ function applyTheme(theme, logoUrl) {
       break;
     case 'superlig':
       changeCSS('css/theme/result_style_SUPERLIG.css', theme);
+      setFsmAttr('.epl-lion', 'src', logoUrl);
+      break;
+    case 'supercoppaitaliana':
+      changeCSS('css/theme/result_style_SUPERCOPPA_ITALIANA.css', theme);
       setFsmAttr('.epl-lion', 'src', logoUrl);
       break;
     case 'coppaitalia':
@@ -1826,6 +1831,7 @@ function adjustScoreboardWidth() {
     acl2: ['#73BBF6', '#181559'],
     coupedefrance: ['#ffffff', '#101B36'],
     coppaitalia: ['#661729', '#ffffff'],
+    supercoppaitaliana: ['#175897', '#ffffff'],
     facup: ['#ED1C24', '#ffffff'],
     carabao: ['#008F5E', '#ffffff'],
     fifaintercontinental: ['#2A3146', '#BD9137'],

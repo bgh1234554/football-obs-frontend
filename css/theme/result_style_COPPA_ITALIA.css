@@ -3,12 +3,12 @@
 /* 세리에 A의 배치와 기울기를 그대로 사용하고 대회 색상만 바꿉니다. */
 .fsm-board .teams-left,
 .fsm-board .teams-right {
-    background: #A52931;
+    background: var(--italian-cup-team-bg, #A52931);
 }
 
 /* 사선 칸과 팀명 칸 사이의 삼각형 영역에도 팀명 배경을 이어줍니다. */
 .fsm-board .div-background {
-    background: #A52931;
+    background: var(--italian-cup-team-bg, #A52931);
     z-index: -1;
 }
 
@@ -18,7 +18,7 @@
 
 .fsm-board .team-score {
     background: #ffffff;
-    color: #661729;
+    color: var(--italian-cup-score-color, #661729);
 }
 
 .fsm-board .divider {
@@ -30,7 +30,7 @@
     transform: translateY(-14px) skewX(10deg);
 }
 
-#board.fsm-board[data-fsm-theme="coppaitalia"] .score-div {
+#board.fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]) .score-div {
     /* 합계 표시로 일반 흐름에 들어와도 본체 높이가 늘어나지 않게 합니다. */
     box-sizing: border-box;
     width: 80px;
@@ -40,11 +40,11 @@
     align-items: center;
     justify-content: center;
     background: #ffffff;
-    color: #661729;
+    color: var(--italian-cup-score-color, #661729);
 }
 
 /* 같은 흰색 사선 경계의 안티앨리어싱 틈을 1px 겹쳐 닫습니다. */
-#board.fsm-board[data-fsm-theme="coppaitalia"] :is(.team-score, .score-div) {
+#board.fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]) :is(.team-score, .score-div) {
     box-shadow: -1px 0 #ffffff, 1px 0 #ffffff;
 }
 
@@ -79,7 +79,7 @@
 }
 
 .fsm-board .time {
-    background: #661729;
+    background: var(--italian-cup-score-color, #661729);
     color: #ffffff;
 }
 

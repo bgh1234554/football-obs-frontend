@@ -274,7 +274,7 @@
 
 /* 배경이 없는 점수/로고 칸은 이전 테마의 불투명 배경을 페이드하지 않습니다. */
 .board.fsm-board:is([data-fsm-theme="greecesuperleague"], [data-fsm-theme="serieb"], [data-fsm-theme="ligue1"], [data-fsm-theme="ligamx"], [data-fsm-theme="ligue2"]) .team-score,
-.board.fsm-board:is([data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"]) .score-div {
+.board.fsm-board:is([data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]) .score-div {
   background: transparent;
   transition-property: color, font-size, border-color, border-radius, box-shadow;
 }
@@ -427,7 +427,7 @@
 }
 .board.fsm-board[data-fsm-theme="pl"] .teams-left .team-name { margin-right: 97px; }
 .board.fsm-board[data-fsm-theme="pl"] .teams-right .team-name { margin-left: 97px; }
-.board.fsm-board:is([data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"], [data-fsm-theme="superlig"]) .team-name {
+.board.fsm-board:is([data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"], [data-fsm-theme="superlig"]) .team-name {
   color: white;
 }
 .board.fsm-board[data-fsm-theme="unl"] .team-name {
@@ -438,7 +438,7 @@
 .board.fsm-board[data-fsm-theme="unl"] .teams-right .team-name { margin-right: var(--fsm-name-reserved-width, 0px); }
 .board.fsm-board[data-fsm-theme="wc26"] :is(.teams-left, .teams-right) { position: relative; }
 .board.fsm-board:is(
-  [data-fsm-theme="coppaitalia"], [data-fsm-theme="coupedefrance"], [data-fsm-theme="seriea"], [data-fsm-theme="superlig"],
+  [data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"], [data-fsm-theme="coupedefrance"], [data-fsm-theme="seriea"], [data-fsm-theme="superlig"],
   [data-fsm-theme="belgian"], [data-fsm-theme="tff1lig"], [data-fsm-theme="turkishcup"], [data-fsm-theme="laliga"],
   [data-fsm-theme="laliga2"], [data-fsm-theme="libertadores"], [data-fsm-theme="sudamericana"], [data-fsm-theme="recopa"],
   [data-fsm-theme="cafcl"], [data-fsm-theme="cafcc"], [data-fsm-theme="concacafcc"], [data-fsm-theme="concacafcentral"],
