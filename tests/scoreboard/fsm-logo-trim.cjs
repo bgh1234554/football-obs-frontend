@@ -107,6 +107,28 @@ const { openPage, settle } = require('../tactics/helpers');
       }
       console.log('PASS scoreboard logo upload, link, persistence and scope:', manual ? 'manual' : 'automatic');
     }
+    const fixture = require('../fixtures/1637598-lineup.json');
+    await page.evaluate(async data => {
+      state.manualMode = false;
+      Object.assign(data.matchInfo, { homeTeamLogo: 'flag.svg', homeTeamFaUrl: 'association.svg', awayTeamFaUrl: null });
+      fetchFixture = async () => data;
+      await fetchAndApplyFixtureData(data.matchInfo.fixtureId, { silent: true });
+      clearPolling();
+      setSetting('teamLogo', 'logo');
+    }, fixture);
+    await page.locator('#team-logo-right').click();
+    assert.equal(await page.locator('.logo-format-row').isVisible(), false);
+    await page.keyboard.press('Escape');
+    await page.locator('#team-logo-left').click();
+    const format = page.locator('.logo-format-row');
+    assert.equal(await format.isVisible(), true);
+    await format.locator('label').click();
+    assert.deepEqual(await page.evaluate(() => [getSetting('teamLogo'), state.homeLogo, document.querySelector('[data-settings-cat="teamLogo"]').checked]), ['fa', 'association.svg', true]);
+    await page.evaluate(() => setSetting('teamLogo', 'logo'));
+    assert.equal(await format.locator('input').isChecked(), false);
+    assert.equal(await page.evaluate(() => state.homeLogo), 'flag.svg');
+    await page.keyboard.press('Escape');
+    console.log('PASS fixture logo format availability and settings synchronization');
     if (process.argv.includes('--controls-only')) return;
     await page.evaluate(() => { state.manualMode = false; state.homeLogoUpload = state.awayLogoUpload = ''; });
     await page.evaluate(() => {

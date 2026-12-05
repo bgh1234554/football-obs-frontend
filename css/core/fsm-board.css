@@ -655,7 +655,8 @@
   align-items: center;
   margin-top: 6px;
   padding-top: 6px;
-  border-top: 1px solid currentColor;
+  /* 구분선은 버튼 테두리보다 약하게 그려 조작 요소와 구분한다(팀·로고 메뉴와 같은 선). */
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
   font-size: 14px;
   font-weight: bold;
 }

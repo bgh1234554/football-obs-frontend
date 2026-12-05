@@ -1086,6 +1086,10 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 #scoreboardLogoMenu { display: flex; flex-wrap: wrap; gap: 3px; width: max-content; min-width: 0; max-width: calc(100vw - 16px); padding: 5px; border-radius: 7px; }
 #scoreboardLogoMenu .pm-btn { padding: 4px 8px; font-size: 12px; line-height: 1.4; }
 /* 링크 입력: 메뉴 버튼 대신 입력 칸과 적용 버튼 한 줄로 바뀌고, 불러오기 안내는 그 아래 줄에 둔다. */
+/* 국대 로고 형식 줄이 있으면 팀 편집 메뉴처럼 위에는 같은 폭 버튼 3개, 아래에는 제목과 스위치를 양끝에 둔다. */
+#scoreboardLogoMenu:has(.logo-format-row:not([hidden])) { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px; }
+#scoreboardLogoMenu .logo-format-row { grid-column: 1 / -1; justify-content: space-between; }
+#scoreboardLogoMenu .logo-format-row[hidden] { display: none; }
 #scoreboardLogoMenu .logo-url-form { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; width: 300px; max-width: 100%; margin: 0; }
 #scoreboardLogoMenu .logo-url-form .pm-nick-input { flex: 1 1 0; width: 0; min-width: 0; margin: 0; padding: 4px 8px; font-size: 13px; }
 #scoreboardLogoMenu .logo-url-form .pm-btn { flex: none; }
@@ -1095,9 +1099,10 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 #scoreboardLogoMenu .logo-url-status:empty { display: none; }
 #scoreboardTeamEditMenu { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 238px; min-width: 0; padding: 6px; box-sizing: border-box; }
 #scoreboardTeamEditMenu .fsm-scale-control { grid-column: 1 / -1; }
-#scoreboardTeamEditMenu .quick-setting-row { grid-column: 1 / -1; gap: 6px; padding-inline: 8px; }
-#scoreboardTeamEditMenu .quick-setting-row .sp-label-main { font-size: 12px; }
-#scoreboardTeamEditMenu .quick-setting-row .sp-toggle-cluster { gap: 4px; }
+/* 설정 토글 구분선은 점수 메뉴 알림음 줄과 같은 간격(선 위 6px, 아래 6px)으로 맨 아래에 둔다. */
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu) .quick-setting-row { grid-column: 1 / -1; gap: 6px; margin-top: 2px; padding: 6px 8px 0; }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu) .quick-setting-row .sp-label-main { font-size: 12px; }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu) .quick-setting-row .sp-toggle-cluster { gap: 4px; }
 .fsm-scale-control { padding: 8px; font-size: 13px; color: inherit; }
 .fsm-scale-control label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 700; }
 .fsm-scale-control > div { display: flex; align-items: center; gap: 8px; }
@@ -1149,12 +1154,14 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 :is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, #teamNickPopup[data-board-menu-side], .team-color-dialog[data-board-menu-side], .note-quick-menu, .note-inline-editor) button:is(:hover, :focus-visible) {
   background: color-mix(in srgb, var(--board-menu-text) 18%, var(--board-menu-surface));
 }
-:is(#scoreboardTeamEditMenu, .note-quick-menu) :is(.sp-label-main, .sp-toggle-side),
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) :is(.sp-label-main, .sp-toggle-side),
 :is(#teamNickPopup, .team-color-dialog)[data-board-menu-side] .pm-nick-title { color: inherit; }
-:is(#scoreboardTeamEditMenu, .note-quick-menu) .sp-switch-slider { background: color-mix(in srgb, currentColor 25%, var(--board-menu-surface)); }
-:is(#scoreboardTeamEditMenu, .note-quick-menu) input:checked + .sp-switch-slider { background: var(--board-menu-text); }
-:is(#scoreboardTeamEditMenu, .note-quick-menu) .sp-switch-slider::before { background: var(--board-menu-surface); box-shadow: 0 0 0 1px var(--board-menu-text); }
-#scoreboardTeamEditMenu .quick-setting-row, .note-quick-menu .note-edit-shortcuts { border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) .sp-switch-slider { background: color-mix(in srgb, currentColor 25%, var(--board-menu-surface)); }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) input:checked + .sp-switch-slider { background: var(--board-menu-text); }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) .sp-switch-slider::before { background: var(--board-menu-surface); box-shadow: 0 0 0 1px var(--board-menu-text); }
+:is(#scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) .quick-setting-row, .note-quick-menu .note-edit-shortcuts { border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+/* 득점자 메뉴도 구분선 위아래 6px(메뉴 간격 8px - 2px). 라벨은 위 줄들과 같은 왼쪽 선에 맞춘다. */
+.note-quick-menu :is(.quick-setting-row, .note-edit-shortcuts) { margin-top: -2px; padding: 6px 0 0; }
 #scoreboardTeamEditMenu input[type="range"] { accent-color: var(--board-menu-text); }
 .note-quick-menu .kbd { background: color-mix(in srgb, var(--board-menu-text) 8%, var(--board-menu-surface)); color: inherit; }
 .note-inline-editor .note-inline-textarea:focus { outline: 2px solid var(--board-menu-text); outline-offset: 0; }
@@ -1167,8 +1174,8 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
   font-family: inherit;
   font-weight: 400;
 }
-:is(#boardAggControls, #scoreboardTeamEditMenu, .note-quick-menu) :is(.sp-label-main, .board-sound-setting, .fsm-scale-control, .agg-quick-label, .manual-score-quick-hint, .manual-score-pso-toggle, .manual-score-pso-notice) { font-size: 14px; }
-:is(#boardAggControls, #scoreboardTeamEditMenu, .note-quick-menu) .sp-toggle-side { font-size: 12px; }
+:is(#boardAggControls, #scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) :is(.sp-label-main, .board-sound-setting, .fsm-scale-control, .agg-quick-label, .manual-score-quick-hint, .manual-score-pso-toggle, .manual-score-pso-notice) { font-size: 14px; }
+:is(#boardAggControls, #scoreboardTeamEditMenu, #scoreboardLogoMenu, .note-quick-menu) .sp-toggle-side { font-size: 12px; }
 :is(#boardAggControls, #scoreboardTeamEditMenu, #scoreboardLogoMenu) :is(button, .pm-btn) { font-size: 14px; }
 #boardPsoControls .pso-quick-middle button { font-weight: 700; }
 .note-inline-editor .note-inline-textarea::placeholder { color: color-mix(in srgb, var(--board-menu-text) 65%, transparent); }

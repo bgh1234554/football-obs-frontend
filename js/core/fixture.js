@@ -1676,6 +1676,15 @@
     return fixtureId || null;
   }
 
+  /** 현재 자동 경기에서 선택한 팀의 국기와 협회 로고가 모두 제공되는지 확인한다. */
+  function hasFixtureLogoFormats(side) {
+    const info = _lastFixtureData?.matchInfo;
+    return !state.manualMode && ['TeamLogo', 'TeamFaUrl'].every(key => {
+      const url = info?.[side + key];
+      return typeof url === 'string' && url.trim().length > 0;
+    });
+  }
+
   function reapplyFixtureLogos() {
     if (state.manualMode || !_lastFixtureData?.matchInfo) return;
     for (const side of ['home', 'away']) state[side + 'Logo'] = resolveTeamLogoUrl(_lastFixtureData.matchInfo, side);

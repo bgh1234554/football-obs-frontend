@@ -210,6 +210,11 @@
     if (menu) positionTeamMenu(menu, menu.dataset.boardMenuSide);
     const logoMenu = document.getElementById('scoreboardLogoMenu');
     if (logoMenu) {
+      const format = logoMenu.querySelector('.logo-format-row');
+      if (format) {
+        format.hidden = !hasFixtureLogoFormats(logoMenu.dataset.logoSide);
+        format.querySelector('input').disabled = format.hidden;
+      }
       const bounds = getDisplayLayoutRect(document.getElementById(logoMenu.dataset.logoAnchor));
       logoMenu.style.left = (bounds.left + (bounds.width - logoMenu.offsetWidth) / 2) + 'px';
       logoMenu.style.top = (bounds.bottom + 2) + 'px';
@@ -358,7 +363,8 @@
     </div>`;
     const menu = document.getElementById('scoreboardTeamEditMenu');
     menu.prepend(createScoreboardScaleControl('boardScale', '점수판 배율'));
-    menu.querySelector('.fsm-scale-control').after(createQuickSettingRow('teamName', true));
+    // 점수·로고 메뉴와 같이 조작 버튼 아래에 구분선을 두고 설정 토글을 맨 아래에 둔다.
+    menu.append(createQuickSettingRow('teamName', true));
     syncSwitchUi('teamName');
     if (boardAnchor) {
       menu.dataset.boardMenuSide = side;
@@ -665,6 +671,11 @@
       </div>`;
       const menu = document.getElementById('scoreboardLogoMenu');
       menu.dataset.logoAnchor = box.id;
+      menu.dataset.logoSide = side;
+      const format = createQuickSettingRow('teamLogo', true);
+      format.classList.add('logo-format-row');
+      format.querySelector('input').setAttribute('role', 'switch');
+      menu.append(format);
       window.syncScoreboardMenuPosition();
       menu.querySelector('[data-logo-action="upload"]').onclick = () => { pmHideAll(); upload(); };
       menu.querySelector('[data-logo-action="link"]').onclick = () => openLinkForm(menu);
