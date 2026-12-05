@@ -331,9 +331,82 @@ async function fullscreenDefaultSize(browser) {
     console.log('PASS: fullscreen default and reset keep the regular pitch size');
   } finally { await page.close(); }
 }
+async function cameraLineupPositions(browser) {
+  const { page, errors } = await openPage(browser, 1);
+  try {
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page);
+    const measure = async position => {
+      if (position) await page.locator('#bigLineupPosition').selectOption(position);
+      await settle(page);
+      return page.evaluate(() => {
+        const layout = document.querySelector('.layout-big');
+        const rect = el => el.getBoundingClientRect().toJSON();
+        return {
+          layout: rect(layout), lineup: rect(layout.querySelector('.lp-lineup')),
+          panels: rect(layout.querySelector('.lp-col')),
+          pitches: [...layout.querySelectorAll('.dp-lineup-vertical-pitch')].map(rect),
+        };
+      });
+    };
+    const left = await measure();
+    assert(left.lineup.right < left.panels.left);
+    await page.evaluate(() => openSettingsPopup());
+    await page.locator('[data-sp-tab="events"]').click();
+    const right = await measure('right');
+    assert(right.panels.right < right.lineup.left);
+    const center = await measure('center');
+    near(center.lineup.left + center.lineup.right, center.layout.left + center.layout.right, 'centered lineup');
+    await page.evaluate(() => setSetting('splitLineup', 'off'));
+    for (const side of ['home', 'away']) {
+      const single = await measure('center-' + side);
+      assert.equal(single.pitches.length, 1);
+      assert.equal(await page.locator('.layout-big .dp-lineup-vertical-pitch.is-' + side).count(), 1);
+      for (const edge of ['left', 'right', 'top', 'bottom']) {
+        near(single.pitches[0][edge], center.pitches[1][edge], 'selected team occupies lower pitch ' + edge);
+      }
+      near(single.panels.left, center.panels.left, 'keep match panel position');
+    }
+    const both = await measure('both');
+    assert.equal(both.panels.width, 0);
+    assert.equal(both.pitches.length, 2);
+    const [home, away] = both.pitches;
+    near(home.left - both.layout.left, both.layout.right - away.right, 'symmetric pitch margins', 3);
+    near(home.bottom, away.bottom, 'both pitches bottom aligned');
+    for (const pitch of both.pitches) {
+      near(pitch.width / pitch.height, 62 / 105, 'both pitch aspect ratio', 0.005);
+      near(pitch.height, left.lineup.height * 2 / 3, 'two thirds of the full stacked lineup', 4);
+    }
+    console.log('PASS: stacked height and individual pitch width/height (px)', left.lineup.height, home.width, home.height);
+    assert(home.right < away.left);
+    // 이전 버전에서 양쪽 기본 크기를 저장한 상태로 새로고침한다.
+    await page.evaluate(() => {
+      const available = (_lineupGetMaxHeight(document.querySelector('.layout-big .lp-lineup')) - 6) / 2;
+      const height = available * 0.67;
+      const ref = { available, height, viewportHeight: innerHeight, fullscreen: false };
+      localStorage.setItem(LINEUP_WINDOWED_BASIS_KEY + '.both', JSON.stringify(ref));
+      localStorage.setItem(LINEUP_HEIGHT_REFERENCE_KEY + '.both', JSON.stringify(ref));
+      localStorage.setItem(LINEUP_EDGE_W_KEY + '.both', String(Math.round(height * 94 / 105)));
+    });
+    await page.reload();
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page);
+    const reloaded = await measure();
+    near(reloaded.pitches[1].right, away.right, 'restore both pitches after reload');
+    near(reloaded.pitches[1].height, away.height, 'restore both pitch height');
+    near(reloaded.pitches[1].width, away.width, 'restore both pitch width');
+    await page.evaluate(() => openSettingsPopup());
+    await page.locator('[data-sp-tab="events"]').click();
+    const restored = await measure('left');
+    assert.equal(restored.pitches.length, 1);
+    near(restored.panels.width, left.panels.width, 'restore panel width');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
+    await cameraLineupPositions(browser);
     await fullscreenDefaultSize(browser);
     await independentPitchModes(browser);
     await reloadAfterBoardScale(browser);

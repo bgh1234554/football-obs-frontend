@@ -718,11 +718,11 @@ html.is-popout .sp-row-panel-modes .sp-row-label { max-width: none !important; }
 .sp-chroma-intensity-cluster { flex: 0 0 auto; width: auto; max-width: none; gap: 8px; }
 .sp-chroma-intensity-swatch { box-sizing: border-box; display: block; width: 32px; height: 26px; flex: 0 0 32px; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.2); border-radius: 6px; background: #00ff00; }
 #panelColorPreset { width: 92px; min-width: 92px; }
-.sp-row:has(#panelColorPreset) { flex-direction: column; align-items: stretch; gap: 10px; }
-.sp-row:has(#panelColorPreset) .sp-bg-input-cluster { flex-wrap: nowrap; width: 100%; max-width: 100%; justify-content: flex-start; margin-left: 0; }
-.sp-row:has(#panelColorPreset) .sp-row-label { width: 100%; }
+.sp-row:has(#panelColorPreset) { flex-flow: row wrap; align-items: center; gap: 8px 12px; }
+.sp-row:has(#panelColorPreset) .sp-bg-input-cluster { flex: 0 0 auto; flex-wrap: wrap; width: auto; max-width: 100%; justify-content: flex-end; margin-left: auto; }
+.sp-row:has(#panelColorPreset) .sp-row-label { flex: 1 1 150px; }
 .sp-row:has(#panelColorPreset) .sp-color-editor { flex-shrink: 0; }
-.sp-row:has(#panelColorPreset) #panelColorResetBtn { margin-left: auto; flex-shrink: 0; }
+.sp-row:has(#panelColorPreset) #panelColorResetBtn { flex-shrink: 0; }
 @media (max-width: 480px) {
   .sp-row:has(#panelColorPreset) .sp-bg-input-cluster { gap: 5px; }
   .sp-row:has(#panelColorPreset) #panelColorPreset { width: 72px; min-width: 72px; padding-left: 7px; }

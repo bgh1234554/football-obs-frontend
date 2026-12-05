@@ -756,7 +756,8 @@ function buildOutScorerColumnHtml(lineup, effectiveData, side) {
   // combined 모드의 자기 진영 깊이 범위(mapFormationSlotToPitchPosition의 homeTop 8~47%)와
   // 같은 기준 — split 모드에서도 같은 컨테이너 안에서 홈은 위쪽 절반, 원정은 아래쪽 절반을
   // 차지하므로 동일하게 재사용 가능.
-  const [topMin, topMax] = isHome ? [6, 46] : [54, 94];
+  const position = getSetting('bigLineupPosition');
+  const [topMin, topMax] = (position === 'both' || position.startsWith('center-')) ? [8, 92] : isHome ? [6, 46] : [54, 94];
   const ROWS_PER_COL = 5;
   const COL_LEFT_BASE = 112; // % — 피치 폭 기준 오른쪽 바깥, 가장자리에서 살짝 띄운 첫 열
   const COL_STEP_PCT = 22;   // 다음 열은 더 오른쪽으로
@@ -770,7 +771,8 @@ function buildOutScorerColumnHtml(lineup, effectiveData, side) {
     // topMax(맨 아래)에 오고, 이후 늦게 추가되는 선수일수록 위로 쌓인다. 한 명뿐이면
     // 그 열의 맨 아래에 위치.
     const top = topMax - row * ((topMax - topMin) / (ROWS_PER_COL - 1));
-    const left = COL_LEFT_BASE + col * COL_STEP_PCT;
+    const outside = COL_LEFT_BASE + col * COL_STEP_PCT;
+    const left = position === 'right' || (position === 'both' && !isHome) ? 100 - outside : outside;
     const pair = buildLineupNodePairHtml(player, effectiveData, side, { left, top }, 'dp-lineup-outscorer');
     circles.push(pair.circle);
     names.push(pair.name);
@@ -923,11 +925,26 @@ function buildSingleSidePitchHtml(side, effectiveData, rawData, options = {}) {
 
 /** splitLineup 모드 — 홈/원정 각자 풀 피치 2개를 나란히. */
 function buildLineupSplitPitchModeHtml(effectiveData, rawData, options = {}) {
+  if (options.singleSide) {
+    const side = options.singleSide;
+    const out = buildOutScorerColumnHtml(effectiveData?.[`${side}Lineup`], effectiveData, side);
+    return `<div class="dp-lineup-pitch is-split">
+      ${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
+      ${out.circles}${out.names}
+    </div>`;
+  }
   // OUT 배지 열은 .dp-lineup-vertical-pitch(overflow:hidden) 내부가 아니라 그걸 감싸는
   // .dp-lineup-pitch.is-split(클립 없음)의 형제로 둬야 피치 밖(진짜 옆 공간)으로 삐져나온다.
   const emptyCol = { circles: '', names: '' };
   const homeOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.homeLineup, effectiveData, 'home') : emptyCol;
   const awayOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.awayLineup, effectiveData, 'away') : emptyCol;
+  if (getSetting('bigLineupPosition') === 'both') {
+    const teamPitch = (side, out) => `<div class="dp-lineup-side-pitch is-${side}">
+      ${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
+      ${out.circles}${out.names}
+    </div>`;
+    return `<div class="dp-lineup-pitch is-split">${teamPitch('home', homeOut)}${teamPitch('away', awayOut)}</div>`;
+  }
   return `<div class="dp-lineup-pitch is-split">
     ${buildSingleSidePitchHtml('home', effectiveData, rawData, options)}
     ${buildSingleSidePitchHtml('away', effectiveData, rawData, options)}
@@ -1772,7 +1789,10 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
 
   // 2) 사용할 마크업(pitch/list)과 이름 길이 모드를 고른다.
   // splitLineup 설정이 ON이면 layout-big에서만 두 피치로 분리 — layout-small은 항상 combined 모드.
-  const splitOn = typeof getSetting === 'function' && getSetting('splitLineup') === 'on';
+  const position = typeof getSetting === 'function' ? getSetting('bigLineupPosition') : 'left';
+  const singleSide = position === 'center-home' ? 'home' : position === 'center-away' ? 'away' : null;
+  const bigUsePitch = singleSide ? canRenderPitchMode(effectiveData?.[`${singleSide}Lineup`]) : usePitchMode;
+  const splitOn = singleSide || position === 'both' || (typeof getSetting === 'function' && getSetting('splitLineup') === 'on');
   // 분할 OFF에서는 양 팀 최전방 사이에 이름표 공간을 확보한다.
   // 원정 지원 줄도 덜 올려 최전방과 바로 뒤 중앙 선수 사이의 간격을 유지한다.
   const bigPitchOptions = { awaySupportLiftPct: 1, homeFwLiftPct: 2, balanceSoloForward: true, formationOnly: true, showOutScorers: true };
@@ -1782,9 +1802,9 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
   const smallCombinedHtml = usePitchMode
     ? buildLineupPitchModeHtml(effectiveData, rawData, { awaySupportLiftPct: 2, awayFwLiftPct: 2, homeFwLiftPct: 1.5 })
     : buildLineupListModeHtml(effectiveData, rawData);
-  const splitHtml = (usePitchMode && splitOn)
-    ? buildLineupSplitPitchModeHtml(effectiveData, rawData, { formationOnly: true, showOutScorers: true })
-    : bigCombinedHtml;
+  const splitHtml = (bigUsePitch && splitOn)
+    ? buildLineupSplitPitchModeHtml(effectiveData, rawData, { formationOnly: true, showOutScorers: true, singleSide })
+    : singleSide ? `<div class="dp-split dp-lineup-list-wrap">${buildLineupListSideHtml(effectiveData, rawData, singleSide)}</div>` : bigCombinedHtml;
 
   const longMode = typeof isLongName === 'function' && isLongName('lineup');
 
@@ -1793,14 +1813,14 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
     const body = ensureLineupPanelScaffold(panel);
     if (!body) return;
     const isBig = !!panel.closest('.layout-big');
-    const splitActive = isBig && splitOn && usePitchMode;
+    const splitActive = isBig && splitOn && (bigUsePitch || !!singleSide);
     const wrap = panel.closest('.lp-lineup, .lp-lineup-s');
     const classesBefore = `${panel.className}|${wrap?.className || ''}`;
     panel.classList.toggle('dp-mode-long', longMode);
     panel.classList.toggle('dp-mode-split', splitActive);
     // outer .lp-lineup wrapper — aspect-ratio 변경을 위해 같은 클래스 미러.
     if (wrap) wrap.classList.toggle('dp-mode-split', splitActive);
-    if (isBig && usePitchMode && typeof _lineupSyncSizeMode === 'function') _lineupSyncSizeMode(wrap || panel);
+    if (isBig && (bigUsePitch || singleSide) && typeof _lineupSyncSizeMode === 'function') _lineupSyncSizeMode(wrap || panel);
     setPanelTitle(panel, '선발 라인업', '');
     // 패널 모드 클래스가 바뀌면 배치가 달라지므로 색만 바꾸는 경로를 쓰지 않는다.
     const sameMode = classesBefore === `${panel.className}|${wrap?.className || ''}`;
@@ -2088,7 +2108,7 @@ document.addEventListener('settings:change', event => {
   const re = ['roster', 'lineup', 'lineupNode', 'teamName',
     'lineupHideInitial', 'lineupShowNumber', 'uiMode', 'panelColor', 'panelAlpha', 'bgColor', 'bgAlpha', 'bgMode',
     'subReflect', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating', 'lineupShowSubTime',
-    'lineupShowOutScorers', 'splitLineup', 'leagueLogoPos',
+    'lineupShowOutScorers', 'splitLineup', 'bigLineupPosition', 'leagueLogoPos',
     'ratingColorBelow6', 'ratingColor6', 'ratingColor65',
     'ratingColor7', 'ratingColor8', 'ratingColor9', 'ratingColor95'];
   if (!re.includes(event.detail?.category)) return;

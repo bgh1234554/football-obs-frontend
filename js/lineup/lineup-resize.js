@@ -640,7 +640,7 @@ function startLineupResize(event) {
   document.body.classList.add('lp-lineup-resizing');
   handle.setPointerCapture?.(event.pointerId);
   const onMove = e => {
-    const delta = startY - toDisplayLayoutPixels(e.clientY);
+    const delta = (startY - toDisplayLayoutPixels(e.clientY)) * (getSetting('bigLineupPosition').startsWith('center-') ? 2 : 1);
     if (!delta && !moved) return;
     factor = Math.min(maxFactor, Math.max(minFactor, 1 + delta / start.height));
     moved = true;
@@ -885,12 +885,13 @@ function _applyIndependentMode(col) {
   }
 
   // 5) 채팅은 오른쪽 위, 스탯은 오른쪽 아래에 고정하고 각자 복원한 크기를 적용한다.
+  const anchorLeft = getSetting('bigLineupPosition') === 'right';
   Object.assign(chatPanel.style, {
-    position: 'absolute', top: '0', right: '0', bottom: '', left: '',
+    position: 'absolute', top: '0', right: anchorLeft ? '' : '0', bottom: '', left: anchorLeft ? '0' : '',
     width: `${Math.round(chatW)}px`, height: `${Math.round(chatH)}px`,
   });
   Object.assign(statPanel.style, {
-    position: 'absolute', bottom: '0', right: '0', top: '', left: '',
+    position: 'absolute', bottom: '0', right: anchorLeft ? '' : '0', top: '', left: anchorLeft ? '0' : '',
     width: `${Math.round(statW)}px`, height: `${Math.round(statH)}px`,
   });
 
@@ -902,6 +903,7 @@ function _applyIndependentMode(col) {
 /** 캠 큼 패널의 연동 설정에 맞는 배치와 저장 크기를 적용하고, 연동 전환 시 저장된 너비를 맞춘다. */
 function applyStoredBigPanelHeights() {
   // 1) 현재 연동 설정을 읽고 채팅·스탯이 모두 있는 컬럼만 처리한다.
+  if (getSetting('bigLineupPosition') === 'both') return;
   const linked = isBigPanelLinked();
   document.querySelectorAll('.layout-big .lp-col').forEach(col => {
     const chatPanel = col.querySelector('.lp-chat-big');
@@ -930,6 +932,10 @@ window.applyStoredBigPanelHeights = applyStoredBigPanelHeights;
 
 // ── 드래그: 칼럼 너비 (ON 모드 — lp-col 왼쪽 엣지) ──
 /** 연동 모드의 공유 컬럼 너비를 왼쪽 경계 드래그로 조절하고 종료 시 크기를 저장한다. */
+function _bigWidthDragDirection() {
+  return getSetting('bigLineupPosition') === 'right' ? -1 : 1;
+}
+
 function startBigColWidthDrag(event, col) {
   // 1) 시작 좌표와 컬럼 너비를 레이아웃 단위로 보관하고 최대 너비를 계산한다.
   if (event.button !== 0) return;
@@ -945,7 +951,7 @@ function startBigColWidthDrag(event, col) {
   document.body.classList.add('lp-big-col-resizing');
   // 2) 오른쪽 경계는 고정하고 왼쪽 이동량만 너비에 더해 CSS 변수에 적용한다.
   const onMove = (e) => {
-    const newW = Math.max(BIG_PANEL_MIN_W, Math.min(maxW, startW + (startX - toDisplayLayoutPixels(e.clientX))));
+    const newW = Math.max(BIG_PANEL_MIN_W, Math.min(maxW, startW + _bigWidthDragDirection() * (startX - toDisplayLayoutPixels(e.clientX))));
     lastW = newW;
     applyBigColWidth(layout, newW);
   };
@@ -990,7 +996,7 @@ function startBigPanelWidthDrag(event, col, which) {
   const otherPanel = which === 'chat' ? statPanel : chatPanel;
   // 2) 대상 패널만 늘리되 다른 패널이 컬럼 밖으로 밀리지 않도록 공통 컬럼 너비도 맞춘다.
   const onMove = (e) => {
-    const newW = Math.max(BIG_PANEL_MIN_W, Math.min(maxW, startW + (startX - toDisplayLayoutPixels(e.clientX))));
+    const newW = Math.max(BIG_PANEL_MIN_W, Math.min(maxW, startW + _bigWidthDragDirection() * (startX - toDisplayLayoutPixels(e.clientX))));
     lastW = newW;
     panel.style.width = `${Math.round(newW)}px`;
     applyBigColWidth(layout, Math.max(newW, getDisplayLayoutRect(otherPanel).width));
@@ -1118,7 +1124,7 @@ function startBigCornerDrag(event, col, panelSide) {
   document.body.classList.add('lp-big-col-resizing', 'lp-big-h-resizing');
 
   const onMove = (e) => {
-    const dx = startX - toDisplayLayoutPixels(e.clientX); // 왼쪽 드래그 = 너비 증가
+    const dx = _bigWidthDragDirection() * (startX - toDisplayLayoutPixels(e.clientX)); // 왼쪽 드래그 = 너비 증가
     const dy = toDisplayLayoutPixels(e.clientY) - startY; // 아래 드래그 = 양수
 
     // 2) 가로 이동은 연동 모드에서 컬럼 전체에, 독립 모드에서는 대상 패널에만 적용한다.
@@ -1323,7 +1329,7 @@ const LINEUP_SIZE_MIGRATION_KEY = 'obs.lineup.sizeModes.v1';
 
 function _lineupClearAllModeSizes() {
   try {
-    for (const mode of ['split', 'combined']) {
+    for (const mode of ['split', 'combined', 'both']) {
       [LINEUP_EDGE_W_KEY, LINEUP_EDGE_H_KEY, LINEUP_HEIGHT_FRACTION_KEY, LINEUP_HEIGHT_REFERENCE_KEY]
         .forEach(key => localStorage.removeItem(`${key}.${mode}`));
       localStorage.removeItem(`obs.lineup.scale.v1.${mode}`);
@@ -1343,18 +1349,19 @@ function _lineupSizeKey(key) {
 }
 
 function _lineupSyncSizeMode(panel) {
-  const mode = panel.classList.contains('dp-mode-split') ? 'split' : 'combined';
+  const mode = getSetting('bigLineupPosition') === 'both' ? 'both' : panel.classList.contains('dp-mode-split') ? 'split' : 'combined';
   const previous = panel.dataset.lineupSizeMode;
   if (mode === previous) return;
   const keys = [LINEUP_EDGE_W_KEY, LINEUP_EDGE_H_KEY, LINEUP_HEIGHT_FRACTION_KEY, LINEUP_HEIGHT_REFERENCE_KEY];
   try {
+    if (mode === 'both') _lineupMigrateBothSize();
     if (previous) {
       localStorage.setItem(`obs.lineup.scale.v1.${previous}`, String(getSetting('lineupScale')));
       const width = Number(panel.dataset.lineupWindowWidth);
       if (width > 0 && _lineupEdgeLoad(LINEUP_EDGE_W_KEY, LINEUP_EDGE_MIN_W) == null) _lineupEdgeSave(LINEUP_EDGE_W_KEY, width);
       const reference = lineupHeightReferences.get(panel);
       if (reference) localStorage.setItem(_lineupSizeKey(LINEUP_HEIGHT_REFERENCE_KEY), JSON.stringify(reference));
-    } else if (!localStorage.getItem(LINEUP_SIZE_MIGRATION_KEY)) {
+    } else if (mode !== 'both' && !localStorage.getItem(LINEUP_SIZE_MIGRATION_KEY)) {
       // 구버전의 크기는 처음 사용하는 모드에만 이관한다.
       keys.forEach(key => {
         const value = localStorage.getItem(key);
@@ -1370,7 +1377,7 @@ function _lineupSyncSizeMode(panel) {
   delete panel.dataset.lineupFrozenWidth;
   panel.classList.remove('lp-width-locked', 'has-edge-override', 'has-w-override', 'has-h-override', 'has-h-frozen-width');
   ['width', 'height', '--lp-lineup-x-scale'].forEach(key => panel.style.removeProperty(key));
-  let scale = mode === 'split' ? 100 : 85;
+  let scale = _lineupResetScalePct(panel);
   try { scale = Number(localStorage.getItem(`obs.lineup.scale.v1.${mode}`)) || scale; } catch {}
   settingsState.lineupScale = Math.max(50, Math.min(100, scale));
   applyLayoutSettings();
@@ -1406,6 +1413,7 @@ function _lineupEdgeClear(key) {
 
 /** 분리 피치와 통합 피치의 기본 가로/세로 비율을 반환해 자연 너비 계산에 사용한다. */
 function _lineupNaturalAspectRatio(panel) {
+  if (panel?.dataset.lineupSizeMode === 'both') return 62 / 105;
   return panel?.classList.contains('dp-mode-split') ? (94 / 210) : (62 / 105);
 }
 
@@ -1413,6 +1421,7 @@ function _lineupNaturalAspectRatio(panel) {
 function _lineupResetScalePct(panel) {
   // split OFF combined 피치는 전체 높이 100%로 돌아가면 캠 영역을 너무 많이 먹는다.
   // 보내준 기준 화면에 맞춰 기본 축구장 비율은 유지하되, 전체 리셋 높이만 조금 낮춘다.
+  if (panel?.dataset.lineupSizeMode === 'both') return 67;
   return panel?.classList.contains('dp-mode-split')
     ? LINEUP_RESET_SCALE_SPLIT_PCT
     : LINEUP_RESET_SCALE_COMBINED_PCT;
@@ -1423,15 +1432,15 @@ function _lineupGetMaxHeight(panel) {
   const layout = panel?.closest('.layout-wrap') || document.body;
   const css = getComputedStyle(layout);
   // 부모 패딩은 피치가 사용할 수 없는 영역이다. 드래그와 화면 전환에 같은 기준을 쓴다.
-  return Math.max(LINEUP_EDGE_MIN_H, layout.clientHeight
-    - (parseFloat(css.paddingTop) || 0) - (parseFloat(css.paddingBottom) || 0));
+  const available = layout.clientHeight - (parseFloat(css.paddingTop) || 0) - (parseFloat(css.paddingBottom) || 0);
+  return Math.max(LINEUP_EDGE_MIN_H, available);
 }
 
 /** 라인업 패널 너비 오버라이드의 상한 — 소속 layout-wrap(또는 body) 너비의 80%. */
 function _lineupGetMaxWidth(panel) {
   const layout = panel?.closest('.layout-wrap') || document.body;
   const width = layout?.clientWidth || document.body?.clientWidth || window.innerWidth || LINEUP_EDGE_MIN_W;
-  return Math.max(LINEUP_EDGE_MIN_W, width * 0.8);
+  return Math.max(LINEUP_EDGE_MIN_W, width * (panel.dataset.lineupSizeMode === 'both' ? 0.48 : 0.8));
 }
 
 /** 라인업 너비를 수동 고정하고 자연 너비 대비 1~4배 범위로 이름 라벨의 가로 배율을 조절한다. */
@@ -1586,7 +1595,39 @@ function applyStoredLineupEdgeOverrides() {
 }
 
 const LINEUP_WINDOWED_BASIS_KEY = 'obs.lineup.windowedBasis.v1';
-/** 일반 화면의 라인업 가용 높이와 뷰포트 높이를 기록한다. 전체화면 기본 크기의 기준이 된다. */
+/** 양쪽 모드의 이전 반 높이 기준을 전체 높이로 이관하고 수동 크기는 유지한다. */
+function _lineupMigrateBothSize() {
+  const oldBasisKey = LINEUP_WINDOWED_BASIS_KEY + '.both';
+  const oldBasis = localStorage.getItem(oldBasisKey);
+  const ratioVersion = 'obs.lineup.bothPitchRatio.v4';
+  if (!oldBasis && localStorage.getItem(ratioVersion)) return;
+  const key = LINEUP_HEIGHT_REFERENCE_KEY + '.both';
+  const ref = JSON.parse(localStorage.getItem(key));
+  const widthKey = LINEUP_EDGE_W_KEY + '.both';
+  if (!oldBasis) {
+    // 이전 기본 비율로 저장된 너비만 지워 새 양쪽 피치 비율로 계산한다.
+    const width = Number(localStorage.getItem(widthKey));
+    if (ref?.height > 0 && [78, 94].some(w => Math.abs(width - ref.height * w / 105) <= 1)) {
+      localStorage.removeItem(widthKey);
+    }
+  } else if (ref?.available > 0 && ref.height > 0) {
+    const scale = Number(localStorage.getItem('obs.lineup.scale.v1.both')) || 67;
+    const oldHeight = ref.height;
+    const wasDefault = Math.abs(oldHeight - ref.available * scale / 100) <= 1;
+    ref.available = ref.available * 2 + 6;
+    if (wasDefault) {
+      ref.height = ref.available * scale / 100;
+      if (Math.abs(Number(localStorage.getItem(widthKey)) - oldHeight * 94 / 105) <= 1) {
+        localStorage.removeItem(widthKey);
+      }
+    }
+    localStorage.setItem(key, JSON.stringify(ref));
+  }
+  localStorage.removeItem(oldBasisKey);
+  localStorage.setItem(ratioVersion, '1');
+}
+
+/** 일반 화면의 가용 높이를 기록해 전체화면에서도 같은 크기를 복원한다. */
 function _lineupSaveWindowedBasis(available) {
   const value = JSON.stringify({ available: Math.round(available), viewportHeight: window.innerHeight });
   try { if (localStorage.getItem(LINEUP_WINDOWED_BASIS_KEY) !== value) localStorage.setItem(LINEUP_WINDOWED_BASIS_KEY, value); } catch {}
@@ -1637,8 +1678,8 @@ function startLineupWidthDrag(event, panel) {
   const startX  = toDisplayLayoutPixels(event.clientX);
   const startW  = getDisplayLayoutRect(panel).width;
   const startH  = getDisplayLayoutRect(panel).height;
-  const layoutW = (panel.closest('.layout-wrap') || document.body).clientWidth;
-  const maxW    = layoutW * 0.8;
+  const maxW = _lineupGetMaxWidth(panel);
+  const widthDirection = getSetting('bigLineupPosition').startsWith('center') ? 2 : _bigWidthDragDirection();
   let lastW = startW;
   let pendingW = startW;
   let rafId = 0;
@@ -1648,7 +1689,7 @@ function startLineupWidthDrag(event, panel) {
 
   // 2) 마지막 이동값만 보관해 다음 프레임에 적용한다. 포인터 이벤트마다 DOM을 갱신하지 않는다.
   const onMove = (e) => {
-    const newW = Math.max(LINEUP_EDGE_MIN_W, Math.min(maxW, startW + (toDisplayLayoutPixels(e.clientX) - startX)));
+    const newW = Math.max(LINEUP_EDGE_MIN_W, Math.min(maxW, startW + widthDirection * (toDisplayLayoutPixels(e.clientX) - startX)));
     lastW = newW;
     pendingW = newW;
     if (rafId) return;
@@ -1701,7 +1742,7 @@ function startLineupHeightDrag(event, panel) {
   // 2) 이동을 프레임 단위로 합쳐 적용한다. 수동 너비가 있으면 바뀐 자연 너비를 기준으로 라벨 배율도 맞춘다.
   const onMove = (e) => {
     // 위로 드래그(dy < 0) = 높이 증가
-    const newH = Math.max(Math.min(startH, maxH * LINEUP_RESIZE_MIN / 100), Math.min(maxH, startH - (toDisplayLayoutPixels(e.clientY) - startY)));
+    const newH = Math.max(Math.min(startH, maxH * LINEUP_RESIZE_MIN / 100), Math.min(maxH, startH - (toDisplayLayoutPixels(e.clientY) - startY) * (getSetting('bigLineupPosition').startsWith('center-') ? 2 : 1)));
     lastH = newH;
     pendingH = newH;
     if (rafId) return;

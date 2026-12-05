@@ -154,6 +154,7 @@ const SETTINGS_DEFAULTS = {
   // '메인에 표시' 버튼 클릭 시 자동 이동할 페이지: 'big'(캠 큼) / 'small'(캠 작음 = /detail).
   mainPage: 'big',
   fanReaction: 'on',
+  bigLineupPosition: 'left',
   bigLineupVisible: 'on',
   bigInfoVisible: 'on',
   // 캠 큰 패널 자동 전환 (stat-cycle.js). off='off', on='on' 토글.
@@ -444,6 +445,7 @@ const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
   "teamLogo": "logo",
   "mainPage": "big",
   "fanReaction": "on",
+  "bigLineupPosition": "left",
   "bigLineupVisible": "on",
   "bigInfoVisible": "on",
   "statCycleAuto": "on",
@@ -686,6 +688,7 @@ function isValidSetting(category, value) {
   if (category === 'alphaTransparencyMode') return value === 'transparency';
   if (category === 'tacticsDrawtoolsScaleRev') return value === 'v150';
   if (category === 'matchInfoLabelColorRev') return value === SETTINGS_DEFAULTS.matchInfoLabelColorRev;
+  if (category === 'bigLineupPosition') return ['left', 'right', 'center', 'center-home', 'center-away', 'both'].includes(value);
   if (category === 'tacticsFullscreenAlign') return ['left', 'center', 'right'].includes(value);
   if (category === 'tacticsTouchLayout') return ['auto', 'on', 'off'].includes(value);
   if (ON_OFF_TOGGLE_CATEGORIES.has(category)) {
@@ -1036,7 +1039,7 @@ function applySettingSideEffects(category) {
   if (category === 'lineupScale' || category === 'lineupNameSize' || category === 'lineupPitchTone' || category === 'tacticsNameSize' || category === 'tacticsTokenScale' || category === 'tacticsTopbarScale' || category === 'tacticsDrawtoolsScale' || category === 'tacticsFullscreenAlign' || category === 'benchInjuryNameSize' || category === 'statsNameSize') applyLayoutSettings();
   // Iter 5-3: per-feature 토글이 바뀌면 body 클래스 갱신을 위해 applyLayoutSettings 호출.
   if (category === 'fanReaction'
-    || category === 'bigLineupVisible' || category === 'bigInfoVisible'
+    || category === 'bigLineupPosition' || category === 'bigLineupVisible' || category === 'bigInfoVisible'
     || category === 'lineupShowGoals' || category === 'lineupShowCards'
     || category === 'lineupShowRating' || category === 'lineupShowSubTime' || category === 'lineupSubNameHighlight'
     || category === 'lineupShowNumber') {
@@ -1055,7 +1058,7 @@ function applySettingSideEffects(category) {
     || category === 'tacticsAlpha') {
     applyBackgroundSettings();
   }
-  if (category === 'bigPanelLinked') {
+  if (category === 'bigPanelLinked' || category === 'bigLineupPosition') {
     window.applyStoredBigPanelHeights?.();
   }
   // 크로마키 토글·기준색·안전도 변경 → 모든 색상(피치 톤/배경/팀컬러/평점) 일괄 재적용.
@@ -1246,6 +1249,7 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
   // Iter 5-3: per-feature 토글 → body 클래스. CSS에서 .layout-big에서만 적용해 큰 캠 숨김.
   const body = document.body;
   if (body) {
+    body.dataset.bigLineupPosition = getSetting('bigLineupPosition');
     const panels = [
       ['bigLineupVisible', '.layout-big .lp-lineup'],
       ['bigInfoVisible', '.layout-big .lp-stat'],

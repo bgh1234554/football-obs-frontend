@@ -663,6 +663,31 @@
           </div>
           <div class="sp-row">
             <div class="sp-row-label">
+              <label class="sp-label-main" for="bigLineupPosition">라인업 위치</label>
+              <span class="sp-label-sub">양쪽을 선택하면 홈·원정 피치를 양 끝에 표시하고 팬 반응과 경기 패널을 숨깁니다.</span>
+            </div>
+            <select id="bigLineupPosition" class="sp-select" data-settings-select="bigLineupPosition">
+              <option value="left">왼쪽</option>
+              <option value="right">오른쪽</option>
+              <option value="center">가운데</option>
+              <option value="center-home">가운데-홈</option>
+              <option value="center-away">가운데-원정</option>
+              <option value="both">양쪽</option>
+            </select>
+          </div>
+          <div class="sp-row">
+            <div class="sp-row-label">
+              <span class="sp-label-main">점수판 위치</span>
+              <span class="sp-label-sub">화면 상단 점수판의 위치를 조정할 수 있습니다. 테마 탭에서도 설정이 가능합니다.</span>
+            </div>
+            <div class="sp-radio-cluster">
+              <button type="button" class="sp-radio-btn" data-board-position-value="left">좌</button>
+              <button type="button" class="sp-radio-btn" data-board-position-value="center">가운데</button>
+              <button type="button" class="sp-radio-btn" data-board-position-value="right">우</button>
+            </div>
+          </div>
+          <div class="sp-row">
+            <div class="sp-row-label">
               <span class="sp-label-main">팬 반응·스탯 패널 연결</span>
               <span class="sp-label-sub">ON이면 두 패널이 칼럼을 꽉 채워 함께 리사이즈됩니다. OFF면 각각 독립.</span>
             </div>
@@ -672,11 +697,11 @@
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
-          <div class="sp-section-title">카메라 뷰 우측 하단 패널 전환</div>
+          <div class="sp-section-title">카메라 뷰 경기 패널 전환</div>
           <div class="sp-row">
             <div class="sp-row-label">
               <span class="sp-label-main">패널 자동 전환</span>
-              <span class="sp-label-sub">카메라 뷰에서 우측 하단 스탯/이벤트/HTH/교체명단 패널 등을 순서대로 자동 전환합니다.</span>
+              <span class="sp-label-sub">카메라 뷰에서 하단 스탯/이벤트/HTH/교체명단 패널 등을 순서대로 자동 전환합니다.</span>
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
@@ -795,18 +820,6 @@
               <option value="10">휘슬</option>
             </select>
             <div class="sp-slider-cluster"><input type="range" min="0" max="100" step="5" data-settings-slider="notificationSoundVolume" aria-label="알림음 볼륨" /><span class="sp-slider-value">100%</span></div>
-          </div>
-          <div class="sp-section-title">점수판</div>
-          <div class="sp-row">
-            <div class="sp-row-label">
-              <span class="sp-label-main">점수판 위치</span>
-              <span class="sp-label-sub">화면 상단 점수판의 위치를 조정할 수 있습니다. 테마 탭에서도 설정이 가능합니다.</span>
-            </div>
-            <div class="sp-radio-cluster">
-              <button type="button" class="sp-radio-btn" data-board-position-value="left">좌</button>
-              <button type="button" class="sp-radio-btn" data-board-position-value="center">가운데</button>
-              <button type="button" class="sp-radio-btn" data-board-position-value="right">우</button>
-            </div>
           </div>
           <div class="sp-section-title">패널 색상</div>
           <div class="sp-row">
