@@ -106,6 +106,7 @@
 | 파일 | 역할 |
 |---|---|
 | `injury-reason.js` | 부상 사유 한글화 (`INJURY_REASON_KO`) + `isSuspension()` |
+| `event-comments.js` | 이벤트 코멘트와 VAR 세부 판정 한글화 (`translateEventComment()`, `translateEventVarDetail()`) |
 | `stats-config.js` | 경기 스탯 라벨 한글 매핑 + 표시 순서 + 자동 스와이프 간격 (사용자 편집용) |
 | `scoreaxis-standings-embed-map.js` | ScoreAxis 리그 순위 위젯 embed 코드 맵 (Iter 14) |
 | `team-color-overrides.js` | (deprecated) 팀 컬러 수동 보정 맵 — 백엔드 `teams.csv`의 `primary_color_override`/`number_color_override` 컬럼으로 이전됨 |
@@ -134,7 +135,6 @@
 
 | 파일 | 역할 |
 |---|---|
-| `event-comments.js` | 이벤트 코멘트 한글 매핑 (`translateEventComment()`) — Foul/Tripping/Argument 등 33종 |
 | `events-panel.js` | 이벤트 타임라인 렌더 (`lp-events-s` 전용). 시간 내림차순, 구간 구분자, 필터 UI |
 | `hth-panel.js` | 상대 전적 패널 렌더. `/api/hth` 호출 → 결과 카드 |
 | `stats-panel.js` | 경기 스탯 패널 (`lp-stat` + `lp-stat-s`). 동적 페이지네이션, 막대 비율, 자동 스와이프 |

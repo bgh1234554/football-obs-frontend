@@ -20,5 +20,6 @@ const LOGO_FILL_EXCLUDED_URLS = Object.freeze([
   'https://indvel.github.io/utils/fsm/logos/EPL/Liverpool_FC_New.svg',
   'https://bgh1234554.github.io/football-obs-logo-cdn/clubs/Russia/DynamoMoscow.png',
   'https://media-handle-obsoverlay.b-cdn.net/football/teams/68.png',
-  'https://bgh1234554.github.io/football-obs-logo-cdn/clubs/England/DerbyCounty.svg'
+  'https://bgh1234554.github.io/football-obs-logo-cdn/clubs/England/DerbyCounty.svg',
+  'https://bgh1234554.github.io/football-obs-logo-cdn/clubs/Scotland/Hibernian.png'
 ]);
