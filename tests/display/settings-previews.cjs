@@ -64,18 +64,29 @@ const { openPage } = require('../tactics/helpers');
     ), 'Lineup preview must not add a blank area below the first two settings');
     assert.equal(await page.locator('[data-example-group="lineup"] .sp-row').count(), 2);
     assert.equal(await page.locator('[data-settings-cat="scorer"]').evaluate(el => !!el.closest('.sp-example-group')), false);
-    const events = page.frameLocator('.sp-row:has([data-settings-cat="event"]) iframe');
+    assert.deepEqual(await page.locator('[data-example-group="event"] input').evaluateAll(inputs =>
+      inputs.map(input => input.dataset.settingsCat)), ['event', 'eventHideInitial']);
+    const events = page.frameLocator('[data-example-group="event"] iframe');
     const scoreboard = page.frameLocator('.sp-row:has([data-settings-cat="teamName"]) iframe');
     assert.equal(await page.locator('.sp-row:has([data-settings-cat="teamName"]) iframe').count(), 0);
     assert.match(await page.locator('.sp-preview-empty').innerText(), /경기를 불러오면/);
     for (const value of ['short', 'long']) {
       await page.evaluate(value => { setSetting('event', value); setSetting('teamName', value); }, value);
       await page.waitForFunction(value => {
-        const eventDoc = document.querySelector('.sp-row:has([data-settings-cat="event"]) iframe')?.contentDocument;
+        const eventDoc = document.querySelector('[data-example-group="event"] iframe')?.contentDocument;
         return eventDoc?.body.textContent.includes(value === 'long' ? '우스만 뎀벨레' : 'O. 뎀벨레');
       }, value);
       assert.equal(await events.locator('.ev-row').count(), 2);
     }
+    const hideInitial = page.locator('[data-settings-cat="eventHideInitial"]');
+    assert(!await hideInitial.isChecked());
+    await hideInitial.locator('..').click();
+    await page.evaluate(() => setSetting('event', 'short'));
+    await page.waitForFunction(() => {
+      const text = document.querySelector('[data-example-group="event"] iframe')?.contentDocument?.body.textContent;
+      return text?.includes('뎀벨레') && !text.includes('O. 뎀벨레') && !text.includes('F. 토레스');
+    });
+    await page.evaluate(() => { setSetting('event', 'long'); setSetting('eventHideInitial', 'off'); });
     const notes = page.frameLocator('[data-example-group="notes"] iframe');
     await page.evaluate(() => {
       window.previewDocuments = [...document.querySelectorAll('.sp-live-example')].map(frame => [frame, frame.contentDocument]);
@@ -96,7 +107,7 @@ const { openPage } = require('../tactics/helpers');
       assert.equal(await lineup.locator('.dp-lineup-name').first().evaluate(el => getComputedStyle(el).fontSize), '12px');
     }
     await page.evaluate(() => setSetting('lineupNameSize', 12));
-    for (const category of ['lineup', 'lineupHideInitial', 'scorer', 'roster', 'event']) {
+    for (const category of ['lineup', 'lineupHideInitial', 'scorer', 'roster', 'event', 'eventHideInitial']) {
       for (const enabled of [false, true]) {
         await page.evaluate(({ category, enabled }) => {
           const sides = getSwitchSides(category);
@@ -208,7 +219,9 @@ const { openPage } = require('../tactics/helpers');
     await page.locator('.sp-modal').screenshot({ path: 'screenshots/tests/settings-loaded-board.png' });
     for (const category of ['teamName', 'event']) {
       assert.equal(await page.evaluate(async category => {
-        const container = document.querySelector(`.sp-row:has([data-settings-cat="${category}"]) .sp-setting-example`);
+        const container = document.querySelector(category === 'event'
+          ? '[data-example-group="event"] .sp-setting-example'
+          : '.sp-row:has([data-settings-cat="teamName"]) .sp-setting-example');
         const frame = container.querySelector('iframe');
         const view = frame.contentWindow;
         const original = view.addEventListener;

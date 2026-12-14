@@ -1242,6 +1242,7 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .sp-example-group { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 12px; }
 .sp-example-controls { min-width: 0; }
 .sp-example-controls .sp-row { gap: 10px; }
+.sp-example-group.sp-example-below { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .sp-example-group > .sp-setting-example { margin: 0; gap: 0; }
 .sp-example-controls .sp-rating-color-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 560px) {

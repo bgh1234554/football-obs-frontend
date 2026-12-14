@@ -236,6 +236,9 @@ function evSubstHasUnlinkedId(ev, field) {
  */
 function evGetSubstDisplayName(ev, field, fixtureId) {
   const override = evGetSubstOverride(fixtureId, ev, field);
+  if (override && evHideInitialEnabled()) {
+    return evPickPlayerName({ playerId: override.playerId, playerName: override.name }, 'player');
+  }
   if (override) return typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(override.name) : override.name || '';
   return evPickPlayerName(ev, field);
 }
@@ -841,6 +844,29 @@ function evNormalizeDisplayName(value, fallback = '') {
   return trimmed;
 }
 
+let evNameCollisions = null;
+
+function evHideInitialEnabled() {
+  return typeof getSetting === 'function' && getSetting('event') === 'short' && getSetting('eventHideInitial') === 'on';
+}
+
+// 필터로 일부 행을 숨겨도 같은 경기의 선수 표기가 바뀌지 않도록 전체 이벤트를 사용한다.
+function evBuildNameCollisions(data) {
+  if (!evHideInitialEnabled()) return null;
+  const players = [];
+  for (const ev of Array.isArray(data?.events) ? data.events : []) {
+    for (const kind of ['player', 'assist']) {
+      const name = evNormalizeDisplayName(ev?.[`${kind}Name`]);
+      if (!name) continue;
+      players.push({
+        side: ev.side, playerId: ev[`${kind}Id`], name,
+        nameKoLong: ev[`${kind}NameKoLong`], origName: ev[`${kind}OrigName`],
+      });
+    }
+  }
+  return buildInitialCollisionContext(data, players);
+}
+
 /**
  * 이벤트의 선수명 또는 어시스트명 선택 — 'event' 설정(long/short)에 따라 분기.
  * long 모드면 한글 풀네임(KoLong) 우선, 없으면 short fallback.
@@ -867,14 +893,15 @@ function evPickPlayerName(ev, kind /* 'player'|'assist' */, fallback = '') {
   // 라틴 이름의 가운뎃점 구분자를 공백으로(settings-popup.js normalizeLatinNameSeparators, 점수판/라인업과 동일).
   const sep = v => (typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(v)
     : typeof normalizeLatinNameSeparators === 'function' ? normalizeLatinNameSeparators(v) : v);
-  if (kind === 'assist') {
-    const long = evNormalizeDisplayName(sep(ev.assistNameKoLong || ''));
-    const short = evNormalizeDisplayName(sep(ev.assistName || ''));
-    return evNormalizeDisplayName(useLong ? (long || short) : (short || long), fallback);
+  const long = evNormalizeDisplayName(sep(ev[`${kind}NameKoLong`] || ''));
+  const short = evNormalizeDisplayName(sep(ev[`${kind}Name`] || ''));
+  if (useLong || !short) return long || short || fallback;
+  if (!evHideInitialEnabled()) return short;
+  if (evNameCollisions?.shorts.has(normalizePlayerShortName(short))) {
+    return long || evNormalizeDisplayName(sep(evNameCollisions.fullNames.get(`id:${pid}`)), short);
   }
-  const long = evNormalizeDisplayName(sep(ev.playerNameKoLong || ''));
-  const short = evNormalizeDisplayName(sep(ev.playerName || ''));
-  return evNormalizeDisplayName(useLong ? (long || short) : (short || long), fallback);
+  if (evNameCollisions && shouldKeepLineupInitial(short, evNameCollisions.bases)) return short;
+  return stripLeadingLineupInitial(short) || short;
 }
 
 /**
@@ -1565,6 +1592,7 @@ function evCreateFilterUi(filterOptions) {
 function applyEventsPanel(fixtureData, options = {}) {
   // settings:change에서 재사용할 마지막 fixture 캐시
   window._eventsLastData = fixtureData;
+  evNameCollisions = evBuildNameCollisions(fixtureData);
   window.teamFixturesSync?.(fixtureData);
   window.applyScoreaxisStandingsPanel?.(fixtureData);
   // 패널 표시 여부/필터/설정 재렌더와 무관하게 같은 fixture의 최초 관측 구간을 유지한다.
@@ -1660,7 +1688,7 @@ window.evRefitPanelRows = evRefitPanelRows;
 // applyEventsPanel 호출 시 window._eventsLastData에 fixtureData 캐시됨.
 document.addEventListener('settings:change', e => {
   const cat = e.detail?.category;
-  if (cat !== 'event' && cat !== 'eventNameSize' && cat !== 'teamLogo') return;
+  if (cat !== 'event' && cat !== 'eventHideInitial' && cat !== 'eventNameSize' && cat !== 'teamLogo') return;
   if (window._eventsLastData) {
     window.applyEventsPanel(window._eventsLastData, { animate: false });
   }

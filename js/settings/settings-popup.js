@@ -178,6 +178,7 @@ const SETTINGS_DEFAULTS = {
   statsAutoSwipeSec: 10,
   // 이벤트 패널 (Iter 5-2). 'event'는 이벤트 row 선수명 풀네임/단축, eventNameSize는 폰트 크기 px.
   event: 'long',
+  eventHideInitial: 'off',
   eventNameSize: 15,
   // 교체 명단 / 미출전 선수 명단 (.dp-item) 글자 크기 (px). 설정 팝업 슬라이더로 조정.
   benchInjuryNameSize: 13,
@@ -656,7 +657,7 @@ const NOTE_COLOR_VARS = { noteOwnGoalColor: '--note-own-goal', notePenaltyMissCo
 // 새 토글 추가 시 한쪽만 갱신하고 잊는 사고를 막는다.
 const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'boardFlashSound', 'eventSpotlightSound',
-  'subReflect', 'autoLinkPlayerIdByName', 'fanReaction', 'lineupHideInitial', 'lineupShowFormationButton',
+  'subReflect', 'autoLinkPlayerIdByName', 'fanReaction', 'lineupHideInitial', 'eventHideInitial', 'lineupShowFormationButton',
   'bigLineupVisible', 'bigInfoVisible', 'bigLineupAuto',
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
@@ -1645,7 +1646,7 @@ function createQuickSettingRow(category, compact = false) {
     input.closest('.sp-switch').classList.add('sp-switch-mini');
     row.querySelector('.sp-label-main').textContent = {
       lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', splitLineup: '라인업 분할', roster: '이름 풀네임 표기',
-      event: '이름 풀네임 표기', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임',
+      event: '이름 풀네임 표기', eventHideInitial: '이니셜 제거', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임',
     }[category] || row.querySelector('.sp-label-main').textContent;
   }
   input.checked = getSetting(category) === getSwitchSides(category).on;
@@ -1717,7 +1718,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   popup.append(heading);
   popup.append(cluster, reset);
   const nameSettings = category === 'lineupNameSize' ? ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']
-    : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event'] : [];
+    : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event', 'eventHideInitial'] : [];
   if (nameSettings.length) popup.classList.add('has-name-settings');
   if (category === 'lineupNameSize') {
     if (title.closest('.layout-big')) nameSettings.push('splitLineup');
@@ -2468,56 +2469,56 @@ function hasLeadingLineupInitial(name) {
   return stripLeadingLineupInitial(text) !== text;
 }
 
-/**
- * lineupHideInitial=on일 때도 동명이인이 생기면 이니셜을 보존하기 위한 경기 단위 인덱스.
- * 양 팀 선발+교체 전체를 기준으로 "J. Kim" → "Kim" 같은 base 이름을 세어 충돌 여부를 판단한다.
- * 이니셜까지 동일한 경우에는, 줄이지 않고 full name을 그대로 사용한다.
- */
-function setLineupInitialCollisionContext(fixtureData) {
-  const counts = new Map();
-  const shortCounts = new Map();
-  const seenPlayerKeys = new Set();
-
-  ['home', 'away'].forEach(side => {
-    const lineup = fixtureData?.[`${side}Lineup`];
-    ['startXi', 'substitutes'].forEach(group => {
-      const players = Array.isArray(lineup?.[group]) ? lineup[group] : [];
-      players.forEach((player, idx) => {
-        const shortName = getLineupShortName(player);
-        const base = normalizeLineupInitialBaseName(shortName);
-        if (!base) return;
-
-        const pid = player?.playerId ?? player?.id;
-        const playerKey = pid && Number(pid) !== 0
-          ? `id:${pid}`
-          : `${side}:${group}:${idx}:${shortName}`;
-        if (seenPlayerKeys.has(playerKey)) return;
-        seenPlayerKeys.add(playerKey);
-
-        counts.set(base, (counts.get(base) || 0) + 1);
-
-        const normShort = String(shortName).normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
-        if (normShort) shortCounts.set(normShort, (shortCounts.get(normShort) || 0) + 1);
-      });
-    });
-  });
-
-  lineupInitialCollisionBaseNames = new Set(
-    Array.from(counts.entries())
-      .filter(([, count]) => count > 1)
-      .map(([base]) => base)
-  );
-
-  lineupShortNameCollisionNames = new Set(
-    Array.from(shortCounts.entries())
-      .filter(([, count]) => count > 1)
-      .map(([name]) => name)
-  );
+function normalizePlayerShortName(name) {
+  return stripKoreanSurnameBreaks(name).normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
 
-function shouldKeepLineupInitial(shortName) {
-  return hasLeadingLineupInitial(shortName)
-    && lineupInitialCollisionBaseNames.has(normalizeLineupInitialBaseName(shortName));
+// 선발·교체 명단을 기준으로 성과 이니셜 포함 이름의 중복을 각각 판별한다.
+// 이벤트 패널은 같은 경기의 이벤트 선수도 포함하되 라인업의 판별 결과와 분리한다.
+function buildInitialCollisionContext(fixtureData, eventPlayers = []) {
+  const bases = new Map();
+  const shorts = new Map();
+  const known = new Map();
+  const fullNames = new Map();
+  function record(index, name, key) {
+    if (!index.has(name)) index.set(name, key);
+    else if (index.get(name) !== key) index.set(name, null);
+  }
+  function add(player, side, slot) {
+    const name = getLineupShortName(player);
+    const base = normalizeLineupInitialBaseName(name);
+    if (!base) return;
+    const short = normalizePlayerShortName(name);
+    const pid = player.playerId ?? player.id;
+    const alias = `${side}:${short}`;
+    // 같은 선수의 반복 이벤트는 한 번만 센다. ID가 비어 있으면 같은 팀의 명단과 먼저 연결한다.
+    const key = pid && Number(pid) !== 0 ? `id:${pid}`
+      : slot || known.get(alias) || `${alias}:${player.origName || player.nameKoLong || ''}`;
+    if (slot || (pid && Number(pid) !== 0)) known.set(alias, key);
+    if (player.nameKoLong) fullNames.set(key, player.nameKoLong);
+    record(bases, base, key);
+    record(shorts, short, key);
+  }
+  for (const side of ['home', 'away']) {
+    const lineup = fixtureData?.[`${side}Lineup`];
+    for (const group of ['startXi', 'substitutes']) {
+      const players = lineup?.[group];
+      if (Array.isArray(players)) players.forEach((player, i) => add(player, side, `${side}:${group}:${i}`));
+    }
+  }
+  for (const player of eventPlayers) add(player, player.side);
+  const duplicates = index => new Set([...index].filter(([, key]) => key === null).map(([name]) => name));
+  return { bases: duplicates(bases), shorts: duplicates(shorts), fullNames };
+}
+
+function setLineupInitialCollisionContext(fixtureData) {
+  const context = buildInitialCollisionContext(fixtureData);
+  lineupInitialCollisionBaseNames = context.bases;
+  lineupShortNameCollisionNames = context.shorts;
+}
+
+function shouldKeepLineupInitial(shortName, bases = lineupInitialCollisionBaseNames) {
+  return hasLeadingLineupInitial(shortName) && bases.has(normalizeLineupInitialBaseName(shortName));
 }
 
 /**
@@ -2556,7 +2557,7 @@ function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
   if (isLongName(category) && longName) return display(longName);
   // 이니셜 포함 shortname도 다른 선수와 동일하면 풀네임으로
   if (longName && (category === 'lineup' || category === 'roster')) {
-    const normDisplay = stripKoreanSurnameBreaks(displayShortName).normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+    const normDisplay = normalizePlayerShortName(displayShortName);
     if (normDisplay && lineupShortNameCollisionNames.has(normDisplay)) return display(longName);
   }
   return display(displayShortName || longName || shortName || '');
@@ -2625,6 +2626,7 @@ function syncGroupedSettingExamples() {
       const rows = categories.map(cat => section.querySelector(`input[data-settings-cat="${cat}"]`).closest('.sp-row'));
       box = document.createElement('div');
       box.className = 'sp-example-group';
+      if (key === 'event') box.classList.add('sp-example-below');
       box.dataset.exampleGroup = key;
       rows[0].before(box);
       const controls = document.createElement('div');
@@ -2639,6 +2641,7 @@ function syncGroupedSettingExamples() {
   };
   const lineup = group('lineup', ['lineup', 'lineupHideInitial']);
   renderSettingsLiveExample(lineup, 'lineup');
+  renderSettingsLiveExample(group('event', ['event', 'eventHideInitial']), 'event');
   const notes = group('notes', ['noteShowPenaltyMisses', 'noteShowRedCards']);
   renderSettingsLiveExample(notes, 'notes');
   const cameraSection = document.querySelector('[data-sp-tab-section="lineup"]');
@@ -2678,7 +2681,7 @@ function renderSettingsLiveExample(container, category) {
     camera: nodeKeys,
     scorer: ['scorer'],
     roster: ['roster', 'benchInjuryNameSize'],
-    event: ['event', 'eventNameSize'],
+    event: ['event', 'eventHideInitial', 'eventNameSize'],
     notes: ['scorer', 'noteShowPenaltyMisses', 'noteShowRedCards', 'noteOwnGoalColor', 'notePenaltyMissColor', 'noteRedCardColor'],
   }[category] || [];
   // 무관한 설정 변경으로 iframe과 높이 측정이 다시 시작되지 않게 한다.
@@ -2887,12 +2890,12 @@ function renderSettingsLiveExample(container, category) {
 
 function syncSettingExample(input) {
   const category = input.dataset.settingsCat;
-  const names = ['scorer', 'roster', 'event', 'teamName'];
+  const names = ['scorer', 'roster', 'teamName'];
   if (!names.includes(category)) return;
   const row = input.closest('.sp-row');
   if (!row || !row.closest('[data-sp-tab-section]')) return;
   row.classList.add('sp-row-with-example');
-  row.classList.toggle('sp-example-below', category === 'event' || category === 'teamName');
+  row.classList.toggle('sp-example-below', category === 'teamName');
   let example = row.querySelector('.sp-setting-example');
   if (!example) {
     example = document.createElement('div');

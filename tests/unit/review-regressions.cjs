@@ -89,7 +89,30 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  for(const category of ['lineup','roster','scorer','event']) assert.equal(c.pickName(player,category),'Benjamin Ettienne');
  c.isLongName=()=>false;
  for(const category of ['lineup','roster','scorer','event']) assert.equal(c.pickName(player,category),'B. Ettienne');
+ // 이벤트에서 같은 선수가 여러 번 등장해도 한 명으로 세고 명단이 없을 때도 동명이인을 구분한다.
+ const settings={event:'short',eventHideInitial:'on',lineupHideInitial:'off'};
+ c.getSetting=key=>settings[key];
+ const goal={side:'home',playerId:1,playerName:'J.-P. 마테타',playerNameKoLong:'장필리프 마테타',
+  assistId:2,assistName:'Á. 킴',assistNameKoLong:'알렉스 킴'};
+ const card={side:'away',playerId:3,playerName:'B. 킴'};
+ const data={events:[goal,{...goal},card]};
+ const eventContext=fixture=>{c.data=fixture;vm.runInContext('evNameCollisions=evBuildNameCollisions(data)',c);};
+ eventContext(data);
+ assert.equal(c.evPickPlayerName(goal,'player'),'마테타');
+ assert.equal(c.evPickPlayerName(goal,'assist'),'Á. 킴');
+ assert.equal(c.evPickPlayerName(card,'player'),'B. 킴');
+ assert.equal(c.pickName(goal,'lineup'),'J.-P. 마테타');
+ eventContext({...data,awayLineup:{substitutes:[{playerId:4,name:'Á. 킴'}]}});
+ assert.equal(c.evPickPlayerName(goal,'assist'),'알렉스 킴');
+ eventContext({events:[goal],homeLineup:{startXi:[{playerId:2,name:'Á. 킴'}]}});
+ assert.equal(c.evPickPlayerName(goal,'assist'),'킴');
+ settings.eventHideInitial='off';
+ assert.equal(c.evPickPlayerName(goal,'player'),'J.-P. 마테타');
+ settings.eventHideInitial='on';settings.event='long';
+ assert.equal(c.evPickPlayerName(goal,'player'),'장필리프 마테타');
+ settings.event='short';
  c.getPlayerNickname=()=> 'my nickname';
+ assert.equal(c.evPickPlayerName(goal,'assist'),'my nickname');
  assert.equal(c.pickName(player,'lineup'),'my nickname');
  assert.equal(JSON.stringify(player),before);
  console.log('PASS Latin player display names: particles, Al, accents, hyphens, existing case, all categories, nicknames and immutable source');
