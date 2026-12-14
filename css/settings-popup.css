@@ -572,6 +572,28 @@ html.is-popout .sp-row-panel-modes .sp-row-label { max-width: none !important; }
   gap: 6px;
   flex: 0 0 auto;
 }
+.sp-lineup-cycle-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  flex: 0 0 auto;
+}
+.sp-lineup-cycle-controls .sp-toggle-cluster,
+.sp-lineup-cycle-controls .sp-num-cluster {
+  width: auto;
+}
+.sp-lineup-cycle-controls fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sp-lineup-cycle-controls fieldset:disabled {
+  opacity: .55;
+  pointer-events: none;
+}
+.sp-lineup-cycle-controls .sp-num-input { width: 56px; }
 .sp-num-input {
   width: 72px;
   height: 30px;

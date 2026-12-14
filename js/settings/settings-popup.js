@@ -155,6 +155,9 @@ const SETTINGS_DEFAULTS = {
   mainPage: 'big',
   fanReaction: 'on',
   bigLineupPosition: 'left',
+  bigLineupDisplay: 'all',
+  bigLineupAuto: 'off',
+  bigLineupInterval: 10,
   bigLineupVisible: 'on',
   bigInfoVisible: 'on',
   // 캠 큰 패널 자동 전환 (stat-cycle.js). off='off', on='on' 토글.
@@ -414,6 +417,8 @@ const LINEUP_PITCH_TONES = Object.keys(LINEUP_PITCH_TONE_STYLES);
 // 현재 설정값을 보관하는 단일 객체. loadSettings()가 localStorage에서 채우고,
 // setSetting()이 변경 시점마다 saveSettings()로 다시 직렬화한다.
 const settingsState = { ...SETTINGS_DEFAULTS };
+// 자동 전환 중인 팀은 저장하지 않고 사용자가 직접 선택한 시작 팀만 보존한다.
+let bigLineupCycleSide = null;
 const DASHBOARD_FULLSCREEN_DEFAULTS = { lineupNameSize: 'auto', benchInjuryNameSize: 14, lineupTokenScale: 115, statsNameSize: 16 };
 // 카메라 뷰/대시보드 뷰 구분 없이 전체화면일 때 쓰는 기본값. 값은 `${key}Fullscreen`에 따로 저장한다.
 const SCREEN_FULLSCREEN_DEFAULTS = { eventSpotlightScale: 125 };
@@ -613,6 +618,7 @@ function syncRadioUi(category) {
   if (!buttons.length) return;
   const value = getSetting(category);
   buttons.forEach(btn => {
+    if (category === 'bigLineupDisplay') btn.disabled = settingsState.bigLineupPosition === 'both';
     btn.classList.toggle('is-active', btn.dataset.settingsRadioValue === value);
     btn.setAttribute('aria-pressed', btn.dataset.settingsRadioValue === value ? 'true' : 'false');
   });
@@ -651,7 +657,7 @@ const NOTE_COLOR_VARS = { noteOwnGoalColor: '--note-own-goal', notePenaltyMissCo
 const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'boardFlashSound', 'eventSpotlightSound',
   'subReflect', 'autoLinkPlayerIdByName', 'fanReaction', 'lineupHideInitial', 'lineupShowFormationButton',
-  'bigLineupVisible', 'bigInfoVisible',
+  'bigLineupVisible', 'bigInfoVisible', 'bigLineupAuto',
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
   'noteShowRedCards', 'greenscreen', 'bigPanelLinked',
@@ -689,12 +695,14 @@ function isValidSetting(category, value) {
   if (category === 'alphaTransparencyMode') return value === 'transparency';
   if (category === 'tacticsDrawtoolsScaleRev') return value === 'v150';
   if (category === 'matchInfoLabelColorRev') return value === SETTINGS_DEFAULTS.matchInfoLabelColorRev;
-  if (category === 'bigLineupPosition') return ['left', 'right', 'center', 'center-home', 'center-away', 'both'].includes(value);
+  if (category === 'bigLineupPosition') return ['left', 'right', 'center', 'both'].includes(value);
+  if (category === 'bigLineupDisplay') return ['all', 'home', 'away'].includes(value);
   if (category === 'tacticsFullscreenAlign') return ['left', 'center', 'right'].includes(value);
   if (category === 'tacticsTouchLayout') return ['auto', 'on', 'off'].includes(value);
   if (ON_OFF_TOGGLE_CATEGORIES.has(category)) {
     return value === 'on' || value === 'off';
   }
+  if (category === 'bigLineupInterval') return Number.isFinite(value) && value >= 2.5 && value <= 60 && Number.isInteger(value * 2);
   if (category === 'statsAutoSwipeSec') {
     return Number.isFinite(value) && value >= STATS_SWIPE_SEC_MIN && value <= STATS_SWIPE_SEC_MAX;
   }
@@ -773,6 +781,12 @@ function loadSettings() {
     const shouldMigrateAlphaTransparency =
       parsed.alphaTransparencyMode !== SETTINGS_DEFAULTS.alphaTransparencyMode;
     let normalizedSettings = false;
+    // 기존 가운데 한 팀 설정을 위치와 표시 팀으로 분리한다.
+    if (['center-home', 'center-away'].includes(parsed.bigLineupPosition)) {
+      parsed.bigLineupDisplay = parsed.bigLineupPosition.slice('center-'.length);
+      parsed.bigLineupPosition = 'center';
+      normalizedSettings = true;
+    }
     // 목록 순서대로 번호를 다시 매기되 이전 선택은 같은 음색으로 한 번만 이전한다.
     if (parsed.notificationSoundSetRevision !== SETTINGS_DEFAULTS.notificationSoundSetRevision) {
       let previousSet = parsed.notificationSoundSet;
@@ -898,16 +912,17 @@ function syncSettingUi(category) {
   syncGroupedSettingExamples();
 }
 
-// 각 배열은 카메라 분리·통합, 대시보드 일반·전체화면 순으로 기본 크기를 지정한다.
+// 각 배열은 카메라 분리·통합·좌우 한 팀, 대시보드 일반·전체화면 순으로 기본 크기를 지정한다.
 const LINEUP_DEFAULT_NAME_SIZES = {
-  long:           { photo: [12, 12, 13, 15], number: [13, 14, 14, 16] },
-  short:          { photo: [12, 12, 14, 16], number: [13, 15, 16, 18] },
-  shortNoInitial: { photo: [13, 15, 16, 18], number: [14, 16, 17, 19] },
+  long:           { photo: [12, 12, 13, 13, 15], number: [13, 14, 15, 14, 16] },
+  short:          { photo: [12, 12, 16, 14, 16], number: [13, 15, 17, 16, 18] },
+  shortNoInitial: { photo: [13, 15, 17, 16, 18], number: [14, 16, 18, 17, 19] },
 };
 
+// 한 팀은 분할 설정과 관계없이 통합 피치 크기를 사용한다.
 function isCameraLineupSplit() {
-  return settingsState.splitLineup === 'on'
-    || ['both', 'center-home', 'center-away'].includes(settingsState.bigLineupPosition);
+  return settingsState.bigLineupPosition === 'both'
+    || (settingsState.bigLineupDisplay === 'all' && settingsState.splitLineup === 'on');
 }
 
 function getLineupNameSize() {
@@ -920,12 +935,18 @@ function getLineupNameSize() {
   const names = settingsState.lineup === 'long' ? 'long'
     : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
   const sizes = LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
-  if (dashboard) return sizes[fullscreen ? 3 : 2];
+  if (dashboard) return sizes[fullscreen ? 4 : 3];
+  if (settingsState.bigLineupDisplay !== 'all' && ['left', 'right'].includes(settingsState.bigLineupPosition)) return sizes[2];
   return sizes[isCameraLineupSplit() ? 0 : 1];
 }
 
 /** settingsState에 값이 없으면 default fallback. 외부 모듈은 이 함수만 통해 값 조회. */
 function getSetting(category) {
+  // 양쪽에서는 두 팀을 표시하고 다른 위치에서 쓰던 팀 선택은 그대로 보존한다.
+  if (category === 'bigLineupDisplay') {
+    if (settingsState.bigLineupPosition === 'both' || settingsState.bigLineupDisplay === 'all') return 'all';
+    return bigLineupCycleSide ?? settingsState.bigLineupDisplay;
+  }
   if (category === 'lineupNameSize') return getLineupNameSize();
   if (['benchInjuryNameSize', 'statsNameSize'].includes(category) && document.querySelector('#page-main-big.active')) {
     // 캠 큰 화면에서는 기존 기본값만 확대하고 직접 지정한 크기는 유지한다.
@@ -1009,7 +1030,7 @@ function setSetting(category, value) {
   // 모드별 투명도와 피치 선택은 다른 모드의 저장값을 덮어쓰지 않는다.
   const storageCategory = getSetting('uiMode') === 'light'
     ? ({ panelAlpha: 'lightPanelAlpha', lineupPitchTone: 'lightLineupPitchTone', bgColor: 'lightBgColor', bgPreset: 'lightBgPreset' }[category] || category) : category;
-  if (settingsState[storageCategory] === value) {
+  if (settingsState[storageCategory] === value && !(category === 'bigLineupDisplay' && bigLineupCycleSide)) {
     if (category === 'statCycleAuto' && value === 'on' && getSetting('statsAutoSwipe') !== 'on') {
       return setSetting('statsAutoSwipe', 'on');
     }
@@ -1049,7 +1070,12 @@ function setSetting(category, value) {
  * 자체는 메인 창에 동기화돼도 실제 화면(CSS 변수·재렌더)엔 반영되지 않는 문제가 있었다.
  */
 function applySettingSideEffects(category) {
-  if (['lineup', 'lineupHideInitial', 'lineupNode', 'splitLineup', 'bigLineupPosition'].includes(category)) {
+  if (category === 'bigLineupDisplay' || category === 'bigLineupPosition') {
+    if (category === 'bigLineupDisplay' || settingsState.bigLineupPosition === 'both') bigLineupCycleSide = null;
+    syncRadioUi('bigLineupDisplay');
+    syncSwitchUi('bigLineupAuto');
+  }
+  if (['lineup', 'lineupHideInitial', 'lineupNode', 'splitLineup', 'bigLineupPosition', 'bigLineupDisplay'].includes(category)) {
     // 이름 표기 변경에 따른 라인업 재렌더 전에 CSS와 설정 슬라이더를 같은 크기로 맞춘다.
     document.documentElement.style.setProperty('--lp-name-base-size', `${getSetting('lineupNameSize')}px`);
     syncSliderUi('lineupNameSize');
@@ -1073,7 +1099,7 @@ function applySettingSideEffects(category) {
   if (category === 'lineupScale' || category === 'lineupNameSize' || category === 'lineupPitchTone' || category === 'tacticsNameSize' || category === 'tacticsTokenScale' || category === 'tacticsTopbarScale' || category === 'tacticsDrawtoolsScale' || category === 'tacticsFullscreenAlign' || category === 'benchInjuryNameSize' || category === 'statsNameSize') applyLayoutSettings();
   // Iter 5-3: per-feature 토글이 바뀌면 body 클래스 갱신을 위해 applyLayoutSettings 호출.
   if (category === 'fanReaction'
-    || category === 'bigLineupPosition' || category === 'bigLineupVisible' || category === 'bigInfoVisible'
+    || category === 'bigLineupPosition' || category === 'bigLineupDisplay' || category === 'bigLineupVisible' || category === 'bigInfoVisible'
     || category === 'lineupShowGoals' || category === 'lineupShowCards'
     || category === 'lineupShowRating' || category === 'lineupShowSubTime' || category === 'lineupSubNameHighlight'
     || category === 'lineupShowNumber') {
@@ -1123,6 +1149,7 @@ function resetSettingsToDefaults() {
   }
 
   // 2) settingsState 객체 자체는 유지하되 키만 제거 후 default 재할당(레퍼런스 보존).
+  bigLineupCycleSide = null;
   Object.keys(settingsState).forEach(category => { delete settingsState[category]; });
   Object.assign(settingsState, SETTINGS_DEFAULTS);
 
@@ -2892,6 +2919,14 @@ function syncSwitchUi(category) {
     if (offEl) offEl.classList.toggle('is-active', value === off);
     if (onEl) onEl.classList.toggle('is-active', value === on);
   });
+  if (category === 'bigLineupAuto') {
+    const input = document.querySelector('[data-settings-cat="bigLineupAuto"]');
+    if (input) {
+      input.disabled = getSetting('bigLineupDisplay') === 'all';
+      input.closest('.sp-toggle-cluster').classList.toggle('is-locked', input.disabled);
+      input.closest('.sp-lineup-cycle-controls').querySelector('fieldset').disabled = input.disabled || !input.checked;
+    }
+  }
   if (category === 'statCycleAuto' || category === 'statsAutoSwipe') {
     syncStatsAutoSwipeLockUi();
   }
@@ -3345,6 +3380,7 @@ function initSettingsPopup() {
     };
     input.addEventListener('change', handler);
     input.addEventListener('input', handler);
+    if (category === 'bigLineupInterval') input.addEventListener('blur', () => syncNumberUi(category));
   });
 
   // 숫자 input 옆 +/- 스텝 버튼. 같은 sp-num-cluster 안의 input을 찾아 step만큼 가감 후 min/max로 clamp.

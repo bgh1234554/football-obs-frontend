@@ -331,6 +331,61 @@ async function fullscreenDefaultSize(browser) {
     console.log('PASS: fullscreen default and reset keep the regular pitch size');
   } finally { await page.close(); }
 }
+async function cameraLineupCycle(browser) {
+  const { page, errors } = await openPage(browser, 1);
+  try {
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page);
+    await page.evaluate(() => openSettingsPopup());
+    await page.locator('[data-sp-tab="events"]').click();
+    const auto = page.locator('[data-settings-cat="bigLineupAuto"]');
+    const interval = page.locator('#bigLineupInterval');
+    const side = () => page.evaluate(() => getSetting('bigLineupDisplay'));
+    const choose = value => page.locator('[data-settings-radio="bigLineupDisplay"][data-settings-radio-value="' + value + '"]').click();
+    assert(await auto.isDisabled());
+    assert(await interval.isVisible() && await interval.isDisabled());
+    await choose('home');
+    assert(await auto.isEnabled());
+    assert(!await auto.isChecked());
+    assert(await interval.isDisabled());
+    const before = await interval.boundingBox();
+    const toggle = await auto.locator('..').boundingBox();
+    near(before.y + before.height / 2, toggle.y + toggle.height / 2, 'switch and interval share a row');
+    await auto.locator('..').click();
+    assert(await interval.isEnabled());
+    near((await interval.boundingBox()).y, before.y, 'enabling cycling keeps interval in place');
+    await interval.fill('3');
+    await page.getByRole('button', { name: '라인업 전환 주기 감소' }).click();
+    assert.equal(await interval.inputValue(), '2.5');
+    await page.evaluate(() => closeSettingsPopup());
+    await page.waitForTimeout(1200);
+    await fillLineups(page);
+    await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 2100 });
+    assert.equal(await side(), 'away');
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('obs.settings.v3')).bigLineupDisplay), 'home');
+    await page.locator('.layout-big .dp-lineup-switch-team').click();
+    assert.equal(await side(), 'home');
+    await page.evaluate(() => activatePage('main-small'));
+    await page.waitForTimeout(2700);
+    assert.equal(await side(), 'home');
+    await page.evaluate(() => activatePage('main-big'));
+    await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 4000 });
+    await page.evaluate(() => openSettingsPopup());
+    await page.locator('[data-sp-tab="events"]').click();
+    await auto.locator('..').click();
+    assert(await interval.isVisible() && await interval.isDisabled());
+    await page.waitForTimeout(2700);
+    assert.equal(await side(), 'away');
+    await auto.locator('..').click();
+    await page.locator('#bigLineupPosition').selectOption('both');
+    assert(await auto.isDisabled());
+    assert(await interval.isVisible() && await interval.isDisabled());
+    assert.equal(await side(), 'all');
+    assert.deepEqual(errors, []);
+    console.log('PASS: single lineup cycle, polling, manual switch, dashboard pause and both-side lock');
+  } finally { await page.close(); }
+}
+
 async function cameraLineupPositions(browser) {
   const { page, errors } = await openPage(browser, 1);
   try {
@@ -358,16 +413,47 @@ async function cameraLineupPositions(browser) {
     const center = await measure('center');
     near(center.lineup.left + center.lineup.right, center.layout.left + center.layout.right, 'centered lineup');
     await page.evaluate(() => setSetting('splitLineup', 'off'));
-    for (const side of ['home', 'away']) {
-      const single = await measure('center-' + side);
-      assert.equal(single.pitches.length, 1);
-      assert.equal(await page.locator('.layout-big .dp-lineup-vertical-pitch.is-' + side).count(), 1);
-      for (const edge of ['left', 'right', 'top', 'bottom']) {
-        near(single.pitches[0][edge], center.pitches[1][edge], 'selected team occupies lower pitch ' + edge);
+    await page.evaluate(() => { setSetting('lineup', 'long'); setSetting('lineupNode', 'photo'); });
+    const choose = value => page.locator('[data-settings-radio="bigLineupDisplay"][data-settings-radio-value="' + value + '"]').click();
+    const toggle = page.locator('.layout-big .dp-lineup-switch-team');
+    for (const position of ['center', 'left', 'right']) {
+      await choose('all');
+      await page.evaluate(() => setSetting('splitLineup', 'off'));
+      const original = await measure(position);
+      await page.evaluate(() => setSetting('splitLineup', 'on'));
+      await choose('home');
+      await page.evaluate(() => closeSettingsPopup());
+      for (const side of ['home', 'away']) {
+        const single = await measure();
+        assert.equal(single.pitches.length, 1);
+        const base = await page.evaluate(() => document.documentElement.style.getPropertyValue('--lp-name-base-size'));
+        assert.equal(base, position === 'center' ? '12px' : '13px');
+        assert.equal(await page.locator('.layout-big .dp-lineup-vertical-pitch.is-' + side).count(), 1);
+        for (const edge of ['left', 'right', 'top', 'bottom']) {
+          near(single.pitches[0][edge], original.pitches[0][edge], position + ' combined pitch ' + edge);
+        }
+        near(single.panels.left, original.panels.left, 'keep match panel position');
+        const button = await toggle.boundingBox();
+        const team = await page.locator('.layout-big .dp-lineup-team-name-tag').boundingBox();
+        near(button.x, team.x, 'switch aligned with team name');
+        assert(button.y > team.y + team.height && button.y + button.height < single.pitches[0].bottom);
+        assert.equal((await toggle.innerText()).trim(), '');
+        await toggle.hover();
+        const tooltip = await toggle.evaluate(el => getComputedStyle(el, '::after').content);
+        assert(tooltip.includes(side === 'home' ? '원정' : '홈'));
+        await toggle.click({ timeout: 3000 });
       }
-      near(single.panels.left, center.panels.left, 'keep match panel position');
+      await page.evaluate(() => openSettingsPopup());
+      await page.locator('[data-sp-tab="events"]').click();
     }
+    await choose('all');
+    assert.equal(await toggle.count(), 0);
+    await page.evaluate(() => setSetting('splitLineup', 'off'));
+    await choose('away');
     const both = await measure('both');
+    assert.equal(await page.locator('[data-settings-radio="bigLineupDisplay"]:disabled').count(), 3);
+    assert.equal(await page.locator('[data-settings-radio="bigLineupDisplay"].is-active').getAttribute('data-settings-radio-value'), 'all');
+    assert.equal(await toggle.count(), 0);
     assert.equal(both.panels.width, 0);
     assert.equal(both.pitches.length, 2);
     const [home, away] = both.pitches;
@@ -379,6 +465,7 @@ async function cameraLineupPositions(browser) {
     }
     console.log('PASS: stacked height and individual pitch width/height (px)', left.lineup.height, home.width, home.height);
     assert(home.right < away.left);
+    await page.evaluate(() => closeSettingsPopup());
     // 이전 버전에서 양쪽 기본 크기를 저장한 상태로 새로고침한다.
     await page.evaluate(() => {
       const available = (_lineupGetMaxHeight(document.querySelector('.layout-big .lp-lineup')) - 6) / 2;
@@ -399,7 +486,38 @@ async function cameraLineupPositions(browser) {
     await page.locator('[data-sp-tab="events"]').click();
     const restored = await measure('left');
     assert.equal(restored.pitches.length, 1);
+    assert.equal(await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').count(), 1);
+    assert.equal(await page.locator('[data-settings-radio="bigLineupDisplay"]:disabled').count(), 0);
+    await choose('all');
+    assert.equal(await toggle.count(), 0);
     near(restored.panels.width, left.panels.width, 'restore panel width');
+    await choose('home');
+    await page.evaluate(() => closeSettingsPopup());
+    await settle(page);
+    const font = () => page.evaluate(() => getSetting('lineupNameSize'));
+    await page.evaluate(() => setSetting('lineup', 'short'));
+    const initial = await font();
+    // 두 자리 등번호와 한글 다섯 글자를 함께 표시해 네 명이 서는 줄까지 확인한다.
+    await page.evaluate(() => {
+      const data = lineupPanelState.lastFixture;
+      const grids = buildManualGridValues('4-4-2');
+      data.homeLineup.formation = '4-4-2';
+      data.homeLineup.startXi.forEach((player, i) => Object.assign(player, {
+        grid: grids[i], name: '미텔슈테트', nameKoLong: '미텔슈테트', number: 11 + i,
+      }));
+      renderLineupGrid(data, data);
+      fitLineupNamePills();
+    });
+    const rows = await page.locator('.layout-big .dp-lineup-vertical-pitch .dp-lineup-name').evaluateAll(labels =>
+      labels.map(label => label.clientHeight < parseFloat(getComputedStyle(label).lineHeight) * 2
+        && label.scrollWidth <= label.clientWidth + 1));
+    assert.equal(rows.length, 11);
+    assert(rows.every(Boolean), 'five Korean characters and the shirt number fit on one line');
+    await drag(page, 'lp-lineup-right-edge', 0, -160);
+    assert.equal(await font(), initial, 'single pitch preserves its default on resize');
+    await page.evaluate(() => setSetting('lineupNameSize', 18));
+    await drag(page, 'lp-lineup-right-edge', 0, 160);
+    assert.equal(await font(), 18, 'manual size survives pitch resize');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }
@@ -407,6 +525,7 @@ async function cameraLineupPositions(browser) {
   const browser = await chromium.launch({ headless: true });
   try {
     await cameraLineupPositions(browser);
+    await cameraLineupCycle(browser);
     await fullscreenDefaultSize(browser);
     await independentPitchModes(browser);
     await reloadAfterBoardScale(browser);

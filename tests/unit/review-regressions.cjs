@@ -163,6 +163,49 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
   vm.runInContext(core+'\nsyncSettingUi=()=>{};isDashboardFullscreen=()=>fullscreen;isScreenFullscreen=()=>fullscreen;globalThis.values=settingsState;globalThis.defaults=SETTINGS_DEFAULTS;globalThis.fullDefaults=DASHBOARD_FULLSCREEN_DEFAULTS;loadSettings();',context);
   return {context,stored:()=>JSON.parse(stored),fail:value=>{fail=value;}};
  }
+ for(const side of ['home','away']) {
+  const camera=session({bigLineupPosition:'center-'+side,splitLineup:'off'});
+  assert.equal(camera.stored().bigLineupPosition,'center');
+  assert.equal(camera.stored().bigLineupDisplay,side);
+  const singleSize=camera.context.getSetting('lineupNameSize');
+  camera.context.setSetting('bigLineupDisplay','all');
+  assert.equal(singleSize,camera.context.getSetting('lineupNameSize'));
+  camera.context.setSetting('lineupNameSize',18);
+  camera.context.setSetting('bigLineupDisplay',side);
+  assert.equal(camera.context.getSetting('lineupNameSize'),18);
+  camera.context.setSetting('bigLineupPosition','right');
+  camera.context.loadSettings();
+  assert.equal(camera.context.getSetting('bigLineupDisplay'),side);
+  assert.equal(camera.context.getSetting('lineupNameSize'),18);
+  assert.equal(camera.context.getSetting('splitLineup'),'off');
+ }
+ // 좌우 한 팀에서만 이름을 키우고 가운데와 양쪽은 기존 기본값을 유지한다.
+ const one=session(null).context;
+ for(const lineup of ['long','short']) for(const lineupHideInitial of ['on','off']) {
+  for(const lineupNode of ['number','photo']) for(const lineupShowNumber of ['on','off']) {
+   Object.assign(one.values,{lineup,lineupHideInitial,lineupNode,lineupShowNumber,
+    splitLineup:'off',bigLineupPosition:'left',bigLineupDisplay:'all'});
+   const combined=one.getSetting('lineupNameSize');
+   one.values.bigLineupPosition='both';
+   const both=one.getSetting('lineupNameSize');
+   for(const splitLineup of ['on','off']) for(const bigLineupDisplay of ['home','away']) {
+    Object.assign(one.values,{splitLineup,bigLineupPosition:'both',bigLineupDisplay});
+    assert.equal(one.getSetting('bigLineupDisplay'),'all');
+    assert.equal(one.getSetting('lineupNameSize'),both);
+    for(const position of ['left','right','center']) {
+     one.values.bigLineupPosition=position;
+     assert.equal(one.getSetting('bigLineupDisplay'),bigLineupDisplay);
+     const size=one.getSetting('lineupNameSize');
+     if(position==='center') assert.equal(size,combined);
+     else {
+      assert(size>combined);
+      if(lineup==='long') assert.equal(size,lineupNode==='photo'?13:15);
+      else assert.equal(size,16+(lineupHideInitial==='on'?1:0)+(lineupNode==='number'?1:0));
+     }
+    }
+   }
+  }
+ }
  // 신규 이벤트 배율은 창모드 기본 100%(이력 없는 저장값은 당시 기본값 100과 비교), 다음 기본값으로 차례로 이동한다.
  for(const value of [100,110,125,200]) {
   const s=session({eventSpotlightScale:value});

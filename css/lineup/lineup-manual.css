@@ -615,7 +615,8 @@
   transition: background .12s, color .12s;
   font-family: inherit;
 }
-.sp-radio-btn:hover { color: var(--ui-text, #fff); }
+.sp-radio-btn:disabled { opacity: .55; cursor: default; }
+.sp-radio-btn:not(:disabled):hover { color: var(--ui-text, #fff); }
 .sp-radio-btn.is-active {
   background: #2563eb;
   color: var(--ui-text, #fff);
@@ -686,22 +687,50 @@ body[data-big-lineup-position^="center"] .layout-big .lp-col {
   max-width: 100%;
 }
 
-/* 분리 피치의 기존 폭과 하단 위치를 유지하면서 선택한 팀에 아래쪽 한 칸만 배정한다. */
-body[data-big-lineup-position^="center-"] .layout-big .lp-lineup {
-  --single-pitch-top: calc(50% + 3px);
-  clip-path: inset(var(--single-pitch-top) -100vw -100vh);
+/* 좌우 한 팀 피치에서는 이름 옆 여백과 등번호 폭을 줄여 이름이 들어갈 공간을 확보한다. */
+.layout-big .lp-lineup .is-single-lateral .dp-lineup-vertical-pitch .dp-lineup-name {
+  padding-inline: 3px;
+  letter-spacing: -.025em;
 }
-body[data-big-lineup-position^="center-"] .layout-big .lp-lineup > .dp-panel {
+.is-single-lateral .dp-lineup-name-num {
+  font-size: .82em;
+  margin-right: 2px;
+}
+
+.dp-lineup-switch-team {
   position: absolute;
-  inset: var(--single-pitch-top) 0 0;
-  height: auto;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 26px;
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 7px;
+  background: rgba(20, 24, 32, .92);
+  color: white;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
 }
-body[data-big-lineup-position^="center-"] :is(.lp-lineup-top-edge, .lp-lineup-resize) {
-  top: var(--single-pitch-top);
+.dp-lineup-switch-team:is(:hover, :focus-visible) { background: #365ca6; }
+.dp-lineup-switch-team:is(:hover, :focus-visible)::after {
+  content: attr(aria-label);
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #161920;
+  white-space: nowrap;
+  pointer-events: none;
 }
-body[data-big-lineup-position^="center-"] .lp-lineup-right-edge {
-  top: calc(var(--single-pitch-top) + 32px);
-}
+
 body[data-big-lineup-position="both"] .layout-big { container-type: inline-size; }
 body[data-big-lineup-position="both"] .layout-big > :is(.lp-col, .lp-cam-big) { display: none; }
 body[data-big-lineup-position="both"] .layout-big .lp-lineup {

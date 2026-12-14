@@ -664,16 +664,44 @@
           <div class="sp-row">
             <div class="sp-row-label">
               <label class="sp-label-main" for="bigLineupPosition">라인업 위치</label>
-              <span class="sp-label-sub">양쪽을 선택하면 홈·원정 피치를 양 끝에 표시하고 팬 반응과 경기 패널을 숨깁니다.</span>
+              <span class="sp-label-sub">양쪽을 선택하면 홈은 왼쪽에, 원정은 오른쪽에 배치하고 팬 반응과 경기 패널을 숨깁니다.</span>
             </div>
             <select id="bigLineupPosition" class="sp-select" data-settings-select="bigLineupPosition">
               <option value="left">왼쪽</option>
               <option value="right">오른쪽</option>
               <option value="center">가운데</option>
-              <option value="center-home">가운데-홈</option>
-              <option value="center-away">가운데-원정</option>
               <option value="both">양쪽</option>
             </select>
+          </div>
+          <div class="sp-row">
+            <div class="sp-row-label">
+              <span class="sp-label-main">라인업 표시</span>
+              <span class="sp-label-sub">한 팀만 표시할 때는 팀명 아래 버튼으로 전환합니다. 양쪽에서는 항상 두 팀을 표시합니다.</span>
+            </div>
+            <div class="sp-radio-cluster">
+              <button type="button" class="sp-radio-btn" data-settings-radio="bigLineupDisplay" data-settings-radio-value="all">모두</button>
+              <button type="button" class="sp-radio-btn" data-settings-radio="bigLineupDisplay" data-settings-radio-value="home">홈</button>
+              <button type="button" class="sp-radio-btn" data-settings-radio="bigLineupDisplay" data-settings-radio-value="away">원정</button>
+            </div>
+          </div>
+          <div class="sp-row">
+            <div class="sp-row-label">
+              <span class="sp-label-main">라인업 자동 전환</span>
+              <span class="sp-label-sub">한 팀만 표시할 때 홈과 원정을 번갈아 표시합니다. (2.5~60초)</span>
+            </div>
+            <div class="sp-lineup-cycle-controls">
+              <fieldset class="sp-num-cluster" aria-label="라인업 전환 주기" disabled>
+                <button type="button" class="sp-num-step-btn" data-num-step="-1" aria-label="라인업 전환 주기 감소">−</button>
+                <input id="bigLineupInterval" aria-label="라인업 전환 주기(초)" type="number" class="sp-num-input" min="2.5" max="60" step="0.5" data-settings-number="bigLineupInterval" />
+                <button type="button" class="sp-num-step-btn" data-num-step="1" aria-label="라인업 전환 주기 증가">+</button>
+                <span class="sp-num-unit">초</span>
+              </fieldset>
+              <div class="sp-toggle-cluster">
+                <span class="sp-toggle-side" data-side="off">OFF</span>
+                <label class="sp-switch"><input type="checkbox" data-settings-cat="bigLineupAuto" aria-label="라인업 자동 전환"/><span class="sp-switch-slider"></span></label>
+                <span class="sp-toggle-side" data-side="on">ON</span>
+              </div>
+            </div>
           </div>
           <div class="sp-row">
             <div class="sp-row-label">

@@ -757,7 +757,7 @@ function buildOutScorerColumnHtml(lineup, effectiveData, side) {
   // 같은 기준 — split 모드에서도 같은 컨테이너 안에서 홈은 위쪽 절반, 원정은 아래쪽 절반을
   // 차지하므로 동일하게 재사용 가능.
   const position = getSetting('bigLineupPosition');
-  const [topMin, topMax] = (position === 'both' || position.startsWith('center-')) ? [8, 92] : isHome ? [6, 46] : [54, 94];
+  const [topMin, topMax] = (position === 'both' || getSetting('bigLineupDisplay') !== 'all') ? [8, 92] : isHome ? [6, 46] : [54, 94];
   const ROWS_PER_COL = 5;
   const COL_LEFT_BASE = 112; // % — 피치 폭 기준 오른쪽 바깥, 가장자리에서 살짝 띄운 첫 열
   const COL_STEP_PCT = 22;   // 다음 열은 더 오른쪽으로
@@ -861,7 +861,8 @@ function buildLineupPitchTeamChipHtml(side, effectiveData, rawData, options = {}
 }
 
 /** 분할 모드(splitLineup=on) 전용 — 피치 왼쪽 위 팀 이름 라벨. 포메이션 chip과 같은 pill 스타일 재사용. */
-function buildLineupPitchTeamNameTagHtml(side, effectiveData) {
+function buildLineupPitchTeamNameTagHtml(side, effectiveData, showSwitch) {
+  const target = side === 'home' ? '원정' : '홈';
   const colors = getLineupSideColors(effectiveData, side);
   const teamName = getTeamName(effectiveData, side);
   const matchInfo = effectiveData?.matchInfo || {};
@@ -875,6 +876,12 @@ function buildLineupPitchTeamNameTagHtml(side, effectiveData) {
     <div class="dp-lineup-team-main" style="--dp-team-accent:${colors.bg};--dp-team-text:${colors.text};">
       <span class="dp-lineup-team-name"${teamNicknameLabelAttrs(side)} data-team-name-short="${dpEscape(shortTeamName)}" data-team-name-long="${dpEscape(longTeamName)}" title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     </div>
+    ${showSwitch ? `
+      <button type="button" class="dp-lineup-switch-team" aria-label="${target} 라인업으로 전환">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h16l-4-4M20 17H4l4 4"/>
+        </svg>
+      </button>` : ''}
   </div>`;
 }
 
@@ -916,22 +923,22 @@ function buildSingleSidePitchHtml(side, effectiveData, rawData, options = {}) {
       <div class="dp-lineup-marking dp-lineup-marking-bottom-goal"></div>
       <div class="dp-lineup-marking dp-lineup-marking-bottom-arc"></div>
     </div>
-    ${buildLineupPitchTeamNameTagHtml(side, effectiveData)}
+    ${buildLineupPitchTeamNameTagHtml(side, effectiveData, options.singleSide)}
     ${buildLineupPitchTeamChipHtml(side, effectiveData, rawData, options)}
     ${nodes.circles}
     ${nodes.names}
   </div>`;
 }
 
-/** splitLineup 모드 — 홈/원정 각자 풀 피치 2개를 나란히. */
+/** 카메라 뷰에서 표시할 팀마다 독립된 피치를 만든다. */
 function buildLineupSplitPitchModeHtml(effectiveData, rawData, options = {}) {
   if (options.singleSide) {
     const side = options.singleSide;
     const out = buildOutScorerColumnHtml(effectiveData?.[`${side}Lineup`], effectiveData, side);
-    return `<div class="dp-lineup-pitch is-split">
-      ${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
-      ${out.circles}${out.names}
-    </div>`;
+    const lateral = getSetting('bigLineupPosition') !== 'center';
+    const content = `${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
+      ${out.circles}${out.names}`;
+    return `<div class="dp-lineup-pitch is-split${lateral ? ' is-single-lateral' : ''}">${content}</div>`;
   }
   // OUT 배지 열은 .dp-lineup-vertical-pitch(overflow:hidden) 내부가 아니라 그걸 감싸는
   // .dp-lineup-pitch.is-split(클립 없음)의 형제로 둬야 피치 밖(진짜 옆 공간)으로 삐져나온다.
@@ -1779,7 +1786,7 @@ function lpSetLineupBodyHtml(body, html, colorsOnly) {
 function renderLineupGrid(effectiveData, rawData, options = {}) {
   // 메인 (캠 큼) + 메인 (캠 작음) 양쪽 페이지에 같은 라인업 패널이 있으므로
   // [data-dp-role="lineup"]가 붙은 모든 인스턴스에 동일하게 렌더.
-  const panels = document.querySelectorAll('[data-dp-role="lineup"]');
+  const panels = document.querySelectorAll(options.cameraOnly ? '.layout-big [data-dp-role="lineup"]' : '[data-dp-role="lineup"]');
   if (!panels.length) return;
 
   // 1) 홈/원정 모두 피치 렌더가 가능한지 먼저 판단한다.
@@ -1789,20 +1796,20 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
 
   // 2) 사용할 마크업(pitch/list)과 이름 길이 모드를 고른다.
   // splitLineup 설정이 ON이면 layout-big에서만 두 피치로 분리 — layout-small은 항상 combined 모드.
-  const position = typeof getSetting === 'function' ? getSetting('bigLineupPosition') : 'left';
-  const singleSide = position === 'center-home' ? 'home' : position === 'center-away' ? 'away' : null;
+  const display = typeof getSetting === 'function' ? getSetting('bigLineupDisplay') : 'all';
+  const singleSide = display === 'all' ? null : display;
   const bigUsePitch = singleSide ? canRenderPitchMode(effectiveData?.[`${singleSide}Lineup`]) : usePitchMode;
   const splitOn = typeof isCameraLineupSplit === 'function' && isCameraLineupSplit();
   // 분할 OFF에서는 양 팀 최전방 사이에 이름표 공간을 확보한다.
   // 원정 지원 줄도 덜 올려 최전방과 바로 뒤 중앙 선수 사이의 간격을 유지한다.
   const bigPitchOptions = { awaySupportLiftPct: 1, homeFwLiftPct: 2, balanceSoloForward: true, formationOnly: true, showOutScorers: true };
-  const bigCombinedHtml = usePitchMode
+  const bigCombinedHtml = singleSide ? '' : usePitchMode
     ? buildLineupPitchModeHtml(effectiveData, rawData, bigPitchOptions)
     : buildLineupListModeHtml(effectiveData, rawData);
-  const smallCombinedHtml = usePitchMode
+  const smallCombinedHtml = options.cameraOnly ? '' : usePitchMode
     ? buildLineupPitchModeHtml(effectiveData, rawData, { awaySupportLiftPct: 2, awayFwLiftPct: 2, homeFwLiftPct: 1.5 })
     : buildLineupListModeHtml(effectiveData, rawData);
-  const splitHtml = (bigUsePitch && splitOn)
+  const splitHtml = (bigUsePitch && (singleSide || splitOn))
     ? buildLineupSplitPitchModeHtml(effectiveData, rawData, { formationOnly: true, showOutScorers: true, singleSide })
     : singleSide ? `<div class="dp-split dp-lineup-list-wrap">${buildLineupListSideHtml(effectiveData, rawData, singleSide)}</div>` : bigCombinedHtml;
 
@@ -1999,6 +2006,7 @@ function rerenderLineupPanels(options = {}) {
   // 새 경기라 캠 큼 폭 잠금을 풀었을 때만 두 프레임을 기다리고, 같은 경기 갱신(폴링 등)은 다음 프레임 그리기 전에
   // 맞춰 덜 맞춘 라벨이 화면에 보이지 않게 한다(scheduleLineupViewportFit 참고).
   scheduleLineupViewportFit({ nextFrame: !options.awaitWidthLock });
+  syncBigLineupCycle();
 }
 
 /** 외부에서 fixture 데이터를 넘겨 상세 패널 전체를 적용할 때 쓰는 공개 진입점. */
@@ -2012,6 +2020,7 @@ function applyLineupPanels(fixtureData) {
   const incomingId = String(fixtureData?.matchInfo?.fixtureId ?? '').trim();
   const currentId = String(lineupPanelState.lastFixture?.matchInfo?.fixtureId ?? '').trim();
   if (incomingId !== currentId) {
+    resetBigLineupCycle();
     clearTacticsLineupSync();
     // lineup-name-fit.js의 syncBigLineupFullscreenGeometry()가 페이지 로드 시점(=아직 경기
     // 데이터 없음)에 라인업 패널 폭을 한 번 측정해 dataset.lineupWindowWidth에 고정해둔다.
@@ -2034,6 +2043,7 @@ function applyLineupPanels(fixtureData) {
 
 /** fixture가 비워졌을 때 상세 패널과 전술판을 모두 기본 상태로 되돌린다. */
 function clearLineupPanels() {
+  resetBigLineupCycle();
   lineupPanelState.lastFixture = null;
   lineupPanelState.lastEffectiveData = null;
   lineupPanelState.manualModal = null;
@@ -2101,6 +2111,60 @@ document.addEventListener('theme:colors-changed', () => {
   rerenderLineupPanels({ colorsOnly: true });
 });
 
+let bigLineupTimer = null;
+
+function resetBigLineupCycle() {
+  clearTimeout(bigLineupTimer);
+  bigLineupTimer = null;
+  if (bigLineupCycleSide) {
+    bigLineupCycleSide = null;
+    syncRadioUi('bigLineupDisplay');
+  }
+}
+
+function canCycleBigLineup() {
+  const data = lineupPanelState.lastEffectiveData;
+  return getSetting('bigLineupAuto') === 'on' && getSetting('bigLineupDisplay') !== 'all'
+    && getSetting('bigLineupVisible') === 'on' && !document.hidden
+    && document.querySelector('#page-main-big.active')
+    && hasStartXi(data?.homeLineup) && hasStartXi(data?.awayLineup);
+}
+
+// 같은 경기의 폴링은 남은 시간을 유지하고 수동 전환이나 주기 변경 뒤에는 새로 센다.
+function syncBigLineupCycle(restart = false) {
+  const enabled = canCycleBigLineup();
+  if (restart || !enabled) {
+    clearTimeout(bigLineupTimer);
+    bigLineupTimer = null;
+  }
+  if (!enabled || bigLineupTimer !== null) return;
+  bigLineupTimer = setTimeout(() => {
+    bigLineupTimer = null;
+    if (!canCycleBigLineup()) return;
+    if (!lineupPanelState.manualModal) {
+      bigLineupCycleSide = getSetting('bigLineupDisplay') === 'home' ? 'away' : 'home';
+      syncRadioUi('bigLineupDisplay');
+      // 이미 반영된 교체·평점 데이터를 사용해 카메라 라인업만 갱신한다.
+      renderLineupGrid(lineupPanelState.lastEffectiveData, lineupPanelState.lastFixture, { cameraOnly: true });
+      scheduleLineupViewportFit({ nextFrame: true });
+    }
+    syncBigLineupCycle();
+  }, getSetting('bigLineupInterval') * 1000);
+}
+
+document.addEventListener('page:activated', () => syncBigLineupCycle(true));
+document.addEventListener('visibilitychange', () => syncBigLineupCycle(true));
+document.addEventListener('settings:change', event => {
+  if (['bigLineupAuto', 'bigLineupInterval', 'bigLineupDisplay', 'bigLineupPosition', 'bigLineupVisible'].includes(event.detail?.category)) {
+    syncBigLineupCycle(true);
+  }
+});
+
+document.addEventListener('click', event => {
+  if (!event.target.closest?.('.layout-big .dp-lineup-switch-team')) return;
+  setSetting('bigLineupDisplay', getSetting('bigLineupDisplay') === 'home' ? 'away' : 'home');
+});
+
 document.addEventListener('settings:change', event => {
   if (!lineupPanelState.lastFixture) return;
   // Iter 5-3: subReflect / per-feature 토글이 바뀌면 라인업 재렌더가 필요.
@@ -2108,7 +2172,7 @@ document.addEventListener('settings:change', event => {
   const re = ['roster', 'lineup', 'lineupNode', 'teamName',
     'lineupHideInitial', 'lineupShowNumber', 'uiMode', 'panelColor', 'panelAlpha', 'bgColor', 'bgAlpha', 'bgMode',
     'subReflect', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating', 'lineupShowSubTime',
-    'lineupShowOutScorers', 'splitLineup', 'bigLineupPosition', 'leagueLogoPos',
+    'lineupShowOutScorers', 'splitLineup', 'bigLineupPosition', 'bigLineupDisplay', 'leagueLogoPos',
     'ratingColorBelow6', 'ratingColor6', 'ratingColor65',
     'ratingColor7', 'ratingColor8', 'ratingColor9', 'ratingColor95'];
   if (!re.includes(event.detail?.category)) return;

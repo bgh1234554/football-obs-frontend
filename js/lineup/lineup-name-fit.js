@@ -1692,6 +1692,43 @@ function measureLineupNameNaturalSizes(labels) {
   }
 }
 
+// 좌우 한 팀 피치에서 짧은 한글 이름이 이웃과 부딪힐 때만 한 줄에 맞게 조금 줄인다.
+// 한 번에 자연 폭을 비교해 같은 줄에서 앞선 선수만 넓은 자리를 차지하지 않게 한다.
+function fitShortSinglePitchNames(sizes, configuredFonts) {
+  if (typeof settingsState === 'undefined' || settingsState.lineup === 'long' || settingsState.lineupNameSize !== 'auto'
+    || !['left', 'right'].includes(settingsState.bigLineupPosition) || settingsState.bigLineupDisplay === 'all') return;
+  const items = [];
+  for (const [label, size] of sizes) {
+    if (!label.closest('.is-single-lateral .dp-lineup-vertical-pitch')) continue;
+    const wrap = getDisplayLayoutRect(getLineupNameWrap(label));
+    items.push({ label, size, x: wrap.left + wrap.width / 2, y: wrap.top });
+  }
+  const changed = [];
+  for (const { label, size, x, y } of items) {
+    const name = label.querySelector('.dp-lineup-name-text')?.textContent.replace(/\s/g, '');
+    if (!/^(?:[A-Z]\.)?[가-힣]{1,5}$/.test(name)) continue;
+    const pitch = getDisplayLayoutRect(label.closest('.dp-lineup-vertical-pitch'));
+    const edge = Math.min(x - pitch.left, pitch.right - x) - BIG_LINEUP_NAME_PITCH_PADDING_PX;
+    let limit = Math.min(size.width, 2 * edge);
+    for (const other of items) {
+      if (other.label === label || Math.abs(y - other.y) >= size.height) continue;
+      const gap = Math.abs(x - other.x) - 2;
+      // 이웃이 짧으면 남는 폭을 쓰고 양쪽 모두 길 때는 중심 간격을 반씩 나눈다.
+      limit = Math.min(limit, Math.max(gap, 2 * gap - other.size.width));
+    }
+    if (limit >= size.width) continue;
+    const base = configuredFonts.get(label);
+    const font = Math.max(base - 3, 13, Math.floor(base * limit / size.width));
+    if (font >= base) continue;
+    label.style.fontSize = font + 'px';
+    configuredFonts.set(label, font);
+    changed.push(label);
+  }
+  if (changed.length) {
+    for (const [label, size] of measureLineupNameNaturalSizes(changed)) sizes.set(label, size);
+  }
+}
+
 /** hasLineupNamePitchOverflow와 동일 판정이지만, 아직 실제로 적용 안 한 가상의 rect로 미리 검사. */
 function hasLineupNamePitchOverflowForRect(rect, nameEl, paddingPx) {
   const pitch = getLineupNameWrap(nameEl)?.closest('.dp-lineup-vertical-pitch');
@@ -2281,6 +2318,7 @@ function fitLineupNamePills(root, wingbackPass = 0) {
   // 1) 먼저 자연 1줄 폭이 안전한지 시도하고(주변과 안 겹치면 그대로 유지), 안전하지 않으면
   // 기존 텍스트 폭 고정/축소 로직으로 넘긴다.
   const naturalSizes = measureLineupNameNaturalSizes(labels);
+  fitShortSinglePitchNames(naturalSizes, configuredFonts);
   labels.forEach(nameEl => {
     if (!canMeasureTextElement(nameEl)) return;
     if (tryLineupNameNaturalSingleLine(nameEl, labels, naturalSizes.get(nameEl))) return;
