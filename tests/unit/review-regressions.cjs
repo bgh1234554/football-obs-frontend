@@ -1,4 +1,4 @@
-﻿const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 const path=require('node:path');
 /** 저장소 루트 기준 경로의 파일 내용을 읽는다. */
 const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8').replace(/\r\n/g,'\n');
@@ -155,7 +155,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  const core=source.slice(0,source.indexOf('/**\n * category 하나가 바뀌었을 때'));
  function session(payload) {
   let stored=payload==null?null:JSON.stringify(payload), fail=false;
-  const context={console:{warn(){}},fullscreen:false,requestAnimationFrame(){},
+  const context={console:{warn(){}},fullscreen:false,requestAnimationFrame(){},isSupportedChromaKeyColor:()=>true,
    CustomEvent:class{},document:{dispatchEvent(){},querySelector(){return null;}},
    applyLayoutSettings(){},applySettingSideEffects(){},emitSettingsChange(){},
    localStorage:{getItem(){return stored;},setItem(key,value){if(fail)throw Error('quota');stored=value;},removeItem(){stored=null;}}};
@@ -224,12 +224,66 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  modes.context.setSetting('uiMode','light');modes.context.setSetting('panelAlpha',25);
  modes.context.defaults.panelAlpha=35;modes.context.defaults.lightPanelAlpha=30;modes.context.loadSettings();
  assert.equal(modes.context.values.panelAlpha,45);assert.equal(modes.context.values.lightPanelAlpha,30);
- modes.context.fullscreen=true;modes.context.resetPanelFontSetting('lineupNameSize');
- modes.context.fullDefaults.lineupNameSize=18;modes.context.loadSettings();
- assert.equal(modes.context.getSetting('lineupNameSize'),18);
- modes.context.setSetting('lineupNameSize',17);
- modes.context.fullDefaults.lineupNameSize=20;modes.context.loadSettings();
- assert.equal(modes.context.getSetting('lineupNameSize'),17);
+ // 구버전에서 기본값으로 저장한 크기는 조합을 따르고, 수동값은 새 기본값과 같아도 유지한다.
+ const fonts=session({lineupNameSize:12,lineupNameSizeFullscreen:15,_defaults:{lineupNameSize:12,lineupNameSizeFullscreen:15}});
+ fonts.context.document.querySelector=selector=>selector==='#page-main-small.active';
+ const font=()=>fonts.context.getSetting('lineupNameSize');
+ assert.equal(font(),14);
+ // 같은 피치에서 이름을 줄이거나 등번호를 라벨 밖으로 옮겨도 기본 글자가 작아지지 않아야 한다.
+ const automatic=session(null).context;
+ assert.equal(automatic.getSetting('lineupNameSize'),12);
+ // 분리 피치에서는 다섯 글자 성이 들어갈 폭이 좁아지며, 대시보드는 분리 설정과 무관하다.
+ automatic.setSetting('lineupHideInitial','on');
+ automatic.setSetting('lineupNode','number');
+ const splitSize=automatic.getSetting('lineupNameSize');
+ automatic.setSetting('splitLineup','off');
+ assert(automatic.getSetting('lineupNameSize')>splitSize);
+ automatic.setSetting('bigLineupPosition','both');
+ assert.equal(automatic.getSetting('lineupNameSize'),splitSize);
+ automatic.setSetting('bigLineupPosition','left');
+ automatic.setSetting('lineupNameSize',17);
+ automatic.setSetting('splitLineup','on');
+ assert.equal(automatic.getSetting('lineupNameSize'),17);
+ automatic.resetPanelFontSetting('lineupNameSize');
+ assert.equal(automatic.getSetting('lineupNameSize'),splitSize);
+ for(const dashboard of [false,true]) for(const split of ['on','off']) {
+  automatic.values.splitLineup=split;
+  automatic.document.querySelector=selector=>dashboard && selector==='#page-main-small.active';
+  for(const node of ['photo','number']) for(const lineup of ['long','short']) for(const hide of ['off','on']) {
+   Object.assign(automatic.values,{lineupNode:node,lineup,lineupHideInitial:hide});
+   automatic.fullscreen=false;
+   const normal=automatic.getSetting('lineupNameSize');
+   for(const fullscreen of [false,true]) {
+    automatic.fullscreen=fullscreen;
+    const size=()=>automatic.getSetting('lineupNameSize');
+    const before=size();
+    if(!dashboard) assert.equal(before,normal);
+    if(dashboard) {
+     automatic.values.splitLineup=split==='on'?'off':'on';
+     assert.equal(size(),before);
+     automatic.values.splitLineup=split;
+     if(fullscreen) assert(before>normal);
+    }
+    automatic.values.lineup='short';assert(size()>=before);
+    const short=size();
+    automatic.values.lineupHideInitial='on';
+    if(hide==='off') assert(size()>short);
+    Object.assign(automatic.values,{lineup,lineupHideInitial:hide,lineupNode:'number'});
+    if(node==='photo') assert(size()>before);
+    automatic.values.lineupNode=node;
+   }
+  }
+ }
+ fonts.context.setSetting('lineupHideInitial','on');assert.equal(font(),16);
+ fonts.context.setSetting('lineupNameSize',12);fonts.context.loadSettings();assert.equal(font(),12);
+ fonts.context.fullscreen=true;assert.equal(font(),18);
+ fonts.context.setSetting('lineupNameSize',18);fonts.context.setSetting('lineup','long');
+ fonts.context.loadSettings();assert.equal(font(),18);
+ fonts.context.resetPanelFontSetting('lineupNameSize');assert.equal(font(),15);
+ fonts.context.fullscreen=false;assert.equal(font(),12);
+ const inherited=session({lineupNameSize:19,lineupNameSizeFullscreen:null});
+ inherited.context.document.querySelector=selector=>selector==='#page-main-small.active';
+ inherited.context.fullscreen=true;assert.equal(inherited.context.getSetting('lineupNameSize'),19);
  // 대시보드 전체화면 경기 스탯은 16px가 기본이고, 일반 화면에서 직접 바꾼 크기는 그대로 이어 쓴다.
  const stats=session(null);
  assert.equal(stats.context.getSetting('statsNameSize'),12);

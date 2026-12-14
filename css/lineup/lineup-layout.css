@@ -301,13 +301,10 @@ body.lp-lineup-resizing { cursor: nesw-resize; user-select: none; }
 .layout-big .lp-lineup .dp-mode-long .dp-lineup-name {
   font-size: var(--lp-name-base-size, 12px);
 }
-/* OUT 공격포인트 배지 열(buildOutScorerColumnHtml)의 이름표는 그리드 라벨과 달리 피치 경계
-   충돌 보정(fitLineupNamePills의 pitch-bounds 단계)이 적용되지 않는다 — 피치 "밖"에 떠 있어
-   .closest('.dp-lineup-vertical-pitch')가 null이라 그 보정 루틴이 그냥 스킵되기 때문. 그래서
-   바둑알(원)은 --lp-node-scale로 줄어드는데 이름 폰트만 base 크기 그대로 남아 상대적으로 안
-   줄어든 것처럼 보였다 — 여기서만 폰트도 원과 같은 비율로 직접 축소한다. */
+/* 교체 OUT 선수도 선발 이름 크기를 따른다. 피치 밖에서는 경계 보정이 적용되지 않으므로
+   패널을 작게 줄이면 선수 원의 축소 비율을 이름에도 적용한다. */
 .layout-big .lp-lineup .dp-lineup-outscorer.dp-lineup-name-wrap .dp-lineup-name {
-  font-size: calc(12px * var(--lp-node-scale, 1));
+  font-size: calc(var(--lp-name-base-size, 12px) * var(--lp-node-scale, 1));
 }
 
 /* 팀 chip(상단 home / 하단 away의 "팀명 + 포메이션" 패널) — 라인업 패널 축소 시 함께 축소 */

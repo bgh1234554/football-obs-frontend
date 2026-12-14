@@ -82,7 +82,7 @@ const root = path.resolve(__dirname, '../..');
     // 대시보드 전체화면 기본값과 직접 조정한 값은 일반 화면과 분리해서 저장한다.
     await page.evaluate(() => document.documentElement.requestFullscreen());
     await settle(page);
-    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [15, 14]);
+    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [16, 14]);
     assert.equal(await page.evaluate(() => getSetting('lineupTokenScale')), 115);
     await page.evaluate(() => setSetting('lineupTokenScale', 90));
     await page.locator('#benchPanel [data-panel-font]').first().click();
@@ -129,7 +129,7 @@ const root = path.resolve(__dirname, '../..');
     assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [19, 17]);
     assert.equal(await page.evaluate(() => getSetting('lineupTokenScale')), 90);
     await page.evaluate(() => { resetSettingsToDefaults(); clearPolling(); });
-    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [15, 14]);
+    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [16, 14]);
     await page.evaluate(() => document.fullscreenElement ? document.exitFullscreen() : undefined);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.evaluate(() => {
@@ -137,7 +137,7 @@ const root = path.resolve(__dirname, '../..');
       window.dispatchEvent(new Event('resize'));
     });
     await settle(page);
-    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [12, 13]);
+    assert.deepEqual(await page.evaluate(() => ['lineupNameSize', 'benchInjuryNameSize'].map(getSetting)), [14, 13]);
     assert.equal(await page.evaluate(() => getSetting('lineupTokenScale')), 100);
     await page.evaluate(() => setSetting('lineupTokenScale', 85));
 
@@ -145,7 +145,7 @@ const root = path.resolve(__dirname, '../..');
       Object.defineProperty(screen, 'height', { configurable: true, value: innerHeight });
       window.dispatchEvent(new Event('resize'));
     });
-    assert.deepEqual(await page.evaluate(() => ['--lp-name-base-size', '--dp-item-name-size'].map(key => document.documentElement.style.getPropertyValue(key))), ['15px', '14px']);
+    assert.deepEqual(await page.evaluate(() => ['--lp-name-base-size', '--dp-item-name-size'].map(key => document.documentElement.style.getPropertyValue(key))), ['16px', '14px']);
     await page.evaluate(() => {
       Object.defineProperty(screen, 'height', { configurable: true, value: innerHeight + 100 });
       setSetting('lineupNameSize', 18);

@@ -1792,7 +1792,7 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
   const position = typeof getSetting === 'function' ? getSetting('bigLineupPosition') : 'left';
   const singleSide = position === 'center-home' ? 'home' : position === 'center-away' ? 'away' : null;
   const bigUsePitch = singleSide ? canRenderPitchMode(effectiveData?.[`${singleSide}Lineup`]) : usePitchMode;
-  const splitOn = singleSide || position === 'both' || (typeof getSetting === 'function' && getSetting('splitLineup') === 'on');
+  const splitOn = typeof isCameraLineupSplit === 'function' && isCameraLineupSplit();
   // 분할 OFF에서는 양 팀 최전방 사이에 이름표 공간을 확보한다.
   // 원정 지원 줄도 덜 올려 최전방과 바로 뒤 중앙 선수 사이의 간격을 유지한다.
   const bigPitchOptions = { awaySupportLiftPct: 1, homeFwLiftPct: 2, balanceSoloForward: true, formationOnly: true, showOutScorers: true };

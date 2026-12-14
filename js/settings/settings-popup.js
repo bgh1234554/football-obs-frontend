@@ -135,8 +135,8 @@ const SETTINGS_DEFAULTS = {
                       // 설정 팝업 UI에는 노출 안 함 — 라인업 패널 우상단 핸들 드래그로 조정 (lineup-resize.js).
   lineupTokenScaleFullscreen: null, // 대시보드 전체화면의 선수 아이콘 크기는 별도로 저장한다.
   lineupTokenScale: 100, // 선발 바둑알과 부착 아이콘의 공통 배율(%).
-  lineupNameSize: 12, // 라인업 노드 이름 글자 크기 (px). 설정 팝업 슬라이더로 조정.
-  lineupNameSizeFullscreen: null, // 대시보드 전체화면에서 직접 조정한 값. null이면 기본값을 따른다.
+  lineupNameSize: 'auto', // 자동이면 화면과 이름 표기 조합에 맞는 기본 크기를 사용한다.
+  lineupNameSizeFullscreen: null, // null이면 일반 화면의 수동값을 상속하고, 초기화한 뒤에는 전체화면 기본값을 따른다.
                       // long 모드(풀네임)는 CSS에서 0.875× 비율 유지.
   // 라인업 분할 (캠 큼 전용) — ON시 양 팀을 한 피치에 합쳐서 그리지 않고
   // 위(홈)/아래(원정) 두 개의 풀 피치로 분리. OFF면 캠 작음과 같은 combined 피치를 사용.
@@ -414,7 +414,7 @@ const LINEUP_PITCH_TONES = Object.keys(LINEUP_PITCH_TONE_STYLES);
 // 현재 설정값을 보관하는 단일 객체. loadSettings()가 localStorage에서 채우고,
 // setSetting()이 변경 시점마다 saveSettings()로 다시 직렬화한다.
 const settingsState = { ...SETTINGS_DEFAULTS };
-const DASHBOARD_FULLSCREEN_DEFAULTS = { lineupNameSize: 15, benchInjuryNameSize: 14, lineupTokenScale: 115, statsNameSize: 16 };
+const DASHBOARD_FULLSCREEN_DEFAULTS = { lineupNameSize: 'auto', benchInjuryNameSize: 14, lineupTokenScale: 115, statsNameSize: 16 };
 // 카메라 뷰/대시보드 뷰 구분 없이 전체화면일 때 쓰는 기본값. 값은 `${key}Fullscreen`에 따로 저장한다.
 const SCREEN_FULLSCREEN_DEFAULTS = { eventSpotlightScale: 125 };
 const FULLSCREEN_SETTING_DEFAULTS = { ...DASHBOARD_FULLSCREEN_DEFAULTS, ...SCREEN_FULLSCREEN_DEFAULTS };
@@ -702,7 +702,7 @@ function isValidSetting(category, value) {
     return Number.isFinite(value) && value >= LINEUP_SCALE_MIN && value <= LINEUP_SCALE_MAX;
   }
   if (category === 'lineupNameSize') {
-    return Number.isFinite(value) && value >= LINEUP_NAME_SIZE_MIN && value <= LINEUP_NAME_SIZE_MAX;
+    return value === 'auto' || (Number.isFinite(value) && value >= LINEUP_NAME_SIZE_MIN && value <= LINEUP_NAME_SIZE_MAX);
   }
   if (category === 'eventNameSize') {
     return Number.isFinite(value) && value >= EVENT_NAME_SIZE_MIN && value <= EVENT_NAME_SIZE_MAX;
@@ -898,8 +898,35 @@ function syncSettingUi(category) {
   syncGroupedSettingExamples();
 }
 
+// 각 배열은 카메라 분리·통합, 대시보드 일반·전체화면 순으로 기본 크기를 지정한다.
+const LINEUP_DEFAULT_NAME_SIZES = {
+  long:           { photo: [12, 12, 13, 15], number: [13, 14, 14, 16] },
+  short:          { photo: [12, 12, 14, 16], number: [13, 15, 16, 18] },
+  shortNoInitial: { photo: [13, 15, 16, 18], number: [14, 16, 17, 19] },
+};
+
+function isCameraLineupSplit() {
+  return settingsState.splitLineup === 'on'
+    || ['both', 'center-home', 'center-away'].includes(settingsState.bigLineupPosition);
+}
+
+function getLineupNameSize() {
+  const dashboard = !!document.querySelector('#page-main-small.active');
+  const fullscreen = isScreenFullscreen();
+  const size = dashboard && fullscreen
+    ? settingsState.lineupNameSizeFullscreen ?? settingsState.lineupNameSize
+    : settingsState.lineupNameSize;
+  if (Number.isFinite(size)) return size;
+  const names = settingsState.lineup === 'long' ? 'long'
+    : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
+  const sizes = LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
+  if (dashboard) return sizes[fullscreen ? 3 : 2];
+  return sizes[isCameraLineupSplit() ? 0 : 1];
+}
+
 /** settingsState에 값이 없으면 default fallback. 외부 모듈은 이 함수만 통해 값 조회. */
 function getSetting(category) {
+  if (category === 'lineupNameSize') return getLineupNameSize();
   if (['benchInjuryNameSize', 'statsNameSize'].includes(category) && document.querySelector('#page-main-big.active')) {
     // 캠 큰 화면에서는 기존 기본값만 확대하고 직접 지정한 크기는 유지한다.
     const size = settingsState[category] ?? SETTINGS_DEFAULTS[category];
@@ -1007,7 +1034,8 @@ function setSetting(category, value) {
   if (category === 'statCycleAuto' && value === 'on' && getSetting('statsAutoSwipe') !== 'on') {
     setSetting('statsAutoSwipe', 'on');
   }
-  document.dispatchEvent(new CustomEvent('settings:change', {
+  if (category === 'lineupNameSize') emitSettingsChange(category);
+  else document.dispatchEvent(new CustomEvent('settings:change', {
     detail: { category, value, mode: value }
   }));
   return true;
@@ -1021,6 +1049,11 @@ function setSetting(category, value) {
  * 자체는 메인 창에 동기화돼도 실제 화면(CSS 변수·재렌더)엔 반영되지 않는 문제가 있었다.
  */
 function applySettingSideEffects(category) {
+  if (['lineup', 'lineupHideInitial', 'lineupNode', 'splitLineup', 'bigLineupPosition'].includes(category)) {
+    // 이름 표기 변경에 따른 라인업 재렌더 전에 CSS와 설정 슬라이더를 같은 크기로 맞춘다.
+    document.documentElement.style.setProperty('--lp-name-base-size', `${getSetting('lineupNameSize')}px`);
+    syncSliderUi('lineupNameSize');
+  }
   category = ({ lightBgColor: 'bgColor', lightBgPreset: 'bgPreset' }[category] || category);
   if (category === 'lightPanelAlpha') category = 'panelAlpha';
   if (category === 'lightLineupPitchTone') category = 'lineupPitchTone';
