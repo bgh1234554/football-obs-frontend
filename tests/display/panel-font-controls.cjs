@@ -349,6 +349,7 @@ const root = path.resolve(__dirname, '../..');
     await popup.evaluate(el => { el.style.removeProperty('max-height'); el.scrollTop = 0; pmClampPopupToViewport(el); });
     assert.equal(await hideFormation.isChecked(), true);
     assert.equal(await popup.locator('.quick-setting-row').last().getByRole('checkbox').getAttribute('aria-label'), '선수 얼굴 표시');
+    assert.equal(await popup.locator('[data-settings-cat="splitLineup"]').count(), 0);
     assert(await page.locator('[data-formation-edit]').count() > 0);
     await hideFormation.locator('..').click();
     assert.equal(await page.evaluate(() => getSetting('lineupShowFormationButton')), 'off');
@@ -412,7 +413,7 @@ const root = path.resolve(__dirname, '../..');
       await lines.nth(i).focus();
       await page.keyboard.press('Enter');
       assert.deepEqual(await popup.locator('input[type="checkbox"]').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']);
+        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode', 'splitLineup']);
       await change(19 + i);
       assert.equal(await page.evaluate(() => getSetting('lineupNameSize')), 19 + i);
       await close();
@@ -426,12 +427,22 @@ const root = path.resolve(__dirname, '../..');
       await close();
     }
     // 분할을 끈 큰 캠에서도 같은 하프라인 편집기를 사용한다.
-    await page.evaluate(() => setSetting('splitLineup', 'off'));
+    await lines.first().focus();
+    await page.keyboard.press('Enter');
+    const splitToggle = popup.getByRole('checkbox', { name: '라인업 분할' });
+    await splitToggle.locator('..').click();
+    assert.equal(await page.locator('#settingsBackdrop [data-settings-cat="splitLineup"]').isChecked(), false);
+    await close();
     await settle(page);
     assert.equal(await lines.count(), 1);
     await lines.first().focus();
     await page.keyboard.press('Enter');
     assert(await popup.isVisible());
+    assert.equal(await splitToggle.isChecked(), false);
+    await page.evaluate(() => setSetting('splitLineup', 'on'));
+    assert.equal(await splitToggle.isChecked(), true);
+    assert.equal(await lines.count(), 2);
+    await splitToggle.locator('..').click();
     await page.keyboard.press('Escape');
     assert.equal(await popup.count(), 0);
     // 큰 캠의 순환 패널 제목도 같은 설정으로 연결된다.

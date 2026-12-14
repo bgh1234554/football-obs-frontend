@@ -1617,7 +1617,7 @@ function createQuickSettingRow(category, compact = false) {
     sub?.remove();
     input.closest('.sp-switch').classList.add('sp-switch-mini');
     row.querySelector('.sp-label-main').textContent = {
-      lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', roster: '이름 풀네임 표기',
+      lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', splitLineup: '라인업 분할', roster: '이름 풀네임 표기',
       event: '이름 풀네임 표기', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임',
     }[category] || row.querySelector('.sp-label-main').textContent;
   }
@@ -1693,6 +1693,7 @@ function openPanelFontPopup(title, clickPoint = null) {
     : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event'] : [];
   if (nameSettings.length) popup.classList.add('has-name-settings');
   if (category === 'lineupNameSize') {
+    if (title.closest('.layout-big')) nameSettings.push('splitLineup');
     const row = document.querySelector('[data-settings-slider="lineupTokenScale"]').closest('.sp-row').cloneNode(true);
     row.querySelector('[data-settings-slider-reset]')?.remove();
     const tokenInput = row.querySelector('input');
