@@ -170,10 +170,13 @@ function tacticsSyncManualNamesButtonState() {
     : '경기 ID가 없을 때 포지션별로 선수 이름을 직접 입력합니다.';
 }
 
-// 목록이 가장 긴 탭에 창을 맞춘다. 추가 버튼으로 만든 임시 행은 창을 키우지 않는다.
+const TACTICS_VISIBLE_BENCH_ROWS = 12;
+
+// 두 팀의 탭 중 최대 높이를 사용하되 벤치는 화면에 표시할 행까지만 측정한다.
 function fitTacticsNamesPanel(backdrop, keepHeight = false) {
   const modal = backdrop.querySelector('.dp-manual-modal');
   const form = backdrop.querySelector('#tacticsNamesForm');
+  form.style.setProperty('--tn-bench-limit', TACTICS_VISIBLE_BENCH_ROWS);
   form.querySelectorAll('.tn-swap-layout').forEach(layout => renderTacticsSwap(layout.closest('[data-tn-side-panel]')));
   modal.classList.add('tn-measure');
   const height = modal.offsetHeight;
@@ -493,7 +496,9 @@ document.addEventListener('click', event => {
     const key = newTacticsBenchKey();
     (panel.addedKeys ??= []).push(key);
     grid.insertAdjacentHTML('beforeend', tacticsRosterRow(panel.dataset.tnSidePanel, true, i, i + 1, { _benchKey: key }));
-    if (i < 11 && grid.scrollHeight > grid.clientHeight) fitTacticsNamesPanel(panel.closest('#tacticsNamesBackdrop'), true);
+    if (i < TACTICS_VISIBLE_BENCH_ROWS && grid.scrollHeight > grid.clientHeight) {
+      fitTacticsNamesPanel(panel.closest('#tacticsNamesBackdrop'), i < 11);
+    }
     grid.lastElementChild.querySelector('input').focus({ preventScroll: true });
     grid.scrollTop = grid.scrollHeight;
   }

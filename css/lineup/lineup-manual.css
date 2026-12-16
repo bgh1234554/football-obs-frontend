@@ -274,9 +274,9 @@
 }
 
 /* ===== 전술판 선수 이름 수동 입력 모달 — 홈/원정 탭 ===== */
-/* 탭이나 벤치 인원 수가 바뀌어도 창과 하단 버튼은 고정하고 선수 목록만 스크롤한다. */
+/* 홈·원정과 세 탭은 같은 높이를 사용하고 벤치가 길어지면 목록만 스크롤한다. */
 #tacticsNamesBackdrop .dp-manual-modal { height: var(--tn-modal-height, auto); }
-/* 열 때만 모든 팀과 탭을 같은 격자 칸에 겹쳐 가장 긴 명단의 실제 높이를 측정한다. */
+/* 높이를 측정할 때 모든 팀과 탭을 같은 격자 칸에 겹쳐 가장 긴 명단의 실제 높이를 측정한다. */
 #tacticsNamesBackdrop .tn-measure { height: auto; max-height: none; }
 .tn-measure #tacticsNamesForm { container-type: normal; height: auto; }
 .tn-measure #tacticsNamesContent { display: grid; height: auto; }
@@ -296,12 +296,13 @@
 .tn-measure .tn-swap-layout { grid-template-rows: auto auto; }
 #tacticsNamesBackdrop .dp-manual-body { overflow: hidden; }
 #tacticsNamesForm, #tacticsNamesContent, [data-tn-side-panel] { height: 100%; }
-/* 추가 버튼이 있는 벤치에 11명이 들어가도록 세 탭 모두 같은 본문 높이로 행 크기를 정한다. */
+/* 세 탭 모두 같은 본문 높이로 행 크기를 정한다. */
 #tacticsNamesForm { container-type: size; }
 [data-tn-side-panel] {
   /* 높이가 제한되면 부족한 공간을 11행에 나누고, 최소 높이 아래에서는 목록만 스크롤한다. */
   --tn-row-height: clamp(28px, calc(34px + (100cqh - var(--tn-natural-height, 100cqh)) / 11), 34px);
   --tn-row-gap: 4px;
+  --tn-bench-height: calc((var(--tn-row-height) + var(--tn-row-gap)) * var(--tn-bench-limit) - var(--tn-row-gap));
 }
 [data-tn-side-panel], #tacticsNamesForm [data-roster] {
   display: flex;
@@ -312,12 +313,15 @@
 .tn-start-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 42%;
-  gap: 12px;
+  grid-template-rows: auto minmax(0, auto);
+  column-gap: 12px;
   min-height: 0;
-  flex: 1;
+  flex: 0 1 auto;
 }
-.tn-starters { display: flex; flex-direction: column; min-height: 0; }
-.tn-pitch { position: relative; margin-block: 3px; }
+/* 머리글을 별도 행에 두고 입력 목록과 피치가 같은 행의 높이를 공유한다. */
+.tn-starters { display: contents; }
+.tn-starters .dp-manual-grid { grid-area: 2 / 1; }
+.tn-pitch { grid-area: 2 / 2; position: relative; margin-block: 3px; }
 .tn-pitch .dp-grid-pitch { position: absolute; inset: 0; }
 .tn-pitch .dp-grid-token { background: var(--position-team); color: var(--position-ink); }
 .tn-start-layout .tn-player .dp-slot-label { cursor: grab; touch-action: none; }
@@ -332,7 +336,7 @@
 #tacticsNamesForm [data-roster="start"] > .tn-fm-field { margin-bottom: 8px; }
 .tn-starters .tn-head { padding: 3px 3px var(--tn-row-gap); }
 @container (max-width: 600px) {
-  .tn-start-layout { gap: 6px; grid-template-columns: minmax(0,1fr) 38%; }
+  .tn-start-layout { column-gap: 6px; grid-template-columns: minmax(0,1fr) 38%; }
   #tacticsNamesForm .tn-starters :is(.tn-player,.tn-head) { grid-template-columns: 36px 44px minmax(0,1fr); gap: 4px; }
   .tn-pitch { --dp-grid-token-size: 24px; }
 }
@@ -345,6 +349,9 @@
   scrollbar-width: thin;
   padding: 3px;
 }
+/* 입력 목록은 위아래 패딩을 포함하고 교체 열은 선수 행만 계산한다. */
+#tacticsNamesForm [data-roster="bench"] .dp-manual-grid { max-height: calc(var(--tn-bench-height) + 6px); }
+.tn-swap-layout [data-column="bench"] { max-height: var(--tn-bench-height); }
 #tacticsNamesForm .dp-manual-grid > :not(.tn-player) { flex: none; }
 #tacticsNamesForm .tn-player { flex: 0 0 var(--tn-row-height); min-height: 0; }
 #tacticsNamesForm .tn-player .dp-input { height: 100%; padding-block: 4px; }
