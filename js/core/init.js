@@ -79,18 +79,12 @@
       const panel = document.createElement('section');
       panel.id = `about-panel-${key}`;
       panel.className = 'about-tab-panel';
-      panel.setAttribute('role', 'tabpanel');
       panel.setAttribute('aria-labelledby', `about-tab-${key}`);
       panel.tabIndex = 0;
       return [key, { panel, label }];
     }));
-    const nav = document.createElement('div');
-    nav.className = 'about-tabs';
-    const tabRow = document.createElement('div');
-    tabRow.className = 'about-tab-row';
-    tabRow.setAttribute('role', 'tablist');
-    tabRow.setAttribute('aria-label', '사용 안내');
-    nav.append(tabRow);
+    const nav = scrollPane.parentElement.querySelector('.about-menu');
+    nav.replaceChildren();
     // 문서는 그대로 두고 렌더링된 제목을 기준으로 내용만 탭에 나눈다.
     let group = null;
     let featureSection = false;
@@ -121,42 +115,21 @@
       else if (node.tagName === 'HR') node.remove();
     }
     /** 선택한 본문과 탭의 접근성 상태를 맞추고, 문서 내 이동에서는 스크롤을 유지한다. */
-    function select(panel, { resetScroll = true, focus = false } = {}) {
-      for (const { panel: item, button } of sections.values()) {
+    function select(panel, { resetScroll = true } = {}) {
+      for (const { panel: item, button, menu } of sections.values()) {
         const active = item === panel;
         item.hidden = !active;
-        button.setAttribute('aria-selected', String(active));
-        button.tabIndex = active ? 0 : -1;
-        if (active && focus) button.focus();
+        button.setAttribute('aria-expanded', String(active));
+        menu.hidden = !active;
       }
-      if (resetScroll && scrollPane) scrollPane.scrollTop = 0;
-      restoreMenu();
+      if (resetScroll) scrollPane.scrollTop = 0;
       updateCurrentHeading();
     }
-    /** 모든 소메뉴를 닫으며 각 탭 버튼의 펼침 상태도 함께 갱신한다. */
-    function closeMenus() {
-      for (const { button, menu } of sections.values()) {
-        if (!menu) continue;
-        menu.hidden = true;
-        button.setAttribute('aria-expanded', 'false');
-      }
-    }
-    /** 본문 탭을 바꾸지 않고 지정한 탭의 소메뉴만 열어 마우스 탐색을 지원한다. */
-    function openMenu(section) {
-      closeMenus();
-      section.menu.hidden = false;
-      section.button.setAttribute('aria-expanded', 'true');
-    }
-    /** 마우스나 포커스가 메뉴를 벗어나면 현재 본문에 해당하는 소메뉴로 돌아갑니다. */
-    function restoreMenu() {
-      const current = [...sections.values()].find(section => !section.panel.hidden);
-      if (current) openMenu(current);
-    }
-    /** 고정 메뉴 아래의 현재 제목을 표시하며, 본문 끝에서는 마지막 제목을 선택한다. */
+    /** 문서 영역의 위쪽 경계를 기준으로 현재 읽는 항목을 표시한다. */
     function updateCurrentHeading() {
       const section = [...sections.values()].find(item => !item.panel.hidden);
       if (!section) return;
-      const edge = nav.getBoundingClientRect().bottom + 16;
+      const edge = scrollPane.getBoundingClientRect().top + 16;
       let active = section.targets[0];
       for (const heading of section.targets) {
         if (heading.getBoundingClientRect().top <= edge) active = heading;
@@ -173,13 +146,11 @@
     for (const [key, section] of sections) {
       const item = document.createElement('div');
       item.className = 'about-tab-item';
-      item.setAttribute('role', 'presentation');
       const button = document.createElement('button');
       button.type = 'button';
       button.id = `about-tab-${key}`;
       button.textContent = section.label;
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-controls', section.panel.id);
+      button.setAttribute('aria-controls', `about-submenu-${key} ${section.panel.id}`);
       button.setAttribute('aria-expanded', 'false');
       section.button = button;
       const menu = document.createElement('div');
@@ -199,15 +170,7 @@
         link.textContent = heading.textContent;
         link.className = 'about-submenu-link';
         link.addEventListener('click', () => {
-          select(section.panel, { resetScroll: false });
-          openMenu(section);
-          if (scrollPane) {
-            const scale = scrollPane.getBoundingClientRect().height / scrollPane.offsetHeight || 1;
-            // 스크롤로 고정 메뉴 위치가 바뀌면 바뀐 경계를 기준으로 한 번 더 맞춘다.
-            for (let i = 0; i < 2; i++) {
-              scrollPane.scrollTop += (heading.getBoundingClientRect().top - nav.getBoundingClientRect().bottom) / scale - 12;
-            }
-          }
+          scrollToHeading(heading);
           heading.tabIndex = -1;
           heading.focus({ preventScroll: true });
           updateCurrentHeading();
@@ -216,66 +179,48 @@
       }
       button.addEventListener('click', () => {
         select(section.panel);
-        openMenu(section);
-        updateCurrentHeading();
+        const target = item.offsetHeight <= nav.parentElement.clientHeight ? item : button;
+        target.scrollIntoView({ block: 'nearest' });
       });
-      item.addEventListener('mouseenter', () => openMenu(section));
       button.addEventListener('keydown', event => {
-        if (event.key === 'ArrowDown') {
-          event.preventDefault();
-          event.stopPropagation();
-          openMenu(section);
-          menu.querySelector('button')?.focus({ preventScroll: true });
-          return;
-        }
-        const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+        const keys = ['ArrowUp', 'ArrowDown', 'Home', 'End'];
         if (!keys.includes(event.key)) return;
         event.preventDefault();
         event.stopPropagation();
-        const panels = [...sections.values()].map(item => item.panel);
-        const index = panels.indexOf(section.panel);
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? panels.length - 1
-          : (index + (event.key === 'ArrowRight' ? 1 : -1) + panels.length) % panels.length;
-        closeMenus();
-        select(panels[next], { focus: true });
-        restoreMenu();
-        updateCurrentHeading();
+        const buttons = [...sections.values()].map(item => item.button);
+        const index = buttons.indexOf(button);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+          : (index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next].focus();
       });
-      item.append(button);
-      tabRow.append(item);
-      nav.append(menu);
+      menu.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        button.focus();
+      });
+      item.append(button, menu);
+      nav.append(item);
     }
-    nav.addEventListener('mouseleave', restoreMenu);
-    nav.addEventListener('focusout', event => {
-      if (!nav.contains(event.relatedTarget)) restoreMenu();
-    });
-    nav.addEventListener('keydown', event => {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      event.stopPropagation();
-      const section = [...sections.values()].find(item => item.menu.contains(event.target) || item.button === event.target);
-      restoreMenu();
-      section?.button.focus({ preventScroll: true });
-    });
-    // 문서를 다시 불러와도 바깥 클릭 이벤트가 중복 등록되지 않도록 한다.
+    function scrollToHeading(heading) {
+      const rect = scrollPane.getBoundingClientRect();
+      const scale = rect.height / scrollPane.offsetHeight || 1;
+      scrollPane.scrollTop += (heading.getBoundingClientRect().top - rect.top) / scale - 12;
+    }
     aboutEl.aboutTabsController?.abort();
     aboutEl.aboutTabsController = new AbortController();
-    document.addEventListener('pointerdown', event => {
-      if (!nav.contains(event.target)) restoreMenu();
-    }, { signal: aboutEl.aboutTabsController.signal });
     scrollPane?.addEventListener('scroll', updateCurrentHeading, { passive: true, signal: aboutEl.aboutTabsController.signal });
     window.addEventListener('resize', updateCurrentHeading, { signal: aboutEl.aboutTabsController.signal });
     // 메뉴와 본문을 서로 다른 영역에 두어 스크롤해도 글자가 겹치지 않게 한다.
-    scrollPane.parentElement.querySelector('.about-header')?.remove();
-    const header = document.createElement('div');
-    header.className = 'about-header md-body';
-    header.append(...[...aboutEl.children].filter(node => node.tagName === 'H1' || node.tagName === 'P'), nav);
-    scrollPane.before(header);
+    const header = scrollPane.parentElement.querySelector('.about-header');
+    header.querySelector('h1')?.remove();
+    const title = aboutEl.querySelector('h1');
+    if (title) header.prepend(title);
+    const start = sections.get('start').panel;
+    start.prepend(...aboutEl.children);
     aboutEl.append(...[...sections.values()].map(item => item.panel));
-    select(sections.get('start').panel, { resetScroll: false });
-    restoreMenu();
-    updateCurrentHeading();
-    return { nav, select };
+    select(start);
+    return { select, scrollToHeading };
   }
 
   /**
@@ -364,10 +309,7 @@
           if(!target || !scrollPane) return;
           const panel = target.closest('.about-tab-panel');
           if (panel) tabs.select(panel, { resetScroll: false });
-          const paneRect = scrollPane.getBoundingClientRect();
-          const targetRect = target.getBoundingClientRect();
-          const scale = paneRect.height / scrollPane.offsetHeight || 1;
-          scrollPane.scrollTop += (targetRect.top - tabs.nav.getBoundingClientRect().bottom) / scale - 12;
+          tabs.scrollToHeading(target);
         });
       });
     } catch(e) {
