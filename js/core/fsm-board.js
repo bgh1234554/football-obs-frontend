@@ -2186,7 +2186,9 @@ function adjustScoreboardWidth() {
     const boardRect = board.getBoundingClientRect();
     const scale = boardRect.width / board.offsetWidth || 1;
     const top = (clock.getBoundingClientRect().top - boardRect.top) / scale;
-    setFsmStyle('.fsm-board .pso-status', {top: `${top}px`});
+    // 중앙 로고와 겹칠 때도 해당 테마의 시계와 같은 순서로 표시한다.
+    const zIndex = getComputedStyle(board.querySelector('.scoreboard-timer')).zIndex;
+    setFsmStyle('.fsm-board .pso-status', {top: `${top}px`, zIndex});
     const [background, ink] = FSM_PSO_PALETTES[_currentTheme] || FSM_PSO_PALETTES.default;
     const { surface, border, goal, miss, pending } = resolvePenaltyColors(background, ink);
     board.style.setProperty('--fsm-pso-background', surface);

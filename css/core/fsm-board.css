@@ -189,10 +189,11 @@
 .board.fsm-board[data-fsm-pso="true"] { transition: none; }
 /* 기존처럼 시계 위에 승부차기 띠를 표시하되 모서리에 시계가 비치지 않게 한다. */
 .board.fsm-board[data-fsm-pso="true"] .scoreboard-timer { visibility: hidden; }
+/* 돌출된 로고가 승부차기 메뉴의 클릭을 가로채지 않게 한다. */
+.board.fsm-board[data-fsm-pso="true"] .epl-lion { pointer-events: none; }
 .board.fsm-board .pso-status {
   flex-shrink: 0;
   position: absolute;
-  z-index: 2;
   margin: 0;
   width: min(360px, 100%);
   transition-property: background-color, color;
@@ -207,6 +208,10 @@
   color: var(--fsm-pso-ink);
   flex: 0 0 auto;
   margin-block: 0;
+}
+/* 글꼴의 위아래 여백을 제외하고 PSO 대문자의 중심을 공의 중심에 맞춘다. */
+.board.fsm-board .pso-text {
+  text-box: trim-both cap alphabetic;
 }
 /* 서든데스에서도 칸을 압축하지 않고 전체 띠의 너비를 늘립니다. */
 .board.fsm-board .pso-content { flex: 1 1 0; min-width: 0; }

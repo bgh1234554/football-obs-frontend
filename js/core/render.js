@@ -311,7 +311,14 @@
     const border = borderColor ? chromaSafe(borderColor) : teamColorReadableText(surface);
     const goal = chromaSafe(state.colors.pkGoal);
     const miss = chromaSafe(state.colors.pkMiss);
-    const pending = teamColorsVisuallyDistinct(surface, miss) ? '' : border;
+    // WCAG 2.2 비텍스트 대비(1.4.11)의 3:1을 미시도 공과 두 결과의 구분 기준으로 사용한다.
+    const minContrast = 3;
+    // 두 결과 중 구분하기 어려운 쪽의 대비가 개선될 때만 테두리 색으로 채운다.
+    const resultContrast = color => Math.min(
+      teamColorContrastRatio(color, goal), teamColorContrastRatio(color, miss)
+    );
+    const emptyContrast = resultContrast(surface);
+    const pending = emptyContrast < minContrast && resultContrast(border) > emptyContrast ? border : '';
     return { surface, border, goal, miss, pending };
   }
 
