@@ -146,6 +146,12 @@ function tacticsBenchSwap(side, incoming, outgoing) {
 }
 
 /** 팀을 지정하면 그 팀의 수동 교체만 지우고, 생략하면 양쪽 기록과 명단 열림 상태를 함께 초기화한다. */
+/**
+ * 임시 교체를 지운 뒤 어떤 명단을 복원할지 결정한다. 직접 입력한 팀은 교체 전 원본을 쓰고,
+ * 경기 연동 중에는 사용자가 보고 있던 시점까지의 실제 교체를 타임라인에서 다시 적용한다.
+ * 경기 B를 연 직후 타임라인에 A가 남아 있다면 A의 선수들이 B 전술판으로 들어올 수 있다.
+ * 그래서 같은 경기 ID일 때만 재생하고, 다르면 현재 표시용 명단으로 전술판을 맞춘다.
+ */
 function tacticsBenchReset(side) {
   tacticsBenchCancelDrag(true);
   if (side === 'home' || side === 'away') {
@@ -160,7 +166,8 @@ function tacticsBenchReset(side) {
       if (source[team]._beforeSwap) source[team] = source[team]._beforeSwap;
     }
     tacticsApplyLineup(source, { preservePositions: true });
-  } else if (typeof tacticsTimelineState !== 'undefined' && tacticsTimelineState.fixture) {
+  } else if (typeof tacticsTimelineState !== 'undefined' && tacticsTimelineState.fixture
+      && String(tacticsTimelineState.fixture.matchInfo?.fixtureId) === tacticsBenchState.fixtureId) {
     ttApplyTimelineToTactics(tacticsTimelineState.currentElapsed);
   } else if (lineupPanelState.lastEffectiveData) {
     syncTacticsBoard(lineupPanelState.lastEffectiveData, { preservePositions: true });

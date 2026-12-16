@@ -364,6 +364,43 @@ const fixture = require('../fixtures/1637598-lineup.json');
     assert(await edit.isDisabled());
     assert.equal(await page.locator('#tacticsNamesBackdrop.open,.lp-previous-match').count(), 0);
     assert.notEqual(await page.evaluate(() => tacticsState.lineup.home.players[0].nameKo), '복귀 선수');
+    // 한쪽 공식 명단만 발표되면 다른 팀의 초안과 교체 대기 내역은 그대로 남아야 한다.
+    const bothPrevious = structuredClone(previous);
+    bothPrevious.matchInfo.fixtureId += 500;
+    bothPrevious.awayLineup.previousFixture = { ...previous.homeLineup.previousFixture, fixtureId: 2002 };
+    await load(bothPrevious);
+    await page.evaluate(() => openTacticsNamesPanel());
+    const draft = homeForm.locator('[name="tn-name-home-0"]');
+    await draft.fill('홈 초안');
+    await page.locator('.tn-tab[data-side="away"]').click();
+    await load({ ...bothPrevious, awayLineup: fixture.awayLineup });
+    assert(await page.locator('.tn-tab[data-side="away"]').isDisabled());
+    assert(await draft.isVisible());
+    assert.equal(await draft.inputValue(), '홈 초안');
+    await swapTab.click();
+    const keyboardSub = homeForm.locator('[data-column="bench"] .dp-grid-row').first();
+    await keyboardSub.press('Enter');
+    await firstStarter.press('Space');
+    assert.match(await keyboardSub.innerText(), /홈 초안/);
+    const beforeSave = await page.evaluate(() => {
+      window.originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key === DETAIL_MANUAL_STORAGE_KEY) throw new DOMException('full', 'QuotaExceededError');
+        window.originalSetItem.call(this, key, value);
+      };
+      return tacticsBenchState.changes.length;
+    });
+    await page.locator('#tacticsNamesSave').click();
+    assert(await modal.isVisible());
+    assert.match(await keyboardSub.innerText(), /홈 초안/);
+    assert.equal(await page.evaluate(() => {
+      Storage.prototype.setItem = window.originalSetItem;
+      return tacticsBenchState.changes.length;
+    }), beforeSave);
+    await page.locator('#tacticsNamesSave').click();
+    assert.equal(await modal.isVisible(), false);
+    await page.evaluate(() => ttApplyTimelineToTactics(20));
+    assert(await page.evaluate(() => tacticsState.lineup.home.bench.some(p => p.nameKo === '홈 초안' || p.name === '홈 초안')));
     console.log('tactics-poll-positions: passed');
   } finally {
     await browser.close();

@@ -1700,12 +1700,14 @@ function fitShortSinglePitchNames(sizes, configuredFonts) {
   const items = [];
   for (const [label, size] of sizes) {
     if (!label.closest('.is-single-lateral .dp-lineup-vertical-pitch')) continue;
-    const wrap = getDisplayLayoutRect(getLineupNameWrap(label));
+    const wrapEl = getLineupNameWrap(label);
+    if (!wrapEl) continue;
+    const wrap = getDisplayLayoutRect(wrapEl);
     items.push({ label, size, x: wrap.left + wrap.width / 2, y: wrap.top });
   }
   const changed = [];
   for (const { label, size, x, y } of items) {
-    const name = label.querySelector('.dp-lineup-name-text')?.textContent.replace(/\s/g, '');
+    const name = (label.querySelector('.dp-lineup-name-text')?.textContent ?? '').replace(/\s/g, '');
     if (!/^(?:[A-Z]\.)?[가-힣]{1,5}$/.test(name)) continue;
     const pitch = getDisplayLayoutRect(label.closest('.dp-lineup-vertical-pitch'));
     const edge = Math.min(x - pitch.left, pitch.right - x) - BIG_LINEUP_NAME_PITCH_PADDING_PX;
@@ -1718,6 +1720,7 @@ function fitShortSinglePitchNames(sizes, configuredFonts) {
     }
     if (limit >= size.width) continue;
     const base = configuredFonts.get(label);
+    if (!Number.isFinite(base)) continue;
     const font = Math.max(base - 3, 13, Math.floor(base * limit / size.width));
     if (font >= base) continue;
     label.style.fontSize = font + 'px';

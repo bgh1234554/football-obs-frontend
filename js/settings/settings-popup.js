@@ -2458,7 +2458,7 @@ function getLineupShortName(player) {
 }
 
 function normalizeLineupInitialBaseName(name) {
-  const text = stripKoreanSurnameBreaks(name).trim();
+  const text = normalizeLatinNameSeparators(stripKoreanSurnameBreaks(name)).trim();
   if (!text) return '';
   const base = stripLeadingLineupInitial(text) || text;
   return String(base || '')
@@ -2475,7 +2475,7 @@ function hasLeadingLineupInitial(name) {
 }
 
 function normalizePlayerShortName(name) {
-  return stripKoreanSurnameBreaks(name).normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  return normalizeLatinNameSeparators(stripKoreanSurnameBreaks(name)).normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
 
 // 선발·교체 명단을 기준으로 성과 이니셜 포함 이름의 중복을 각각 판별한다.
@@ -2483,8 +2483,13 @@ function normalizePlayerShortName(name) {
 function buildInitialCollisionContext(fixtureData, eventPlayers = []) {
   const bases = new Map();
   const shorts = new Map();
+  // bases는 이니셜을 숨겨도 되는지, shorts는 이니셜을 남겨도 여전히 겹치는지 판단한다.
+  // 예를 들어 J. Silva와 A. Silva는 성만 겹치지만 João와 José가 모두 J. Silva로 들어오면
+  // 약칭도 겹친다. known은 이 두 검사에 앞서 같은 선수가 여러 번 등장한 경우를 걸러내는 색인이다.
   const known = new Map();
   const fullNames = new Map();
+  // 키가 없으면 처음 본 이름, 선수 키가 있으면 한 명만 사용한 이름, null이면 충돌한 이름이다.
+  // 충돌한 뒤 첫 선수의 골이 또 들어와도 유일한 이름으로 되돌리면 안 되므로 has로 구분한다.
   function record(index, name, key) {
     if (!index.has(name)) index.set(name, key);
     else if (index.get(name) !== key) index.set(name, null);
@@ -2496,10 +2501,30 @@ function buildInitialCollisionContext(fixtureData, eventPlayers = []) {
     const short = normalizePlayerShortName(name);
     const pid = player.playerId ?? player.id;
     const alias = `${side}:${short}`;
-    // 같은 선수의 반복 이벤트는 한 번만 센다. ID가 비어 있으면 같은 팀의 명단과 먼저 연결한다.
+    // 명단을 먼저 색인하고 나중에 이벤트를 대조한다. ID가 0인 두 선발은 같은 약칭이라도
+    // 서로 다른 명단 자리(slot)로 구분한다. 이벤트에는 자리가 없어 팀과 약칭으로 후보를 찾는다.
+    // 예를 들어 홈에 João Silva와 José Silva가 있으면 home:j. silva만으로는 결정할 수 없다.
+    // 양쪽 원문이 모두 약칭보다 구체적이면 원문을 비교하고, 그렇지 않으면 양쪽에 있는
+    // 한글 전체 이름을 대조한다. 한쪽 정보가 비었다는 이유만으로 후보를 탈락시키지는 않는다.
+    const original = normalizePlayerShortName(player.origName || '');
+    const full = normalizePlayerShortName(player.nameKoLong || '');
+    const candidates = known.get(alias) || [];
+    const matches = candidates.filter(item => {
+      if (original && item.original && original !== short && item.original !== short) return original === item.original;
+      return !full || !item.full || full === item.full;
+    });
+    // 후보가 한 명일 때만 그 선수의 키를 빌린다. 여러 명이면 임의로 첫 선수를 고르지 않고
+    // 이벤트 자체의 이름 조합을 키로 삼는다. 같은 원문·전체 이름으로 반복된 이벤트는 한 번만 센다.
     const key = pid && Number(pid) !== 0 ? `id:${pid}`
-      : slot || known.get(alias) || `${alias}:${player.origName || player.nameKoLong || ''}`;
-    if (slot || (pid && Number(pid) !== 0)) known.set(alias, key);
+      : slot || (matches.length === 1 && matches[0].key) || `${alias}:${original}:${full}`;
+    const existing = candidates.find(item => item.key === key);
+    if (existing) {
+      existing.full ||= full;
+      existing.original ||= original;
+    } else {
+      candidates.push({ key, original, full });
+      known.set(alias, candidates);
+    }
     if (player.nameKoLong) fullNames.set(key, player.nameKoLong);
     record(bases, base, key);
     record(shorts, short, key);
@@ -2723,8 +2748,8 @@ function renderSettingsLiveExample(container, category) {
   } else if (category === 'roster') {
     content = `<div class="lp-lineup"><div class="dp-list">${lpBuildRosterRowHtml(player, 'bench', 'home')}</div></div>`;
   } else if (category === 'event') {
-    const goal = evCreateRow({ type: 'Goal', detail: 'Normal Goal', elapsed: 23, playerName: 'Kh. 크바라츠헬리아', playerNameKoLong: '흐비차 크바라츠헬리아' }, { matchInfo: {} });
-    const substitution = evCreateRow({ type: 'subst', elapsed: 72, assistName: 'F. 토레스', assistNameKoLong: '페란 토레스', playerName: 'O. 뎀벨레', playerNameKoLong: '우스만 뎀벨레' }, { matchInfo: {} });
+    const goal = evCreateRow({ type: 'Goal', detail: 'Normal Goal', elapsed: 23, playerName: 'Kh. 크바라츠헬리아', playerNameKoLong: '흐비차 크바라츠헬리아' }, { matchInfo: {} }, '', undefined, null);
+    const substitution = evCreateRow({ type: 'subst', elapsed: 72, assistName: 'F. 토레스', assistNameKoLong: '페란 토레스', playerName: 'O. 뎀벨레', playerNameKoLong: '우스만 뎀벨레' }, { matchInfo: {} }, '', undefined, null);
     // 예시는 선수 선택을 수정하지 않으므로 편집 버튼과 점선 밑줄을 제거한다.
     substitution.querySelectorAll('.ev-subst-name-editable').forEach(button => {
       const name = document.createElement('span');

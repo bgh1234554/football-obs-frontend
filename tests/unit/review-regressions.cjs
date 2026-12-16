@@ -97,6 +97,14 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  const card={side:'away',playerId:3,playerName:'B. 킴'};
  const data={events:[goal,{...goal},card]};
  const eventContext=fixture=>{c.data=fixture;vm.runInContext('evNameCollisions=evBuildNameCollisions(data)',c);};
+ const silva={side:'home',playerId:0,playerName:'J.·Silva',playerNameKoLong:'José Silva'};
+ eventContext({events:[silva,{...silva}]});
+ assert.equal(c.evPickPlayerName(silva,'player'),'Silva');
+ eventContext({events:[silva,{...silva,playerName:'A. Silva',playerNameKoLong:'André Silva'}]});
+ assert.equal(c.evPickPlayerName(silva,'player'),'J. Silva');
+ assert.equal(c.evPickPlayerName(silva,'player','',null),'Silva');
+ eventContext({events:[silva,{...silva}],homeLineup:{startXi:[{playerId:0,name:'J. Silva',nameKoLong:'João Silva'}]}});
+ assert.equal(c.evPickPlayerName(silva,'player'),'José Silva');
  eventContext(data);
  assert.equal(c.evPickPlayerName(goal,'player'),'마테타');
  assert.equal(c.evPickPlayerName(goal,'assist'),'Á. 킴');

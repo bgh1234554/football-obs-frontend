@@ -210,11 +210,16 @@ function readManualStore() {
   return parsed;
 }
 
-/** 수동 store 직렬화 저장. quota 초과 등 에러는 silent. */
+/**
+ * localStorage는 용량이 부족하거나 사이트 저장이 차단되면 setItem에서 예외를 던질 수 있다.
+ * 메모리 객체에 수정값이 있다는 사실만으로 저장 성공을 판정할 수 없다. 편집창이 실패 시
+ * 입력을 보존하고 재시도할 수 있도록 직렬화와 쓰기가 모두 끝난 경우에만 true를 반환한다.
+ */
 function writeManualStore(store) {
   try {
     localStorage.setItem(DETAIL_MANUAL_STORAGE_KEY, JSON.stringify(store));
-  } catch {}
+    return true;
+  } catch { return false; }
 }
 
 /**
@@ -415,6 +420,12 @@ function updateManualEntry(fixtureId, side, updater) {
   if (!fixtureId || !side || typeof updater !== 'function') return null;
 
   const store = readManualStore();
+  updateManualSideInStore(store, fixtureId, side, updater);
+  return writeManualStore(store) ? store[fixtureId] || null : null;
+}
+
+// 양 팀 초안을 한 번에 저장할 수 있도록 메모리에서 한 팀씩 갱신한다.
+function updateManualSideInStore(store, fixtureId, side, updater) {
   const current = store[fixtureId] && typeof store[fixtureId] === 'object'
     ? store[fixtureId]
     : { home: {}, away: {} };
@@ -448,9 +459,6 @@ function updateManualEntry(fixtureId, side, updater) {
       expiresAt: Date.now() + DETAIL_MANUAL_TTL_MS,
     };
   }
-
-  writeManualStore(store);
-  return store[fixtureId] || null;
 }
 
 /**

@@ -141,19 +141,55 @@ function setTacticsNamesTab(side) {
   });
 }
 
-// 공식 선발이 도착하거나 원본 경기가 바뀌면 이전 편집창과 전술판의 임시 교체 기록을 넘기지 않는다.
+/**
+ * 편집 중인 명단과 새로 받은 명단을 팀별로 비교한다. 같은 경기라도 두 팀의 발표 시각은 다르다.
+ * 예를 들어 원정 선발만 발표되면 원정의 임시 교체 기록은 버리되 홈 입력란은 그대로 둔다.
+ * 입력 중인 값은 아직 저장소에 없으므로 양쪽을 다시 만들면 홈에서 작성한 내용까지 잃는다.
+ *
+ * 비교할 때는 지난 선발의 경기 ID와 벤치 편집 가능 여부를 함께 본다. 지난 선발이 그대로여도
+ * 이번 경기의 벤치만 먼저 도착하면 지난 벤치를 편집하던 화면을 바꿔야 한다.
+ * 다른 경기를 열었거나 편집할 팀이 하나도 남지 않았을 때만 창 전체를 닫는다.
+ *
+ * 새 입력란은 전술판 갱신 후의 자료로 만들어야 하므로 여기서는 변경된 팀을 기억한 함수를
+ * 반환한다. 호출자는 마지막 경기와 표시용 명단을 갱신한 뒤 이 함수를 실행한다.
+ */
 function tacticsSyncPreviousSource(next) {
   const current = lineupPanelState.lastFixture;
   const changedFixture = getFixtureIdFromData(current) !== getFixtureIdFromData(next);
+  const changed = [];
   for (const side of ['home', 'away']) {
     const key = side + 'Lineup';
     if (!changedFixture && current?.[key]?.previousFixture?.fixtureId === next?.[key]?.previousFixture?.fixtureId
         && canEditPreviousBench(current?.[key]) === canEditPreviousBench(next?.[key])) continue;
-    if (isTacticsNamesPanelOpen()) closeTacticsNamesPanel();
+    changed.push(side);
     if (typeof tacticsBenchState !== 'undefined' && current?.[key]?.previousFixture) {
       tacticsBenchState.changes = tacticsBenchState.changes.filter(change => change.side !== side);
     }
   }
+  if (!changed.length || !isTacticsNamesPanelOpen()) return;
+  if (changedFixture || !next || !['home', 'away'].some(side => next[side + 'Lineup']?.previousFixture)) {
+    closeTacticsNamesPanel();
+    return;
+  }
+  // 이전 패널의 바깥 속성만 복사한다. 새로 만든 자식 요소에는 기존 드래그·키보드
+  // 이벤트가 이어지지 않으므로 해당 팀의 교체 목록과 미니 피치에 다시 연결한다.
+  return () => {
+    const backdrop = document.getElementById('tacticsNamesBackdrop');
+    if (!isTacticsNamesPanelOpen()) return;
+    const active = backdrop.querySelector('.tn-tab.active')?.dataset.side;
+    for (const side of changed) {
+      const panel = backdrop.querySelector(`[data-tn-side-panel="${side}"]`);
+      const fresh = panel.cloneNode(false);
+      fresh.innerHTML = buildTacticsNamesSideFormHtml(side);
+      panel.replaceWith(fresh);
+      fresh.querySelectorAll('.tn-swap-layout').forEach(bindTacticsSwap);
+      fresh.querySelectorAll('.tn-start-layout').forEach(bindTacticsNamesPitch);
+    }
+    const sides = tacticsEditableSides();
+    syncTacticsNamesTabs(backdrop, sides);
+    if (!sides.includes(active)) setTacticsNamesTab(sides[0]);
+    fitTacticsNamesPanel(backdrop);
+  };
 }
 
 function tacticsEditableSides() {
@@ -186,6 +222,17 @@ function fitTacticsNamesPanel(backdrop, keepHeight = false) {
   form.style.setProperty('--tn-natural-height', bodyHeight + 'px');
 }
 
+function syncTacticsNamesTabs(backdrop, sides) {
+  backdrop.querySelectorAll('.tn-tab').forEach(tab => {
+    const side = tab.dataset.side;
+    tab.disabled = !sides.includes(side);
+    const team = lineupPanelState.lastFixture ? getTeamName(lineupPanelState.lastFixture, side) : state[side + 'Name'];
+    syncPositionLabelColors(side);
+    tab.innerHTML = `<span>${side === 'home' ? '홈' : '원정'}</span><strong>${dpEscape(team || side.toUpperCase())}</strong>`;
+    if (tab.disabled && lineupPanelState.lastFixture?.[side + 'Lineup']?.startXi?.length) tab.insertAdjacentHTML('beforeend', '<small>공식 명단</small>');
+  });
+}
+
 function openTacticsNamesPanel() {
   const sides = tacticsEditableSides();
   if (!sides.length) return;
@@ -201,14 +248,7 @@ function openTacticsNamesPanel() {
     ? '지난 경기 명단을 편집 중입니다. 공식 명단이 발표되면 자동으로 전환됩니다.'
     : '경기 ID가 연동되면 입력한 이름은 사라집니다.';
   renderTacticsNamesPanel();
-  backdrop.querySelectorAll('.tn-tab').forEach(tab => {
-    const side = tab.dataset.side;
-    tab.disabled = !sides.includes(side);
-    const team = lineupPanelState.lastFixture ? getTeamName(lineupPanelState.lastFixture, side) : state[side + 'Name'];
-    syncPositionLabelColors(side);
-    tab.innerHTML = `<span>${side === 'home' ? '홈' : '원정'}</span><strong>${dpEscape(team || side.toUpperCase())}</strong>`;
-    if (tab.disabled && lineupPanelState.lastFixture?.[side + 'Lineup']?.startXi?.length) tab.insertAdjacentHTML('beforeend', '<small>공식 명단</small>');
-  });
+  syncTacticsNamesTabs(backdrop, sides);
   setTacticsNamesTab(sides[0]);
   backdrop.classList.add('open');
   backdrop.setAttribute('aria-hidden', 'false');
@@ -377,7 +417,7 @@ function tacticsRosterPages(side, labels, players, bench, editable = true, setti
       <button type="button" class="dp-manual-secondary tn-add">+ 벤치 선수 추가</button>
     </div>
     <div data-roster="swap" hidden>
-      <div class="dp-manual-help">선수를 반대쪽 명단에 드래그해 교체하세요. 터치 화면에서는 ⠿을 끌어주세요.</div>
+      <div class="dp-manual-help">선수를 반대쪽 명단에 드래그해 교체하세요. 터치는 ⠿을 끌고, 키보드는 양쪽 선수를 Enter로 선택하세요.</div>
       <div class="tn-swap-layout">
         <strong>선발</strong><strong>벤치</strong>
         <div data-column="start"></div><div data-column="bench"></div>
@@ -402,7 +442,7 @@ function renderTacticsSwap(panel) {
       const [number, name] = row.querySelectorAll('input');
       const pos = role === 'start' ? row.querySelector('.dp-slot-label').textContent : '';
       if (!pos && !name.value.trim()) return '';
-      return `<div class="dp-grid-row" data-index="${index}">
+      return `<div class="dp-grid-row" data-index="${index}" role="button" tabindex="0" aria-pressed="false">
         <span class="dp-grid-handle" aria-hidden="true">⠿</span>
         ${pos ? `<span class="dp-grid-slot-label">${dpEscape(pos)}</span>` : ''}
         <span class="tn-shirt">${dpEscape(number.value || '–')}</span>
@@ -414,8 +454,44 @@ function renderTacticsSwap(panel) {
 }
 
 // 목록 밖으로 드래그해도 잘리지 않도록 복제한 행을 두 열의 공통 영역에 띄운다.
+/**
+ * 교체 탭의 행은 입력 탭에 있는 선수의 미리보기다. 행의 열과 인덱스로 실제 입력란을 찾아
+ * 선발과 벤치를 맞바꾼 뒤 미니 피치와 미리보기를 그린다. 마우스와 키보드가 이 경로를 공유한다.
+ * 화면의 두 행만 바꾸면 저장할 때 입력란에서 교체 전 명단을 다시 읽게 된다.
+ */
 function bindTacticsSwap(layout) {
   let drag;
+  const swap = (row, target) => {
+    const panel = layout.closest('[data-tn-side-panel]');
+    const field = item => panel.querySelectorAll(`[data-roster="${item.parentElement.dataset.column}"] .tn-player`)[item.dataset.index];
+    const [starter, sub] = row.parentElement.dataset.column === 'start' ? [row, target] : [target, row];
+    swapTacticsRosterRows(panel, field(starter), field(sub));
+    renderTacticsNamesPitch(panel);
+    renderTacticsSwap(panel);
+  };
+  layout.addEventListener('keydown', e => {
+    const row = e.target.closest('.dp-grid-row');
+    if (!row || drag || !['Enter', ' ', 'Escape'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    // aria-pressed가 첫 번째 선수의 선택 상태다. 같은 열의 다른 행은 선택을 옮기고,
+    // 반대 열의 행은 교체를 확정한다. 같은 행을 다시 누르거나 Esc를 누르면 선택만 푼다.
+    // 키를 누르고 있을 때 새로 그린 행까지 연달아 선택하지 않도록 위에서 반복 입력을 거른다.
+    const selected = layout.querySelector('[aria-pressed="true"]');
+    selected?.setAttribute('aria-pressed', 'false');
+    if (e.key === 'Escape' || selected === row) return;
+    if (!selected || selected.parentElement === row.parentElement) {
+      row.setAttribute('aria-pressed', 'true');
+      return;
+    }
+    // 교체 후 행은 새 DOM으로 바뀐다. 두 번째로 고른 위치를 기억해 그 자리로 초점을 돌리고,
+    // 빈칸이 되어 행이 사라졌다면 같은 열에서 아직 선택 가능한 첫 행을 찾는다.
+    const column = row.parentElement;
+    const index = row.dataset.index;
+    swap(selected, row);
+    (column.querySelector(`[data-index="${index}"]`) || column.querySelector('.dp-grid-row'))?.focus();
+  });
   const targetAt = e => {
     const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('.dp-grid-row');
     return row && layout.contains(row) && row.parentElement !== drag.row.parentElement ? row : null;
@@ -455,12 +531,7 @@ function bindTacticsSwap(layout) {
     ghost?.remove();
     row.classList.remove('tn-origin');
     if (!target) return;
-    const panel = layout.closest('[data-tn-side-panel]');
-    const field = item => panel.querySelectorAll(`[data-roster="${item.parentElement.dataset.column}"] .tn-player`)[item.dataset.index];
-    const [starter, sub] = row.parentElement.dataset.column === 'start' ? [row, target] : [target, row];
-    swapTacticsRosterRows(panel, field(starter), field(sub));
-    renderTacticsNamesPitch(panel);
-    renderTacticsSwap(panel);
+    swap(row, target);
   };
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) layout.addEventListener(type, finish);
 }
@@ -516,12 +587,27 @@ function buildPreviousNamesForm(side, lineup) {
     ${tacticsRosterPages(side, getFormationSlotLabels(team.formation), team.players, bench, editable, tacticsNamesFormationField(side, team.formation))}`;
 }
 
+/**
+ * 홈과 원정은 하나의 저장 키를 공유한다. 팀별로 저장하면 홈을 쓴 뒤 원정에서 용량 초과가
+ * 발생했을 때 사용자에게는 한 번의 저장이지만 다음에 열면 홈만 바뀐 상태가 된다.
+ *
+ * 1. 두 팀의 이름과 배치 변경을 같은 메모리 객체에 모은다. 이 단계에서는 전술판을 건드리지 않는다.
+ * 2. 완성된 객체를 한 번에 저장한다. 실패하면 입력란과 대기 중인 교체를 남겨 다시 시도하게 한다.
+ * 3. 성공한 뒤에만 임시 교체를 전술판에 적용한다. 먼저 적용하면 재시도 시 같은 교체가 두 번 쌓인다.
+ * 초기화도 저장한 변경을 지우는 작업이므로 같은 순서를 따른다.
+ */
 function savePreviousNames(reset = false) {
   const fixture = lineupPanelState.lastFixture;
-  for (const side of tacticsEditableSides()) {
+  const fixtureId = getFixtureIdFromData(fixture);
+  if (!fixtureId) return;
+  const sides = tacticsEditableSides();
+  const store = readManualStore();
+  for (const side of sides) {
     const lineup = fixture[side + 'Lineup'];
     const panel = document.querySelector('[data-tn-side-panel="' + side + '"]');
-    updateManualEntry(getFixtureIdFromData(fixture), side, data => {
+    updateManualSideInStore(store, fixtureId, side, data => {
+      // 바깥 fixtureId는 보고 있는 경기이고 안쪽 fixtureId는 지난 선발을 제공한 경기다.
+      // 일정 보정으로 직전 경기가 달라졌다면 같은 행에 다른 선수가 있을 수 있어 이전 수정값을 버린다.
       const changes = new Map((data.previousNames?.fixtureId === lineup.previousFixture.fixtureId
         ? data.previousNames.changes : []).map(change => [change.key, change]));
       // 선발로 이동한 후보를 먼저 읽더라도 원래 추가한 순서로 벤치를 복원한 뒤 교체를 적용한다.
@@ -549,11 +635,18 @@ function savePreviousNames(reset = false) {
         });
         data.lineup = { ...data.lineup, formation: grid.formation, gridByPlayerId, previousFixtureId: lineup.previousFixture.fixtureId };
       }
-      if (reset || grid.changed) document.getElementById('tactics-' + side + '-fm').value = 'auto';
       if (reset || !saved.length) delete data.previousNames;
       else data.previousNames = { fixtureId: lineup.previousFixture.fixtureId, changes: saved };
       return data;
     });
+  }
+  if (!writeManualStore(store)) {
+    document.querySelector('#tacticsNamesBackdrop .dp-manual-meta').textContent = '명단을 저장하지 못했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도하세요.';
+    return;
+  }
+  for (const side of sides) {
+    const panel = document.querySelector(`[data-tn-side-panel="${side}"]`);
+    if (reset || panel.namesGrid.changed) document.getElementById('tactics-' + side + '-fm').value = 'auto';
     if (reset) tacticsBenchState.changes = tacticsBenchState.changes.filter(change => change.side !== side);
     else if (panel.pendingSwaps) tacticsBenchState.changes.push(...panel.pendingSwaps);
   }

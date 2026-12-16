@@ -519,6 +519,24 @@ async function cameraLineupPositions(browser) {
     await page.evaluate(() => setSetting('lineupNameSize', 18));
     await drag(page, 'lp-lineup-right-edge', 0, 160);
     assert.equal(await font(), 18, 'manual size survives pitch resize');
+    // 포메이션 없는 목록에서도 키보드로 양 팀을 연속 전환할 수 있어야 한다.
+    await page.evaluate(() => {
+      const data = lineupPanelState.lastEffectiveData;
+      for (const team of [data.homeLineup, data.awayLineup]) {
+        team.formation = null;
+        team.startXi.forEach(player => { player.grid = null; });
+      }
+      renderLineupGrid(data, data);
+    });
+    await page.locator('.layout-big .dp-side-header .dp-lineup-switch-team').focus();
+    for (const side of ['away', 'home']) {
+      await page.keyboard.press('Enter');
+      await settle(page);
+      assert.equal(await page.evaluate(() => getSetting('bigLineupDisplay')), side);
+      assert(await toggle.evaluate(el => document.activeElement === el));
+    }
+    await page.evaluate(() => setSetting('bigLineupDisplay', 'all'));
+    assert.equal(await toggle.count(), 0);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 }

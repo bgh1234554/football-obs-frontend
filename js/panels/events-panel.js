@@ -234,13 +234,13 @@ function evSubstHasUnlinkedId(ev, field) {
  * 교체 이벤트의 선수 이름을 반환. override가 있으면 그것을 우선.
  * 대상 필드: 'player'(교체 아웃) 또는 'assist'(교체 투입)
  */
-function evGetSubstDisplayName(ev, field, fixtureId) {
+function evGetSubstDisplayName(ev, field, fixtureId, collisions) {
   const override = evGetSubstOverride(fixtureId, ev, field);
   if (override && evHideInitialEnabled()) {
-    return evPickPlayerName({ playerId: override.playerId, playerName: override.name }, 'player');
+    return evPickPlayerName({ playerId: override.playerId, playerName: override.name }, 'player', '', collisions);
   }
   if (override) return typeof formatPlayerDisplayName === 'function' ? formatPlayerDisplayName(override.name) : override.name || '';
-  return evPickPlayerName(ev, field);
+  return evPickPlayerName(ev, field, '', collisions);
 }
 
 /**
@@ -875,7 +875,7 @@ function evBuildNameCollisions(data) {
  * 거쳐 넘기므로, alt ID가 유사도 매칭으로 canonical ID에 연결된 경우에도 이미 canonical
  * playerId가 들어와 있어 닉네임이 자동으로 같이 연결된다.
  */
-function evPickPlayerName(ev, kind /* 'player'|'assist' */, fallback = '') {
+function evPickPlayerName(ev, kind /* 'player'|'assist' */, fallback = '', collisions = evNameCollisions) {
   const useLong = (typeof getSetting === 'function') && getSetting('event') === 'long';
   const pid = kind === 'assist' ? ev.assistId : ev.playerId;
   if (pid && Number(pid) !== 0 && typeof getPlayerNickname === 'function') {
@@ -897,10 +897,10 @@ function evPickPlayerName(ev, kind /* 'player'|'assist' */, fallback = '') {
   const short = evNormalizeDisplayName(sep(ev[`${kind}Name`] || ''));
   if (useLong || !short) return long || short || fallback;
   if (!evHideInitialEnabled()) return short;
-  if (evNameCollisions?.shorts.has(normalizePlayerShortName(short))) {
-    return long || evNormalizeDisplayName(sep(evNameCollisions.fullNames.get(`id:${pid}`)), short);
+  if (collisions?.shorts.has(normalizePlayerShortName(short))) {
+    return long || evNormalizeDisplayName(sep(collisions.fullNames.get(`id:${pid}`)), short);
   }
-  if (evNameCollisions && shouldKeepLineupInitial(short, evNameCollisions.bases)) return short;
+  if (collisions && shouldKeepLineupInitial(short, collisions.bases)) return short;
   return stripLeadingLineupInitial(short) || short;
 }
 
@@ -1194,8 +1194,15 @@ function evCreateMarkerRow(marker) {
   return row;
 }
 
-/** 한 이벤트 row의 DOM 생성. fixtureData에서 팀 로고 URL 가져옴. */
-function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
+/**
+ * 이벤트 한 행을 만들고 경기 정보에서 팀 로고를 찾는다. 득점자와 교체 양쪽 이름에는
+ * 같은 동명이인 판정 결과를 넘겨 한쪽만 현재 경기의 표시 규칙을 따르는 일을 막는다.
+ *
+ * collisions를 생략하거나 undefined로 넘기면 자바스크립트의 기본 매개변수가 적용된다.
+ * 설정 예시는 현재 경기와 무관하므로 명시적으로 null을 넘긴다. 경기 정보만 비워 두면
+ * 실제 경기의 동명이인 목록이 기본값으로 들어와 예시의 F. 토레스 표기까지 바뀔 수 있다.
+ */
+function evCreateRow(ev, fixtureData, renderKey = '', timeContext, collisions = evNameCollisions) {
   const style = evStyle(ev);
   const row = document.createElement('div');
   row.className = `ev-row ev-bar-${style.color}`;
@@ -1275,7 +1282,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
     const inLine = document.createElement('span');
     inLine.className = 'ev-text-line ev-text-in';
     inLine.append('IN: ');
-    const inName = evGetSubstDisplayName(ev, 'assist', fixtureId);
+    const inName = evGetSubstDisplayName(ev, 'assist', fixtureId, collisions);
     if (inName) {
       // 직접 고른 선수(override)이거나, API가 이름만 주고 ID가 0인 선수면 클릭해서 다시 고를 수 있게 한다
       if (evGetSubstOverride(fixtureId, ev, 'assist') || evSubstHasUnlinkedId(ev, 'assist')) inLine.appendChild(evCreateSubstEditableName(ev, 'assist', fixtureData, inName));
@@ -1288,7 +1295,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
     const outLine = document.createElement('span');
     outLine.className = 'ev-text-line ev-text-out';
     outLine.append('OUT: ');
-    const outName = evGetSubstDisplayName(ev, 'player', fixtureId);
+    const outName = evGetSubstDisplayName(ev, 'player', fixtureId, collisions);
     if (outName) {
       if (evGetSubstOverride(fixtureId, ev, 'player') || evSubstHasUnlinkedId(ev, 'player')) outLine.appendChild(evCreateSubstEditableName(ev, 'player', fixtureData, outName));
       else appendName(outLine, outName);
@@ -1300,7 +1307,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
     stack.appendChild(outLine);
     main.appendChild(stack);
   } else if (evTypeIs(ev, 'Goal')) {
-    const assistName = evPickPlayerName(ev, 'assist');
+    const assistName = evPickPlayerName(ev, 'assist', '', collisions);
     // 득점자 정보가 뒤늦게 들어와 렌더 키가 바뀌면 같은 팀·시간의 골을 대기 중인 알림과 연결한다.
     row.dataset.goalMoment = JSON.stringify([ev.side, ev.elapsed, Number(ev.extra || 0), timing.period]);
     const stack = document.createElement('span');
@@ -1309,7 +1316,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
     if (assistName) {
       const primary = document.createElement('span');
       primary.className = 'ev-text-line ev-text-primary';
-      appendName(primary, evPickPlayerName(ev, 'player', '득점'));
+      appendName(primary, evPickPlayerName(ev, 'player', '득점', collisions));
       appendInlineComment(primary);
 
       const assistLine = document.createElement('span');
@@ -1320,7 +1327,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
       stack.appendChild(assistLine);
     } else {
       // 어시스트 없는 골 — 단일 라인. 코멘트는 인라인.
-      appendName(stack, evPickPlayerName(ev, 'player', '득점'));
+      appendName(stack, evPickPlayerName(ev, 'player', '득점', collisions));
       appendInlineComment(stack);
     }
     main.appendChild(stack);
@@ -1328,7 +1335,7 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext) {
     // 카드 / VAR / 기타 — 단일 라인. 선수 이름 + 인라인 코멘트.
     const text = document.createElement('span');
     text.className = 'ev-text';
-    appendName(text, evPickPlayerName(ev, 'player'));
+    appendName(text, evPickPlayerName(ev, 'player', '', collisions));
     appendInlineComment(text);
     main.appendChild(text);
   }

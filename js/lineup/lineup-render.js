@@ -304,11 +304,12 @@ function previousLineupBadge(lineup, bench = false) {
 }
 
 /** 라인업 패널 한쪽(홈/원정) 헤더 HTML — 팀명 + 포메이션 + (있으면) 입력 버튼. */
-function buildLineupSideHeaderHtml(side, teamName, formationText, showManual, lineup) {
+function buildLineupSideHeaderHtml(side, teamName, formationText, showManual, lineup, showSwitch) {
   return `<div class="dp-side-header">
     <span class="dp-side-name"${teamNicknameLabelAttrs(side)} title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     ${formationText ? `<span class="dp-side-formation">${dpEscape(formationText)}</span>` : ''}
     ${previousLineupBadge(lineup)}
+    ${showSwitch ? buildLineupSwitchButton(side) : ''}
     ${showManual ? buildTitleActionButton('lineup', side) : ''}
   </div>`;
 }
@@ -873,9 +874,17 @@ function buildLineupPitchTeamChipHtml(side, effectiveData, rawData, options = {}
   </div>`;
 }
 
+function buildLineupSwitchButton(side) {
+  const target = side === 'home' ? '원정' : '홈';
+  return `<button type="button" class="dp-lineup-switch-team" aria-label="${target} 라인업으로 전환">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h16l-4-4M20 17H4l4 4"/>
+        </svg>
+      </button>`;
+}
+
 /** 분할 모드(splitLineup=on) 전용 — 피치 왼쪽 위 팀 이름 라벨. 포메이션 chip과 같은 pill 스타일 재사용. */
 function buildLineupPitchTeamNameTagHtml(side, effectiveData, showSwitch) {
-  const target = side === 'home' ? '원정' : '홈';
   const colors = getLineupSideColors(effectiveData, side);
   const teamName = getTeamName(effectiveData, side);
   const matchInfo = effectiveData?.matchInfo || {};
@@ -890,12 +899,7 @@ function buildLineupPitchTeamNameTagHtml(side, effectiveData, showSwitch) {
       <span class="dp-lineup-team-name"${teamNicknameLabelAttrs(side)} data-team-name-short="${dpEscape(shortTeamName)}" data-team-name-long="${dpEscape(longTeamName)}" title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     </div>
     ${previousLineupBadge(effectiveData?.[`${side}Lineup`])}
-    ${showSwitch ? `
-      <button type="button" class="dp-lineup-switch-team" aria-label="${target} 라인업으로 전환">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M4 7h16l-4-4M20 17H4l4 4"/>
-        </svg>
-      </button>` : ''}
+    ${showSwitch ? buildLineupSwitchButton(side) : ''}
   </div>`;
 }
 
@@ -1033,8 +1037,11 @@ function buildStartXiListHtml(lineup, lineupProvided, side) {
   return players.map(player => lpBuildRosterRowHtml(player, 'starter', side)).join('');
 }
 
-/** 줄글 폴백 모드 한쪽(홈/원정) 컬럼 — 헤더 + buildStartXiListHtml. */
-function buildLineupListSideHtml(effectiveData, rawData, side) {
+/**
+ * 포메이션이 없으면 피치의 팀명 태그도 사라진다. 한 팀씩 보는 화면에서 반대 팀으로
+ * 이동할 수 있도록 목록 헤더가 전환 버튼을 맡는다. 두 팀이 모두 보이면 버튼을 생략한다.
+ */
+function buildLineupListSideHtml(effectiveData, rawData, side, showSwitch = false) {
   const lineup = effectiveData?.[`${side}Lineup`];
   const rawLineup = rawData?.[`${side}Lineup`];
 
@@ -1044,7 +1051,7 @@ function buildLineupListSideHtml(effectiveData, rawData, side) {
       side,
       getTeamName(effectiveData, side),
       lineup?.formation || '',
-      shouldShowLineupManualButton(rawData, side), lineup
+      shouldShowLineupManualButton(rawData, side), lineup, showSwitch
     )}
     <div class="dp-list">${buildStartXiListHtml(lineup, !!rawLineup || !!lineup, side)}</div>
   </div>`;
@@ -1830,10 +1837,14 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
     : buildLineupListModeHtml(effectiveData, rawData);
   const splitHtml = (bigUsePitch && (singleSide || splitOn))
     ? buildLineupSplitPitchModeHtml(effectiveData, rawData, { formationOnly: true, showOutScorers: true, singleSide })
-    : singleSide ? `<div class="dp-split dp-lineup-list-wrap">${buildLineupListSideHtml(effectiveData, rawData, singleSide)}</div>` : bigCombinedHtml;
+    : singleSide ? `<div class="dp-split dp-lineup-list-wrap">${buildLineupListSideHtml(effectiveData, rawData, singleSide, true)}</div>` : bigCombinedHtml;
 
   const longMode = typeof isLongName === 'function' && isLongName('lineup');
 
+  // 팀 전환 버튼도 명단과 함께 교체되므로 기존 버튼의 참조는 재사용할 수 없다.
+  // 교체 직전에 버튼을 사용 중이었을 때만 새 버튼으로 초점을 옮긴다. 자동 갱신이
+  // 다른 입력란의 초점을 빼앗거나 패널의 스크롤 위치를 바꾸지 않도록 한다.
+  const restoreSwitchFocus = document.activeElement?.matches('.layout-big .dp-lineup-switch-team');
   // 3) 현재 페이지에 떠 있는 모든 라인업 패널 인스턴스에 같은 결과를 주입한다.
   panels.forEach(panel => {
     const body = ensureLineupPanelScaffold(panel);
@@ -1858,6 +1869,7 @@ function renderLineupGrid(effectiveData, rawData, options = {}) {
       setSideName(panel, 'lineup', side, getTeamName(effectiveData, side), colors.bg, colors.text);
     }
   });
+  if (restoreSwitchFocus) document.querySelector('.layout-big .dp-lineup-switch-team')?.focus({ preventScroll: true });
 }
 
 /**
@@ -2074,10 +2086,13 @@ function applyLineupPanels(fixtureData) {
   }
   // API가 라인업 없이 playerStats만 준 경우 선발/교체 명단을 추정해 채운 객체로 보관 (lineup-data.js).
   const incoming = inferLineupsFromPlayerStats(fixtureData);
-  if (typeof tacticsSyncPreviousSource === 'function') tacticsSyncPreviousSource(incoming);
+  // 이전 출처와의 비교는 lastFixture를 덮어쓰기 전에, 입력란 복구는 rerenderLineupPanels가
+  // 새 표시용 명단을 만든 뒤에 한다. 두 시점을 잇는 콜백에는 변경된 팀만 담긴다.
+  const syncDrafts = typeof tacticsSyncPreviousSource === 'function' && tacticsSyncPreviousSource(incoming);
   lineupPanelState.lastFixture = incoming;
   if (typeof tacticsSyncManualNamesButtonState === 'function') tacticsSyncManualNamesButtonState();
   rerenderLineupPanels({ awaitWidthLock: incomingId !== currentId });
+  if (syncDrafts) syncDrafts();
 }
 
 /** fixture가 비워졌을 때 상세 패널과 전술판을 모두 기본 상태로 되돌린다. */
