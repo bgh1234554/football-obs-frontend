@@ -274,28 +274,240 @@
 }
 
 /* ===== 전술판 선수 이름 수동 입력 모달 — 홈/원정 탭 ===== */
-.tn-tabs {
-  flex: 0 0 auto;
+/* 탭이나 벤치 인원 수가 바뀌어도 창과 하단 버튼은 고정하고 선수 목록만 스크롤한다. */
+#tacticsNamesBackdrop .dp-manual-modal { height: var(--tn-modal-height, auto); }
+/* 열 때만 모든 팀과 탭을 같은 격자 칸에 겹쳐 가장 긴 명단의 실제 높이를 측정한다. */
+#tacticsNamesBackdrop .tn-measure { height: auto; max-height: none; }
+.tn-measure #tacticsNamesForm { container-type: normal; height: auto; }
+.tn-measure #tacticsNamesContent { display: grid; height: auto; }
+.tn-measure #tacticsNamesContent [data-tn-side-panel] {
+  display: grid !important;
+  grid-area: 1 / 1;
+  height: auto;
+  align-content: start;
+  --tn-row-height: 34px;
+}
+.tn-measure #tacticsNamesForm [data-roster] {
+  display: flex !important;
+  grid-area: 2 / 1;
+  align-self: start;
+}
+.tn-measure #tacticsNamesForm :is(.dp-manual-grid, .tn-swap-layout) { flex: none; }
+.tn-measure .tn-swap-layout { grid-template-rows: auto auto; }
+#tacticsNamesBackdrop .dp-manual-body { overflow: hidden; }
+#tacticsNamesForm, #tacticsNamesContent, [data-tn-side-panel] { height: 100%; }
+/* 추가 버튼이 있는 벤치에 11명이 들어가도록 세 탭 모두 같은 본문 높이로 행 크기를 정한다. */
+#tacticsNamesForm { container-type: size; }
+[data-tn-side-panel] {
+  /* 높이가 제한되면 부족한 공간을 11행에 나누고, 최소 높이 아래에서는 목록만 스크롤한다. */
+  --tn-row-height: clamp(28px, calc(34px + (100cqh - var(--tn-natural-height, 100cqh)) / 11), 34px);
+  --tn-row-gap: 4px;
+}
+[data-tn-side-panel], #tacticsNamesForm [data-roster] {
   display: flex;
-  gap: 6px;
-  padding: 0 16px 12px;
+  flex-direction: column;
+  min-height: 0;
+}
+#tacticsNamesForm [data-roster] { flex: 1; }
+.tn-start-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42%;
+  gap: 12px;
+  min-height: 0;
+  flex: 1;
+}
+.tn-starters { display: flex; flex-direction: column; min-height: 0; }
+.tn-pitch { position: relative; margin-block: 3px; }
+.tn-pitch .dp-grid-pitch { position: absolute; inset: 0; }
+.tn-pitch .dp-grid-token { background: var(--position-team); color: var(--position-ink); }
+.tn-start-layout .tn-player .dp-slot-label { cursor: grab; touch-action: none; }
+.tn-start-layout .tn-player.is-dragging { z-index: 3; opacity: .8; }
+#tacticsNamesForm .tn-player:is(.is-linked, .is-drop-target) .dp-slot-label {
+  background: var(--position-team);
+  color: var(--position-ink);
+}
+.tn-start-layout .tn-player.is-drop-target { outline: 1px solid var(--control-accent); }
+#tacticsNamesForm .tn-fm-field { flex-direction: row; align-items: center; gap: 8px; }
+#tacticsNamesForm .tn-fm-field .dp-select { flex: 1; min-width: 0; }
+#tacticsNamesForm [data-roster="start"] > .tn-fm-field { margin-bottom: 8px; }
+.tn-starters .tn-head { padding: 3px 3px var(--tn-row-gap); }
+@container (max-width: 600px) {
+  .tn-start-layout { gap: 6px; grid-template-columns: minmax(0,1fr) 38%; }
+  #tacticsNamesForm .tn-starters :is(.tn-player,.tn-head) { grid-template-columns: 36px 44px minmax(0,1fr); gap: 4px; }
+  .tn-pitch { --dp-grid-token-size: 24px; }
+}
+#tacticsNamesForm .dp-manual-grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--tn-row-gap);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px;
+}
+#tacticsNamesForm .dp-manual-grid > :not(.tn-player) { flex: none; }
+#tacticsNamesForm .tn-player { flex: 0 0 var(--tn-row-height); min-height: 0; }
+#tacticsNamesForm .tn-player .dp-input { height: 100%; padding-block: 4px; }
+@media (min-width: 600px) {
+  #tacticsNamesForm .dp-form-stack { flex-direction: row; align-items: center; }
+  .tn-team-row { flex: 1; min-width: 0; }
+  #tacticsNamesForm .dp-field { flex-direction: row; align-items: center; gap: 8px; }
+  #tacticsNamesForm .tn-formation-select { width: 130px; }
+}
+#tacticsNamesForm [data-roster="bench"] .dp-manual-grid:empty::before {
+  content: "등록된 벤치 선수가 없습니다.";
+  margin: auto;
+  font-size: 13px;
+  opacity: .7;
+}
+#tacticsNamesBackdrop .dp-manual-header { border: 0; }
+#tacticsNamesTitle, #manualPanelTitle { font-size: 17px; }
+#tacticsNamesBackdrop .dp-manual-meta, #manualPanelMeta,
+#tacticsNamesForm .dp-manual-help, .tn-head {
+  color: rgba(var(--ui-ink-rgb, 255, 255, 255), .7);
+  font-size: 12px;
+}
+#tacticsNamesBackdrop .dp-manual-body { padding-top: 6px; }
+.tn-tabs, .tn-roster-tabs { display: flex; flex: none; gap: 8px; }
+.tn-tabs { padding: 0 16px; }
+.tn-tab, .tn-roster-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: rgba(var(--ui-ink-rgb, 255, 255, 255), .7);
+  font-size: 13px;
+  font-weight: 700;
 }
 .tn-tab {
+  min-width: 0;
   flex: 1;
-  padding: 7px 0;
-  border-radius: 8px;
-  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.14);
-  background: rgba(var(--ui-ink-rgb, 255, 255, 255),.04);
-  color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .6));
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: .04em;
-  cursor: pointer;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .14);
 }
+.tn-tab::before {
+  content: "";
+  flex: 0 0 5px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--position-team);
+  box-shadow: 0 0 0 1px rgba(var(--ui-ink-rgb, 255, 255, 255), .22);
+}
+.tn-tab span, .tn-tab small { font-size: 11px; white-space: nowrap; }
+.tn-tab strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.tn-tab small { margin-left: auto; }
+.tn-tab:disabled { cursor: default; opacity: .65; }
 .tn-tab.active {
-  background: rgba(var(--control-accent-rgb),.16);
-  border-color: rgba(var(--control-accent-rgb),.55);
+  background: rgba(var(--control-accent-rgb),.12);
+  border-color: rgba(var(--control-accent-rgb),.65);
   color: var(--ui-text, #fff);
+}
+.tn-roster-tabs {
+  margin: 0 0 10px;
+  border-bottom: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
+}
+.tn-roster-tabs button { padding: 10px 16px; border-bottom: 2px solid transparent; }
+.tn-roster-tabs button[aria-pressed="true"] {
+  border-color: var(--control-accent);
+  color: var(--control-accent-text, var(--control-accent));
+}
+.tn-roster-tabs button:hover, .tn-tab:enabled:hover { color: var(--ui-text); }
+#tacticsNamesForm .tn-add {
+  flex: none;
+  width: 100%;
+  margin-top: 10px;
+  border-color: rgba(var(--control-accent-rgb), .35);
+  color: var(--control-accent-text, var(--control-accent));
+  background: rgba(var(--control-accent-rgb), .09);
+}
+#tacticsNamesForm .tn-add:hover { background: rgba(var(--control-accent-rgb), .18); }
+#tacticsNamesForm [hidden] { display: none; }
+#tacticsNamesForm .tn-player, .tn-head {
+  display: grid;
+  grid-template-columns: 58px 70px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+}
+.tn-head { text-align: center; font-weight: 700; }
+.tn-head span:last-child { text-align: left; padding-left: 10px; }
+[data-roster] > .tn-head { padding: 3px 3px var(--tn-row-gap); }
+.tn-player .dp-input, #manualGridLayout .dp-grid-number-input, #manualGridFormation {
+  min-width: 0;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.tn-player .dp-input:first-of-type, #manualGridLayout .dp-grid-number-input {
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.tn-player .dp-slot-label, .tn-swap-layout .dp-grid-slot-label {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+/* 평소에는 팀 색을 가볍게 입히고 편집하거나 피치에서 가리킨 자리만 진하게 표시한다. */
+:is(#manualPanelContent, #tacticsNamesForm) .dp-slot-label[data-slot-index],
+:is(#manualGridLayout, .tn-swap-layout) .dp-grid-slot-label {
+  background: color-mix(in srgb, var(--position-team) 22%, var(--ui-surface-raised, #181a20));
+  color: color-mix(in srgb, var(--position-team) 14%, var(--ui-text, #f0f0f0));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--position-team) 50%, transparent);
+  text-align: center;
+  padding: 5px 0;
+  border-radius: 6px;
+  transition: background-color .14s, color .14s, box-shadow .14s;
+}
+:is(#manualPanelContent, #tacticsNamesForm) .dp-manual-row:is(:hover, :focus-within) .dp-slot-label[data-slot-index],
+:is(#manualGridLayout, .tn-swap-layout) .dp-grid-row:is(:hover, :focus-within, .is-linked, .is-drop-target, .is-dragging) .dp-grid-slot-label {
+  color: var(--position-ink);
+  background: var(--position-team);
+  box-shadow: inset 0 0 0 1px rgba(var(--ui-ink-rgb, 255, 255, 255), .22),
+              0 2px 8px color-mix(in srgb, var(--position-team) 26%, transparent);
+}
+.tn-swap-layout {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+}
+.tn-swap-layout [data-column] { overflow-y: auto; scrollbar-width: thin; }
+.tn-swap-layout .dp-grid-row {
+  grid-template-columns: 22px 36px minmax(0, 1fr);
+  gap: 6px;
+  box-sizing: border-box;
+  height: var(--tn-row-height);
+  padding-block: 2px;
+}
+.tn-swap-layout [data-column] .dp-grid-row + .dp-grid-row { margin-top: var(--tn-row-gap); }
+.tn-swap-layout .dp-grid-row:has(.dp-grid-slot-label) { grid-template-columns: 22px 34px 36px minmax(0, 1fr); }
+.tn-swap-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tn-shirt { font-weight: 800; text-align: center; }
+.tn-swap-layout .tn-origin { opacity: .35; }
+.tn-swap-layout .tn-ghost.is-dragging {
+  position: absolute;
+  pointer-events: none;
+  background: var(--ui-surface-raised, #252b36);
+}
+@media (max-width: 540px) {
+  .tn-tab small { display: none; }
+  .tn-tab { padding-inline: 6px; gap: 4px; }
+  .tn-roster-tabs button { flex: 1; padding-inline: 0; justify-content: center; }
+  #tacticsNamesForm .tn-player, .tn-head { grid-template-columns: 40px 50px minmax(0, 1fr); gap: 5px; }
+  .tn-player .dp-input { padding-inline: 5px; }
+  .tn-swap-layout { gap: 6px; font-size: 11px; }
+  .tn-swap-layout .dp-grid-row, .tn-swap-layout .dp-grid-row:has(.dp-grid-slot-label) {
+    padding: 4px 2px;
+    gap: 2px;
+    grid-template-columns: 20px 22px minmax(0, 1fr);
+  }
+  .tn-swap-layout .dp-grid-slot-label { display: none; }
 }
 .tn-team-row {
   display: flex;

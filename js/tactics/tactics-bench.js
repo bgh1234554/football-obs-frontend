@@ -22,6 +22,9 @@ const tacticsBenchState = { fixtureId: '', changes: [], open: { home: false, awa
 
 /** ID가 없는 선수도 이름과 등번호를 함께 사용해 같은 선수끼리만 식별한다. */
 function tacticsBenchPlayerKey(player) {
+  // 이름과 번호를 고쳐도 교체 기록은 같은 선수에게 연결한다.
+  if (player?._previousKey) return player._previousKey;
+  if (player?._manual && player._benchKey) return player._benchKey;
   const id = Number(player?.id ?? player?.playerId);
   if (id > 0) return `id:${id}`;
   const name = player?.name || player?.playerName || player?.nameKoLong || player?.nameKo || '';
@@ -54,25 +57,26 @@ function tacticsBenchApplyFixture(data) {
   tacticsBenchSyncFixture(data?.matchInfo?.fixtureId);
   if (!tacticsBenchState.changes.length) return data;
   const timeline = typeof tacticsTimelineState !== 'undefined' ? tacticsTimelineState : null;
-  if (!timeline?.fixture || String(timeline.fixture.matchInfo?.fixtureId) !== tacticsBenchState.fixtureId) return data;
-  const elapsed = data._tacticsTimelineAt ?? timeline.currentElapsed;
+  const linked = timeline?.fixture && String(timeline.fixture.matchInfo?.fixtureId) === tacticsBenchState.fixtureId;
+  if (!linked && !data.homeLineup?.previousFixture && !data.awayLineup?.previousFixture) return data;
+  const elapsed = data._tacticsTimelineAt ?? timeline?.currentElapsed ?? 0;
   // 이미 특정 시점으로 합성된 입력이면 그대로 기준으로 삼고, 아니면 공식 타임라인에서 다시 만든다.
   // cutoff는 추가시간/구간 경계를 포함한 공통 비교값으로, 화면의 정수 분과 직접 비교하지 않는다.
-  const canonical = data._tacticsTimelineAt != null ? data : ttBuildFixtureAtTime(elapsed);
+  const canonical = !linked || data._tacticsTimelineAt != null ? data : ttBuildFixtureAtTime(elapsed);
   const cutoff = evTimelineCutoff(elapsed);
   const result = { ...canonical };
   for (const side of ['home', 'away']) {
     const raw = canonical[`${side}Lineup`];
-    if (!raw) continue;
+    if (!raw || (!linked && !raw.previousFixture)) continue;
     const starters = (raw.startXi || []).map(player => ({ ...player }));
     const bench = (raw.substitutes || []).map(player => ({ ...player }));
-    const events = timeline.events[side] || [];
-    const sourceLineup = timeline.fixture[`${side}Lineup`];
+    const events = raw.previousFixture ? [] : timeline.events[side] || [];
+    const sourceLineup = timeline?.fixture?.[`${side}Lineup`];
     const roster = [...(sourceLineup?.startXi || []), ...(sourceLineup?.substitutes || [])];
     for (const change of tacticsBenchState.changes) {
       // 과거 시점으로 슬라이더를 옮기면 미래의 수동 기록은 적용하지 않는다. 기록을 삭제하지
       // 않으므로 같은 경기에서 다시 해당 시점 이후로 이동하면 유효한 기록을 다시 합성할 수 있다.
-      if (change.side !== side || change.at > cutoff) continue;
+      if (change.side !== side || (!raw.previousFixture && change.at > cutoff)) continue;
       const affected = [change.incoming, change.outgoing];
       const official = events.some(event => {
         // 수동 기록 직후부터 현재 시점까지의 공식 이벤트만 검사한다. 두 선수 중 하나라도
@@ -115,7 +119,22 @@ function tacticsBenchSwap(side, incoming, outgoing) {
   const bench = lineup?.bench || [];
   const incomingPlayer = bench.find(player => tacticsBenchPlayerKey(player) === incoming);
   const outgoingPlayer = lineup?.players.find(player => player?._benchKey === outgoing);
-  if (!incomingPlayer || !outgoingPlayer || !tacticsBenchState.fixtureId) return false;
+  if (!incomingPlayer || !outgoingPlayer) return false;
+  // 미연동 명단에는 공식 타임라인이 없으므로 현재 배열에서 두 자리를 바꾼다.
+  if (lineup._manual) {
+    const players = [...lineup.players], nextBench = [...bench];
+    players[players.indexOf(outgoingPlayer)] = { ...incomingPlayer, pos: outgoingPlayer.pos };
+    nextBench[bench.indexOf(incomingPlayer)] = outgoingPlayer;
+    const next = { ...lineup, players, bench: nextBench, _beforeSwap: lineup._beforeSwap || lineup };
+    tacticsApplyLineup({ ...tacticsState.sourceLineup, [side]: next }, { preservePositions: true });
+    return true;
+  }
+  if (!tacticsBenchState.fixtureId) return false;
+  if (lineup.previousFixture) {
+    tacticsBenchState.changes.push({ side, incoming, outgoing, at: 0 });
+    syncTacticsBoard(lineupPanelState.lastEffectiveData, { preservePositions: true });
+    return true;
+  }
   // 화면 토큰이 아직 남아 있어도 폴링/타임라인 이동으로 공식 명단이 달라졌을 수 있다.
   // 현재 시점의 합성 결과에도 OUT이 실제 선발로 존재하는지 확인한 후에만 기록을 추가한다.
   const fixture = tacticsBenchApplyFixture(ttBuildFixtureAtTime(tacticsTimelineState.currentElapsed));
@@ -135,8 +154,16 @@ function tacticsBenchReset(side) {
     tacticsBenchState.changes = [];
     tacticsBenchState.open = { home: false, away: false };
   }
-  if (typeof tacticsTimelineState !== 'undefined' && tacticsTimelineState.fixture) {
+  if (tacticsState.lineup?.home?._manual) {
+    const source = { ...tacticsState.sourceLineup };
+    for (const team of side ? [side] : ['home', 'away']) {
+      if (source[team]._beforeSwap) source[team] = source[team]._beforeSwap;
+    }
+    tacticsApplyLineup(source, { preservePositions: true });
+  } else if (typeof tacticsTimelineState !== 'undefined' && tacticsTimelineState.fixture) {
     ttApplyTimelineToTactics(tacticsTimelineState.currentElapsed);
+  } else if (lineupPanelState.lastEffectiveData) {
+    syncTacticsBoard(lineupPanelState.lastEffectiveData, { preservePositions: true });
   } else tacticsBenchRender();
 }
 
@@ -202,7 +229,7 @@ function tacticsBenchRender() {
     label.setAttribute('aria-expanded', String(open)); label.title = '벤치 명단 열기/닫기';
     const tray = document.getElementById(`tactics-bench-${side}`);
     tray.classList.toggle('is-open', open); tray.inert = !open;
-    tray.querySelector('.td-bench-reset').disabled = !tacticsBenchState.changes.some(change => change.side === side);
+    tray.querySelector('.td-bench-reset').disabled = !tacticsState.lineup?.[side]?._beforeSwap && !tacticsBenchState.changes.some(change => change.side === side);
     tray.setAttribute('aria-hidden', String(!open));
     const color = { bg: getComputedStyle(label).getPropertyValue('--td-team-accent'),
       border: getComputedStyle(label).getPropertyValue('--td-team-accent'), text: getComputedStyle(label).getPropertyValue('--td-team-text') };

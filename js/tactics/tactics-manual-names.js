@@ -1,12 +1,12 @@
 /**
  * [전술판 수동 명단: 즉시 적용 필드와 저장 필드 분리]
- * 경기 연동이 없는 전술판에서 팀별 선수 이름/번호와 팀 표시를 편집한다.
+ * 경기 미연동 시 팀과 선수를 편집하고, 지난 경기 명단은 팀별로 선발과 벤치를 편집한다.
  *
  * 처리 순서:
  *  1. 현재 수동 명단과 포메이션을 읽어 홈/원정 편집 폼을 만든다.
  *  2. 포메이션 변경은 공통 슬롯 매핑으로 기존 입력을 옮겨 선수별 입력이 임의로 뒤바뀌지 않게 한다.
  *  3. 팀 이름/색상은 테마 입력과 같은 state/입력기에 즉시 반영한다.
- *  4. 선수 이름/번호는 저장 시 전술판 명단에 적용한다. 이 값은 별도 영구 저장소에 남기지 않는다.
+ *  4. 지난 경기에서 바꾼 선수는 현재 경기와 원본 경기 ID를 함께 확인해 수동 저장소에 반영한다.
  *
  * 닫기가 모든 필드의 취소를 뜻하지는 않는다. 팀 표시의 즉시 적용과 선수 폼 저장은 다른 경로이며,
  * 실제 경기 명단이 연결되면 lineup-render.js의 동기화가 수동 선수 명단을 대체한다.
@@ -40,14 +40,17 @@ function buildTacticsNamesSideFormHtml(side) {
   const toolbarFmSel = document.getElementById(side === 'home' ? 'tactics-home-fm' : 'tactics-away-fm');
   const currentSideLineup = tacticsState.lineup?.[side];
   const isManual = tacticsIsManualLineupSide(side);
-  const formation = (isManual && currentSideLineup?.formation) || toolbarFmSel?.value || DETAIL_DEFAULT_FORMATION;
+  const previous = lineupPanelState.lastEffectiveData?.[side + 'Lineup'];
+  if (previous?.previousFixture) return buildPreviousNamesForm(side, previous);
+  if (lineupPanelState.lastFixture) return '';
+  const formation = (isManual && currentSideLineup?.formation) || (toolbarFmSel?.value !== 'auto' && toolbarFmSel?.value) || currentSideLineup?.formation || DETAIL_DEFAULT_FORMATION;
   const labels = getFormationSlotLabels(formation);
   const players = isManual ? (currentSideLineup.players || []) : [];
   const teamName = state[`${side}Name`] || (side === 'home' ? 'HOME' : 'AWAY');
   const bgColor = state.colors[`${side}Bg`] || tacticsTeamColorDefault(side, 'Bg');
   const textColor = state.colors[`${side}Text`] || tacticsTeamColorDefault(side, 'Text');
 
-  return `<div class="dp-manual-help">팀 이름·배경색·글자색은 입력 즉시 점수판/전술판/테마 탭에 함께 반영됩니다. 포지션별 선수 이름은 비워두면 포지션 약어(GK/CB 등)가 그대로 표시됩니다.</div>
+  const settings = `<div class="dp-manual-help">팀 이름과 색상은 즉시 반영됩니다. 선수 이름을 비우면 포지션이 표시됩니다.</div>
     <div class="dp-form-stack">
       <div class="tn-team-row">
         <label class="tn-name-group">
@@ -67,25 +70,15 @@ function buildTacticsNamesSideFormHtml(side) {
           </span>
         </label>
       </div>
-      <label class="dp-field">
-        <span class="dp-field-label">포메이션</span>
-        <select class="dp-select tn-formation-select" data-side="${side}">
-          ${buildFormationOptionsHtml(formation)}
-        </select>
-      </label>
-      <div class="dp-manual-grid">
-        ${labels.map((label, index) => `<div class="dp-manual-row">
-          <div class="dp-slot-label" data-slot-index="${index}">${dpEscape(label || `${index + 1}`)}</div>
-          <input class="dp-input" name="tn-number-${side}-${index}" value="${dpEscape(players[index]?._enteredNumber ?? '')}" placeholder="번호" />
-          <input class="dp-input" name="tn-name-${side}-${index}" value="${dpEscape(players[index]?._enteredName ?? '')}" placeholder="선수 이름" />
-        </div>`).join('')}
-      </div>
+      ${tacticsNamesFormationField(side, formation)}
     </div>`;
+  return tacticsRosterPages(side, labels, players, isManual ? currentSideLineup.bench || [] : [], true, settings);
 }
 
 /** 팀 이름 입력 — 입력 즉시(키 입력마다) state에 반영하고 점수판을 다시 그린다. 테마 탭 수동모드 인풋도 동기화. */
 function tacticsCommitTeamName(side, name) {
   state[`${side}Name`] = name;
+  document.querySelector(`.tn-tab[data-side="${side}"] strong`).textContent = name || side.toUpperCase();
   const mirror = document.getElementById(side === 'home' ? 'manualHomeName' : 'manualAwayName');
   if (mirror) mirror.value = name;
   if (typeof render === 'function') render();
@@ -132,30 +125,67 @@ function renderTacticsNamesPanel() {
     <div data-tn-side-panel="home">${buildTacticsNamesSideFormHtml('home')}</div>
     <div data-tn-side-panel="away" style="display:none;">${buildTacticsNamesSideFormHtml('away')}</div>
   `;
+  content.querySelectorAll('.tn-swap-layout').forEach(bindTacticsSwap);
+  content.querySelectorAll('.tn-start-layout').forEach(bindTacticsNamesPitch);
 }
 
 /** 탭 전환 — 버튼 활성 표시 + 해당 side 패널만 보이게. */
 function setTacticsNamesTab(side) {
-  document.querySelectorAll('.tn-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.side === side));
+  document.querySelectorAll('.tn-tab').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.side === side);
+    btn.setAttribute('aria-pressed', String(btn.dataset.side === side));
+  });
+  document.querySelector('#tacticsNamesBackdrop .dp-manual-body').scrollTop = 0;
   document.querySelectorAll('[data-tn-side-panel]').forEach(panel => {
     panel.style.display = panel.dataset.tnSidePanel === side ? '' : 'none';
   });
 }
 
-/** "선수 이름 입력" 버튼의 활성/비활성 — 경기 데이터가 로딩돼 있으면 비활성화. */
+// 공식 선발이 도착하거나 원본 경기가 바뀌면 이전 편집창과 전술판의 임시 교체 기록을 넘기지 않는다.
+function tacticsSyncPreviousSource(next) {
+  const current = lineupPanelState.lastFixture;
+  const changedFixture = getFixtureIdFromData(current) !== getFixtureIdFromData(next);
+  for (const side of ['home', 'away']) {
+    const key = side + 'Lineup';
+    if (!changedFixture && current?.[key]?.previousFixture?.fixtureId === next?.[key]?.previousFixture?.fixtureId
+        && canEditPreviousBench(current?.[key]) === canEditPreviousBench(next?.[key])) continue;
+    if (isTacticsNamesPanelOpen()) closeTacticsNamesPanel();
+    if (typeof tacticsBenchState !== 'undefined' && current?.[key]?.previousFixture) {
+      tacticsBenchState.changes = tacticsBenchState.changes.filter(change => change.side !== side);
+    }
+  }
+}
+
+function tacticsEditableSides() {
+  const fixture = lineupPanelState.lastFixture;
+  return ['home', 'away'].filter(side => !fixture || fixture[side + 'Lineup']?.previousFixture);
+}
+
 function tacticsSyncManualNamesButtonState() {
   const btn = document.getElementById('btn-tactics-manual-names');
   if (!btn) return;
-  const fixtureLoaded = !!(typeof lineupPanelState !== 'undefined' && lineupPanelState?.lastFixture);
-  btn.disabled = fixtureLoaded;
-  btn.title = fixtureLoaded
-    ? '경기 데이터가 연동되어 있으면 사용할 수 없습니다. 경기 ID를 지우면 다시 사용할 수 있습니다.'
+  btn.disabled = !tacticsEditableSides().length;
+  btn.title = btn.disabled ? '공식 라인업이 연동된 팀은 수정할 수 없습니다.'
+    : lineupPanelState.lastFixture ? '지난 경기 선발과 벤치 명단을 편집합니다.'
     : '경기 ID가 없을 때 포지션별로 선수 이름을 직접 입력합니다.';
 }
 
-/** 모달 오픈 — 경기 데이터가 로딩 중이면 막는다(버튼도 disabled지만 이중 가드). */
+// 목록이 가장 긴 탭에 창을 맞춘다. 추가 버튼으로 만든 임시 행은 창을 키우지 않는다.
+function fitTacticsNamesPanel(backdrop, keepHeight = false) {
+  const modal = backdrop.querySelector('.dp-manual-modal');
+  const form = backdrop.querySelector('#tacticsNamesForm');
+  form.querySelectorAll('.tn-swap-layout').forEach(layout => renderTacticsSwap(layout.closest('[data-tn-side-panel]')));
+  modal.classList.add('tn-measure');
+  const height = modal.offsetHeight;
+  const bodyHeight = form.offsetHeight;
+  modal.classList.remove('tn-measure');
+  if (!keepHeight) modal.style.setProperty('--tn-modal-height', (height + 1) + 'px');
+  form.style.setProperty('--tn-natural-height', bodyHeight + 'px');
+}
+
 function openTacticsNamesPanel() {
-  if (typeof lineupPanelState !== 'undefined' && lineupPanelState?.lastFixture) return;
+  const sides = tacticsEditableSides();
+  if (!sides.length) return;
   const backdrop = document.getElementById('tacticsNamesBackdrop');
   if (!backdrop) return;
   // 전술판 전체화면 중이면 모달을 전체화면 요소(.tactics-viewport) 안으로 옮긴다 — body에 있으면
@@ -164,10 +194,22 @@ function openTacticsNamesPanel() {
   const fsEl = document.fullscreenElement;
   const host = fsEl ? (fsEl.querySelector('.tactics-viewport') || fsEl) : document.body;
   if (backdrop.parentElement !== host) host.appendChild(backdrop);
+  backdrop.querySelector('.dp-manual-meta').textContent = lineupPanelState.lastFixture
+    ? '지난 경기 명단을 편집 중입니다. 공식 명단이 발표되면 자동으로 전환됩니다.'
+    : '경기 ID가 연동되면 입력한 이름은 사라집니다.';
   renderTacticsNamesPanel();
-  setTacticsNamesTab('home');
+  backdrop.querySelectorAll('.tn-tab').forEach(tab => {
+    const side = tab.dataset.side;
+    tab.disabled = !sides.includes(side);
+    const team = lineupPanelState.lastFixture ? getTeamName(lineupPanelState.lastFixture, side) : state[side + 'Name'];
+    syncPositionLabelColors(side);
+    tab.innerHTML = `<span>${side === 'home' ? '홈' : '원정'}</span><strong>${dpEscape(team || side.toUpperCase())}</strong>`;
+    if (tab.disabled && lineupPanelState.lastFixture?.[side + 'Lineup']?.startXi?.length) tab.insertAdjacentHTML('beforeend', '<small>공식 명단</small>');
+  });
+  setTacticsNamesTab(sides[0]);
   backdrop.classList.add('open');
   backdrop.setAttribute('aria-hidden', 'false');
+  fitTacticsNamesPanel(backdrop);
 }
 
 /** 모달 닫기. 포지션별 선수 이름/번호는 저장(저장 버튼) 전이면 버려지지만,
@@ -177,6 +219,7 @@ function closeTacticsNamesPanel() {
   if (!backdrop) return;
   backdrop.classList.remove('open');
   backdrop.setAttribute('aria-hidden', 'true');
+  document.getElementById('tacticsNamesContent')?.replaceChildren();
 }
 
 function isTacticsNamesPanelOpen() {
@@ -193,7 +236,7 @@ function resolveTacticsNumberDefaults(rawNumbers) {
   return rawNumbers.map((entered, index) => {
     if (entered) {
       const explicit = Number(entered);
-      if (!Number.isFinite(explicit) || explicit <= 0) return null;
+      if (!Number.isFinite(explicit) || explicit < 0) return null;
       if (!claimedNumbers.has(explicit)) {
         claimedNumbers.add(explicit);
         return explicit;
@@ -220,7 +263,8 @@ function extractTacticsNamesSideFromForm(form, side, formation) {
   return labels.map((label, index) => {
     const name = getInputValue(form.elements[`tn-name-${side}-${index}`]?.value);
     return {
-      nameKo: name || label,
+      _benchKey: 'start:' + index,
+      name, nameKo: name || label,
       number: resolvedNumbers[index],
       pos: label,
       _isReal: !!name,
@@ -231,8 +275,299 @@ function extractTacticsNamesSideFromForm(form, side, formation) {
   });
 }
 
+// 두 페이지를 함께 유지해 탭을 이동해도 저장 전 입력과 선수별 원본 키를 보존한다.
+function tacticsRosterRow(side, bench, index, label, player) {
+  const prefix = bench ? 'tn-bench' : 'tn';
+  const name = player?._enteredName ?? player?.nameKo ?? player?.name ?? '';
+  const number = player?._enteredNumber ?? player?.number ?? '';
+  return `<div class="dp-manual-row tn-player" data-key="${dpEscape(player?._benchKey || '')}">
+    <div class="dp-slot-label"${bench ? '' : ` data-slot-index="${index}"`}>${dpEscape(label)}</div>
+    <input class="dp-input" name="${prefix}-number-${side}-${index}" value="${dpEscape(number)}" placeholder="번호" aria-label="${dpEscape(label)} 번호" />
+    <input class="dp-input" name="${prefix}-name-${side}-${index}" value="${dpEscape(name)}" placeholder="선수 이름" aria-label="${dpEscape(label)} 선수 이름" />
+  </div>`;
+}
+
+// 명단 입력 중에는 저장 전 입력값으로 피치를 그린다. 선발 행을 옮길 때 원본 키도 함께 이동한다.
+function renderTacticsNamesPitch(panel) {
+  const grid = panel.namesGrid;
+  const rows = [...panel.querySelectorAll('[data-roster="start"] .tn-player')];
+  const names = rows.map(row => row.querySelectorAll('input')[1].value.trim());
+  const numbers = rows.map(row => row.querySelector('input').value.trim());
+  const resolved = lineupPanelState.lastFixture ? numbers : resolveTacticsNumberDefaults(numbers);
+  grid.players = names.map((name, i) => ({ name, number: resolved[i] ?? '' }));
+  grid.slotPlayerIds = rows.map((_, i) => i);
+  panel.querySelector('.tn-pitch').innerHTML = buildManualGridPitchHtml(grid);
+}
+
+function arrangeTacticsStarters(panel, rows, formation) {
+  const grid = panel.namesGrid;
+  grid.formation = formation;
+  grid.changed = true;
+  delete grid.selectedSlot;
+  const labels = getFormationSlotLabels(formation);
+  const list = panel.querySelector('[data-roster="start"] .dp-manual-grid');
+  rows.forEach((row, i) => {
+    row.dataset.slotIndex = i;
+    const label = row.querySelector('.dp-slot-label');
+    label.dataset.slotIndex = i;
+    label.textContent = labels[i];
+    row.querySelectorAll('input').forEach((input, column) => {
+      input.name = input.name.replace(/-\d+$/, '-' + i);
+      input.setAttribute('aria-label', labels[i] + (column ? ' 선수 이름' : ' 번호'));
+    });
+    list.append(row);
+  });
+  renderTacticsNamesPitch(panel);
+}
+
+function bindTacticsNamesPitch(layout) {
+  const panel = layout.closest('[data-tn-side-panel]');
+  const side = panel.dataset.tnSidePanel;
+  const select = panel.querySelector('.tn-formation-select');
+  const grid = panel.namesGrid = { side, formation: select.value, fullFormRows: true };
+  const rows = () => [...layout.querySelectorAll('.tn-player')];
+  // 벤치에서 선수를 올린 자리도 기존 선발의 배치 키를 유지해 임시 교체가 중복 적용되지 않게 한다.
+  const original = lineupPanelState.lastEffectiveData?.[side + 'Lineup'];
+  const starters = original?.previousFixture ? buildTacticsPlayers(original) : [];
+  rows().forEach((row, i) => {
+    row.dataset.slotIndex = i;
+    row.dataset.origin = starters[i]?._benchKey || '';
+  });
+  select.addEventListener('change', () => {
+    const moved = remapLineupFormationSlots(grid.formation, select.value, rows());
+    arrangeTacticsStarters(panel, moved, select.value);
+  });
+  layout.addEventListener('input', () => renderTacticsNamesPitch(panel));
+  bindRosterPitch(layout, () => grid, (from, to) => {
+    if (from === to) return;
+    const moved = rows();
+    [moved[from], moved[to]] = [moved[to], moved[from]];
+    arrangeTacticsStarters(panel, moved, grid.formation);
+  });
+  renderTacticsNamesPitch(panel);
+}
+
+function tacticsNamesFormationField(side, formation) {
+  return `<label class="dp-field tn-fm-field"><span class="dp-field-label">포메이션</span>
+    <select class="dp-select tn-formation-select" data-side="${side}">${buildFormationOptionsHtml(formation)}</select>
+  </label>`;
+}
+
+function tacticsRosterPages(side, labels, players, bench, editable = true, settings = '') {
+  const starters = labels.map((label, i) => tacticsRosterRow(side, false, i, label, players[i])).join('');
+  const columns = label => `<div class="tn-head"><span>${label}</span><span>등번호</span><span>선수 이름</span></div>`;
+  const startPage = `<div data-roster="start">${settings}
+    <div class="tn-start-layout">
+      <div class="tn-starters">${columns('포지션')}<div class="dp-manual-grid">${starters}</div></div>
+      <div class="tn-pitch"></div>
+    </div></div>`;
+  if (!editable) return startPage;
+  return `<div class="tn-roster-tabs">
+      <button type="button" data-page="start" aria-pressed="true">선발</button>
+      <button type="button" data-page="bench" aria-pressed="false">벤치</button>
+      <button type="button" data-page="swap" aria-pressed="false">⇄&nbsp; 교체</button>
+    </div>
+    ${startPage}
+    <div data-roster="bench" hidden>
+      ${columns('순번')}
+      <div class="dp-manual-grid">${bench.map((player, i) => tacticsRosterRow(side, true, i, i + 1, player)).join('')}</div>
+      <button type="button" class="dp-manual-secondary tn-add">+ 벤치 선수 추가</button>
+    </div>
+    <div data-roster="swap" hidden>
+      <div class="dp-manual-help">선수를 반대쪽 명단에 드래그해 교체하세요. 터치 화면에서는 ⠿을 끌어주세요.</div>
+      <div class="tn-swap-layout">
+        <strong>선발</strong><strong>벤치</strong>
+        <div data-column="start"></div><div data-column="bench"></div>
+      </div>
+    </div>`;
+}
+
+function showTacticsRosterPage(panel, page) {
+  panel.querySelectorAll('[data-page]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.page === page)));
+  panel.querySelectorAll('[data-roster]').forEach(list => { list.hidden = list.dataset.roster !== page; });
+  if (page === 'swap') renderTacticsSwap(panel);
+}
+
+// 입력 중인 값으로 두 열을 그린다. 벤치의 빈 입력칸은 교체 대상에서 제외한다.
+function renderTacticsSwap(panel) {
+  const layout = panel.querySelector('.tn-swap-layout');
+  for (const column of layout.querySelectorAll('[data-column]')) {
+    const role = column.dataset.column;
+    const rows = panel.querySelectorAll(`[data-roster="${role}"] .tn-player`);
+    const top = column.scrollTop;
+    column.innerHTML = Array.from(rows, (row, index) => {
+      const [number, name] = row.querySelectorAll('input');
+      const pos = role === 'start' ? row.querySelector('.dp-slot-label').textContent : '';
+      if (!pos && !name.value.trim()) return '';
+      return `<div class="dp-grid-row" data-index="${index}">
+        <span class="dp-grid-handle" aria-hidden="true">⠿</span>
+        ${pos ? `<span class="dp-grid-slot-label">${dpEscape(pos)}</span>` : ''}
+        <span class="tn-shirt">${dpEscape(number.value || '–')}</span>
+        <span class="tn-swap-name" title="${dpEscape(name.value)}">${dpEscape(name.value || '빈 자리')}</span>
+      </div>`;
+    }).join('') || '<div class="dp-manual-help">벤치 탭에서 선수를 추가하세요.</div>';
+    column.scrollTop = top;
+  }
+}
+
+// 목록 밖으로 드래그해도 잘리지 않도록 복제한 행을 두 열의 공통 영역에 띄운다.
+function bindTacticsSwap(layout) {
+  let drag;
+  const targetAt = e => {
+    const row = document.elementFromPoint(e.clientX, e.clientY)?.closest('.dp-grid-row');
+    return row && layout.contains(row) && row.parentElement !== drag.row.parentElement ? row : null;
+  };
+  layout.addEventListener('pointerdown', e => {
+    const row = e.target.closest('.dp-grid-row');
+    if (!row || drag || e.button !== 0 || (e.pointerType !== 'mouse' && !e.target.closest('.dp-grid-handle'))) return;
+    e.preventDefault();
+    layout.setPointerCapture(e.pointerId);
+    const r = row.getBoundingClientRect();
+    drag = { row, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+  });
+  layout.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    const rect = layout.getBoundingClientRect();
+    const scale = rect.width / layout.offsetWidth;
+    if (!drag.ghost) {
+      const ghost = drag.ghost = drag.row.cloneNode(true);
+      ghost.classList.add('tn-ghost', 'is-dragging');
+      ghost.style.width = drag.row.offsetWidth + 'px';
+      layout.append(ghost);
+      drag.row.classList.add('tn-origin');
+    }
+    drag.ghost.style.left = (e.clientX - rect.left - drag.dx) / scale + 'px';
+    drag.ghost.style.top = (e.clientY - rect.top - drag.dy) / scale + 'px';
+    const target = targetAt(e);
+    drag.target?.classList.remove('is-drop-target');
+    target?.classList.add('is-drop-target');
+    drag.target = target;
+  });
+  const finish = e => {
+    if (drag?.id !== e.pointerId) return;
+    const target = e.type === 'pointerup' && targetAt(e);
+    const { row, ghost } = drag;
+    drag.target?.classList.remove('is-drop-target');
+    drag = null;
+    ghost?.remove();
+    row.classList.remove('tn-origin');
+    if (!target) return;
+    const panel = layout.closest('[data-tn-side-panel]');
+    const field = item => panel.querySelectorAll(`[data-roster="${item.parentElement.dataset.column}"] .tn-player`)[item.dataset.index];
+    const [starter, sub] = row.parentElement.dataset.column === 'start' ? [row, target] : [target, row];
+    swapTacticsRosterRows(panel, field(starter), field(sub));
+    renderTacticsNamesPitch(panel);
+    renderTacticsSwap(panel);
+  };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) layout.addEventListener(type, finish);
+}
+
+// 직접 추가한 후보는 이름이나 등번호가 바뀌어도 같은 선수로 구분한다.
+function newTacticsBenchKey() {
+  return 'added:' + crypto.getRandomValues(new Uint32Array(3)).join('-');
+}
+
+// 교체를 확정할 때 입력값과 최초 값은 선수와 함께 옮기고 포지션과 필드 이름은 자리에 남긴다.
+function swapTacticsRosterRows(panel, starter, sub) {
+  if (lineupPanelState.lastFixture) {
+    if (!starter.dataset.key || !sub.dataset.key) return;
+    (panel.pendingSwaps ??= []).push({ side: panel.dataset.tnSidePanel, incoming: sub.dataset.key, outgoing: starter.dataset.key, at: 0 });
+  }
+  [starter.dataset.key, sub.dataset.key] = [sub.dataset.key, starter.dataset.key];
+  const inputs = sub.querySelectorAll('input');
+  starter.querySelectorAll('input').forEach((input, i) => {
+    const other = inputs[i];
+    [input.value, other.value] = [other.value, input.value];
+    [input.defaultValue, other.defaultValue] = [other.defaultValue, input.defaultValue];
+  });
+}
+
+document.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  const panel = button?.closest('[data-tn-side-panel]');
+  if (!panel) return;
+  if (button.dataset.page) showTacticsRosterPage(panel, button.dataset.page);
+  if (button.matches('.tn-add')) {
+    const grid = panel.querySelector('[data-roster="bench"] .dp-manual-grid');
+    const i = grid.children.length;
+    const key = newTacticsBenchKey();
+    (panel.addedKeys ??= []).push(key);
+    grid.insertAdjacentHTML('beforeend', tacticsRosterRow(panel.dataset.tnSidePanel, true, i, i + 1, { _benchKey: key }));
+    if (i < 11 && grid.scrollHeight > grid.clientHeight) fitTacticsNamesPanel(panel.closest('#tacticsNamesBackdrop'), true);
+    grid.lastElementChild.querySelector('input').focus({ preventScroll: true });
+    grid.scrollTop = grid.scrollHeight;
+  }
+});
+
+// 전술판에서 교체한 결과를 기준으로 열고, 원본 키로 이름과 번호를 저장한다.
+function buildPreviousNamesForm(side, lineup) {
+  const team = tacticsState.lineup[side];
+  const editable = canEditPreviousBench(lineup);
+  const bench = (team.bench || []).map(player => ({
+    _benchKey: tacticsBenchPlayerKey(player), nameKo: pickName(player, 'lineup') || player.name, number: player.number,
+  }));
+  const help = editable ? '' : '<div class="dp-manual-help">이번 경기 공식 교체 명단은 수정할 수 없습니다.</div>';
+  return `${help}
+    ${tacticsRosterPages(side, getFormationSlotLabels(team.formation), team.players, bench, editable, tacticsNamesFormationField(side, team.formation))}`;
+}
+
+function savePreviousNames(reset = false) {
+  const fixture = lineupPanelState.lastFixture;
+  for (const side of tacticsEditableSides()) {
+    const lineup = fixture[side + 'Lineup'];
+    const panel = document.querySelector('[data-tn-side-panel="' + side + '"]');
+    updateManualEntry(getFixtureIdFromData(fixture), side, data => {
+      const changes = new Map((data.previousNames?.fixtureId === lineup.previousFixture.fixtureId
+        ? data.previousNames.changes : []).map(change => [change.key, change]));
+      // 선발로 이동한 후보를 먼저 읽더라도 원래 추가한 순서로 벤치를 복원한 뒤 교체를 적용한다.
+      for (const key of panel.addedKeys || []) changes.set(key, null);
+      for (const row of panel.querySelectorAll('.tn-player')) {
+        const [number, name] = row.querySelectorAll('input');
+        if (number.value === number.defaultValue && name.value === name.defaultValue) continue;
+        const key = row.dataset.key;
+        if (!key) continue;
+        if (key.startsWith('added:') && !name.value.trim()) {
+          changes.delete(key);
+          continue;
+        }
+        const editedName = name.value === name.defaultValue ? changes.get(key)?.name : name.value.trim();
+        changes.set(key, { key, name: editedName, number: number.value.trim() });
+      }
+      const saved = [...changes.values()].filter(Boolean);
+      const grid = panel.namesGrid;
+      if (reset && data.lineup?.previousFixtureId) delete data.lineup;
+      if (!reset && grid.changed) {
+        const positions = buildManualGridValues(grid.formation);
+        const gridByPlayerId = {};
+        panel.querySelectorAll('[data-roster="start"] .tn-player').forEach((row, i) => {
+          if (row.dataset.origin) gridByPlayerId[row.dataset.origin] = positions[i];
+        });
+        data.lineup = { ...data.lineup, formation: grid.formation, gridByPlayerId, previousFixtureId: lineup.previousFixture.fixtureId };
+      }
+      if (reset || grid.changed) document.getElementById('tactics-' + side + '-fm').value = 'auto';
+      if (reset || !saved.length) delete data.previousNames;
+      else data.previousNames = { fixtureId: lineup.previousFixture.fixtureId, changes: saved };
+      return data;
+    });
+    if (reset) tacticsBenchState.changes = tacticsBenchState.changes.filter(change => change.side !== side);
+    else if (panel.pendingSwaps) tacticsBenchState.changes.push(...panel.pendingSwaps);
+  }
+  closeTacticsNamesPanel();
+  rerenderLineupPanels();
+}
+
+function extractManualBench(form, side) {
+  return Array.from(form.querySelectorAll(`[data-tn-side-panel="${side}"] [data-roster="bench"] .tn-player`), (row, index) => {
+    const [number, name] = row.querySelectorAll('input');
+    const value = name.value.trim();
+    return value ? { name: value, nameKo: value, number: number.value.trim(), _enteredName: value,
+      _enteredNumber: number.value.trim(), _manual: true, _isReal: true, _benchKey: 'sub:' + index } : null;
+  }).filter(Boolean);
+}
+
 /** 저장 — 홈/원정 폼 입력값으로 새 lineup 객체를 만들어 전술판에 바로 적용한다. */
 function saveTacticsNamesPanel() {
+  if (lineupPanelState.lastFixture) return savePreviousNames();
   const form = document.getElementById('tacticsNamesForm');
   if (!form) return;
 
@@ -244,30 +579,37 @@ function saveTacticsNamesPanel() {
     home: {
       teamName: state.homeName || '홈팀',
       formation: homeFormation,
+      bench: extractManualBench(form, 'home'),
       players: extractTacticsNamesSideFromForm(form, 'home', homeFormation),
       _manual: true,
     },
     away: {
       teamName: state.awayName || '어웨이팀',
       formation: awayFormation,
+      bench: extractManualBench(form, 'away'),
       players: extractTacticsNamesSideFromForm(form, 'away', awayFormation),
       _manual: true,
     },
   };
 
-  tacticsApplyLineup(lineup);
+  for (const side of ['home', 'away']) {
+    const panel = form.querySelector(`[data-tn-side-panel="${side}"]`);
+    if (panel.namesGrid.changed) document.getElementById('tactics-' + side + '-fm').value = 'auto';
+  }
+  tacticsApplyLineup(lineup, { preservePositions: true });
   closeTacticsNamesPanel();
 }
 
 /** 모달 "초기화" — 전술판을 포지션 약어 기본 상태로 되돌리고 모달을 닫는다. */
 function resetTacticsNamesPanel() {
+  if (lineupPanelState.lastFixture) return savePreviousNames(true);
   tacticsApplyLineup(TACTICS_MOCK_LINEUP);
   closeTacticsNamesPanel();
 }
 
 document.addEventListener('click', event => {
   const tab = event.target.closest('.tn-tab');
-  if (tab) {
+  if (tab && !tab.disabled) {
     setTacticsNamesTab(tab.dataset.side);
     return;
   }
@@ -324,23 +666,12 @@ document.addEventListener('input', event => {
   if (colorInput) {
     const swatch = colorInput.closest('.tn-swatch');
     if (swatch) swatch.style.background = colorInput.value;
+    const side = colorInput.closest('[data-tn-side-panel]')?.dataset.tnSidePanel;
+    if (side) syncPositionLabelColors(side, { [colorInput.classList.contains('tn-color-bg') ? 'Bg' : 'Text']: colorInput.value });
   }
 });
 
 document.addEventListener('change', event => {
-  // 모달 안 포메이션 select 변경 시 슬롯 라벨만 갱신 (입력값은 그대로 유지).
-  const sel = event.target.closest('.tn-formation-select');
-  if (sel) {
-    const panel = sel.closest('[data-tn-side-panel]');
-    if (!panel) return;
-    const labels = getFormationSlotLabels(sel.value);
-    panel.querySelectorAll('.dp-slot-label[data-slot-index]').forEach(el => {
-      const idx = Number(el.dataset.slotIndex);
-      el.textContent = labels[idx] || `${idx + 1}`;
-    });
-    return;
-  }
-
   // 팀 배경/글자색 변경 — 테마 탭 색상 피커와 동일하게 선택 즉시 commit.
   const colorInput = event.target.closest('.tn-color-bg, .tn-color-text');
   if (colorInput) {

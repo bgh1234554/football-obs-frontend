@@ -173,7 +173,8 @@ function initGridState(side) {
   players.push(...clonePlayers(effective?.[`${side}Lineup`]?.startXi || []).filter(p => p._manualSlot));
   const playersById = Object.fromEntries(players.map((p, idx) => [p._manualSlot || buildLineupRosterKey(p, idx), p]));
 
-  const stored = getManualSideData(fixtureId, side)?.lineup;
+  const override = getManualSideData(fixtureId, side)?.lineup;
+  const stored = !override?.previousFixtureId || override.previousFixtureId === apiLineup?.previousFixture?.fixtureId ? override : null;
   // 위치와 동일한 원본 선수 키로 등번호를 보관한다. ID 0 선수들이 서로의
   // 번호를 덮지 않고, 드래그/포메이션 변경 후에도 번호가 선수를 따라간다.
   Object.entries(stored?.numberByPlayerId || {}).forEach(([key, number]) => {
@@ -363,8 +364,7 @@ function mapManualGridPitchPosition(coord) {
 }
 
 /** 미니 피치 HTML — 카메라 뷰 라인업 피치와 같은 마킹/피치 톤에 등번호 바둑알만 올린다. */
-function buildManualGridPitchHtml() {
-  const grid = lineupPanelState.gridState;
+function buildManualGridPitchHtml(grid = lineupPanelState.gridState) {
   const coords = getTacticsFormationMap()[grid?.formation] || [];
   if (!grid || !coords.length) return '';
   const cs = typeof chromaSafe === 'function' ? chromaSafe : (value => value);
@@ -430,10 +430,10 @@ function syncManualGridPitch() {
 }
 
 /** 목록 행과 피치 바둑알 중 같은 슬롯을 함께 강조한다. index가 null이면 강조를 지운다. */
-function highlightManualGridSlot(index) {
-  document.querySelectorAll('#manualGridLayout .is-linked').forEach(el => el.classList.remove('is-linked'));
+function highlightManualGridSlot(index, layout = document.getElementById('manualGridLayout')) {
+  layout?.querySelectorAll('.is-linked').forEach(el => el.classList.remove('is-linked'));
   if (index == null) return;
-  document.querySelectorAll(`#manualGridLayout [data-slot-index="${index}"]:is(.dp-grid-row, .dp-grid-token)`)
+  layout?.querySelectorAll(`[data-slot-index="${index}"]:is(.dp-grid-row, .dp-grid-token, .tn-player)`)
     .forEach(el => el.classList.add('is-linked'));
 }
 
@@ -457,17 +457,31 @@ function bindManualGridPitch() {
   const layout = document.getElementById('manualGridLayout');
   if (!layout || layout.dataset.bound) return;
   layout.dataset.bound = 'true';
-  const ITEM = '.dp-grid-row, .dp-grid-token';
+  bindRosterPitch(layout, () => lineupPanelState.gridState, swapManualGridSlots);
+  // 행 안 입력칸이 열리거나 모달 크기가 바뀌면 피치 높이를 다시 맞춘다.
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+      if (!layout.isConnected) { observer.disconnect(); return; }
+      syncManualGridPitch();
+    });
+    observer.observe(layout);
+    observer.observe(document.getElementById('manualGridList'));
+  }
+}
+
+// 두 편집창의 선택 상태와 저장 대상은 분리하고 드래그와 터치 조작은 같은 방식으로 처리한다.
+function bindRosterPitch(layout, getGrid, swapSlots) {
+  const ITEM = '.dp-grid-row, .tn-player, .dp-grid-token';
   let drag = null;
   // 선택한 바둑알은 gridState.selectedSlot에 둔다. 바둑알을 다시 그리는 경로(등번호 수정 등)가
   // 표시를 새로 만들어도 선택 상태와 화면이 어긋나지 않는다.
-  const getSelected = () => lineupPanelState.gridState?.selectedSlot ?? null;
+  const getSelected = () => getGrid()?.selectedSlot ?? null;
   const select = (index, el) => {
-    if (lineupPanelState.gridState) lineupPanelState.gridState.selectedSlot = index;
+    if (getGrid()) getGrid().selectedSlot = index;
     el.classList.add('is-selected');
   };
   const clearSelected = () => {
-    if (lineupPanelState.gridState) delete lineupPanelState.gridState.selectedSlot;
+    if (getGrid()) delete getGrid().selectedSlot;
     layout.querySelectorAll('.is-selected').forEach(el => el.classList.remove('is-selected'));
   };
   const targetAt = (x, y, except) => document.elementsFromPoint(x, y)
@@ -476,10 +490,10 @@ function bindManualGridPitch() {
   layout.addEventListener('pointerdown', event => {
     let item = event.target.closest(ITEM);
     if (!item || event.button !== 0) return;
-    if (item.classList.contains('dp-grid-row')) {
-      // 입력칸·버튼 조작과 텍스트 선택은 그대로 두고, 터치는 핸들에서만 끌기를 시작한다.
+    if (!item.classList.contains('dp-grid-token')) {
+      // 터치는 손잡이 또는 전술판 선발 행의 포지션 라벨에서만 끌기를 시작한다.
       if (event.target.closest('input, button, select, textarea, a')) return;
-      if (event.pointerType !== 'mouse' && !event.target.closest('.dp-grid-handle')) return;
+      if (event.pointerType !== 'mouse' && !event.target.closest('.dp-grid-handle, .tn-player .dp-slot-label')) return;
     }
     // preventDefault는 포커스 이동도 막으므로, 입력 중인 등번호·이름 칸을 먼저 확정(change)한다.
     // 그러지 않으면 자리 교환이 저장 전 값으로 목록을 다시 그려 방금 입력한 값이 사라진다.
@@ -519,7 +533,7 @@ function bindManualGridPitch() {
       if (getSelected() == null) { select(source, item); return; }
       const first = getSelected();
       clearSelected();
-      if (first !== source) swapManualGridSlots(first, source);
+      if (first !== source) swapSlots(first, source);
       return;
     }
     const target = event.type === 'pointerup' ? targetAt(event.clientX, event.clientY, item) : null;
@@ -527,7 +541,7 @@ function bindManualGridPitch() {
     item.style.translate = '';
     layout.querySelectorAll('.is-drop-target').forEach(el => el.classList.remove('is-drop-target'));
     clearSelected();
-    if (target) swapManualGridSlots(source, Number(target.dataset.slotIndex));
+    if (target) swapSlots(source, Number(target.dataset.slotIndex));
   };
   layout.addEventListener('pointerup', finish);
   layout.addEventListener('pointercancel', finish);
@@ -540,24 +554,15 @@ function bindManualGridPitch() {
     const first = getSelected();
     clearSelected();
     if (first === source) return;
-    swapManualGridSlots(first, source);
+    swapSlots(first, source);
     layout.querySelector(`.dp-grid-token[data-slot-index="${source}"]`)?.focus();
   });
   // 목록 행 ↔ 바둑알 연결 강조.
   layout.addEventListener('pointerover', event => {
     const item = event.target.closest(ITEM);
-    highlightManualGridSlot(item ? item.dataset.slotIndex : null);
+    highlightManualGridSlot(item ? item.dataset.slotIndex : null, layout);
   });
-  layout.addEventListener('pointerleave', () => highlightManualGridSlot(null));
-  // 행 안 입력칸이 열리거나 모달 크기가 바뀌면 피치 높이를 다시 맞춘다.
-  if (window.ResizeObserver) {
-    const observer = new ResizeObserver(() => {
-      if (!layout.isConnected) { observer.disconnect(); return; }
-      syncManualGridPitch();
-    });
-    observer.observe(layout);
-    observer.observe(document.getElementById('manualGridList'));
-  }
+  layout.addEventListener('pointerleave', () => highlightManualGridSlot(null, layout));
 }
 
 /** 풀폼의 미저장 입력을 보존한 채 기존 슬롯 이동 UI를 켜고 끈다. 저장 형식은 풀폼을 유지한다. */
@@ -778,6 +783,40 @@ function buildInjuryManualFormHtml(injuries) {
     </div>`;
 }
 
+// 미니 피치와 같은 팀 색을 사용하되 작은 포지션 글자는 대비가 부족하면 흑백으로 보정한다.
+function syncPositionLabelColors(side, preview = {}) {
+  const bg = chromaSafe(preview.Bg || state.colors[side + 'Bg'] || (side === 'home' ? '#2563eb' : '#dc2626'));
+  const text = chromaSafe(preview.Text || state.colors[side + 'Text'] || '#ffffff');
+  const ink = teamColorContrastRatio(bg, text) >= 4.5 ? text : teamColorReadableText(bg);
+  document.querySelectorAll(`[data-tn-side-panel="${side}"], #manualPanelContent[data-position-side="${side}"], .tn-tab[data-side="${side}"]`).forEach(el => {
+    el.style.setProperty('--position-team', bg);
+    el.style.setProperty('--position-ink', ink);
+  });
+}
+
+document.addEventListener('theme:colors-changed', () => {
+  if (!document.querySelector('#manualPanelBackdrop.open, #tacticsNamesBackdrop.open')) return;
+  for (const side of ['home', 'away']) syncPositionLabelColors(side);
+});
+
+// 등번호 위에서만 휠을 한 칸씩 반영하고 미니 피치도 직접 입력과 같은 경로로 갱신한다.
+function stepRosterNumber(event) {
+  const input = event.target;
+  if (!event.deltaY || event.ctrlKey || event.metaKey || input.disabled || input.readOnly) return;
+  if (!input.matches('input[name*="-number-"], input.dp-grid-number-input, input[data-field="number"]')) return;
+  event.preventDefault();
+  const value = Number.parseInt(input.value, 10) || 0;
+  const next = String(Math.max(0, Math.min(99, value + (event.deltaY < 0 ? 1 : -1))));
+  if (input.value === next) return;
+  input.value = next;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+for (const form of document.querySelectorAll('#manualPanelForm, #tacticsNamesForm')) {
+  form.addEventListener('wheel', stepRosterNumber, { passive: false });
+}
+
 /** 모달 종류(kind) → 한글 표시명. */
 function getManualKindLabel(kind) {
   if (kind === 'lineup') return '선발 라인업';
@@ -810,8 +849,13 @@ function renderManualPanelForm(kind, side) {
 
   if (!content || !meta || !resetBtn || !panelTitle) return;
 
-  panelTitle.textContent = `${DETAIL_SIDE_TITLES[side]} ${getManualKindLabel(kind)}`;
-  meta.textContent = `fixtureId ${fixtureId} · ${getTeamName(effectiveData, side)}`;
+  const team = getTeamName(effectiveData, side);
+  content.dataset.positionSide = side;
+  if (kind === 'lineup') syncPositionLabelColors(side);
+  panelTitle.textContent = `${team} ${getManualKindLabel(kind)}`;
+  meta.textContent = kind === 'lineup' ? '포메이션과 선발 선수 배치를 설정하세요.'
+    : kind === 'bench' ? '교체 선수와 감독을 편집하세요.'
+    : '미출전 선수와 결장 사유를 편집하세요.';
   resetBtn.hidden = !hasManualOverrideForKind(fixtureId, side, kind);
   const gridToggle = document.getElementById('manualPanelGridToggle');
   if (gridToggle) {
@@ -1044,6 +1088,8 @@ function saveManualPanel() {
       const lineup = lineupPanelState.gridState
         ? extractGridOverrideFromState()
         : extractLineupOverrideFromForm(form);
+      const previousId = lineupPanelState.lastFixture?.[side + 'Lineup']?.previousFixture?.fixtureId;
+      if (lineup && previousId) lineup.previousFixtureId = previousId;
       if (lineup) sideData.lineup = lineup;
       else delete sideData.lineup;
     }
