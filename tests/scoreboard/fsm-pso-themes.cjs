@@ -75,6 +75,31 @@ const { openPage, settle } = require('../tactics/helpers');
           else if (theme.startsWith('efl') || theme === 'fnl2a') assert.deepEqual({ bg: m.bg, ink: m.ink }, m.timer);
         }
       }
+      // 테마별 배경에 맞춰 실패 색을 바꾸고 양 팀의 미시도 공이 다시 비워지는지 확인한다.
+      const colors = await page.evaluate(() => {
+        const original = state.colors.pkMiss;
+        // 그라데이션 테마는 backgroundColor가 투명하므로 점수판이 지정한 기준색을 읽는다.
+        const bg = getComputedStyle(document.querySelector('.pso-main')).getPropertyValue('--fsm-pso-background').trim();
+        state.pk.home = ['M'];
+        state.pk.away = ['G'];
+        const sample = miss => {
+          state.colors.pkMiss = normalizeTeamColorHex(miss);
+          render(); fsmBoardRender();
+          const home = getComputedStyle(document.querySelector('#pso-left li:nth-child(2)'));
+          const away = getComputedStyle(document.querySelector('#pso-right li:nth-child(2)'));
+          return {
+            border: home.borderTopColor, pending: [home.backgroundColor, away.backgroundColor],
+            failed: normalizeTeamColorHex(getComputedStyle(document.querySelector('#pso-left li')).backgroundColor),
+          };
+        };
+        const similar = sample(bg);
+        const distinct = sample(teamColorReadableText(bg));
+        state.colors.pkMiss = original;
+        return { bg: normalizeTeamColorHex(bg), similar, distinct };
+      });
+      assert.equal(colors.similar.failed, colors.bg, theme);
+      assert.deepEqual(colors.similar.pending, Array(2).fill(colors.similar.border), theme);
+      assert.deepEqual(colors.distinct.pending, Array(2).fill('rgba(0, 0, 0, 0)'), theme);
       await page.evaluate(() => { state.half = '2'; render(); fsmBoardRender(); });
       assert.equal(await page.locator('.pso-status').evaluate(el => getComputedStyle(el).display), 'none');
       assert.equal(await page.locator('.scoreboard-timer').evaluate(el => getComputedStyle(el).visibility), 'visible');

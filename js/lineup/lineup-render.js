@@ -2106,7 +2106,7 @@ function clearLineupPanels() {
 // 테마 탭에서 홈/원정 컬러 변경 시 라인업 토큰/팀 chip도 재렌더 (전술판과 동일한 동작)
 document.addEventListener('theme:colors-changed', () => {
   if (!lineupPanelState.lastFixture) return;
-  // home/away 컬러 키만 영향 — 다른 키(boardA/scoreBg 등)도 들어오지만 재렌더 비용 작아서 통과.
+  // 승부차기나 득점자 색상을 바꿀 때도 같은 이벤트를 받지만 라인업에는 홈·원정 색상만 반영한다.
   // 색만 바뀌므로 라인업 DOM은 유지하고 색 속성만 바꿔 이름 피팅을 다시 하지 않는다.
   rerenderLineupPanels({ colorsOnly: true });
 });

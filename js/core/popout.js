@@ -168,13 +168,11 @@ function syncScoreboardStateFromStorage(newValue) {
     }
     applyIfPresent([
       'aggEnabled', 'aggHomeBase', 'aggAwayBase',
-      'logoAlign', 'radiusMode', 'boardWidth',
-      'homeOutlineEnabled', 'awayOutlineEnabled', 'boardOutlineEnabled', 'scoreOutlineEnabled',
-      'homeOutlineWidth', 'awayOutlineWidth', 'boardOutlineWidth', 'scoreOutlineWidth',
+      'logoAlign', 'radiusMode',
       'noteEnabled', 'noteFontSize', 'noteStrokeWidth', 'fontFamily', 'fsmTheme', 'leagueId', 'leagueLogoUrl',
       'leagueThemeUpdateSilent', 'leagueThemeApplyVersion',
       'homeLogoScale', 'awayLogoScale', 'homeLogoX', 'homeLogoY', 'awayLogoX', 'awayLogoY',
-      'rcSize', 'rcGap', 'rcTop', 'rcHomeInset', 'rcAwayInset',
+      'rcSize',
       'teamColorOverride', 'teamColorOverrideFixtureId', 'teamColorsByFixture',
       'homeLogoUpload', 'awayLogoUpload',
     ]);

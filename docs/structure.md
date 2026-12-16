@@ -16,9 +16,9 @@
 
 | 파일 | 설명 |
 |---|---|
-| `variables.css` | `:root` CSS 변수. 팀 컬러(`--home-bg` 등), 점수판 치수(`--board-width`), 폰트, 패널 배경 알파 등. |
+| `variables.css` | `:root` CSS 변수. 팀 컬러(`--home-bg` 등), 득점자 글자 크기, 폰트, 패널 배경 알파 등. |
 | `appearance.css` | 라이트·다크모드의 중립 표면·글자·구분선 팔레트와 정보 패널 색조, 메뉴·입력창의 모드별 색상. |
-| `board.css` | 점수판 핵심 컴포넌트. `.board`, `.team`, `.logo-box`, `.score`, `.digits`, `.timer`, `.pk-wrap`, `.rc-rail`. 득점자 박스 수동 편집 인터랙션 포함. **모든 선택자는 `.board` 하위에서만 적용** (위젯 오염 방지). |
+| `board.css` | 점수판 공통 배치와 득점자 편집, 시계 조작, 퇴장 카드 스타일을 관리한다. 승부차기 표시와 리그별 디자인은 FSM 점수판에서 관리한다. |
 | `layout.css` | 전체 레이아웃과 body 화면 배율, `display-viewport` 컨테이너, 전술판 전체화면 내부 래퍼, 스크롤 경계. `board-stage`, `.note-side/.note`, 페이지·테마·About 영역, 위젯 CSS 격리, `.layout-wrap/.lp-col/.lp` 카메라 뷰/대시보드 뷰 레이아웃. |
 
 ### css/tactics/
@@ -59,7 +59,8 @@
 | `settings-popup.css` | 설정 모달. 사이드바 톱니 버튼, 백드롭, 토글 스위치, 탭 구조, 확장 섹션. |
 
 **주의사항**:
-- 점수판 클래스(`.name`, `.score`, `.digits` 등)는 반드시 `.board` 하위로만 스코프 제한 — 위젯 오염 방지
+- 위젯에 점수판 스타일이 적용되지 않도록 팀명과 점수 등 테마별 선택자는 `.fsm-board` 하위로 제한한다.
+- 승부차기 공의 색상은 `render.js`의 `resolvePenaltyColors(background, borderColor)`에서 결정한다. 새 FSM 테마는 `fsm-board.js`의 `FSM_PSO_PALETTES`에 배경색과 테두리 색을 등록하면 같은 규칙을 적용받는다. 그라데이션은 배경을 대표하는 색을 등록한다.
 - 위젯 격리 블록(`#game-content { --home-bg: initial; ... }`) 절대 제거 금지 (`layout.css`)
 - `box-sizing: content-box` 위젯 오버라이드 금지 (score 원형 뱃지 파괴됨)
 

@@ -1,6 +1,6 @@
 ﻿const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage, settle } = require('../tactics/helpers');
 (async () => {
  const browser = await chromium.launch();
  try {
@@ -110,9 +110,13 @@ const { openPage } = require('../tactics/helpers');
   await page.keyboard.press('Escape');
   await page.evaluate(()=>setSetting('greenscreenIntensity','strong'));
   await page.setViewportSize({width:760,height:900});
-  const colorEditorBox=await keyColorEditor.boundingBox();
-  const resetBox=await page.locator('[data-chroma-key-reset]').boundingBox();
-  assert(Math.abs(colorEditorBox.y+colorEditorBox.height/2-resetBox.y-resetBox.height/2)<2,
+  // 뷰포트 변경에 따른 배율 갱신을 기다리고 두 요소의 중심을 같은 프레임에서 측정한다.
+  await settle(page);
+  const centerGap=await keyColorEditor.evaluate(editor=>{
+    const center=element=>{const box=element.getBoundingClientRect(); return box.y+box.height/2;};
+    return Math.abs(center(editor)-center(document.querySelector('[data-chroma-key-reset]')));
+  });
+  assert(centerGap<2,
     '기준색 편집기와 초기화 버튼이 한 줄에 배치됨');
   await page.locator('.sp-section-title:visible').first().click();
   assert.equal(await list.isVisible(),false);

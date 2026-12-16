@@ -184,14 +184,6 @@
             </div>
           </div>
       </div><!-- /board -->
-      <!-- obs-frontend 상태 홀더 — FSM HTML 교체 후에도 DOM에 유지되어야 함 -->
-
-      <div class="pk-score-row hidden" id="pkScoreRow" style="position:absolute">
-        <span class="pk-score-text">(<span id="pkScoreHome">0</span> PK <span id="pkScoreAway">0</span>)</span>
-      </div>
-      <span id="half" style="display:none">1H</span>
-      <!-- 승부차기 표시줄 -->
-      <div class="pk-wrap" id="pkWrap"><div class="pk-strip"><div class="pk-team home" id="pkHome"></div><div class="pk-center"><div class="pk-label"></div></div><div class="pk-team away" id="pkAway"></div></div></div>
       <!-- 원정 득점자 (우측) -->
       <div class="note-side" id="awayNoteSide"><div class="note away" id="awayNote"></div></div>
     </div><!-- /board-stage-inner -->
@@ -1781,7 +1773,7 @@
 <!--
   [CSS] 로드 순서대로
   css/core/variables.css           — :root CSS 변수 전체 (폰트, 패널 배경, 팀 컬러, 점수판 크기 등)
-  css/core/board.css               — 기본 점수판 핵심 (.board, .team, .score, .timer, .pk-wrap 등)
+  css/core/board.css               — 점수판 공통 배치, 득점자 편집, 시계 조작, 퇴장 카드
   css/core/layout.css              — 전체 레이아웃 기반 (리셋, board-stage, 득점자 박스, 탭, 페이지, 패널, 위젯 격리, 마크다운)
   css/tactics/tactics-timeline.css — 전술판 타임라인 + 이벤트 패널
   css/panels/events-panel.css      — 이벤트 패널 문자중계 타임라인

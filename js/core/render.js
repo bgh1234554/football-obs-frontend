@@ -5,7 +5,7 @@
  * 처리 흐름:
  *  1. 이름/점수/시계/메모 등의 표시값을 현재 상태와 설정에서 구한다.
  *  2. 팀 색상·로고와 활성 점수판 표시를 갱신하고 FSM 전용 처리는 fsm-board.js에 연결한다.
- *  3. 점수 칸과 메모 영역의 실측 폭을 공유 CSS 변수에 반영해 행 정렬을 맞춘다.
+ *  3. 득점자 메모의 폭을 측정해 표시 위치를 맞춘다.
  *  4. 표시 내용·글꼴·배율 변화 후 메모/점수판의 자동 배치를 다시 계산한다.
  *
  * API 수신이나 영구 저장은 이 파일의 렌더 책임과 별개이다. 화면 배율이 적용된 DOMRect를
@@ -14,16 +14,6 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [스코어보드 렌더링] 점수판 UI 갱신, 레드카드·PK 렌더, 득점자 레이아웃, 배율 조정
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-  /** scorePanel 너비를 --score-col CSS 변수에 동기화 (득점자 박스 너비 연동) */
-  function syncScoreCol(){
-    const w = el.scorePanel ? getDisplayLayoutRect(el.scorePanel).width || 180 : 180;
-    setCSS('--score-col', w + 'px');
-  }
-  if (window.ResizeObserver && el.scorePanel){
-    new ResizeObserver(syncScoreCol).observe(el.scorePanel);
-  }
-  window.addEventListener('resize', syncScoreCol);
 
   /** 레드카드 수만큼 .rc-card div를 생성해 홈/어웨이 컨테이너에 삽입 */
   function renderRedCards(){
@@ -315,36 +305,16 @@
     return countPkGoals(state.pk?.[team]);
   }
 
-  /**
-   * PK 패널 토글 + PK 점수/시퀀스 도트 렌더링.
-   * isPK=false면 패널 숨김으로 끝. isPK=true면 점수 텍스트 + 양 팀 dot 행 그림.
-   * dot은 최소 5개부터 시작, 시퀀스가 길어지면 그만큼 늘림. 'G'=득점 원, 'M'=실축 ×.
-   */
-  function renderPK(){
-    const isPK = state.half === 'PK';
-    el.pkWrap.classList.toggle('show', isPK);
-    const scorePanel = document.getElementById('scorePanel');
-    if(scorePanel) scorePanel.classList.toggle('pk-mode', isPK);
-
-    // PK 점수 행 토글
-    const pkScoreRow = $('pkScoreRow');
-    if(pkScoreRow) pkScoreRow.classList.toggle('hidden', !isPK);
-
-    if(!isPK) return;
-
-    // PK 점수 계산 (득점만 카운트)
-    const pkScoreHome = $('pkScoreHome');
-    const pkScoreAway = $('pkScoreAway');
-    if(pkScoreHome) pkScoreHome.textContent = getPkDisplayScore('home');
-    if(pkScoreAway) pkScoreAway.textContent = getPkDisplayScore('away');
-
-    const makeDots = arr => {
-      const base=Math.max(5,arr.length); const nodes=[];
-      for(let i=0;i<base;i++){ const v=arr[i]; const d=document.createElement('div'); d.className='pk-dot'+(v==='G'?' goal':v==='M'?' miss':''); d.textContent=v==='M'?'×':''; nodes.push(d); } return nodes;
-    };
-    el.pkHome.replaceChildren(...makeDots(state.pk.home));
-    el.pkAway.replaceChildren(...makeDots(state.pk.away));
+  // 크로마키 변환 후 실제 표시 색으로 비교하고, 테두리가 없으면 배경과 대비되는 색을 사용한다.
+  function resolvePenaltyColors(background, borderColor) {
+    const surface = chromaSafe(background);
+    const border = borderColor ? chromaSafe(borderColor) : teamColorReadableText(surface);
+    const goal = chromaSafe(state.colors.pkGoal);
+    const miss = chromaSafe(state.colors.pkMiss);
+    const pending = teamColorsVisuallyDistinct(surface, miss) ? '' : border;
+    return { surface, border, goal, miss, pending };
   }
+
 
   /**
    * 스코어보드 전체를 state 기준으로 다시 그리는 메인 렌더 함수.
@@ -368,14 +338,6 @@
     el.awayScore.textContent = state.awayScore;
 
     // 2. 합산 점수(Aggregate) 표시
-    if(el.aggHomeWrap && el.aggAwayWrap){
-      const aggHome = (Number(state.aggHomeBase)||0)+(Number(state.homeScore)||0);
-      const aggAway = (Number(state.aggAwayBase)||0)+(Number(state.awayScore)||0);
-      if(el.aggHomeVal) el.aggHomeVal.textContent = aggHome;
-      if(el.aggAwayVal) el.aggAwayVal.textContent = aggAway;
-      el.aggHomeWrap.classList.toggle('hidden', !state.aggEnabled);
-      el.aggAwayWrap.classList.toggle('hidden', !state.aggEnabled);
-    }
     if(el.aggToggle) el.aggToggle.checked = !!state.aggEnabled;
     if(el.aggHomeBase) el.aggHomeBase.value = state.aggHomeBase;
     if(el.aggAwayBase) el.aggAwayBase.value = state.aggAwayBase;
@@ -388,28 +350,11 @@
 
     // 4. 색상 CSS 변수 일괄 적용. greenscreen ON일 때는 chromaSafe()로 초록 계열만 시안으로 치환.
     //    --bg-ui는 settings-popup.js의 applyBackgroundSettings가 별도 관리하므로 여기선 건너뜀.
-    setCSS('--board-a',     chromaSafe(state.colors.boardA));
-    setCSS('--board-b',     chromaSafe(state.colors.boardB));
-    setCSS('--score-bg',    chromaSafe(state.colors.scoreBg));
-    setCSS('--digits-color',chromaSafe(state.colors.digits));
     setCSS('--meta-color',  chromaSafe(state.colors.meta));
-    setCSS('--extra-color', chromaSafe(state.colors.extra));
-    setCSS('--half-bg',     chromaSafe(state.colors.halfBg));
-    setCSS('--half-text',   chromaSafe(state.colors.halfText));
     setCSS('--home-bg',     chromaSafe(state.colors.homeBg));
     setCSS('--home-text',   chromaSafe(state.colors.homeText));
     setCSS('--away-bg',     chromaSafe(state.colors.awayBg));
     setCSS('--away-text',   chromaSafe(state.colors.awayText));
-    setCSS('--card-outline',chromaSafe(state.colors.outline));
-    setCSS('--pk-base',     chromaSafe(state.colors.pkBase));
-    setCSS('--pk-goal', chromaSafe(state.colors.pkGoal));
-    setCSS('--pk-miss', chromaSafe(state.colors.pkMiss));
-    setCSS('--home-outline',chromaSafe(state.colors.homeOutline));
-    setCSS('--away-outline',chromaSafe(state.colors.awayOutline));
-    setCSS('--home-outline-w', (state.homeOutlineWidth??1)+'px');
-    setCSS('--away-outline-w', (state.awayOutlineWidth??1)+'px');
-    setCSS('--board-outline-w', (state.boardOutlineWidth??1)+'px');
-    setCSS('--score-outline-w', (state.scoreOutlineWidth??1)+'px');
     // 정상 배치의 폰트 크기는 autoLayoutNotes가 관리한다. 폴링마다 기본값으로
     // 되돌리면 축소해서 맞춘 배치도 다시 계산해야 한다. 편집 중에는 설정값을 반영한다.
     if (activeNoteEditor) {
@@ -434,15 +379,7 @@
     if(el.fontFamily) el.fontFamily.value = state.fontFamily;
     if(el.fontPreset) el.fontPreset.value = Array.from(el.fontPreset.options).some(o=>o.value===state.fontFamily) ? state.fontFamily : '';
     setCSS('--rc-size', (state.rcSize??14)+'px');
-    setCSS('--rc-gap', (state.rcGap??6)+'px');
-    setCSS('--rc-top', (state.rcTop??-25)+'px');
-    setCSS('--rc-home-inset', (state.rcHomeInset??6)+'px');
-    setCSS('--rc-away-inset', (state.rcAwayInset??6)+'px');
     if(el.rcSize) el.rcSize.value = state.rcSize;
-    if(el.rcGap) el.rcGap.value = state.rcGap;
-    if(el.rcTop) el.rcTop.value = state.rcTop;
-    if(el.rcHomeInset) el.rcHomeInset.value = state.rcHomeInset;
-    if(el.rcAwayInset) el.rcAwayInset.value = state.rcAwayInset;
 
     // 5. 득점자 표시 여부 및 색상 피커 동기화
     if(el.homeNoteSide) el.homeNoteSide.classList.toggle('hidden', !state.noteEnabled);
@@ -466,38 +403,19 @@
     // 6. 득점자 텍스트 자동 레이아웃 (허용 줄 수→묶음 최적화→폰트 축소)
     autoLayoutNotes();
 
-    // 7. 로고 정렬 모드 및 보드 테두리 클래스 적용
+    // 7. 득점자 메뉴 및 로고 정렬 갱신
     syncNoteMenus();
     const boardEl = $('board');
     boardEl.classList.remove('align-outer','align-inner','align-hybrid');
     boardEl.classList.add(`align-${state.logoAlign}`);
-    boardEl.classList.toggle('outline-on', !!state.boardOutlineEnabled);
-    if(el.scorePanel) el.scorePanel.classList.toggle('outline-on', !!state.scoreOutlineEnabled);
     if(el.logoAlign) el.logoAlign.value = state.logoAlign;
 
-    el.homeCard.classList.toggle('outline-on', !!state.homeOutlineEnabled);
-    el.awayCard.classList.toggle('outline-on', !!state.awayOutlineEnabled);
-    if(el.homeOutlineOn) el.homeOutlineOn.checked = !!state.homeOutlineEnabled;
-    if(el.awayOutlineOn) el.awayOutlineOn.checked = !!state.awayOutlineEnabled;
-    if(el.inHomeOutline) el.inHomeOutline.value = state.colors.homeOutline;
-    if(el.inAwayOutline) el.inAwayOutline.value = state.colors.awayOutline;
-    if(el.homeOutlineWidth) el.homeOutlineWidth.value = state.homeOutlineWidth??1;
-    if(el.awayOutlineWidth) el.awayOutlineWidth.value = state.awayOutlineWidth??1;
-    if(el.boardOutlineOn) el.boardOutlineOn.checked = !!state.boardOutlineEnabled;
-    if(el.scoreOutlineOn) el.scoreOutlineOn.checked = !!state.scoreOutlineEnabled;
-    if(el.boardOutlineWidth) el.boardOutlineWidth.value = state.boardOutlineWidth??1;
-    if(el.scoreOutlineWidth) el.scoreOutlineWidth.value = state.scoreOutlineWidth??1;
-
     // 8. 모서리 라운드/각형 CSS 변수 적용
-    if(state.radiusMode==='square'){ setCSS('--board-radius','0px'); setCSS('--team-radius','0px'); setCSS('--score-radius','0px'); }
-    else { setCSS('--board-radius','18px'); setCSS('--team-radius','14px'); setCSS('--score-radius','14px'); }
+    if(state.radiusMode==='square'){ setCSS('--board-radius','0px'); setCSS('--team-radius','0px'); }
+    else { setCSS('--board-radius','18px'); setCSS('--team-radius','14px'); }
     if($('radiusMode')) $('radiusMode').value = state.radiusMode;
 
-    // 9. 보드 너비 CSS 변수 적용
-    setCSS('--board-width', state.boardWidth+'px');
-    if($('boardWidth')) $('boardWidth').value = state.boardWidth;
-
-    // 10. 로고 배율 및 오프셋 CSS 변수 적용
+    // 9. 로고 배율 및 오프셋 CSS 변수 적용
     setCSS('--home-logo-scale', state.homeLogoScale??1);
     setCSS('--away-logo-scale', state.awayLogoScale??1);
     if($('homeLogoScale')) $('homeLogoScale').value = state.homeLogoScale;
@@ -507,9 +425,7 @@
     if($('awayLogoX')) $('awayLogoX').value = state.awayLogoX;
     if($('awayLogoY')) $('awayLogoY').value = state.awayLogoY;
 
-    // 11. 타이머 및 전/후반 표시 갱신
-    const map={'1':'1H','2':'2H','ET1':'ET1','ET2':'ET2','PK':'PSO'};
-    el.half.textContent = map[state.half]||'1H';
+    // 10. 추가시간과 승부차기 조작 상태를 갱신한다.
     el.extra.textContent = `+${state.extra}`;
     el.extra.classList.toggle('hidden', !state.extraShown||state.extra<=0);
     const manualPsoMode = document.getElementById('manualPsoMode');
@@ -537,22 +453,11 @@
     const resetApiColors = document.getElementById('resetApiTeamColors');
     if (resetApiColors) resetApiColors.disabled = !window.canResetFixtureTeamColors?.();
 
-    // 12. 색상 피커 input 값을 state와 동기화
-    // uiBg는 설정 팝업으로 이전됨 (Iter 5-7) — el.inUiBg/state.colors.uiBg 동기화 라인 제거.
-    if(el.inBoardA) el.inBoardA.value = state.colors.boardA;
-    if(el.inBoardB) el.inBoardB.value = state.colors.boardB;
-    if(el.inScoreBg) el.inScoreBg.value = state.colors.scoreBg;
-    if(el.inDigitsColor) el.inDigitsColor.value = state.colors.digits;
-    if(el.inMetaColor) el.inMetaColor.value = state.colors.meta;
-    if(el.inExtraColor) el.inExtraColor.value = state.colors.extra;
-    if(el.inHalfBg) el.inHalfBg.value = state.colors.halfBg;
-    if(el.inHalfText) el.inHalfText.value = state.colors.halfText;
+    // 11. 색상 피커 input 값을 state와 동기화
     if(el.inHomeBg) el.inHomeBg.value = state.colors.homeBg;
     if(el.inHomeText) el.inHomeText.value = state.colors.homeText;
     if(el.inAwayBg) el.inAwayBg.value = state.colors.awayBg;
     if(el.inAwayText) el.inAwayText.value = state.colors.awayText;
-    if(el.inOutline) el.inOutline.value = state.colors.outline;
-    if(el.pkBaseColor) el.pkBaseColor.value = state.colors.pkBase;
     if($('inPkGoal')) $('inPkGoal').value = state.colors.pkGoal;
     if($('inPkMiss')) $('inPkMiss').value = state.colors.pkMiss;
 
@@ -564,10 +469,8 @@
       });
     }
 
-    // 13. 하위 렌더 함수 호출 (PK 도트, 레드카드, 스코어 컬럼 너비, 전술판 색상)
-    renderPK();
+    // 12. 레드카드, 로고, 전술판 색상을 갱신한다.
     renderRedCards();
-    syncScoreCol();
     renderScoreboardLogos();
     // 전술판 토큰 색상 동기화 — 팀 색상이 실제로 바뀐 경우에만 재렌더 (매 render() 호출 시 DOM 재생성하면 드래그/선택 상태가 깨짐)
     if (typeof tacticsState !== 'undefined' && typeof tacticsRenderTokens === 'function') {
@@ -1521,22 +1424,9 @@
     ['resetNoteStrokeWidth', () => { state.noteStrokeWidth = 1; }],
   ].forEach(([id, reset]) => $(id)?.addEventListener('click', () => { reset(); render(); persist(); }));
 
-  // [이벤트 등록] 보드/점수/팀카드 테두리 ON/OFF 및 두께 조정
-  el.boardOutlineOn?.addEventListener('change', e=>{ state.boardOutlineEnabled=!!e.target.checked; render(); persist(); });
-  el.scoreOutlineOn?.addEventListener('change', e=>{ state.scoreOutlineEnabled=!!e.target.checked; render(); persist(); });
-  el.boardOutlineWidth?.addEventListener('input', e=>{ state.boardOutlineWidth=Math.max(0,Number(e.target.value)||0); setCSS('--board-outline-w',state.boardOutlineWidth+'px'); render(); persist(); });
-  el.scoreOutlineWidth?.addEventListener('input', e=>{ state.scoreOutlineWidth=Math.max(0,Number(e.target.value)||0); setCSS('--score-outline-w',state.scoreOutlineWidth+'px'); render(); persist(); });
-  el.homeOutlineOn?.addEventListener('change', e=>{ state.homeOutlineEnabled=!!e.target.checked; render(); persist(); });
-  el.awayOutlineOn?.addEventListener('change', e=>{ state.awayOutlineEnabled=!!e.target.checked; render(); persist(); });
-  el.homeOutlineWidth?.addEventListener('input', e=>{ state.homeOutlineWidth=Math.max(0,Number(e.target.value)||0); render(); persist(); });
-  el.awayOutlineWidth?.addEventListener('input', e=>{ state.awayOutlineWidth=Math.max(0,Number(e.target.value)||0); render(); persist(); });
 
-  // [이벤트 등록] 레드카드 크기·간격·위치 조정
+  // [이벤트 등록] 레드카드 크기 조정
   el.rcSize?.addEventListener('input', e=>{ state.rcSize=Math.max(6,Number(e.target.value)||14); render(); persist(); });
-  el.rcGap?.addEventListener('input', e=>{ state.rcGap=Math.max(0,Number(e.target.value)||6); render(); persist(); });
-  el.rcTop?.addEventListener('input', e=>{ state.rcTop=Number(e.target.value)||0; render(); persist(); });
-  el.rcHomeInset?.addEventListener('input', e=>{ state.rcHomeInset=Math.max(0,Number(e.target.value)||0); render(); persist(); });
-  el.rcAwayInset?.addEventListener('input', e=>{ state.rcAwayInset=Math.max(0,Number(e.target.value)||0); render(); persist(); });
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [PK 관리] 킥 결과 추가, 되돌리기, 초기화

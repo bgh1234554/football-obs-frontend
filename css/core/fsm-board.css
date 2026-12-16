@@ -6,7 +6,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 기존 .board의 padding이 테마 로딩 전후 높이를 바꾸지 않도록 공통 초기화. */
   padding: 0;
   width: max-content;
   background: transparent;
@@ -16,7 +15,6 @@
   transition: row-gap var(--fsm-transition-duration) ease-in-out;
 }
 
-.board.fsm-board.outline-on { box-shadow: none; }
 /* 다른 테마로 전환하면 기존 원호 SVG가 세로 팀컬러 칸에 남아도 숨깁니다. */
 .cnl-curve { display: none; }
 /* 합계를 바깥에 추가해도 원래 점수·로고의 겹침과 팀명 경계는 유지합니다. */
@@ -541,21 +539,6 @@
   color: var(--fsm-clock-color);
 }
 .fsm-board #cePresets { background: var(--fsm-clock-menu-background, var(--fsm-clock-background)); color: var(--fsm-clock-color); }
-.board-stage-inner:has(.fsm-board) > .pk-wrap { display: none; }
-
-/* 레드카드 레일: FSM HTML 바깥에 위치하므로 점수판 상단에 absolute 배치 */
-/* #rcHome, #rcAway {
-  position: absolute;
-  top: 0;
-} */
-
-/* PK 점수 행: FSM에 없으므로 별도 표시 */
-#pkScoreRow {
-  position: absolute;
-  text-align: center;
-  width: 100%;
-}
-
 /* 팀 컬러 영역 내부에 number color 테두리를 그려 기존 크기를 유지한다. */
 .board.fsm-board .teams-left { --fsm-number-color: var(--fsm-home-number-color); --fsm-primary-color: var(--fsm-home-primary-color); }
 .board.fsm-board .teams-right { --fsm-number-color: var(--fsm-away-number-color); --fsm-primary-color: var(--fsm-away-primary-color); }

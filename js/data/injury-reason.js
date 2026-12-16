@@ -97,6 +97,7 @@
     'Virus':             '바이러스',
     'Cold':              '감기',
     'Fever':             '발열',
+    'Wound':             '외상',
     'Fitness':           '몸상태 문제',
     'Overload':          '과부하',
     'Lacking Match Fitness': '경기 감각 부족',

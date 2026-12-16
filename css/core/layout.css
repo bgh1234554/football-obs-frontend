@@ -371,13 +371,7 @@
       --away-bg: initial;
       --home-text: initial;
       --away-text: initial;
-      --board-a: initial;
-      --board-b: initial;
-      --score-bg: initial;
-      --digits-color: initial;
       --meta-color: initial;
-      --half-bg: initial;
-      --half-text: initial;
     }
 
     /* api-sports-widget은 light DOM으로 렌더 — h2/h3 브라우저 기본 em 크기가 그대로 적용되어
@@ -598,8 +592,7 @@
     .hidden { display: none !important; }
 
     /* 숫자 입력 폭 */
-    #awayLogoY, #awayLogoX, #homeLogoY, #homeLogoX, #boardWidth,
-    #homeOutlineWidth, #awayOutlineWidth, #boardOutlineWidth, #scoreOutlineWidth,
+    #awayLogoY, #awayLogoX, #homeLogoY, #homeLogoX,
     #noteFontSize, #secPerTick, #extraInput {
       width: 65px; height: 30px; padding: 6px 8px;
     }

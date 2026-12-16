@@ -1440,10 +1440,10 @@ function adjustScoreboardWidth() {
     if (Math.abs(sharedOffset - inkOffset) <= .5) inkOffset = sharedOffset;
     // 글꼴 측정값은 실제로 그려진 픽셀과 최대 0.5px 차이가 날 수 있다.
     // 프리미어리그는 합성 굵기 때문에 팀명별 실제 픽셀 높이로 다시 보정한다.
-    // 유로는 기본 크기에서 정중앙이 되도록 양쪽 팀명을 합친 실제 픽셀 높이로 보정한다(6px 팀컬러 줄과 함께 맞춤).
+    // 유로는 축소 시 캔버스 픽셀 반올림으로 글자가 위로 치우치므로 기본 크기 이상에서만 양 팀의 픽셀 높이로 보정한다.
     // 다른 점수판에 일괄 적용하면 50% 배율에서 오히려 0.5px 어긋나는 경우가 많아 두 테마로 한정한다.
     if (_currentTheme === 'pl') inkOffset = measureFsmNameInkOffset(context.font, text.textContent, textStyle.fontSize, renderScale) ?? inkOffset;
-    if (_currentTheme === 'er24') inkOffset = measureFsmNameInkOffset(context.font, sharedInkText, textStyle.fontSize, renderScale) ?? inkOffset;
+    if (_currentTheme === 'er24' && renderScale >= 1) inkOffset = measureFsmNameInkOffset(context.font, sharedInkText, textStyle.fontSize, renderScale) ?? inkOffset;
     text.style.transform = `translateY(${inkOffset + layoutOffset}px)`;
   });
 }
@@ -2187,14 +2187,15 @@ function adjustScoreboardWidth() {
     const top = (clock.getBoundingClientRect().top - boardRect.top) / scale;
     setFsmStyle('.fsm-board .pso-status', {top: `${top}px`});
     const [background, ink] = FSM_PSO_PALETTES[_currentTheme] || FSM_PSO_PALETTES.default;
-    board.style.setProperty('--fsm-pso-background', chromaSafe(background));
-    board.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
+    const { surface, border, goal, miss, pending } = resolvePenaltyColors(background, ink);
+    board.style.setProperty('--fsm-pso-background', surface);
+    board.style.setProperty('--fsm-pso-ink', border);
     // 승부차기 입력은 점수판 밖 메뉴 레이어에 있어 팔레트 변수를 직접 받는다.
     // 처음 승부차기에 들어올 때도 색이 들어가도록 패널을 먼저 만든 뒤 변수를 설정한다.
     initPsoQuickControls(board);
     const psoPanel = document.getElementById('boardPsoControls');
-    psoPanel.style.setProperty('--fsm-pso-background', chromaSafe(background));
-    psoPanel.style.setProperty('--fsm-pso-ink', chromaSafe(ink));
+    psoPanel.style.setProperty('--fsm-pso-background', surface);
+    psoPanel.style.setProperty('--fsm-pso-ink', border);
     const homePso = toPsoArr(state.pk.home);  // 'G'/'M' → [1,0,-1,...] 변환
     const awayPso = toPsoArr(state.pk.away);
 
@@ -2204,7 +2205,7 @@ function adjustScoreboardWidth() {
       list.replaceChildren(...attempts.map(value => {
         const item = document.createElement('li');
         item.className = 'pso-circle';
-        item.style.background = value === 1 ? chromaSafe(state.colors.pkGoal) : value === 0 ? chromaSafe(state.colors.pkMiss) : '';
+        item.style.background = value === 1 ? goal : value === 0 ? miss : pending;
         return item;
       }));
     });

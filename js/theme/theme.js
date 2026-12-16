@@ -12,24 +12,13 @@
  * 이 모듈이 기록한 경기별 수동 지정 범위를 확인해야 사용자의 선택을 덮어쓰지 않는다.
  */
   window.colorMap = [
-    ['inBoardA','boardA','--board-a'],
-    ['inBoardB','boardB','--board-b'],
-    ['inScoreBg','scoreBg','--score-bg'],
-    ['inDigitsColor','digits','--digits-color'],
     ['inMetaColor','meta','--meta-color'],
-    ['inExtraColor','extra','--extra-color'],
-    ['inHalfBg','halfBg','--half-bg'],
-    ['inHalfText','halfText','--half-text'],
     ['inHomeBg','homeBg','--home-bg'],
     ['inHomeText','homeText','--home-text'],
     ['inAwayBg','awayBg','--away-bg'],
     ['inAwayText','awayText','--away-text'],
-    ['inOutline','outline','--card-outline'],
-    ['pkBaseColor','pkBase','--pk-base'],
     ['inPkGoal','pkGoal','--pk-goal'],
     ['inPkMiss','pkMiss','--pk-miss'],
-    ['inHomeOutline','homeOutline','--home-outline'],
-    ['inAwayOutline','awayOutline','--away-outline'],
     ['inNoteText','noteText','--note-text'],
     ['inNoteStroke','noteStroke','--note-stroke'],
   ];
@@ -430,11 +419,9 @@
   el.aggHomeBase?.addEventListener('input', e=>{ state.aggHomeBase=Math.max(0,Number(e.target.value)||0); render(); persist(); });
   el.aggAwayBase?.addEventListener('input', e=>{ state.aggAwayBase=Math.max(0,Number(e.target.value)||0); render(); persist(); });
 
-  // [이벤트 등록] 로고 정렬, 모서리 모드, 보드 너비 컨트롤
+  // [이벤트 등록] 로고 정렬 및 모서리 모드
   el.logoAlign?.addEventListener('change', e=>{ state.logoAlign=e.target.value; render(); persist(); });
   $('radiusMode')?.addEventListener('change', e=>{ state.radiusMode=e.target.value; render(); persist(); });
-  $('boardWidth')?.addEventListener('input', e=>{ state.boardWidth=Math.max(10,Number(e.target.value)||1080); render(); persist(); });
-  $('boardWidthReset')?.addEventListener('click', ()=>{ state.boardWidth=1080; render(); persist(); });
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [수동 모드] 토글 및 입력 이벤트

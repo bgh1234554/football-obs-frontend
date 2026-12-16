@@ -229,10 +229,6 @@
     margin-top: 80px;
 }
 
-.pk-wrap.show, .pk-score-row {
-    display: none;
-}
-
 .fsm-board .div-rc {
     position: absolute;
     top: 16px;

@@ -47,7 +47,12 @@ const root = path.resolve(__dirname, '../..');
         setSetting('greenscreen', 'on');
         for (const intensity of ['strong', 'purple', 'moderate', 'mild', 'natural']) {
           setSetting('greenscreenIntensity', intensity);
-          modes.push(colors());
+          // 교체 투입 이름에는 현재 강도의 크로마키 문자색 보정을 적용한다.
+          const sample = document.createElement('span');
+          sample.style.color = chromaSafeText(on[0]);
+          host.append(sample);
+          modes.push({ actual: colors(), expected: getComputedStyle(sample).color });
+          sample.remove();
         }
         setSetting('greenscreen', 'off');
         const restored = colors();
@@ -59,9 +64,9 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(substitutionNames.on[1], 'rgb(244, 181, 181)');
     assert.equal(substitutionNames.on[2], substitutionNames.on[1], 'OUT takes priority after IN');
     for (const index of [3, 4, 5]) assert.equal(substitutionNames.on[index], substitutionNames.off[index], 'cards and OUT contribution column retain their name colors');
-    for (const mode of substitutionNames.modes) {
-      assert.equal(mode[0], 'rgb(96, 165, 250)', 'all chroma presets use the requested blue');
-      assert.equal(mode[1], 'rgb(244, 181, 181)');
+    for (const { actual, expected } of substitutionNames.modes) {
+      assert.equal(actual[0], expected, 'substitute names use the active chroma text color');
+      assert.equal(actual[1], 'rgb(244, 181, 181)');
     }
     assert.deepEqual(substitutionNames.restored, substitutionNames.on);
     assert.deepEqual(substitutionNames.disabled, substitutionNames.off);
@@ -845,17 +850,23 @@ const root = path.resolve(__dirname, '../..');
     for (const { category, tab, min, max } of settingsSliders) {
       await page.locator(`[data-sp-tab="${tab}"]`).click();
       const input = page.locator(`#settingsBackdrop input[data-settings-slider="${category}"]`);
-      const expected = await page.evaluate(category => ['benchInjuryNameSize', 'statsNameSize'].includes(category) ? 16 : fullscreenSettingDefault(category) ?? SETTINGS_DEFAULTS[category], category);
+      const defaultValue = await page.evaluate(category => ['benchInjuryNameSize', 'statsNameSize'].includes(category) ? 16 : fullscreenSettingDefault(category) ?? SETTINGS_DEFAULTS[category], category);
       await input.evaluate((input, value) => {
         input.value = String(value); input.dispatchEvent(new Event('input', { bubbles: true }));
-      }, expected === max ? min : max);
+      }, defaultValue === max ? min : max);
       const untouched = await page.evaluate(category => Object.fromEntries(
         [...document.querySelectorAll('#settingsBackdrop input[data-settings-slider]')]
           .filter(input => input.dataset.settingsSlider !== category)
           .map(input => [input.dataset.settingsSlider, getSetting(input.dataset.settingsSlider)])
       ), category);
       await page.locator(`[data-settings-slider-reset="${category}"]`).click();
-      assert.equal(await page.evaluate(category => getSetting(category), category), expected, category);
+      // 자동 크기는 설정에 auto로 저장하고 슬라이더에는 현재 화면의 픽셀값을 표시한다.
+      const value = await page.evaluate(category => getSetting(category), category);
+      if (category === 'lineupNameSize') {
+        assert.equal(await page.evaluate(() => settingsState.lineupNameSize), 'auto');
+        assert(Number.isFinite(value) && value >= min && value <= max, category);
+      } else assert.equal(value, defaultValue, category);
+      const expected = category === 'lineupNameSize' ? value : defaultValue;
       assert.equal(Number(await input.inputValue()), expected, category);
       assert.match(await input.locator('..').locator('.sp-slider-value').innerText(), new RegExp(`^${expected}(px|%)$`));
       assert.deepEqual(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, getSetting(key)])), Object.keys(untouched)), untouched);
