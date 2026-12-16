@@ -640,7 +640,7 @@ function startLineupResize(event) {
   document.body.classList.add('lp-lineup-resizing');
   handle.setPointerCapture?.(event.pointerId);
   const onMove = e => {
-    const delta = startY - toDisplayLayoutPixels(e.clientY);
+    const delta = (startY - toDisplayLayoutPixels(e.clientY)) * (isCenterSingleLineup() ? 2 : 1);
     if (!delta && !moved) return;
     factor = Math.min(maxFactor, Math.max(minFactor, 1 + delta / start.height));
     moved = true;
@@ -1747,7 +1747,7 @@ function startLineupHeightDrag(event, panel) {
   // 2) 이동을 프레임 단위로 합쳐 적용한다. 수동 너비가 있으면 바뀐 자연 너비를 기준으로 라벨 배율도 맞춘다.
   const onMove = (e) => {
     // 위로 드래그(dy < 0) = 높이 증가
-    const newH = Math.max(Math.min(startH, maxH * LINEUP_RESIZE_MIN / 100), Math.min(maxH, startH - (toDisplayLayoutPixels(e.clientY) - startY)));
+    const newH = Math.max(Math.min(startH, maxH * LINEUP_RESIZE_MIN / 100), Math.min(maxH, startH - (toDisplayLayoutPixels(e.clientY) - startY) * (isCenterSingleLineup() ? 2 : 1)));
     lastH = newH;
     pendingH = newH;
     if (rafId) return;

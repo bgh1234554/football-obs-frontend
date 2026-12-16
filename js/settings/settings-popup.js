@@ -920,9 +920,13 @@ const LINEUP_DEFAULT_NAME_SIZES = {
   shortNoInitial: { photo: [13, 15, 17, 16, 18], number: [14, 16, 18, 17, 19] },
 };
 
-// 한 팀은 분할 설정과 관계없이 통합 피치 크기를 사용한다.
+// 가운데 한 팀은 분할 피치 아래 칸을 사용하고 좌우 한 팀은 통합 피치 크기를 사용한다.
+function isCenterSingleLineup() {
+  return settingsState.bigLineupPosition === 'center' && settingsState.bigLineupDisplay !== 'all';
+}
+
 function isCameraLineupSplit() {
-  return settingsState.bigLineupPosition === 'both'
+  return settingsState.bigLineupPosition === 'both' || isCenterSingleLineup()
     || (settingsState.bigLineupDisplay === 'all' && settingsState.splitLineup === 'on');
 }
 
@@ -1312,6 +1316,7 @@ function applyLayoutSettings({ refitLineups = true } = {}) {
   const body = document.body;
   if (body) {
     body.dataset.bigLineupPosition = getSetting('bigLineupPosition');
+    body.classList.toggle('is-center-single-lineup', isCenterSingleLineup());
     const panels = [
       ['bigLineupVisible', '.layout-big .lp-lineup'],
       ['bigInfoVisible', '.layout-big .lp-stat'],

@@ -202,7 +202,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
   assert.equal(camera.context.getSetting('lineupNameSize'),18);
   assert.equal(camera.context.getSetting('splitLineup'),'off');
  }
- // 좌우 한 팀에서만 이름을 키우고 가운데와 양쪽은 기존 기본값을 유지한다.
+ // 가운데 한 팀은 양쪽 배치와 같은 분할 피치 기본값을 사용한다.
  const one=session(null).context;
  for(const lineup of ['long','short']) for(const lineupHideInitial of ['on','off']) {
   for(const lineupNode of ['number','photo']) for(const lineupShowNumber of ['on','off']) {
@@ -219,7 +219,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
      one.values.bigLineupPosition=position;
      assert.equal(one.getSetting('bigLineupDisplay'),bigLineupDisplay);
      const size=one.getSetting('lineupNameSize');
-     if(position==='center') assert.equal(size,combined);
+     if(position==='center') assert.equal(size,both);
      else {
       assert(size>combined);
       if(lineup==='long') assert.equal(size,lineupNode==='photo'?13:15);

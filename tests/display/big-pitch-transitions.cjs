@@ -429,8 +429,9 @@ async function cameraLineupPositions(browser) {
         const base = await page.evaluate(() => document.documentElement.style.getPropertyValue('--lp-name-base-size'));
         assert.equal(base, position === 'center' ? '12px' : '13px');
         assert.equal(await page.locator('.layout-big .dp-lineup-vertical-pitch.is-' + side).count(), 1);
+        const expected = position === 'center' ? center.pitches[1] : original.pitches[0];
         for (const edge of ['left', 'right', 'top', 'bottom']) {
-          near(single.pitches[0][edge], original.pitches[0][edge], position + ' combined pitch ' + edge);
+          near(single.pitches[0][edge], expected[edge], position + ' single pitch ' + edge);
         }
         near(single.panels.left, original.panels.left, 'keep match panel position');
         const button = await toggle.boundingBox();
