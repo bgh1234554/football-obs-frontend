@@ -233,6 +233,9 @@ function sanitizeManualSideData(sideData) {
     next.captainKey = sideData.captainKey;
   }
 
+  if (sideData?.previousNames?.fixtureId && Array.isArray(sideData.previousNames.changes)
+      && sideData.previousNames.changes.length) next.previousNames = sideData.previousNames;
+
   // manualSide.lineup 두 가지 모드:
   //   (A) startXi 풀폼 — 사용자가 11명 + 포메이션을 직접 입력 (API 라인업 자체가 없을 때).
   //   (B) gridByPlayerId — API 라인업은 있지만 포메이션이 없는 경우.
@@ -250,6 +253,7 @@ function sanitizeManualSideData(sideData) {
       next.lineup = { formation, startXi: clonePlayers(sideData.lineup.startXi) };
     } else if ((hasGrids && formation) || hasNumbers) {
       next.lineup = { formation, gridByPlayerId: formation ? { ...gridByPlayerId } : {}, numberByPlayerId, manualSlots: formation ? clonePlayers(sideData.lineup.manualSlots || []) : [] };
+      if (sideData.lineup.previousFixtureId) next.lineup.previousFixtureId = sideData.lineup.previousFixtureId;
     }
   }
 
@@ -360,6 +364,10 @@ function clearManualEntryFields(fixtureId, options = {}) {
   let changed = false;
 
   ['home', 'away'].forEach(side => {
+    if (options.lineup && next[side].previousNames) {
+      delete next[side].previousNames;
+      changed = true;
+    }
     ['lineup', 'bench', 'injuries', 'coachName'].forEach(field => {
       if (options[field] && next[side][field] !== undefined) {
         delete next[side][field];

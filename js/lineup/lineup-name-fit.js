@@ -2177,6 +2177,13 @@ function fitBigLineupTeamChips(root) {
           teamChip.style.bottom = `${unified}px`;
         }
       }
+      // 측면 공격수와 겹치는 피치에서만 지난 경기 라벨을 좁게 표시한다.
+      const previous = nameTag?.querySelector('.lp-previous-match');
+      if (previous) {
+        previous.classList.remove('is-compact');
+        const targets = pitch.querySelectorAll('.dp-lineup-node, .dp-lineup-name, .dp-node-badge');
+        if ([...targets].some(target => wrapsOverlap(previous, target))) previous.classList.add('is-compact');
+      }
     });
   });
 }

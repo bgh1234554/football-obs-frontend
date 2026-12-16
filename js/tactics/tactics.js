@@ -662,12 +662,6 @@
       away: { ...data.away, formation: awayFm },
     };
 
-    // 3. 팀 레이블 — 점수판 팀명과 연동
-    const homeLabel = document.getElementById('tactics-home-label');
-    const awayLabel = document.getElementById('tactics-away-label');
-    if (homeLabel) homeLabel.textContent = state.homeName || data.home.teamName || '홈팀';
-    if (awayLabel) awayLabel.textContent = state.awayName || data.away.teamName || '어웨이팀';
-
     tacticsSyncPitchLayout();
     tacticsRenderTokens();
   }
@@ -696,8 +690,8 @@
     // 4. 팀 레이블을 점수판 state와 동기화
     const homeLabel = document.getElementById('tactics-home-label');
     const awayLabel = document.getElementById('tactics-away-label');
-    if (homeLabel) homeLabel.textContent = (typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀';
-    if (awayLabel) awayLabel.textContent = (typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀';
+    if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀') + (lineup.home.previousFixture ? ' · 지난 경기' : '');
+    if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀') + (lineup.away.previousFixture ? ' · 지난 경기' : '');
 
     // 5. 점수판 state.colors에서 팀 색상 동기화
     // greenscreen 모드 ON일 때 초록 계열 팀 컬러를 시안으로 자동 치환 (Iter 5-7).

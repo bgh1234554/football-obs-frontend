@@ -71,7 +71,8 @@ function buildEffectiveFixtureData(data) {
       ? (data[lineupKey]._apiLineup || { coach: data[lineupKey].coach, startXi: [], substitutes: [] })
       : data?.[lineupKey];
 
-    if (manualSide.lineup) {
+    if (manualSide.lineup && (!manualSide.lineup.previousFixtureId
+        || manualSide.lineup.previousFixtureId === lineup?.previousFixture?.fixtureId)) {
       const base = lineup || { formation: null, startXi: [], substitutes: [], coach: null };
       // (A) 풀폼(11명 직접 입력)은 API 선발 명단이 비어 있을 때만 적용 — 이후 API 라인업이 들어오면
       //     API 값을 쓴다(수동값은 저장소에 남아 API가 다시 비면 재적용). (B) 그리드 모드는 API 선발
@@ -139,6 +140,30 @@ function buildEffectiveFixtureData(data) {
         coach: base.coach ? { ...base.coach } : null,
       };
       next[lineupKey] = lineup;
+    }
+
+    // 지난 경기에서 수정한 이름은 원본 경기와 명단이 일치할 때만 복원한다.
+    const edits = manualSide.previousNames;
+    if (lineup?.previousFixture && edits && edits.fixtureId === lineup.previousFixture.fixtureId) {
+      const changes = new Map(edits.changes.map(edit => [edit.key, edit]));
+      const applyEdit = (player, key) => {
+        const edit = changes.get(key);
+        if (!edit) return player;
+        // 이름을 바꾼 선수에게 원래 선수의 기록과 사진을 넘기지 않는다.
+        const base = edit.name == null ? player : {
+          playerId: null, name: edit.name, grid: player.grid, pos: player.pos, _manual: true,
+        };
+        return { ...base, number: edit.number, _previousKey: key };
+      };
+      lineup.startXi = lineup.startXi.map((player, index) => applyEdit(player, buildLineupRosterKey(player, index)));
+      if (canEditPreviousBench(lineup)) {
+        lineup.substitutes = lineup.substitutes.map((player, index) =>
+          applyEdit(player, 'bench:' + buildLineupRosterKey(player, index)));
+        for (const edit of changes.values()) {
+          if (edit.key.startsWith('added:') && edit.name) lineup.substitutes.push(applyEdit({}, edit.key));
+        }
+        if (lineup.substitutes.length) lineup.previousFixture = { ...lineup.previousFixture, includesSubstitutes: true };
+      }
     }
 
     // 감독 수동값은 저장 당시 API 감독 키(coachApiBaseline, 구버전 인라인 입력은 없음 = API 감독 없음)와
@@ -229,6 +254,8 @@ function reconcileInjuriesAgainstLineup(next) {
     if (!Array.isArray(injuries) || !injuries.length) return;
 
     const lineup = next[`${side}Lineup`];
+    // 지난 경기 출전 여부로 현재 경기의 부상·징계 명단을 지우지 않는다.
+    if (lineup?.previousFixture) return;
     const startIds = collectLineupPlayerIds(lineup?.startXi);
     const benchIds = collectLineupPlayerIds(lineup?.substitutes);
     if (!startIds.size && !benchIds.size) return;
@@ -355,7 +382,11 @@ function inferLineupsFromPlayerStats(data) {
   let next = data;
   ['home', 'away'].forEach(side => {
     const lineupKey = `${side}Lineup`;
-    const apiLineup = data[lineupKey];
+    const supplied = data[lineupKey];
+    // 현재 경기 기록으로 11명을 복원할 수 있으면 지난 경기보다 우선한다.
+    const apiLineup = supplied?.previousFixture
+      ? { coach: supplied.coach, substitutes: supplied.previousFixture?.includesSubstitutes ? [] : supplied.substitutes }
+      : supplied;
     if (Array.isArray(apiLineup?.startXi) && apiLineup.startXi.length) return;
 
     const rows = playerStats.filter(p => p.side === side && (Number(p.playerId) > 0 || String(p.playerName || '').trim()));
@@ -411,7 +442,7 @@ function synthesizeMissingBenchPlayers(next) {
   ['home', 'away'].forEach(side => {
     const lineupKey = `${side}Lineup`;
     const lineup = next[lineupKey];
-    if (!lineup) return;
+    if (!lineup || lineup.previousFixture) return;
 
     const knownIds = new Set(
       [...(lineup.startXi || []), ...(lineup.substitutes || [])]
@@ -467,8 +498,8 @@ function applySubReflectToFixture(data) {
   const events = Array.isArray(data.events) ? data.events : [];
   return {
     ...data,
-    homeLineup: lpApplySubReflectToLineup(data.homeLineup, 'home', events),
-    awayLineup: lpApplySubReflectToLineup(data.awayLineup, 'away', events),
+    homeLineup: data.homeLineup?.previousFixture ? data.homeLineup : lpApplySubReflectToLineup(data.homeLineup, 'home', events),
+    awayLineup: data.awayLineup?.previousFixture ? data.awayLineup : lpApplySubReflectToLineup(data.awayLineup, 'away', events),
   };
 }
 
@@ -610,11 +641,28 @@ function applyInferredFormation(lineup) {
   };
 }
 
+// 이번 경기의 교체 명단만 먼저 발표되면 지난 경기 선발과 섞어 편집하지 않는다.
+function canEditPreviousBench(lineup) {
+  return !!lineup?.previousFixture && (lineup.previousFixture.includesSubstitutes || !lineup.substitutes?.length);
+}
+
 /** buildEffectiveFixtureData의 반환 직전 공통 단계 — 홈/원정 라인업에 포메이션 추정을 적용. */
 function applyInferredFormationsToFixtureData(next) {
   if (!next) return next;
-  next.homeLineup = applyInferredFormation(next.homeLineup);
-  next.awayLineup = applyInferredFormation(next.awayLineup);
+  for (const side of ['home', 'away']) {
+    const key = side + 'Lineup';
+    const lineup = next[key] = applyInferredFormation(next[key]);
+    if (!lineup?.previousFixture) continue;
+    if (!hasValidFormation(lineup)) lineup.formation = DETAIL_DEFAULT_FORMATION;
+    if (lineup.previousFixture.includesSubstitutes) {
+      lineup.substitutes?.forEach((player, index) => {
+        player._previousKey ??= 'bench:' + buildLineupRosterKey(player, index);
+      });
+    }
+    lineup.startXi?.forEach((player, index) => {
+      player._previousKey ??= buildLineupRosterKey(player, index);
+    });
+  }
   return next;
 }
 

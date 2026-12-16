@@ -671,3 +671,40 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
   color: rgba(255,255,255,.48);
   text-align: center;
 }
+
+/* 선발과 교체 명단에서 지난 경기 기록을 같은 색과 시계 아이콘으로 구분한다. */
+.lp-previous-match {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  box-sizing: border-box;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: #244573;
+  color: #e0efff;
+  font: 700 12px/1.25 var(--font-family, sans-serif);
+}
+.dp-lineup-team-name-tag > .lp-previous-match,
+.dp-lineup-team-chip > .lp-previous-match {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+}
+.dp-lineup-team-name-tag > .lp-previous-match,
+.dp-lineup-team-chip.is-home > .lp-previous-match { top: calc(100% + 4px); }
+.dp-lineup-team-chip.is-away > .lp-previous-match { bottom: calc(100% + 4px); }
+.dp-lineup-team-name-tag > .lp-previous-match.is-compact {
+  left: -6px;
+  font-size: 10px;
+  letter-spacing: -.04em;
+  padding-inline: 3px;
+  height: 21px;
+}
+.dp-lineup-team-name-tag > .lp-previous-match.is-compact svg { display: none; }
+.dp-lineup-team-name-tag > .lp-previous-match + .dp-lineup-switch-team {
+  top: calc(100% + 4px + 21px + 6px);
+}
+.dp-side-header > .lp-previous-match { margin-right: auto; }
+.bc-cycle-title + .lp-previous-match { align-self: center; margin-block: 3px; }

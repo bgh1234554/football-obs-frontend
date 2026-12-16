@@ -103,7 +103,7 @@ function ttCollectLineupEvents(rawEvents, fixtureData = tacticsTimelineState.fix
  * 3) 결과 lineup 객체 반환
  */
 function ttReconstructLineupAtTime(rawLineup, sideEvents, targetElapsed) {
-  if (!rawLineup) return rawLineup;
+  if (!rawLineup || rawLineup.previousFixture) return rawLineup;
   const startXi = Array.isArray(rawLineup.startXi) ? rawLineup.startXi.map(p => ({ ...p })) : [];
   const substitutes = Array.isArray(rawLineup.substitutes) ? rawLineup.substitutes.map(p => ({ ...p })) : [];
 
@@ -159,14 +159,22 @@ function ttBuildFixtureAtTime(targetElapsed) {
   const fx = tacticsTimelineState.fixture;
   if (!fx) return null;
 
+  // 지난 경기의 선발은 현재 경기 시간과 무관하며 사용자가 바꾼 이름과 포메이션을 유지한다.
+  const active = lineupPanelState.lastEffectiveData;
+  const source = side => {
+    const lineup = active?.[side + 'Lineup'];
+    const raw = fx[side + 'Lineup'];
+    return raw?.previousFixture && lineup && getFixtureIdFromData(active) === getFixtureIdFromData(fx)
+      ? lineup : raw;
+  };
   const homeEvents = tacticsTimelineState.events.home || [];
   const awayEvents = tacticsTimelineState.events.away || [];
 
   return {
     ...fx,
     _tacticsTimelineAt: targetElapsed,
-    homeLineup: ttReconstructLineupAtTime(fx.homeLineup, homeEvents, targetElapsed),
-    awayLineup: ttReconstructLineupAtTime(fx.awayLineup, awayEvents, targetElapsed),
+    homeLineup: ttReconstructLineupAtTime(source('home'), homeEvents, targetElapsed),
+    awayLineup: ttReconstructLineupAtTime(source('away'), awayEvents, targetElapsed),
   };
 }
 
