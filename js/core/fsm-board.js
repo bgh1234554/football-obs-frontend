@@ -955,14 +955,35 @@ function applyTheme(theme, logoUrl) {
   }
 }
 
+/**
+ * 점수판 공통 팀명 글꼴에 없는 글자가 있으면 그 팀 이름 전체를 Ubuntu Bold로 표시한다.
+ * document.fonts.check는 글꼴의 로딩 상태를 알려 주지만 해당 글자가 들어 있는지는 보장하지 않는다.
+ * 두 원본 글꼴의 cmap(문자와 글리프를 연결하는 표)을 비교해 Ubuntu에만 있는 글자 범위를 사용한다.
+ * 글꼴 파일을 교체하면 두 cmap의 차집합 중 유니코드 문자 범주 L을 다시 확인한다.
+ *
+ * @param {'home'|'away'} side 현재 이름과 닉네임을 조회할 팀
+ * @param {string} id 점수판의 해당 팀명 요소 ID
+ */
+function setFsmTeamName(side, id) {
+  const text = document.getElementById(id);
+  if (!text) return;
+  // 조합형 A + 악센트도 Á와 동일하게 처리한다. 저장된 팀명이나 닉네임은 바꾸지 않는다.
+  const name = scoreboardTeamDisplayName(side).normalize('NFC');
+  if (text.textContent !== name) text.textContent = name;
+  const latin = /[µÀ-ÅÇ-ÏÑ-ÖÙ-Ýà-äç-ïñ-öù-ýÿ-ĐĒ-ĥĨ-İĴ-ķĹ-ľŃ-ňŌ-őŔ-ťŨ-ɏʒʼˆˉẀ-ẅỲỳﬀ-ﬄ]/u;
+  const greek = /[ΆΈ-ΊΌΎ-ΐΪ-ΰςϊ-ώἀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼ]/u;
+  const cyrillic = /[ЀЂ-Џѐђ-џѢѣѲ-ѵҊ-ӹ]/u;
+  text.classList.toggle('use-ubuntu', latin.test(name) || greek.test(name) || cyrillic.test(name));
+}
+
   /** 현재 상태를 점수판에 반영하고 테마별 합계 점수·타이머·숫자 위치를 맞춥니다. */
   function applyText() {
     applyFsmChromaTheme();
     const board = document.querySelector('.fsm-board');
     if (board) board.dataset.fsmTheme = _currentTheme;
-    setFsmText('.fsm-board #team-text-left', scoreboardTeamDisplayName('home'));   // data.teamLeft.name → state.homeName
+    setFsmTeamName('home', 'team-text-left');
     setFsmText('.fsm-board #homeScore', state.homeScore);
-    setFsmText('.fsm-board #team-text-right', scoreboardTeamDisplayName('away'));
+    setFsmTeamName('away', 'team-text-right');
     setFsmText('.fsm-board #awayScore', state.awayScore);
 
 

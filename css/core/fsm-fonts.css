@@ -31,3 +31,11 @@
     font-family: 'GmarketSansMedium';
     src: url('/resources/fonts/GmarketSansTTFMedium.woff2') format('woff2');
 }
+/* 팀명 전체를 바꿀 때만 요청한다. Ubuntu Bold의 전체 글리프를 유지한 WOFF2 변환본이며
+   변환본 이름과 출처, 배포 조건은 resources/fonts/UFL-Ubuntu.txt에 기록한다. */
+@font-face {
+    font-family: 'Ubuntu derivative Scoreline';
+    src: url('/resources/fonts/Ubuntu-derivative-Scoreline-Bold.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}

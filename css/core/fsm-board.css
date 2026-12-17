@@ -283,6 +283,9 @@
 }
 .board.fsm-board .team-name { width: 100%; min-width: 0; padding-inline: var(--fsm-team-name-padding, 24px); margin-top: 0; line-height: 1; display: flex; align-items: center; }
 .fsm-board .team-name .text { display: block; white-space: nowrap; min-width: 0; }
+/* 라틴 문자 한 글자만 다른 글꼴로 섞이지 않도록 해당 팀명 전체에 적용한다.
+   한글과 함께 표기한 팀명에서는 Ubuntu에 없는 한글을 기존 점수판 글꼴로 그린다. */
+.fsm-board .team-name .text.use-ubuntu { font-family: 'Ubuntu derivative Scoreline', 'GmarketSansMedium', sans-serif; }
 /* 프리미어리그 계열의 흰 점수 숫자는 작은 합계까지 같은 검은 윤곽을 유지합니다. */
 .board.fsm-board:is([data-fsm-theme="pl"], [data-fsm-theme="romanian"], [data-fsm-theme="uzbek"], [data-fsm-theme="jleague"], [data-fsm-theme="belarus"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="turkishcup"]) :is(.score-left, .score-right, .total) {
   -webkit-text-stroke: 1px #000000;

@@ -37,6 +37,35 @@ const short=await run(4);await new Promise(r=>setTimeout(r,300));const long=awai
 assert.equal(busy.short.appliedDuringBusy,false,`swap waits for heavy frames to pass ${JSON.stringify(busy)}`);
 assert(busy.long.appliedDuringBusy&&busy.long.waited<1000,`swap is not delayed beyond the cap while busy ${JSON.stringify(busy)}`);}
 console.log('PASS theme swap waits for heavy frames, capped');
+// CSS 글꼴 목록만 검사하면 Á 한 글자만 시스템 폰트로 그려지는 문제를 놓친다.
+// Chromium이 실제 글리프를 그릴 때 쓴 글꼴을 팀별로 확인한다.
+await page.evaluate(() => applyTheme('cdr', null));
+await page.waitForFunction(() => !pendingThemeLink && _currentTheme === 'cdr');
+const cdp = await page.context().newCDPSession(page);
+await cdp.send('DOM.enable');
+await cdp.send('CSS.enable');
+const { root: doc } = await cdp.send('DOM.getDocument');
+async function renderedFonts(selector) {
+  const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: doc.nodeId, selector });
+  const { fonts } = await cdp.send('CSS.getPlatformFontsForNode', { nodeId });
+  return fonts.filter(font => font.glyphCount).map(font => font.familyName);
+}
+for (const [home, away] of [['Real Ávila', '레알 마드리드'], ['Real Avila', 'Real A\u0301vila']]) {
+  await page.evaluate(async ([left, right]) => {
+    state.homeName = left;
+    state.awayName = right;
+    fsmBoardRender();
+    await document.fonts.ready;
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, [home, away]);
+  const left = await renderedFonts('#team-text-left');
+  const right = await renderedFonts('#team-text-right');
+  assert.deepEqual(home.includes('Á') ? left : right, ['Ubuntu derivative Scoreline']);
+  assert.match((home.includes('Á') ? right : left).join(), /Gmarket/i);
+  assert(!(await renderedFonts('#homeScore')).some(name => name.startsWith('Ubuntu')));
+}
+await cdp.detach();
+console.log('PASS whole team name uses Ubuntu only for unsupported letters');
 // 배포 화면(localhost가 아닌 주소)은 한가할 때 모든 테마 CSS를 rel=prefetch로 미리 받아 두고 적용하지는 않는다(fsm-board.js prefetchThemeStylesheets).
 // 목록은 applyTheme의 changeCSS 경로 전체와 같아야 하고, 로컬(localhost)은 미리 받지 않는다.
 assert.equal(await page.locator('link[rel="prefetch"]').count(),0,'localhost skips theme prefetch');
