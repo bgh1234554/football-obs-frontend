@@ -673,6 +673,8 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
 }
 
 /* 선발과 교체 명단에서 지난 경기 기록을 같은 색과 시계 아이콘으로 구분한다. */
+/* 팀명과 함께 움직이는 명단 출처 표시다. 분할 피치에서는 lineup-name-fit.js가
+   실제 선수와 이벤트 위치를 확인해 두 줄 배치 또는 포메이션 위 배치를 선택한다. */
 .lp-previous-match {
   border: 0;
   cursor: pointer;
@@ -723,4 +725,12 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
   top: calc(100% + 4px + var(--previous-height, 21px) + 6px);
 }
 .dp-side-header > .lp-previous-match { margin-right: auto; }
+/* 한쪽 선발이 없으면 피치 대신 양 팀을 나란히 목록으로 그린다. 팀명, 포메이션과 편집
+   버튼의 실제 폭을 먼저 확보하고 남는 자리가 부족할 때만 출처 배지를 다음 줄에 놓는다.
+   팀명 길이와 글꼴에 따라 필요한 폭이 달라지므로 화면 너비로 줄바꿈 기준을 고정하지 않는다. */
+.dp-lineup-list-wrap .dp-side-header:has(> .lp-previous-match),
+#benchPanel .dp-side-header:has(> .lp-previous-match) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
 .bc-cycle-title + .lp-previous-match { align-self: center; margin-block: 3px; }

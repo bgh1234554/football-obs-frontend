@@ -298,7 +298,14 @@ function shouldShowLineupManualButton(/* rawFixture, side */) {
   return true;
 }
 
-// 표시 출처는 선발과 교체 명단이 서로 다를 수 있다.
+/**
+ * 팀 전체가 아닌 해당 목록의 출처로 배지를 만든다. 지난 선발을 보여 주더라도 오늘의
+ * 공식 벤치가 먼저 도착하면 교체 명단에 지난 경기 배지를 붙이지 않는다.
+ * @param {object} lineup 현재 화면에 합성된 팀 명단
+ * @param {'home'|'away'} side 클릭 시 전환할 팀
+ * @param {boolean} bench 교체 명단의 출처를 검사할지 결정한다.
+ * @returns {string} 전환 버튼, 비교 대상이 없는 오늘 명단의 안내 문구 또는 빈 문자열
+ */
 function previousLineupBadge(lineup, side, bench = false) {
   const current = lineup?._currentLineup;
   if (current ? (bench && lineup._officialBench) : !(bench ? lineup?.previousFixture?.includesSubstitutes : lineup?.previousFixture)) return '';
@@ -316,9 +323,9 @@ function buildLineupSideHeaderHtml(side, teamName, formationText, showManual, li
   return `<div class="dp-side-header">
     <span class="dp-side-name"${teamNicknameLabelAttrs(side)} title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     ${formationText ? `<span class="dp-side-formation">${dpEscape(formationText)}</span>` : ''}
-    ${previousLineupBadge(lineup, side)}
     ${showSwitch ? buildLineupSwitchButton(side) : ''}
     ${showManual ? buildTitleActionButton('lineup', side) : ''}
+    ${previousLineupBadge(lineup, side)}
   </div>`;
 }
 
@@ -732,6 +739,8 @@ function buildLineupNodePairHtml(player, effectiveData, side, position, extraCla
   const nameClass = `dp-lineup-name${isSentOff ? ' is-red' : ''}${typeof lpCardKind === 'function' && lpCardKind(events) === 'yellow' ? ' is-yellow' : ''}${substitutionClass}`;
 
   // SofaScore 방식: 평점은 노드 자식으로, 원 바로 아래에 부착. name-wrap은 그만큼 더 아래로 밀림.
+  // API의 미연결 선수는 0, 직접 입력한 선수는 null일 수 있다. 두 경우 모두 원과 이름표에
+  // 같은 검색 키를 넣어 어디를 눌러도 같은 팀의 주장 지정·선수 검색 메뉴를 연다.
   const _pirAttr = Number(player.playerId ?? 0) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : '';
   // 교체 표시는 별도 형제 레이어에 둬 인접 선수의 transform 스택 위에서도 보이게 한다.
   const subLayer = substitutionsHtml ? `<div class="dp-lineup-sub-layer is-${side}${extraClassSuffix}" style="${posStyle}${colorVars}"><span class="${nodeMode === 'photo' && player.photoUrl ? 'dp-lineup-avatar' : 'dp-lineup-circle'} dp-sub-layer-size" aria-hidden="true"></span>${substitutionsHtml}</div>` : '';
@@ -2012,6 +2021,8 @@ function rerenderLineupPanels(options = {}) {
   // (a) manual override 합성 → (b) subReflect ON이면 교체 이벤트로 startXi/벤치 자동 swap
   const mergedData = buildEffectiveFixtureData(lineupPanelState.lastFixture);
   const effectiveData = applySubReflectToFixture(mergedData);
+  // 편집기와 시간 이동의 출발점은 최초 선발이다. 화면용 IN·OUT을 적용한 뒤 저장하면
+  // 되감기 시점에도 투입 선수가 선발에 남고 교체 명단에서는 같은 선수가 사라진다.
   lineupPanelState.beforeSubstitutions = mergedData;
   lineupPanelState.lastEffectiveData = effectiveData;
   if (typeof tacticsSyncManualNamesButtonState === 'function') tacticsSyncManualNamesButtonState();
