@@ -290,6 +290,8 @@ const { openPage, settle } = require('../tactics/helpers');
     await page.evaluate(theme => applyTheme(theme, null), lightTheme);
     await page.waitForFunction(() => !pendingThemeLink);
     await settle(page);
+    // 같은 로고를 점수판과 일반 패널에서 동시에 사용한다. 채우기 여부를 URL로만 저장하면
+    // 한쪽의 설정이 다른 쪽으로 전파되므로 두 요소의 클래스를 한 번에 확인한다.
     const panelFilled = await page.evaluate(async () => {
       const img = document.createElement('img');
       LogoTrim.render(img, state.homeLogo);

@@ -862,6 +862,8 @@ function lpStatOpenBenchEdit(event) {
   if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) {
     window.Popout.open('manual', { kind: 'bench', side });
   } else if (typeof openRosterFromPanel === 'function') {
+    // 같은 버튼도 지난 경기 후보, 오늘 직접 입력한 후보, 공식 후보에 따라 편집 범위가 다르다.
+    // 표시 패널이 순환하더라도 클릭한 팀과 벤치 진입점만 전달해 피치와 같은 규칙을 적용한다.
     openRosterFromPanel('bench', side);
   }
 }

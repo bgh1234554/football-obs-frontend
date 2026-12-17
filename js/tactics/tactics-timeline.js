@@ -161,6 +161,8 @@ function ttBuildFixtureAtTime(targetElapsed) {
 
   // 지난 경기의 선발은 현재 경기 시간과 무관하며 사용자가 바꾼 이름과 포메이션을 유지한다.
   // 오늘 명단은 교체 전 선발에서 출발해야 슬라이더를 되감아도 실제 선발을 복원한다.
+  // 슬라이더가 보관 중인 경기와 화면에서 방금 선택한 경기가 다를 수 있다. 팀 구분만으로
+  // 합치면 직전에 보던 경기의 홈 선발이 새 경기로 넘어가므로 경기 ID까지 대조한다.
   const active = lineupPanelState.beforeSubstitutions;
   const source = side => {
     const lineup = active?.[side + 'Lineup'];

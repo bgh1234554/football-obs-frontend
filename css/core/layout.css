@@ -1033,6 +1033,8 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
 
 /* Keep select menus consistent with the panel scrollbars. Native select behavior
    remains available in browsers that do not support customizable pickers. */
+/* 설정창 밖에서 동적으로 만드는 포메이션·부상 사유·선수 복원 목록도 같은 색과 간격을 사용한다.
+   multiple이나 size를 지정한 목록은 펼침창과 조작 방식이 달라 기존 표시를 유지한다. */
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]),
   select:not([multiple]):not([size])::picker(select) {

@@ -690,6 +690,8 @@
     // 4. 팀 레이블을 점수판 state와 동기화
     const homeLabel = document.getElementById('tactics-home-label');
     const awayLabel = document.getElementById('tactics-away-label');
+    // 발표 시점은 팀마다 다르다. 공식 선발을 받은 쪽만 출처 문구가 사라지도록
+    // 경기 전체 상태 대신 전술판에 실제로 적용한 각 팀의 명단을 확인한다.
     const sourceLabel = team => team.previousFixture ? ' · 지난 경기' : team._currentLineup ? ' · 오늘 경기' : '';
     if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀') + sourceLabel(lineup.home);
     if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀') + sourceLabel(lineup.away);

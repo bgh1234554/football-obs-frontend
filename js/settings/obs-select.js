@@ -18,6 +18,8 @@
   let popup, source;
   // 브라우저가 그리는 선택 목록에서 Escape를 누르면 뒤의 편집창은 그대로 유지한다.
   window.addEventListener('keydown', event => {
+    // 기본 닫기 동작은 브라우저에 맡기고 상위 모달로 전달되는 키 이벤트만 막는다.
+    // :open을 해석하지 못하는 브라우저에서는 querySelector 자체가 예외를 던지므로 먼저 검사한다.
     if (event.key === 'Escape' && CSS.supports('selector(select:open)') && document.querySelector('select:open')) {
       event.stopPropagation();
     }

@@ -23,6 +23,10 @@
 /**
  * API fixture 응답에 수동 override를 합성해 "실제 표시용" 상세 패널 데이터를 만든다.
  * startXi 풀폼 override, grid-only override, 교체 명단, 감독/주심, 부상자 명단을 모두 여기서 병합한다.
+ * @param {object} data 마지막으로 받은 경기 응답
+ * @param {object} [options] 명단 편집기의 일시적인 조회 조건
+ * @param {'home'|'away'} [options.previousSide] 오늘 명단을 표시 중이어도 이 팀만 지난 경기로 합성한다.
+ * @returns {object} 교체 반영 전의 표시 데이터. 저장된 명단 선택은 바꾸지 않는다.
  */
 function buildEffectiveFixtureData(data, { previousSide } = {}) {
   if (!data) return null;
@@ -77,6 +81,8 @@ function buildEffectiveFixtureData(data, { previousSide } = {}) {
       ? manualSide.lineupSource === 'current' : !apiLineup?.startXi?.length);
     if (showCurrent) {
       const officialBench = !apiLineup?.previousFixture?.includesSubstitutes && !!apiLineup?.substitutes?.length;
+      // 오늘 공식 벤치가 선발보다 먼저 발표될 수 있다. 이때 지난 경기에서 복사한 선발 중
+      // 공식 후보와 ID가 같은 선수만 표시에서 제외한다. ID 0은 서로 다른 미확인 선수가 공유한다.
       const reserved = new Set(officialBench ? apiLineup.substitutes.map(p => Number(p.playerId)).filter(Boolean) : []);
       lineup = next[lineupKey] = {
         formation: draft.formation,
@@ -156,6 +162,8 @@ function buildEffectiveFixtureData(data, { previousSide } = {}) {
     }
 
     // 지난 경기에서 수정한 이름은 원본 경기와 명단이 일치할 때만 복원한다.
+    // 지난 경기의 수정은 해당 원본 경기에서만 재생한다. 예를 들어 경기 일정 보정으로
+    // 직전 경기가 달라지면 같은 등번호나 같은 배열 순번이 다른 선수를 가리킬 수 있다.
     const edits = manualSide.previousNames;
     if (lineup?.previousFixture && edits && edits.fixtureId === lineup.previousFixture.fixtureId) {
       const changes = new Map(edits.changes.map(edit => [edit.key, edit]));
@@ -239,6 +247,8 @@ function buildEffectiveFixtureData(data, { previousSide } = {}) {
     window.applyZeroIdOverrides(next, fixtureId);
   }
   // 수동 명단/ID 연결까지 반영한 뒤에도 명단에 없는 IN 선수만 보강한다.
+  // 사용자가 지정한 ID를 먼저 존중하고 남은 수동 선수만 연결한다. 후보 보강보다 늦게 실행하면
+  // 실제 IN 선수와 직접 등록한 후보가 각각 한 행을 차지해 같은 선수의 이름이 두 번 보인다.
   if (typeof lpLinkManualEventPlayers === 'function') lpLinkManualEventPlayers(next);
   synthesizeMissingBenchPlayers(next);
 

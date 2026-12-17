@@ -45,7 +45,10 @@ const DETAIL_PANEL_BALANCE_EPSILON_PX = 1;
 
 const lineupPanelState = {
   lastFixture: null,
+  // 원본에 수동 명단과 선수 ID를 합쳤지만 교체 IN·OUT은 적용하지 않은 시점이다.
+  // 이미 교체된 화면에서 선발을 다시 읽으면 벤치로 내려간 선수가 최초 선발에서 빠진다.
   beforeSubstitutions: null,
+  // 현재 화면에 연결된 편집기만 둔다. 다른 팀의 폼은 활성 편집기의 other에 보관한다.
   currentEditor: null,
   manualModal: null,
   // 그리드 모드 모달 편집 중 상태 (열려있을 때만 non-null):
@@ -248,6 +251,8 @@ function sanitizeManualSideData(sideData) {
   if (sideData?.previousNames?.fixtureId && Array.isArray(sideData.previousNames.changes)
       && (sideData.previousNames.changes.length || sideData.previousNames.benchOrder?.length
         || sideData.previousNames.removed?.length)) next.previousNames = sideData.previousNames;
+  // 마지막 후보를 지워 bench 배열이 비어도 복원 경로는 남긴다. 지난 경기와 별도로 작성한
+  // 오늘 명단은 각각 previousNames.removed와 currentLineup.removed 안에 보관한다.
   if (sideData?.removedBench?.length) next.removedBench = sideData.removedBench;
 
   // manualSide.lineup 두 가지 모드:

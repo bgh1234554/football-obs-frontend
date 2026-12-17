@@ -325,6 +325,8 @@ const fixture = require('../fixtures/1637598-lineup.json');
     const firstStarter = homeForm.locator('[data-column="start"] .dp-grid-row').first();
     const candidate = homeForm.locator('[data-column="bench"] .dp-grid-row').last();
     await swapTab.click();
+    // 교체 탭은 원본 입력 행에서 다시 만드는 미리보기다. 미리보기만 바뀌는 오류를 잡기 위해
+    // 선발·벤치의 실제 입력 행 순서를 읽어 두 선수 외에는 이동하지 않았는지 확인한다.
     const order = () => homeForm.evaluate(panel => ['start', 'bench'].map(role =>
       [...panel.querySelectorAll(`[data-roster="${role}"] .tn-player`)].slice(1, 3).map(row => row.dataset.key)));
     const beforeOrder = await order();

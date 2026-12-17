@@ -157,6 +157,8 @@
   background: var(--ui-surface-raised);
   color: var(--ui-text);
 }
+/* 선택 목록을 직접 그리는 브라우저에서는 layout.css의 선택·포커스 색을 유지한다.
+   시스템 목록을 쓰는 환경에서만 밝은 테마의 옵션 배경을 보정한다. */
 @supports not (appearance: base-select) {
   :root[data-ui-mode="light"] .sp-select option {
     background: var(--ui-surface-raised);

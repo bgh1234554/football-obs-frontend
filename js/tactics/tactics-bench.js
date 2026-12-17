@@ -71,11 +71,15 @@ function tacticsBenchApplyFixture(data) {
     const starters = (raw.startXi || []).map(player => ({ ...player }));
     const bench = (raw.substitutes || []).map(player => ({ ...player }));
     const events = raw.previousFixture ? [] : timeline.events[side] || [];
+    // 수동으로 추가한 선수는 원래 경기 응답에 없을 수 있다. 오늘 명단에서는 직접 작성한 최초
+    // 선발과 후보를 함께 검색해야 공식 교체가 들어왔을 때 같은 선수의 수동 교체를 멈출 수 있다.
     const sourceLineup = raw._currentLineup ? lineupPanelState.beforeSubstitutions[side + 'Lineup'] : timeline?.fixture?.[`${side}Lineup`];
     const roster = [...(sourceLineup?.startXi || []), ...(sourceLineup?.substitutes || [])];
     for (const change of tacticsBenchState.changes) {
       // 과거 시점으로 슬라이더를 옮기면 미래의 수동 기록은 적용하지 않는다. 기록을 삭제하지
       // 않으므로 같은 경기에서 다시 해당 시점 이후로 이동하면 유효한 기록을 다시 합성할 수 있다.
+      // 지난 경기의 교체는 편집용 배치다. 같은 팀, 같은 선수라도 오늘 타임라인의 특정 분에
+      // 발생한 기록으로 재생하지 않는다. 시각 제한은 오늘 경기의 교체에만 적용한다.
       if (change.side !== side || !!change.previous !== !!raw.previousFixture || (!raw.previousFixture && change.at > cutoff)) continue;
       const affected = [change.incoming, change.outgoing];
       const official = events.some(event => {

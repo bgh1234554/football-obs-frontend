@@ -23,6 +23,8 @@ const { chromium } = require('playwright');
     });
     await page.goto('http://localhost/', { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
+    // 카메라 피치의 크기를 고정하고 배지를 가리는 요소만 바꾼다. 크기 자체를 바꾸면
+    // 선수 이름 맞춤과 배지 회피 중 어느 동작 때문에 위치가 달라졌는지 구분하기 어렵다.
     const placements = await page.evaluate(() => {
       const host = document.createElement('div');
       host.className = 'layout-big';

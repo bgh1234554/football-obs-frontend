@@ -2096,7 +2096,14 @@ function fitTeamChip(chipEl, collisionEls, options = {}) {
   }
 }
 
-/** 분할 피치에서 지난 경기 표시를 팀명 아래에 우선 배치하고, 두 줄도 안 들어가면 포메이션 위로 옮긴다. */
+/**
+ * 분할 카메라에서 팀명과 포메이션이 서로 다른 위치에 있을 때 명단 출처 배지를 배치한다.
+ * 팀명 아래 한 줄 → 두 줄 → 포메이션 위 순서로 시도한다. 카드나 평점은 바둑알 바깥까지
+ * 나오므로 선수 중심점만 비교하면 배지와 이벤트가 겹친다. 각 요소의 실제 사각형을 비교한다.
+ * @param {HTMLElement} pitch 한 팀의 피치. 반대편 팀의 선수나 이벤트는 충돌 검사에서 제외한다.
+ * @param {HTMLElement} nameTag 배지의 기준점인 팀 이름표
+ * @param {HTMLElement} teamChip 대체 위치의 아래쪽 경계가 되는 포메이션 칩
+ */
 function fitPreviousLineupBadge(pitch, nameTag, teamChip) {
   const badge = nameTag?.querySelector('.lp-previous-match');
   if (!badge || !teamChip) return;
@@ -2108,6 +2115,8 @@ function fitPreviousLineupBadge(pitch, nameTag, teamChip) {
   const base = badge.getBoundingClientRect();
   if (!base.width || !base.height) return;
   const bounds = pitch.getBoundingClientRect();
+  // 화면 사각형에는 대시보드 배율이 적용돼 있지만 top은 배율 적용 전 CSS 길이를 받는다.
+  // 4px 간격을 화면 단위로 바꿔 검사하고 최종 위치를 기록할 때 다시 나눈다.
   const unit = base.height / badge.offsetHeight;
   const gap = 4 * unit;
   const obstacles = Array.from(pitch.querySelectorAll(
@@ -2122,6 +2131,8 @@ function fitPreviousLineupBadge(pitch, nameTag, teamChip) {
       if (r.right + gap <= rect.left || (above ? r.top >= rect.bottom + gap : r.bottom + gap <= rect.top)) continue;
       const width = r.left - gap - rect.left;
       const height = above ? rect.bottom - gap - r.bottom : r.top - gap - rect.top;
+      // 한 장애물은 가로 또는 세로 한쪽만 피하면 되므로 큰 비율까지 허용한다.
+      // 모든 장애물을 동시에 피하려면 지금까지 구한 한계 중 가장 작은 비율을 적용한다.
       scale = Math.min(scale, Math.max(width / rect.width, height / rect.height));
     }
     if (scale < 0.85) return false;

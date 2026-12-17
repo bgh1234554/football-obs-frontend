@@ -714,6 +714,8 @@
       background: rgba(var(--ui-ink-rgb, 255, 255, 255), .18);
       color: var(--ui-text, #fff);
     }
+    /* 글자 그림자는 SVG에 적용되지 않는다. 밝은 경기장 위에서도 선 모양을 구분할 수 있게
+       아이콘의 불투명한 부분을 따라 그림자를 그린다. */
     .lp-stat-mode-choice-icon svg {
       width: 14px;
       height: 14px;

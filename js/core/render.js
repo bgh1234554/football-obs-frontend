@@ -528,6 +528,8 @@
    * 판단할 수 없으면 기존 동작(채우기)을 유지한다. 팀 컬러를 로고 칸에 쓰는 테마도 같은 기준을 따른다.
    *
    * @param {HTMLImageElement} img 점수판 홈/원정 로고
+   * @example 흰 로고 칸이 팀 색상 띠를 덮으면 가장 가까운 불투명 흰색에서 탐색을 끝낸다.
+   * 로고 칸이 투명하면 그 뒤의 띠까지 확인해야 로고 안쪽에 팀 색상이 비치는지 판단할 수 있다.
    * @returns {boolean} 내부 채우기 필요 여부
    */
   function scoreboardLogoNeedsFill(img) {

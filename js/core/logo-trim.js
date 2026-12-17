@@ -353,7 +353,13 @@ const LogoTrim = (() => {
     return cached;
   }
 
-  /** 유효한 캐시 → 진행 중인 분석 공유 → 새 분석 순서로 경계를 얻는다. */
+  /**
+   * URL이 같은 로고의 경계 분석을 공유한다. 채우기 분석에는 경계 계산도 포함되므로
+   * 채우기 작업을 기다리면 두 요청을 모두 처리할 수 있다. 경계만 계산 중일 때는
+   * 반대로 공유할 수 없다. 채우기가 필요한 패널이 투명한 로고를 받게 되기 때문이다.
+   * @param {string} url 분석할 로고의 주소
+   * @param {boolean} wantFill 현재 표시 요소에서 내부 흰색 마스크까지 필요한지 나타낸다.
+   */
   function getBounds(url, wantFill) {
     // memory/pending은 URL 단위이고 elements는 DOM 요소 단위이다. 같은 로고를 여러 곳에
     // 표시할 때 분석은 공유하되, 늦은 결과 적용 여부는 각 render의 상태 객체에서 따로 검사한다.
@@ -465,6 +471,10 @@ const LogoTrim = (() => {
    * 점수판 render에서 호출하는 진입점. URL이 바뀌면 이전 보정을 먼저 지우고 원본을 표시한다.
    * 같은 URL의 처리 중·캐시 유효 상태에서는 불필요한 이미지 재설정과 분석을 생략한다.
    * 오래 열린 페이지도 호출 시 만료를 확인하며, 만료 좌표 대신 원본을 표시하면서 재분석한다.
+   * @param {HTMLImageElement} img 로고를 표시할 요소. 같은 URL을 써도 테마와 배경은 각각 다르다.
+   * @param {string} source 원본 주소. 비어 있으면 기존 로고를 숨긴다.
+   * @param {Function} [onReady] 분석 결과를 적용한 뒤 주변 배치를 갱신할 콜백
+   * @param {{fill?:boolean}} [options] fill이 false이면 여백은 정리하고 내부 흰색 마스크만 생략한다.
    */
   function render(img, source, onReady, options) {
     if (!img) return;
