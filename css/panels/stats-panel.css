@@ -714,7 +714,12 @@
       background: rgba(var(--ui-ink-rgb, 255, 255, 255), .18);
       color: var(--ui-text, #fff);
     }
-    .lp-stat-mode-choices svg { width: 14px; height: 14px; flex-shrink: 0; }
+    .lp-stat-mode-choice-icon svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 1px 1.5px #000);
+    }
     .lp-stat-mode-choices.is-open { animation: lp-stat-mode-appear 180ms ease-out both; }
     @keyframes lp-stat-mode-appear {
       from { opacity: 0; transform: translateY(6px); }
