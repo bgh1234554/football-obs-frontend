@@ -674,6 +674,9 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
 
 /* 선발과 교체 명단에서 지난 경기 기록을 같은 색과 시계 아이콘으로 구분한다. */
 .lp-previous-match {
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
@@ -686,11 +689,13 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
   color: #e0efff;
   font: 700 12px/1.25 var(--font-family, sans-serif);
 }
+.lp-previous-match.is-current { background: #11594e; color: #dcfff6; }
+.lp-previous-match:is(:hover, :focus-visible) { outline: 2px solid currentColor; }
 .dp-lineup-team-name-tag > .lp-previous-match,
 .dp-lineup-team-chip > .lp-previous-match {
   position: absolute;
   left: 0;
-  pointer-events: none;
+  pointer-events: auto;
 }
 .dp-lineup-team-name-tag > .lp-previous-match,
 .dp-lineup-team-chip.is-home > .lp-previous-match { top: calc(100% + 4px); }

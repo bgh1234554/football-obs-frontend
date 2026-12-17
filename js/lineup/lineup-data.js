@@ -24,7 +24,7 @@
  * API fixture 응답에 수동 override를 합성해 "실제 표시용" 상세 패널 데이터를 만든다.
  * startXi 풀폼 override, grid-only override, 교체 명단, 감독/주심, 부상자 명단을 모두 여기서 병합한다.
  */
-function buildEffectiveFixtureData(data) {
+function buildEffectiveFixtureData(data, { previousSide } = {}) {
   if (!data) return null;
 
   // 1) 현재 경기의 수동값을 조회한다. 수동값이 없어도 교체 보완·ID 연결·명단 보강은 필요하므로
@@ -71,7 +71,20 @@ function buildEffectiveFixtureData(data) {
       ? (data[lineupKey]._apiLineup || { coach: data[lineupKey].coach, startXi: [], substitutes: [] })
       : data?.[lineupKey];
 
-    if (manualSide.lineup && (!manualSide.lineup.previousFixtureId
+    // 지난 경기 자료가 일시적으로 빠져도 오늘 작성한 명단은 유지한다. 공식 선발이 오면 원본을 우선한다.
+    const draft = manualSide.currentLineup;
+    const showCurrent = draft && previousSide !== side && (lineup?.previousFixture
+      ? manualSide.lineupSource === 'current' : !apiLineup?.startXi?.length);
+    if (showCurrent) {
+      const officialBench = !apiLineup?.previousFixture?.includesSubstitutes && !!apiLineup?.substitutes?.length;
+      const reserved = new Set(officialBench ? apiLineup.substitutes.map(p => Number(p.playerId)).filter(Boolean) : []);
+      lineup = next[lineupKey] = {
+        formation: draft.formation,
+        startXi: clonePlayers(draft.startXi).filter(p => !reserved.has(Number(p.playerId))),
+        substitutes: clonePlayers(officialBench ? apiLineup.substitutes : draft.substitutes),
+        coach: lineup?.coach, _currentLineup: true, _officialBench: officialBench,
+      };
+    } else if (manualSide.lineup && (!manualSide.lineup.previousFixtureId
         || manualSide.lineup.previousFixtureId === lineup?.previousFixture?.fixtureId)) {
       const base = lineup || { formation: null, startXi: [], substitutes: [], coach: null };
       // (A) 풀폼(11명 직접 입력)은 API 선발 명단이 비어 있을 때만 적용 — 이후 API 라인업이 들어오면
@@ -129,7 +142,7 @@ function buildEffectiveFixtureData(data) {
 
     // 교체 명단 수동값은 저장 당시 API 명단 키(benchApiBaseline, 구버전 저장값은 없음 = API 명단 없음)와
     // 지금 API 키가 같을 때만 적용 — 이후 API가 다른 교체 명단을 주면 수동값 대신 API 값을 쓴다.
-    const benchStillApplies = manualSide.bench
+    const benchStillApplies = (!showCurrent || lineup._officialBench) && manualSide.bench
       && (manualSide.benchApiBaseline || '') === getBenchApiBaselineKey(apiLineup);
     if (benchStillApplies) {
       const base = lineup || next[lineupKey] || { formation: null, startXi: [], substitutes: [], coach: null };
@@ -161,6 +174,17 @@ function buildEffectiveFixtureData(data) {
           applyEdit(player, 'bench:' + buildLineupRosterKey(player, index)));
         for (const edit of changes.values()) {
           if (edit.key.startsWith('added:') && edit.name) lineup.substitutes.push(applyEdit({}, edit.key));
+        }
+        // ID가 없는 선수는 원본 인덱스로 식별하므로 삭제와 정렬 전에 키를 고정한다.
+        const hidden = new Set(edits.removed?.map(item => item.key));
+        lineup.substitutes = lineup.substitutes.filter((player, index) => {
+          player._previousKey ??= 'bench:' + buildLineupRosterKey(player, index);
+          return !hidden.has(player._previousKey);
+        });
+        if (Array.isArray(edits.benchOrder)) {
+          const rank = new Map(edits.benchOrder.map((key, index) => [key, index]));
+          const order = player => rank.get(player._previousKey) ?? rank.size;
+          lineup.substitutes.sort((a, b) => order(a) - order(b));
         }
         if (lineup.substitutes.length) lineup.previousFixture = { ...lineup.previousFixture, includesSubstitutes: true };
       }
@@ -215,6 +239,7 @@ function buildEffectiveFixtureData(data) {
     window.applyZeroIdOverrides(next, fixtureId);
   }
   // 수동 명단/ID 연결까지 반영한 뒤에도 명단에 없는 IN 선수만 보강한다.
+  if (typeof lpLinkManualEventPlayers === 'function') lpLinkManualEventPlayers(next);
   synthesizeMissingBenchPlayers(next);
 
   reconcileInjuriesAgainstLineup(next);
@@ -227,7 +252,7 @@ function applyManualCaptainToFixture(next, entry) {
   ['home', 'away'].forEach(side => {
     const lineup = next[`${side}Lineup`];
     const players = [...(lineup?.startXi || []), ...(lineup?.substitutes || [])];
-    const selectedKey = entry?.[side]?.captainKey;
+    const selectedKey = (lineup?._currentLineup ? entry?.[side]?.currentLineup : entry?.[side])?.captainKey;
     // 명단에서 사라진 선수의 저장값이 API 주장 표시를 가리지 않게 한다.
     const applies = selectedKey && players.some(p => buildCaptainPlayerKey(p) === selectedKey);
     players.forEach(player => {
@@ -383,6 +408,8 @@ function inferLineupsFromPlayerStats(data) {
   ['home', 'away'].forEach(side => {
     const lineupKey = `${side}Lineup`;
     const supplied = data[lineupKey];
+    // 스탯 추론이 지난 경기와 직접 작성한 오늘 명단 사이의 선택을 가리지 않도록 한다.
+    if (supplied?.previousFixture && getManualSideData(getFixtureIdFromData(data), side)?.currentLineup) return;
     // 현재 경기 기록으로 11명을 복원할 수 있으면 지난 경기보다 우선한다.
     const apiLineup = supplied?.previousFixture
       ? { coach: supplied.coach, substitutes: supplied.previousFixture?.includesSubstitutes ? [] : supplied.substitutes }

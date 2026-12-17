@@ -342,7 +342,8 @@ function pmCaptainButtonHtml(player, side, inline = true) {
   const lineup = data?.[`${side}Lineup`];
   if (!key || ![...(lineup?.startXi || []), ...(lineup?.substitutes || [])]
     .some(p => buildCaptainPlayerKey(p) === key)) return '';
-  const selected = getManualSideData(getActiveFixtureId(), side)?.captainKey === key;
+  const saved = getManualSideData(getActiveFixtureId(), side);
+  const selected = (lineup._currentLineup ? saved?.currentLineup : saved)?.captainKey === key;
   return `<button class="pm-btn${inline ? ' pm-btn-inline' : ''}" id="pmBtnCaptain" aria-pressed="${selected}" title="${selected ? '수동 지정을 해제하고 기존 주장 정보 사용' : '이 선수를 이 경기의 주장으로 지정'}">${selected ? '주장 해제' : '주장 지정'}</button>`;
 }
 
@@ -353,8 +354,11 @@ function pmBindCaptainButton(player, side, reopen) {
     if (getActiveFixtureId() !== fixtureId) { pmHideAll(); return; }
     const key = buildCaptainPlayerKey(player);
     updateManualEntry(fixtureId, side, draft => {
-      if (draft.captainKey === key) delete draft.captainKey;
-      else draft.captainKey = key;
+      const current = lineupPanelState.lastEffectiveData?.[side + 'Lineup']?._currentLineup;
+      const target = current ? draft.currentLineup : draft;
+      if (!target) return draft;
+      if (target.captainKey === key) delete target.captainKey;
+      else target.captainKey = key;
       return draft;
     });
     rerenderLineupPanels();

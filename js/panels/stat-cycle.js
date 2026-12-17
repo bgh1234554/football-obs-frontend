@@ -861,8 +861,8 @@ function lpStatOpenBenchEdit(event) {
   if (!side) return;
   if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) {
     window.Popout.open('manual', { kind: 'bench', side });
-  } else if (typeof openManualPanel === 'function') {
-    openManualPanel('bench', side);
+  } else if (typeof openRosterFromPanel === 'function') {
+    openRosterFromPanel('bench', side);
   }
 }
 

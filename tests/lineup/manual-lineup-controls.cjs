@@ -237,7 +237,213 @@ const root = path.resolve(__dirname, '../..');
     });
     assert(placement.matches);
     assert.equal(placement.empty, null);
+    // 1601876처럼 양 팀 모두 지난 선발·벤치만 있고 포메이션이 없는 경기에서 시작한다.
+    const previous = await page.evaluate(() => {
+      activatePage('main-small');
+      const team = (fixtureId, count) => {
+        const players = Array.from({ length: 11 + count }, (_, i) => ({
+          playerId: fixtureId + i, name: 'Player ' + i, number: i + 1, photoUrl: '/photo-' + i,
+        }));
+        return { formation: null, startXi: players.slice(0, 11), substitutes: players.slice(11),
+          previousFixture: { fixtureId, includesSubstitutes: true, events: [], playerStats: [] } };
+      };
+      return { matchInfo: { fixtureId: 1601876, homeTeamName: 'Home', awayTeamName: 'Away', status: 'HT' },
+        homeLineup: team(1601954, 12), awayLineup: team(1601955, 7), events: [], playerStats: [] };
+    });
+    const load = data => page.evaluate(data => { applyLineupPanels(data); applyTacticsTimeline(data); }, data);
+    await load(previous);
+    const sourceBadge = page.locator('.layout-small [data-lineup-source="home"]').first();
+    const modal = page.locator('#tacticsNamesBackdrop');
+    const activePanel = modal.locator('[data-tn-side-panel]:not([hidden])');
+    const draftName = activePanel.locator('[name="tn-name-home-0"]');
+    const toggleSource = async () => {
+      await sourceBadge.click({ timeout: 3000 });
+      assert.equal(await page.locator('dialog[open]').count(), 0);
+    };
+    await toggleSource();
+    await modal.locator('#tacticsNamesCancel').click();
+    assert.match(await sourceBadge.innerText(), /지난 경기/);
+    await toggleSource();
+    assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 12);
+    const editorHeight = () => modal.locator('.dp-manual-modal').evaluate(el => el.getBoundingClientRect().height);
+    const height = await editorHeight();
+    // 오늘은 벤치가 없고 지난 경기는 12명인 경우에도 두 명단에서 같은 높이를 사용한다.
+    await modal.getByRole('button', { name: '빈 명단' }).click();
+    assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 0);
+    assert.equal(await editorHeight(), height);
+    await modal.locator('[data-source="previous"]').click();
+    assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 12);
+    assert.equal(await editorHeight(), height);
+    await modal.locator('[data-source="current"]').click();
+    await modal.getByRole('button', { name: '지난 경기에서 불러오기' }).click();
+    // 어두운 유니폼의 번호색을 바꿔도 평상시 포지션 라벨과 탭은 같은 색을 유지한다.
+    const accents = await page.evaluate(() => ['#ffffff', '#ec80ad'].map(Text => {
+      syncPositionLabelColors('home', { Bg: '#342c77', Text });
+      const panel = lineupPanelState.currentEditor.panel;
+      return [getComputedStyle(panel.querySelector('.dp-slot-label')).backgroundColor,
+        getComputedStyle(panel.querySelector('[data-page="start"]')).borderBottomColor];
+    }));
+    assert.deepEqual(accents[0], accents[1]);
+    await draftName.fill('New Starter');
+    await draftName.press('Enter');
+    assert(await activePanel.locator('[name="tn-name-home-1"]').evaluate(el => el === document.activeElement));
+    await modal.locator('[data-source="previous"]').click();
+    assert.equal(await editorHeight(), height);
+    assert.equal(await draftName.inputValue(), 'Player 0');
+    await draftName.fill('Previous Starter');
+    await modal.locator('[data-source="current"]').click();
+    assert.equal(await editorHeight(), height);
+    assert.equal(await draftName.inputValue(), 'New Starter');
+    await load(previous);
+    assert.equal(await draftName.inputValue(), 'New Starter');
+    await activePanel.locator('[data-page="bench"]').click();
+    const ranks = activePanel.locator('.tn-bench-rank');
+    const benchFields = () => activePanel.locator('[data-roster="bench"] .tn-player').evaluateAll(rows =>
+      rows.map(row => [...row.querySelectorAll('input')].map(input => input.value)));
+    const initialBench = await benchFields();
+    const reordered = initialBench.slice();
+    [reordered[1], reordered[8]] = [reordered[8], reordered[1]];
+    const from = await ranks.nth(8).boundingBox();
+    const to = await ranks.nth(1).boundingBox();
+    await page.mouse.move(from.x + 10, from.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + 10, { steps: 8 });
+    assert(Math.abs((await ranks.nth(8).boundingBox()).y - to.y) < 2);
+    await page.mouse.up();
+    assert.deepEqual(await benchFields(), reordered);
+    await ranks.nth(1).click();
+    await ranks.nth(8).click();
+    assert.deepEqual(await benchFields(), initialBench);
+    await ranks.nth(8).dragTo(ranks.nth(1));
+    await activePanel.locator('[data-page="swap"]').click();
+    const swapRow = (column, i) => activePanel.locator(`[data-column="${column}"] [data-index="${i}"]`);
+    for (const column of ['start', 'bench']) {
+      const names = activePanel.locator(`[data-column="${column}"] .tn-swap-name`);
+      const before = await names.allTextContents();
+      await swapRow(column, 2).dragTo(swapRow(column, 3));
+      assert.equal(await names.nth(2).textContent(), before[3]);
+      assert.equal(await names.nth(3).textContent(), before[2]);
+    }
+    assert.equal(await activePanel.locator('.tn-pitch [data-slot-index="2"]').textContent(), '4');
+    await activePanel.locator('[data-column="start"] [data-index="1"]').press('Enter');
+    await activePanel.locator('[data-column="bench"] [data-index="0"]').press('Enter');
+    await modal.locator('#tacticsNamesSave').click();
+    const readTeam = () => page.evaluate(() => {
+      const { homeLineup: team, awayLineup } = lineupPanelState.lastEffectiveData;
+      return [team.previousFixture?.fixtureId, team.startXi[0].name, team.startXi[1].playerId,
+        team.startXi[1].photoUrl, team.substitutes[0].playerId, awayLineup.previousFixture.fixtureId,
+        ttBuildFixtureAtTime(0).homeLineup.startXi[1].playerId, team.startXi[2].playerId, team.substitutes[2].playerId,
+        team.substitutes[1].playerId, team.substitutes[8].playerId];
+    });
+    const today = [undefined, 'New Starter', 1601965, '/photo-11', 1601955, 1601955, 1601965, 1601957, 1601968, 1601973, 1601966];
+    assert.deepEqual(await readTeam(), today);
+    assert.match(await page.locator('#tactics-home-label').textContent(), /오늘 경기/);
+    await toggleSource();
+    assert.equal(await modal.isVisible(), false);
+    assert.equal((await readTeam())[0], 1601954);
+    assert.equal((await readTeam())[1], 'Previous Starter');
+    await page.locator('.layout-small [data-manual="lineup"][data-side="home"]').first().click({ timeout: 3000 });
+    assert.equal(await draftName.inputValue(), 'Previous Starter');
+    await modal.locator('[data-source="current"]').click();
+    assert.equal(await draftName.inputValue(), 'New Starter');
+    await modal.locator('#tacticsNamesCancel').click();
+    assert.match(await page.locator('#tactics-home-label').textContent(), /지난 경기/);
+    await toggleSource();
+    assert.equal(await modal.isVisible(), false);
+    await page.reload();
+    await page.evaluate(() => activatePage('main-small'));
+    await load(previous);
+    assert.deepEqual(await readTeam(), today);
+    const openBench = async source => {
+      await page.locator('.layout-small [data-manual="lineup"][data-side="home"]').first().click({ timeout: 3000 });
+      await modal.locator(`[data-source="${source}"]`).click();
+      await activePanel.locator('[data-page="bench"]').click();
+    };
+    for (const source of ['previous', 'current']) {
+      await openBench(source);
+      const before = await benchFields();
+      await activePanel.locator('.tn-remove').nth(4).click();
+      await activePanel.locator('.tn-restore').click();
+      await page.keyboard.press('Escape');
+      assert(await modal.isVisible());
+      const restore = await activePanel.locator('.tn-restore').boundingBox();
+      const swap = await activePanel.locator('[data-page="swap"]').boundingBox();
+      assert(restore.x >= swap.x + swap.width && Math.abs(restore.y + restore.height / 2 - swap.y - swap.height / 2) < 2);
+      await modal.locator('#tacticsNamesSave').click();
+      await load(previous);
+      await openBench(source);
+      assert.deepEqual(await benchFields(), before.filter((_, i) => i !== 4));
+      await activePanel.locator('.tn-restore').selectOption('0');
+      assert.deepEqual(await benchFields(), before);
+      await modal.locator('#tacticsNamesSave').click();
+    }
+    assert.deepEqual(await readTeam(), today);
+    await page.locator('.layout-small .dp-lineup-node.is-home[data-player-id="0"]').first().click({ timeout: 3000 });
+    assert(await page.locator('#pirIdInput').isVisible());
+    assert(await page.locator('#pmBtnCaptain').isVisible());
+    await page.locator('#pmBtnCaptain').click();
+    assert.equal(await page.locator('#pmBtnCaptain').getAttribute('aria-pressed'), 'true');
+    await page.evaluate(() => pirHideAll());
+    const live = { ...previous, events: [
+      { side: 'home', type: 'Goal', detail: 'Normal Goal', elapsed: 3, playerId: 999, playerName: 'New Starter',
+        assistId: 1601965, assistName: 'Player 11' },
+      { side: 'home', type: 'Card', detail: 'Yellow Card', elapsed: 6, playerId: 999, playerName: 'New Starter' },
+    ] };
+    await load(live);
+    const nodes = page.locator('.layout-small .dp-lineup-node.is-home');
+    assert.equal(await nodes.filter({ has: page.locator('.dp-node-goal') }).locator('.dp-card.is-yellow').count(), 1);
+    assert.equal(await nodes.locator('.dp-node-assist').count(), 1);
+    await toggleSource();
+    assert.equal(await nodes.locator('.dp-node-goal,.dp-node-assist,.dp-card').count(), 0);
+    await toggleSource();
+    assert.equal(await nodes.locator('.dp-node-goal').count(), 1);
+    await load({ ...live, events: [...live.events, { ...live.events[1], playerId: 998 }] });
+    assert.equal(await nodes.locator('.dp-node-goal,.dp-card').count(), 0);
+    await page.locator('#benchPanel').getByRole('button', { name: '홈 입력', exact: true }).click({ timeout: 3000 });
+    assert(await activePanel.locator('[data-roster="bench"]').isVisible());
+    await modal.locator('#tacticsNamesCancel').click();
+    const officialSub = previous.homeLineup.substitutes[0];
+    await load({ ...previous, homeLineup: { ...previous.homeLineup, substitutes: [officialSub],
+      previousFixture: { ...previous.homeLineup.previousFixture, includesSubstitutes: false } } });
+    assert.deepEqual(await page.evaluate(() => {
+      const team = lineupPanelState.lastEffectiveData.homeLineup;
+      return [team.startXi.some(p => p.playerId === team.substitutes[0].playerId), team.substitutes.length];
+    }), [false, 1]);
+    await load(previous);
+    await page.locator('.layout-small [data-manual="lineup"][data-side="home"]').first().click({ timeout: 3000 });
+    await draftName.fill('Saved draft');
+    await load({ ...previous, homeLineup: { ...previous.homeLineup, previousFixture: null } });
+    await modal.locator('#tacticsNamesSave').click();
+    assert.equal((await readTeam())[1], 'Player 0');
+    assert.equal(await page.evaluate(() => getManualSideData('1601876', 'home').currentLineup.startXi[0].name), 'Saved draft');
+    assert.equal(await sourceBadge.count(), 0);
+    await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1601877 }, homeLineup: null });
+    await page.locator('.layout-small [data-manual="lineup"][data-side="home"]').first().click({ timeout: 3000 });
+    assert(await activePanel.locator('.tn-pitch .dp-grid-pitch').isVisible());
+    await draftName.fill('Manual');
+    await activePanel.locator('[data-page="bench"]').click();
+    await activePanel.locator('.tn-add').click();
+    await activePanel.locator('[name="tn-bench-name-home-0"]').fill('Sub');
+    await modal.locator('#tacticsNamesSave').click();
+    assert.deepEqual(await page.evaluate(() => {
+      const team = lineupPanelState.lastEffectiveData.homeLineup;
+      return [team.startXi[0].name, team.substitutes[0].name];
+    }), ['Manual', 'Sub']);
+    await page.evaluate(() => setSetting('subReflect', 'on'));
+    await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1601877 }, homeLineup: null,
+      events: [{ side: 'home', type: 'subst', elapsed: 7, playerName: 'Manual', playerId: 123,
+        assistName: 'Sub', assistId: 456, assistPhotoUrl: '/incoming.png' }] });
+    assert.deepEqual(await page.evaluate(() => {
+      const sub = lineupPanelState.beforeSubstitutions.homeLineup.substitutes[0];
+      return [sub.playerId, sub.photoUrl];
+    }), [456, '/incoming.png']);
+    assert.equal(await page.evaluate(() => lineupPanelState.lastEffectiveData.homeLineup.startXi[0].playerId), 456);
+    await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1601877 }, homeLineup: null });
+    await nodes.first().click({ timeout: 3000 });
+    await page.locator('#pirIdInput').fill('321');
+    await page.locator('#pirSave').click();
+    assert.equal(await page.evaluate(() => lineupPanelState.lastEffectiveData.homeLineup.startXi[0].playerId), 321);
     assert.deepEqual(errors, []);
-    console.log('PASS: full-form toggle, drag, formation changes, all stat fields, partial/duplicate names, save/cancel/reopen, captain badges, mini pitch swaps (drag, tap, touch handle, toggle) and API grid compatibility.');
+    console.log('PASS: manual lineup, pitch swaps, stats, current/previous rosters, event links, polling, official lineups and reload.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

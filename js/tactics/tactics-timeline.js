@@ -160,11 +160,12 @@ function ttBuildFixtureAtTime(targetElapsed) {
   if (!fx) return null;
 
   // 지난 경기의 선발은 현재 경기 시간과 무관하며 사용자가 바꾼 이름과 포메이션을 유지한다.
-  const active = lineupPanelState.lastEffectiveData;
+  // 오늘 명단은 교체 전 선발에서 출발해야 슬라이더를 되감아도 실제 선발을 복원한다.
+  const active = lineupPanelState.beforeSubstitutions;
   const source = side => {
     const lineup = active?.[side + 'Lineup'];
     const raw = fx[side + 'Lineup'];
-    return raw?.previousFixture && lineup && getFixtureIdFromData(active) === getFixtureIdFromData(fx)
+    return (lineup?.previousFixture || lineup?._currentLineup) && getFixtureIdFromData(active) === getFixtureIdFromData(fx)
       ? lineup : raw;
   };
   const homeEvents = tacticsTimelineState.events.home || [];

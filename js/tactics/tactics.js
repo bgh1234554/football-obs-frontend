@@ -690,8 +690,9 @@
     // 4. 팀 레이블을 점수판 state와 동기화
     const homeLabel = document.getElementById('tactics-home-label');
     const awayLabel = document.getElementById('tactics-away-label');
-    if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀') + (lineup.home.previousFixture ? ' · 지난 경기' : '');
-    if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀') + (lineup.away.previousFixture ? ' · 지난 경기' : '');
+    const sourceLabel = team => team.previousFixture ? ' · 지난 경기' : team._currentLineup ? ' · 오늘 경기' : '';
+    if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀') + sourceLabel(lineup.home);
+    if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀') + sourceLabel(lineup.away);
 
     // 5. 점수판 state.colors에서 팀 색상 동기화
     // greenscreen 모드 ON일 때 초록 계열 팀 컬러를 시안으로 자동 치환 (Iter 5-7).

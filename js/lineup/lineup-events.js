@@ -173,8 +173,60 @@ function lpEventPersonKey(id, side, name) {
 window.lpEventPersonKey = lpEventPersonKey;
 
 /**
- * 라인업 풀폼(완전 수동 입력, `_manual: true`)으로 만든 선수는 playerId가 없어 API events와
- * 전혀 연결될 수 없다 — lineup-manual-modal.js의 골/자책골/도움/경고/퇴장 입력칸에 사용자가
+ * 직접 입력한 선수에게는 원어 이름이 없어 기존 ID 자동 연결의 후보가 되지 않는다.
+ * 같은 팀에서 이름이 한 선수와 하나의 이벤트 ID에만 대응할 때 표시용 명단에 ID를 붙인다.
+ * 저장본에 기록하지 않아 폴링으로 동명이인이 드러나거나 기록이 정정되면 다시 판단한다.
+ */
+function lpLinkManualEventPlayers(data) {
+  if (!data.events?.length || getSetting('autoLinkPlayerIdByName') === 'off') return;
+  for (const side of ['home', 'away']) {
+    const lineup = data[side + 'Lineup'];
+    if (!lineup || lineup.previousFixture) continue;
+    const roster = [...lineup.startXi, ...lineup.substitutes];
+    const needsId = player => player._manual && !(Number(player.playerId) > 0);
+    if (!roster.some(needsId)) continue;
+    const names = roster.map(lpCollectPlayerNames);
+    const ids = new Set(roster.map(player => Number(player.playerId)));
+    const candidates = new Map();
+    const owners = new Map();
+    for (const event of data.events) {
+      if (!event || event.comments === 'Penalty Shootout') continue;
+      const own = event.detail === 'Own Goal';
+      const team = own ? (event.side === 'home' ? 'away' : 'home') : event.side;
+      if (team !== side) continue;
+      for (const role of own ? ['player'] : ['player', 'assist']) {
+        const id = Number(event[role + 'Id']);
+        if (!(id > 0) || ids.has(id)) continue;
+        const aliases = ['Name', 'NameKoLong', 'OrigName'].map(key => lpNormalizePlayerName(event[role + key])).filter(Boolean);
+        const matches = roster.filter((_, index) => names[index].some(name => aliases.includes(name)));
+        for (const player of matches) {
+          if (!owners.has(id)) owners.set(id, new Set());
+          owners.get(id).add(player);
+          if (!candidates.has(player)) candidates.set(player, new Set());
+          candidates.get(player).add(id);
+        }
+      }
+    }
+    for (const [player, matches] of candidates) {
+      if (!needsId(player) || matches.size !== 1) continue;
+      const [id] = matches;
+      if (owners.get(id).size !== 1) continue;
+      player.playerId = id;
+      // 수동 선수의 기본 사진을 실제 교체 투입 선수의 사진으로 교체한다.
+      const stat = data.playerStats?.find(row => row?.side === side && Number(row.playerId) === id);
+      const incoming = data.events.find(ev => ev?.side === side && Number(ev.assistId) === id
+        && String(ev.type).toLowerCase() === 'subst');
+      player.photoUrl = stat?.playerPhotoUrl || incoming?.assistPhotoUrl
+        || `https://media-handle-obsoverlay.b-cdn.net/football/players/${id}.png`;
+      player.nameKoLong = stat?.playerNameKoLong || incoming?.assistNameKoLong || player.nameKoLong;
+      player.origName = incoming?.assistOrigName || player.origName;
+      if (!player.number && stat?.number) player.number = stat.number;
+    }
+  }
+}
+
+/**
+ * 이벤트가 누락되거나 선수와 연결할 수 없을 때 골/자책골/도움/경고/퇴장 입력칸에 사용자가
  * 직접 넣은 값을 lpAggregatePlayerEvents가 만드는 events와 정확히 같은 모양으로 변환해,
  * lpBuildNodeBadgesHtml/lpBuildCardMarkersHtml/lpBuildGoalsAssistsHtml/lpCardKind 등
  * 기존 배지 렌더링 함수를 그대로 재사용할 수 있게 한다. 분(minute) 정보가 없으므로

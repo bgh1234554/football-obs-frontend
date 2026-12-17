@@ -295,7 +295,11 @@ if (window.__POPOUT_MODE__) {
       const pickerModal = trigger.closest('.ev-subst-picker-modal');
       if (trigger.matches('.ev-subst-picker-confirm') && !pickerModal?.classList.contains('ev-hide-mgr-modal')
         && !pickerModal?.querySelector('.ev-subst-picker-item.is-selected')) return;
-      setTimeout(() => window.close(), 50);
+      setTimeout(() => {
+        // 명단 검증이나 저장에 실패하면 편집창에 남은 입력을 그대로 보존한다.
+        if (trigger.id === 'tacticsNamesSave' && isTacticsNamesPanelOpen()) return;
+        window.close();
+      }, 50);
     }, true);
     window.addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.defaultPrevented) setTimeout(() => window.close(), 50);

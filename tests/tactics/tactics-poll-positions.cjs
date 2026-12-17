@@ -325,6 +325,15 @@ const fixture = require('../fixtures/1637598-lineup.json');
     const firstStarter = homeForm.locator('[data-column="start"] .dp-grid-row').first();
     const candidate = homeForm.locator('[data-column="bench"] .dp-grid-row').last();
     await swapTab.click();
+    const order = () => homeForm.evaluate(panel => ['start', 'bench'].map(role =>
+      [...panel.querySelectorAll(`[data-roster="${role}"] .tn-player`)].slice(1, 3).map(row => row.dataset.key)));
+    const beforeOrder = await order();
+    for (const column of ['start', 'bench']) {
+      const rows = homeForm.locator(`[data-column="${column}"] .dp-grid-row`);
+      await rows.nth(1).dragTo(rows.nth(2));
+    }
+    const swappedOrder = beforeOrder.map(keys => keys.reverse());
+    assert.deepEqual(await order(), swappedOrder);
     await candidate.dragTo(firstStarter);
     assert.match(await firstStarter.innerText(), /추가 후보/);
     await page.locator('#tacticsNamesSave').click();
@@ -337,6 +346,7 @@ const fixture = require('../fixtures/1637598-lineup.json');
     }));
     await page.evaluate(() => openTacticsNamesPanel());
     assert.equal(await homeForm.locator('[name="tn-name-home-0"]').inputValue(), '복귀 선수');
+    assert.deepEqual(await order(), swappedOrder);
     await swapTab.click();
     assert.match(await candidate.innerText(), /추가 후보/);
     await firstStarter.dragTo(candidate);

@@ -45,6 +45,8 @@ const DETAIL_PANEL_BALANCE_EPSILON_PX = 1;
 
 const lineupPanelState = {
   lastFixture: null,
+  beforeSubstitutions: null,
+  currentEditor: null,
   manualModal: null,
   // 그리드 모드 모달 편집 중 상태 (열려있을 때만 non-null):
   //   { side, formation, slotPlayerIds: [11 players], players: { [pid]: playerInfo } }
@@ -234,12 +236,19 @@ function writeManualStore(store) {
  */
 function sanitizeManualSideData(sideData) {
   const next = {};
+  if (Array.isArray(sideData?.currentLineup?.startXi) && sideData.currentLineup.startXi.length === 11
+      && Array.isArray(sideData.currentLineup.substitutes)) {
+    next.currentLineup = sideData.currentLineup;
+    next.lineupSource = sideData.lineupSource === 'previous' ? 'previous' : 'current';
+  }
   if (typeof sideData?.captainKey === 'string' && /^(id|n):.+/.test(sideData.captainKey)) {
     next.captainKey = sideData.captainKey;
   }
 
   if (sideData?.previousNames?.fixtureId && Array.isArray(sideData.previousNames.changes)
-      && sideData.previousNames.changes.length) next.previousNames = sideData.previousNames;
+      && (sideData.previousNames.changes.length || sideData.previousNames.benchOrder?.length
+        || sideData.previousNames.removed?.length)) next.previousNames = sideData.previousNames;
+  if (sideData?.removedBench?.length) next.removedBench = sideData.removedBench;
 
   // manualSide.lineup 두 가지 모드:
   //   (A) startXi 풀폼 — 사용자가 11명 + 포메이션을 직접 입력 (API 라인업 자체가 없을 때).
@@ -369,6 +378,18 @@ function clearManualEntryFields(fixtureId, options = {}) {
   let changed = false;
 
   ['home', 'away'].forEach(side => {
+    if (options.lineup && next[side].currentLineup) {
+      delete next[side].currentLineup;
+      delete next[side].lineupSource;
+      changed = true;
+    } else if (options.bench && next[side].currentLineup) {
+      next[side].currentLineup = { ...next[side].currentLineup, substitutes: [], removed: [] };
+      changed = true;
+    }
+    if (options.bench && next[side].removedBench) {
+      delete next[side].removedBench;
+      changed = true;
+    }
     if (options.lineup && next[side].previousNames) {
       delete next[side].previousNames;
       changed = true;
@@ -468,7 +489,7 @@ function updateManualSideInStore(store, fixtureId, side, updater) {
 function deleteManualKind(fixtureId, side, kind) {
   updateManualEntry(fixtureId, side, sideData => {
     if (kind === 'lineup') delete sideData.lineup;
-    if (kind === 'bench') { delete sideData.bench; delete sideData.benchApiBaseline; }
+    if (kind === 'bench') { delete sideData.bench; delete sideData.benchApiBaseline; delete sideData.removedBench; }
     if (kind === 'injury') delete sideData.injuries;
     if (kind === 'coach') { delete sideData.coachName; delete sideData.coachApiBaseline; }
     return sideData;

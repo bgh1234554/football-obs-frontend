@@ -324,13 +324,29 @@
 .tn-pitch { grid-area: 2 / 2; position: relative; margin-block: 3px; }
 .tn-pitch .dp-grid-pitch { position: absolute; inset: 0; }
 .tn-pitch .dp-grid-token { background: var(--position-team); color: var(--position-ink); }
-.tn-start-layout .tn-player .dp-slot-label { cursor: grab; touch-action: none; }
-.tn-start-layout .tn-player.is-dragging { z-index: 3; opacity: .8; }
+.tn-player .dp-slot-label { cursor: grab; touch-action: none; }
+.tn-bench-rank { border: 0; font-family: inherit; font-variant-numeric: tabular-nums; user-select: none; }
+.tn-player.is-dragging { pointer-events: none; }
+#tacticsNamesForm [data-roster="bench"] :is(.tn-player, .tn-head) {
+  grid-template-columns: minmax(32px, 8%) minmax(44px, 10%) minmax(0, 1fr) 28px;
+}
+.tn-remove { border: 0; border-radius: 6px; background: #ef44441a; color: #f87171; font-size: 18px; cursor: pointer; }
+.tn-remove:hover { background: #ef444439; }
+.tn-roster-tabs .tn-restore {
+  align-self: center;
+  width: 144px;
+  max-width: 46%;
+  padding: 6px 8px;
+  font-family: inherit;
+}
+.tn-bench-rank:active { cursor: grabbing; }
+.tn-bench-rank[aria-pressed="true"], .tn-player.is-drop-target .tn-bench-rank { outline: 2px solid var(--control-accent); }
+.tn-player.is-dragging { z-index: 3; opacity: .8; }
 #tacticsNamesForm .tn-player:is(.is-linked, .is-drop-target) .dp-slot-label {
   background: var(--position-team);
   color: var(--position-ink);
 }
-.tn-start-layout .tn-player.is-drop-target { outline: 1px solid var(--control-accent); }
+.tn-player.is-drop-target { outline: 1px solid var(--control-accent); }
 #tacticsNamesForm .tn-fm-field { flex-direction: row; align-items: center; gap: 8px; }
 #tacticsNamesForm .tn-fm-field .dp-select { flex: 1; min-width: 0; }
 #tacticsNamesForm [data-roster="start"] > .tn-fm-field { margin-bottom: 8px; }
@@ -377,6 +393,34 @@
 #tacticsNamesBackdrop .dp-manual-body { padding-top: 6px; }
 .tn-tabs, .tn-roster-tabs { display: flex; flex: none; gap: 8px; }
 .tn-tabs { padding: 0 16px; }
+.tn-draft-actions { display: flex; align-items: center; gap: 8px; padding: 0 16px; flex-wrap: wrap; }
+.tn-draft-actions button:disabled { opacity: .45; cursor: default; }
+.tn-source-toggle {
+  display: inline-flex;
+  gap: 2px;
+  background: var(--ui-surface-recessed, #0e1015);
+  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .13);
+  padding: 3px;
+  border-radius: 10px;
+}
+.tn-source-toggle button {
+  background: transparent;
+  border: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(var(--ui-ink-rgb, 255, 255, 255), .72);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.tn-source-toggle button:enabled:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255), .08); }
+.tn-source-toggle button[aria-pressed=true],
+.tn-source-toggle button[aria-pressed=true]:hover {
+  color: var(--control-accent-text, #9ccaff);
+  background: rgba(var(--control-accent-rgb, 96, 165, 250), .18);
+  box-shadow: inset 0 0 0 1px rgba(var(--control-accent-rgb, 96, 165, 250), .46);
+}
+#tacticsNamesBackdrop.is-draft .tn-tabs { display: none; }
 .tn-tab, .tn-roster-tabs button {
   display: flex;
   align-items: center;
@@ -456,18 +500,20 @@
   font-size: 11px;
   font-weight: 800;
 }
-/* 평소에는 팀 색을 가볍게 입히고 편집하거나 피치에서 가리킨 자리만 진하게 표시한다. */
-:is(#manualPanelContent, #tacticsNamesForm) .dp-slot-label[data-slot-index],
+:is(#manualPanelContent, [data-tn-side-panel]) { --position-accent: var(--position-dark-accent); }
+:root[data-ui-mode="light"] :is(#manualPanelContent, [data-tn-side-panel]) { --position-accent: var(--position-light-accent); }
+/* 창과 구별되는 강조색을 평소에 사용하고 가리킨 자리에만 실제 유니폼 색을 표시한다. */
+:is(#manualPanelContent, #tacticsNamesForm) .dp-slot-label:is([data-slot-index], .tn-bench-rank),
 :is(#manualGridLayout, .tn-swap-layout) .dp-grid-slot-label {
-  background: color-mix(in srgb, var(--position-team) 22%, var(--ui-surface-raised, #181a20));
-  color: color-mix(in srgb, var(--position-team) 14%, var(--ui-text, #f0f0f0));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--position-team) 50%, transparent);
+  background: color-mix(in srgb, var(--position-accent) 22%, var(--ui-surface-raised, #181a20));
+  color: color-mix(in srgb, var(--position-accent) 14%, var(--ui-text, #f0f0f0));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--position-accent) 50%, transparent);
   text-align: center;
   padding: 5px 0;
   border-radius: 6px;
   transition: background-color .14s, color .14s, box-shadow .14s;
 }
-:is(#manualPanelContent, #tacticsNamesForm) .dp-manual-row:is(:hover, :focus-within) .dp-slot-label[data-slot-index],
+:is(#manualPanelContent, #tacticsNamesForm) .dp-manual-row:is(:hover, :focus-within) .dp-slot-label:is([data-slot-index], .tn-bench-rank),
 :is(#manualGridLayout, .tn-swap-layout) .dp-grid-row:is(:hover, :focus-within, .is-linked, .is-drop-target, .is-dragging) .dp-grid-slot-label {
   color: var(--position-ink);
   background: var(--position-team);

@@ -71,12 +71,12 @@ function tacticsBenchApplyFixture(data) {
     const starters = (raw.startXi || []).map(player => ({ ...player }));
     const bench = (raw.substitutes || []).map(player => ({ ...player }));
     const events = raw.previousFixture ? [] : timeline.events[side] || [];
-    const sourceLineup = timeline?.fixture?.[`${side}Lineup`];
+    const sourceLineup = raw._currentLineup ? lineupPanelState.beforeSubstitutions[side + 'Lineup'] : timeline?.fixture?.[`${side}Lineup`];
     const roster = [...(sourceLineup?.startXi || []), ...(sourceLineup?.substitutes || [])];
     for (const change of tacticsBenchState.changes) {
       // 과거 시점으로 슬라이더를 옮기면 미래의 수동 기록은 적용하지 않는다. 기록을 삭제하지
       // 않으므로 같은 경기에서 다시 해당 시점 이후로 이동하면 유효한 기록을 다시 합성할 수 있다.
-      if (change.side !== side || (!raw.previousFixture && change.at > cutoff)) continue;
+      if (change.side !== side || !!change.previous !== !!raw.previousFixture || (!raw.previousFixture && change.at > cutoff)) continue;
       const affected = [change.incoming, change.outgoing];
       const official = events.some(event => {
         // 수동 기록 직후부터 현재 시점까지의 공식 이벤트만 검사한다. 두 선수 중 하나라도
@@ -131,7 +131,7 @@ function tacticsBenchSwap(side, incoming, outgoing) {
   }
   if (!tacticsBenchState.fixtureId) return false;
   if (lineup.previousFixture) {
-    tacticsBenchState.changes.push({ side, incoming, outgoing, at: 0 });
+    tacticsBenchState.changes.push({ side, incoming, outgoing, at: 0, previous: true });
     syncTacticsBoard(lineupPanelState.lastEffectiveData, { preservePositions: true });
     return true;
   }

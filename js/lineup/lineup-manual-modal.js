@@ -470,6 +470,13 @@ function bindManualGridPitch() {
 }
 
 // 두 편집창의 선택 상태와 저장 대상은 분리하고 드래그와 터치 조작은 같은 방식으로 처리한다.
+function moveRosterDragRow(item, dx, dy) {
+  item.classList.add('is-dragging');
+  // 포인터는 화면 좌표이므로 대시보드 배율을 제거해 행이 커서를 따라가게 한다.
+  const pixels = window.toDisplayLayoutPixels || Number;
+  item.style.translate = `${pixels(dx)}px ${pixels(dy)}px`;
+}
+
 function bindRosterPitch(layout, getGrid, swapSlots) {
   const ITEM = '.dp-grid-row, .tn-player, .dp-grid-token';
   let drag = null;
@@ -516,8 +523,7 @@ function bindRosterPitch(layout, getGrid, swapSlots) {
     const dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 4) return;
     drag.moved = true;
-    drag.item.classList.add('is-dragging');
-    drag.item.style.translate = `${dx}px ${dy}px`;
+    moveRosterDragRow(drag.item, dx, dy);
     const target = targetAt(event.clientX, event.clientY, drag.item);
     layout.querySelectorAll('.is-drop-target').forEach(el => el !== target && el.classList.remove('is-drop-target'));
     target?.classList.add('is-drop-target');
@@ -666,9 +672,8 @@ function extractGridOverrideFromState() {
 /**
  * 완전 수동 라인업(풀폼) 전용 골/자책골/도움/경고/퇴장/주장 6칸 — 헤더 행과 각 선수 행이
  * 같은 grid-template-columns(dp-manual-row.has-stats, css/lineup/lineup-manual.css)를 공유해
- * 열이 그대로 맞춰진다. 이 선수는 API 이벤트와 아예 연결될 방법이 없는 _manual 선수라
- * (player-id-resolve.js의 fuzzy 매칭도 origName 없는 선수는 후보에서 제외), 분(minute)
- * 정보 없이 "몇 번 있었는지/있었는지"만 직접 입력받는다. extractLineupOverrideFromForm이
+ * 열이 그대로 맞춰진다. 이벤트를 자동 연결할 수 없는 경우에도 기록을 표시할 수 있도록
+ * 발생 시각 없이 횟수와 카드 여부만 직접 입력받는다. extractLineupOverrideFromForm이
  * 이 값을 player 오브젝트의 manualGoals/manualOwnGoals/manualAssists/manualYellow/manualRed
  * 필드로 저장하고, lpManualPlayerEventsOverride(lineup-events.js)가 렌더 시 이걸 events와
  * 같은 모양으로 변환해 기존 배지 렌더링 함수들을 그대로 재사용한다.
@@ -791,6 +796,11 @@ function syncPositionLabelColors(side, preview = {}) {
   document.querySelectorAll(`[data-tn-side-panel="${side}"], #manualPanelContent[data-position-side="${side}"], .tn-tab[data-side="${side}"]`).forEach(el => {
     el.style.setProperty('--position-team', bg);
     el.style.setProperty('--position-ink', ink);
+    // 창 배경에 묻히는 팀 색만 밝기를 조절한다. 피치와 선택한 자리에는 원래 팀 색을 유지한다.
+    el.style.setProperty('--position-dark-accent', teamColorContrastRatio(bg, '#181a20') < 1.7
+      ? 'color-mix(in srgb, var(--position-team) 72%, white)' : bg);
+    el.style.setProperty('--position-light-accent', teamColorContrastRatio(bg, '#e8eaed') < 1.7
+      ? 'color-mix(in srgb, var(--position-team) 72%, black)' : bg);
   });
 }
 
@@ -1350,7 +1360,7 @@ document.addEventListener('click', event => {
     if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) {
       window.Popout.open('manual', { kind: manualBtn.dataset.manual, side: manualBtn.dataset.side });
     } else {
-      openManualPanel(manualBtn.dataset.manual, manualBtn.dataset.side);
+      openRosterFromPanel(manualBtn.dataset.manual, manualBtn.dataset.side);
     }
     return;
   }

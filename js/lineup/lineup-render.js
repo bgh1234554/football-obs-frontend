@@ -45,9 +45,7 @@ function lpGetPlayerEvents(playerId, side, name, player) {
 }
 
 /**
- * 노드/행 렌더 헬퍼들이 쓰는 단일 진입점 — 라인업 풀폼(완전 수동 입력) 선수는 events 매칭이
- * 아예 불가능하므로(playerId 없음) manualGoals/manualAssists/... 수동 입력값을 우선 사용하고,
- * 없으면 평소처럼 API events 집계 결과를 조회한다.
+ * 직접 기록한 득점과 카드가 있으면 우선하고, 없으면 ID 또는 이름으로 연결한 이벤트를 조회한다.
  */
 function lpGetPlayerEventsForPlayer(player, side) {
   const manual = typeof lpManualPlayerEventsOverride === 'function' ? lpManualPlayerEventsOverride(player) : null;
@@ -171,7 +169,7 @@ function lpBuildRosterRowHtml(player, kind, side) {
     ? '<span class="dp-roster-captain" title="주장">C</span>'
     : '';
 
-  return `<div class="${itemClass}" data-player-side="${dpEscape(side)}" data-player-id="${dpEscape(player.playerId)}"${Number(player.playerId) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : ''}>
+  return `<div class="${itemClass}" data-player-side="${dpEscape(side)}" data-player-id="${dpEscape(player.playerId ?? 0)}"${Number(player.playerId ?? 0) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : ''}>
     <span class="dp-item-num">${dpEscape(player.number ?? '')}</span>
     <span class="dp-item-content">
       <span class="${nameClass}"${title}>${captainHtml}${lpBuildRosterNameHtml(player, kind === 'bench' ? 'roster' : 'lineup')}</span>
@@ -274,6 +272,10 @@ function buildTitleActionButton(kind, side) {
   // 없으면 "라인업 입력"(풀폼 모드). 양 팀 컨텍스트는 버튼이 위치한 컨테이너로 구분되므로
   // 라벨에 홈/원정 prefix는 붙이지 않는다.
   if (kind === 'lineup') {
+    const source = lineupPanelState.lastEffectiveData?.[side + 'Lineup'];
+    if (source?.previousFixture || source?._currentLineup) {
+      return `<button class="dp-side-edit-btn" data-manual="lineup" data-side="${side}" data-formation-edit>포메이션 편집</button>`;
+    }
     const label = isGridMode(lineupPanelState.lastFixture, side) ? '포메이션 설정' : '라인업 입력';
     return `<button class="dp-side-edit-btn" data-manual="lineup" data-side="${side}"${isGridMode(lineupPanelState.lastFixture, side) ? ' data-formation-edit' : ''}>${label}</button>`;
   }
@@ -297,10 +299,16 @@ function shouldShowLineupManualButton(/* rawFixture, side */) {
 }
 
 // 표시 출처는 선발과 교체 명단이 서로 다를 수 있다.
-function previousLineupBadge(lineup, bench = false) {
-  if (!(bench ? lineup?.previousFixture?.includesSubstitutes : lineup?.previousFixture)) return '';
+function previousLineupBadge(lineup, side, bench = false) {
+  const current = lineup?._currentLineup;
+  if (current ? (bench && lineup._officialBench) : !(bench ? lineup?.previousFixture?.includesSubstitutes : lineup?.previousFixture)) return '';
   const icon = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2.5v4h4M2.3 6a6 6 0 1 1 .7 5.5M8 5v3l2 1.5"/></svg>';
-  return `<span class="lp-previous-match" title="지난 경기 명단과 기록입니다. 현재 경기의 확정 명단이 아닙니다.">${icon}<span>지난 경기</span></span>`;
+  const label = current ? '오늘 경기' : '지난 경기';
+  const hint = current ? '지난 경기 명단과 기록 보기' : '오늘 경기 명단 보기 또는 작성';
+  if (current && !lineupPanelState.lastFixture?.[side + 'Lineup']?.previousFixture) {
+    return '<span class="lp-previous-match is-current" title="직접 입력한 오늘 경기 명단입니다.">✎ 오늘 경기</span>';
+  }
+  return `<button type="button" class="lp-previous-match${current ? ' is-current' : ''}" data-lineup-source="${side}" aria-label="${label} 표시 중 · ${hint}" title="${hint}">${current ? '✎' : icon}<span>${label}</span></button>`;
 }
 
 /** 라인업 패널 한쪽(홈/원정) 헤더 HTML — 팀명 + 포메이션 + (있으면) 입력 버튼. */
@@ -308,7 +316,7 @@ function buildLineupSideHeaderHtml(side, teamName, formationText, showManual, li
   return `<div class="dp-side-header">
     <span class="dp-side-name"${teamNicknameLabelAttrs(side)} title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     ${formationText ? `<span class="dp-side-formation">${dpEscape(formationText)}</span>` : ''}
-    ${previousLineupBadge(lineup)}
+    ${previousLineupBadge(lineup, side)}
     ${showSwitch ? buildLineupSwitchButton(side) : ''}
     ${showManual ? buildTitleActionButton('lineup', side) : ''}
   </div>`;
@@ -724,11 +732,11 @@ function buildLineupNodePairHtml(player, effectiveData, side, position, extraCla
   const nameClass = `dp-lineup-name${isSentOff ? ' is-red' : ''}${typeof lpCardKind === 'function' && lpCardKind(events) === 'yellow' ? ' is-yellow' : ''}${substitutionClass}`;
 
   // SofaScore 방식: 평점은 노드 자식으로, 원 바로 아래에 부착. name-wrap은 그만큼 더 아래로 밀림.
-  const _pirAttr = Number(player.playerId) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : '';
+  const _pirAttr = Number(player.playerId ?? 0) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : '';
   // 교체 표시는 별도 형제 레이어에 둬 인접 선수의 transform 스택 위에서도 보이게 한다.
   const subLayer = substitutionsHtml ? `<div class="dp-lineup-sub-layer is-${side}${extraClassSuffix}" style="${posStyle}${colorVars}"><span class="${nodeMode === 'photo' && player.photoUrl ? 'dp-lineup-avatar' : 'dp-lineup-circle'} dp-sub-layer-size" aria-hidden="true"></span>${substitutionsHtml}</div>` : '';
-  const circle = `<div class="${nodeClass}" data-player-id="${dpEscape(player.playerId)}"${_pirAttr} style="${posStyle}${colorVars}">${badge}${badgesHtml}${ratingHtml}</div>${subLayer}`;
-  const nameHtml = `<div class="dp-lineup-name-wrap is-${side}${extraClassSuffix}" data-player-id="${dpEscape(player.playerId)}"${_pirAttr} style="${posStyle}">${buildLineupNameLabelHtml(player, name, nameClass, title, side)}</div>`;
+  const circle = `<div class="${nodeClass}" data-player-id="${dpEscape(player.playerId ?? 0)}"${_pirAttr} style="${posStyle}${colorVars}">${badge}${badgesHtml}${ratingHtml}</div>${subLayer}`;
+  const nameHtml = `<div class="dp-lineup-name-wrap is-${side}${extraClassSuffix}" data-player-id="${dpEscape(player.playerId ?? 0)}"${_pirAttr} style="${posStyle}">${buildLineupNameLabelHtml(player, name, nameClass, title, side)}</div>`;
   return { circle, name: nameHtml };
 }
 
@@ -869,7 +877,7 @@ function buildLineupPitchTeamChipHtml(side, effectiveData, rawData, options = {}
       <span class="dp-lineup-team-name"${teamNameAttrs} title="${dpEscape(primaryTitle)}">${dpEscape(primaryLabel)}</span>
       ${!formationOnly && lineup?.formation ? `<span class="dp-lineup-team-fm">${dpEscape(lineup.formation)}</span>` : ''}
     </div>
-    ${options.separateTeamName ? '' : previousLineupBadge(lineup)}
+    ${options.separateTeamName ? '' : previousLineupBadge(lineup, side)}
     ${shouldShowLineupManualButton(rawData, side) ? buildTitleActionButton('lineup', side) : ''}
   </div>`;
 }
@@ -898,7 +906,7 @@ function buildLineupPitchTeamNameTagHtml(side, effectiveData, showSwitch) {
     <div class="dp-lineup-team-main" style="--dp-team-accent:${colors.bg};--dp-team-text:${colors.text};">
       <span class="dp-lineup-team-name"${teamNicknameLabelAttrs(side)} data-team-name-short="${dpEscape(shortTeamName)}" data-team-name-long="${dpEscape(longTeamName)}" title="${dpEscape(teamName)}">${dpEscape(teamName)}</span>
     </div>
-    ${previousLineupBadge(effectiveData?.[`${side}Lineup`])}
+    ${previousLineupBadge(effectiveData?.[`${side}Lineup`], side)}
     ${showSwitch ? buildLineupSwitchButton(side) : ''}
   </div>`;
 }
@@ -1089,7 +1097,7 @@ function renderBenchPanel(effectiveData, rawData) {
   for (const side of ['home', 'away']) {
     const header = panel.querySelector('[data-bench-side="' + side + '"] .dp-side-header');
     header?.querySelector('.lp-previous-match')?.remove();
-    header?.querySelector('.dp-side-name')?.insertAdjacentHTML('afterend', previousLineupBadge(effectiveData?.[side + 'Lineup'], true));
+    header?.querySelector('.dp-side-name')?.insertAdjacentHTML('afterend', previousLineupBadge(effectiveData?.[side + 'Lineup'], side, true));
   }
   const homeLineupExists = !!effectiveData?.homeLineup;
   const awayLineupExists = !!effectiveData?.awayLineup;
@@ -1389,7 +1397,7 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
 /** lp-stat 교체명단 사이클 패널 HTML 빌드. 선수 없으면 빈 상태 표시. */
 function buildBenchCyclePanelHtml(players, teamName, accentColor, side, lineup) {
   const accentStyle = accentColor ? ` style="--dp-team-accent:${dpEscape(accentColor)}"` : '';
-  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)}>${dpEscape(teamName)}</span>&nbsp;<span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, true)}`;
+  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)}>${dpEscape(teamName)}</span>&nbsp;<span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
   if (!players || !players.length) {
     return `${title}<div class="st-empty">교체 선수 없음</div>`;
   }
@@ -1905,18 +1913,22 @@ function buildTacticsPlayers(lineup) {
  */
 function buildTacticsPayload(effectiveData) {
   if (typeof tacticsBenchApplyFixture === 'function') effectiveData = tacticsBenchApplyFixture(effectiveData);
-  const previous = effectiveData?.homeLineup?.previousFixture || effectiveData?.awayLineup?.previousFixture;
+  const hasFallback = ['home', 'away'].some(side => {
+    const team = effectiveData?.[side + 'Lineup'];
+    return team?.previousFixture || team?._currentLineup;
+  });
   const buildSide = side => {
     const lineup = effectiveData?.[side + 'Lineup'];
     if (!hasValidFormation(lineup) || !hasStartXi(lineup)) {
       // 직전 경기 자료가 한 팀에만 있어도 그 팀의 전술을 배치할 수 있게 한다.
-      return previous ? { teamName: getTeamName(effectiveData, side), formation: DETAIL_DEFAULT_FORMATION, players: [], bench: [] } : null;
+      return hasFallback ? { teamName: getTeamName(effectiveData, side), formation: DETAIL_DEFAULT_FORMATION, players: [], bench: [] } : null;
     }
     return {
       teamName: getTeamName(effectiveData, side),
       formation: lineup.formation,
       players: buildTacticsPlayers(lineup),
       bench: lineup.substitutes || [],
+      _currentLineup: lineup._currentLineup,
       previousFixture: lineup.previousFixture ? { fixtureId: lineup.previousFixture.fixtureId } : null,
     };
   };
@@ -1965,7 +1977,8 @@ function syncTacticsBoard(effectiveData, options = {}) {
     tacticsApplyLineup(payload, options);
     return true;
   }
-  if (typeof tacticsState !== 'undefined' && (tacticsState.lineup?.home?.previousFixture || tacticsState.lineup?.away?.previousFixture)) {
+  if (typeof tacticsState !== 'undefined' && ['home', 'away'].some(side =>
+    tacticsState.lineup?.[side]?.previousFixture || tacticsState.lineup?.[side]?._currentLineup)) {
     clearTacticsLineupSync();
   }
   return false;
@@ -1999,7 +2012,9 @@ function rerenderLineupPanels(options = {}) {
   // (a) manual override 합성 → (b) subReflect ON이면 교체 이벤트로 startXi/벤치 자동 swap
   const mergedData = buildEffectiveFixtureData(lineupPanelState.lastFixture);
   const effectiveData = applySubReflectToFixture(mergedData);
+  lineupPanelState.beforeSubstitutions = mergedData;
   lineupPanelState.lastEffectiveData = effectiveData;
+  if (typeof tacticsSyncManualNamesButtonState === 'function') tacticsSyncManualNamesButtonState();
   if (typeof setLineupInitialCollisionContext === 'function') {
     setLineupInitialCollisionContext(effectiveData);
   }
@@ -2090,7 +2105,6 @@ function applyLineupPanels(fixtureData) {
   // 새 표시용 명단을 만든 뒤에 한다. 두 시점을 잇는 콜백에는 변경된 팀만 담긴다.
   const syncDrafts = typeof tacticsSyncPreviousSource === 'function' && tacticsSyncPreviousSource(incoming);
   lineupPanelState.lastFixture = incoming;
-  if (typeof tacticsSyncManualNamesButtonState === 'function') tacticsSyncManualNamesButtonState();
   rerenderLineupPanels({ awaitWidthLock: incomingId !== currentId });
   if (syncDrafts) syncDrafts();
 }
@@ -2100,6 +2114,7 @@ function clearLineupPanels() {
   resetBigLineupCycle();
   if (typeof tacticsSyncPreviousSource === 'function') tacticsSyncPreviousSource(null);
   lineupPanelState.lastFixture = null;
+  lineupPanelState.beforeSubstitutions = null;
   lineupPanelState.lastEffectiveData = null;
   lineupPanelState.context = null;
   lineupPanelState.manualModal = null;
