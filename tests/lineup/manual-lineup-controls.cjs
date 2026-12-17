@@ -496,8 +496,8 @@ const root = path.resolve(__dirname, '../..');
       assert.equal(value(saved.home), home && !home.previousFixture ? '4-3-3' : 'Home edit');
       assert.equal(value(saved.away), away && !away.previousFixture ? '4-2-3-1' : 'Away edit');
     }
-    // 1654376처럼 한 팀의 명단이 없으면 양 팀을 목록으로 표시한다. 폭이 좁은 쪽에서
-    // 배지가 팀명을 누르거나 편집 버튼을 밀어내지 않고, 폭이 넓어지면 다시 한 줄로 돌아와야 한다.
+    // 1654376처럼 한 팀의 명단이 없으면 양 팀을 목록으로 표시한다. 포메이션이 있으면 폭과 관계없이
+    // 1행에 팀명과 포메이션 배지(같은 높이)와 오른쪽 끝 편집 버튼, 2행 왼쪽에 출처 배지를 두고, 팀명은 잘리지 않아야 한다.
     await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1654376,
       homeTeamName: 'Real Ávila', awayTeamName: '레알 마드리드' }, homeLineup: null,
       awayLineup: { ...previous.awayLineup, formation: '4-2-3-1' } });
@@ -506,16 +506,29 @@ const root = path.resolve(__dirname, '../..');
       el.style.width = width + 'px';
       const rect = selector => el.querySelector(selector).getBoundingClientRect();
       const name = el.querySelector('.dp-side-name');
-      const badge = rect('.lp-previous-match');
-      const row = ['.dp-side-name', '.dp-side-formation', '.dp-side-edit-btn'].map(rect);
+      const [team, formation, edit, badge] = ['.dp-side-name', '.dp-side-formation', '.dp-side-edit-btn', '.lp-previous-match'].map(rect);
       return { clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight,
-        fits: [...row, badge].every(box => box.right <= el.getBoundingClientRect().right + 1),
-        singleRow: row.every(box => box.top < row[0].bottom && box.bottom > row[0].top),
-        wrapped: badge.top >= Math.max(...row.map(box => box.bottom)) };
+        fits: [team, formation, edit, badge].every(box => box.right <= el.getBoundingClientRect().right + 1),
+        firstRow: formation.left >= team.right && Math.abs(formation.top - team.top) < 1 && Math.abs(formation.height - team.height) < 1
+          && edit.left >= formation.right && edit.top < team.bottom && edit.bottom > team.top
+          && Math.abs(edit.right - el.getBoundingClientRect().right + parseFloat(getComputedStyle(el).paddingRight)) < 1,
+        secondRow: badge.top >= Math.max(team.bottom, formation.bottom, edit.bottom) && Math.abs(badge.left - team.left) < 1 };
     }, width);
     for (const width of [230, 400, 230]) {
-      assert.deepEqual(await measureHeader(width), { clipped: false, fits: true, singleRow: true, wrapped: width === 230 });
+      assert.deepEqual(await measureHeader(width), { clipped: false, fits: true, firstRow: true, secondRow: true }, `header width ${width}`);
     }
+    // 팀명이 길면 팀명만 1행, 포메이션과 편집 버튼이 함께 2행, 출처 배지가 3행으로 내려간다.
+    const longName = await header.evaluate(el => {
+      el.style.width = '230px';
+      el.querySelector('.dp-side-name').textContent = '보루시아 묀헨글라트바흐 아카데미';
+      const rect = selector => el.querySelector(selector).getBoundingClientRect();
+      const name = el.querySelector('.dp-side-name');
+      const [team, formation, edit, badge] = ['.dp-side-name', '.dp-side-formation', '.dp-side-edit-btn', '.lp-previous-match'].map(rect);
+      return { clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight,
+        rows: formation.top >= team.bottom && edit.top < formation.bottom && edit.bottom > formation.top
+          && edit.left >= formation.right && badge.top >= Math.max(formation.bottom, edit.bottom) };
+    });
+    assert.deepEqual(longName, { clipped: false, rows: true }, 'long team name pushes formation and edit to the second row');
     const benchHeader = page.locator('#benchPanel [data-bench-side="away"] .dp-side-header');
     const benchWrap = await benchHeader.evaluate(el => {
       el.style.width = '230px';

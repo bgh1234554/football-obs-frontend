@@ -306,15 +306,48 @@
   flex: 0 0 1px;
   background: rgba(255,255,255,.12);
 }
+/* 목록 헤더의 포메이션 배지(2026-12-18). 예전 10px 반투명 글자는 팀명 pill 옆에서 잘 보이지 않아
+   팀 컬러와 무관하게 읽히는 어두운 배지로 바꿨다. 높이는 옆 팀명 pill(11px x 1.3 + 위아래 5px)과 맞춘다. */
 .dp-side-formation {
   flex: 0 0 auto;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: calc(11px * 1.3 + 10px);
+  padding: 0 7px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 5px;
+  background: rgba(8,14,24,.72);
+  color: #fff;
+  font-size: 12px;
   font-weight: 700;
-  color: rgba(255,255,255,.55);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* 포메이션이 있으면 1행 [팀명][포메이션] ... [포메이션 편집], 2행 [지난 경기]로 나눈다.
+   1행 요소 뒤에 폭 100%의 빈 줄(::after)을 끼워 출처 배지를 항상 다음 줄 왼쪽에 놓는다.
+   빈 줄이 만드는 row-gap 한 번은 음수 여백으로 상쇄한다. 편집 버튼은 1행 오른쪽 끝에 둔다. */
+.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px 6px;
+}
+.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) > * { order: 2; }
+.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) > :is(.dp-side-name, .dp-side-formation, .dp-side-edit-btn) { order: 0; }
+.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation)::after {
+  content: '';
+  order: 1;
+  flex: 0 0 100%;
+  margin-top: -4px;
+}
+.dp-lineup-list-wrap .dp-side-header .dp-side-formation ~ .dp-side-edit-btn {
   margin-left: auto;
 }
-.dp-side-header .dp-side-formation + .dp-side-edit-btn {
-  margin-left: 0;
+/* 좁은 목록 열(1920 화면 기준 약 220px)에서 [팀명][포메이션][포메이션 편집]이 한 줄에 들어가지 않아
+   편집 버튼이 줄바꿈되므로, 포메이션 배지 옆에서는 '편집'만 표시한다(툴팁은 '포메이션 편집'). */
+.dp-lineup-list-wrap .dp-side-header .dp-side-formation ~ .dp-side-edit-btn .dp-side-edit-word {
+  display: none;
 }
 /* 전술판 토큰 룩 — 슬롯 좌표(slot.left%, slot.top%)에 원/아바타 중심을 고정.
    이름 라벨은 별도 .dp-lineup-name-wrap으로 분리 렌더 → 모든 이름이 모든 원보다 위 z-index

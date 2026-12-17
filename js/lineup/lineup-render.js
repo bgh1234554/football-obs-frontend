@@ -274,7 +274,8 @@ function buildTitleActionButton(kind, side) {
   if (kind === 'lineup') {
     const source = lineupPanelState.lastEffectiveData?.[side + 'Lineup'];
     if (source?.previousFixture || source?._currentLineup) {
-      return `<button class="dp-side-edit-btn" data-manual="lineup" data-side="${side}" data-formation-edit>포메이션 편집</button>`;
+      // 목록 헤더에서는 바로 왼쪽 포메이션 배지가 맥락을 주므로 CSS가 '포메이션' 단어를 숨겨 1행에 맞춘다.
+      return `<button class="dp-side-edit-btn" data-manual="lineup" data-side="${side}" data-formation-edit title="포메이션 편집" aria-label="포메이션 편집"><span class="dp-side-edit-word">포메이션 </span>편집</button>`;
     }
     const label = isGridMode(lineupPanelState.lastFixture, side) ? '포메이션 설정' : '라인업 입력';
     return `<button class="dp-side-edit-btn" data-manual="lineup" data-side="${side}"${isGridMode(lineupPanelState.lastFixture, side) ? ' data-formation-edit' : ''}>${label}</button>`;
