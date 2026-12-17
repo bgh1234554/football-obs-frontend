@@ -20,14 +20,22 @@
  * 구멍 처리와 내부 선 아래 확장은 logo-trim-analysis.js의 공통 규칙을 따른다. 큰 내부 영역이
  * 하나라도 있으면 16px 이상인 작은 칸도 함께 채우므로, 각 칸이 모두 MIN_FILL_SHARE를 넘어야 하는 것은 아니다.
  *
+ * 사용처별 채우기 선택(2026-12-17): 채우기는 로고 뒤 배경이 어둡거나 유색·투명일 때만 의미가 있다.
+ * 밝은 무채색 배경(점수판 테마 대부분의 흰색/#F5F5F5 로고 칸)에서는 흰 마스크를 깔아도 화면이 같으므로,
+ * render(img, source, onReady, { fill: false })로 요청한 요소에는 마스크를 깔지 않는다. 판단은 호출자가
+ * 하고(점수판은 render.js scoreboardLogoNeedsFill), 이벤트/상대 전적/팀별 경기 패널처럼 옵션을 주지 않은
+ * 호출은 기존처럼 채운다. 같은 로고를 여러 곳에 표시해도 분석 결과는 URL 단위로 공유하고, 마스크 적용만
+ * 요소별로 정한다. 채우기가 필요한 요소가 없으면 마스크를 만들지 않고 경계만 분석한다(hasFill=null).
+ *
  * 저장 형식: { bounds: { left, top, right, bottom, width, height }, hasFill, expiresAt }.
- * hasFill은 "채울 영역이 있는 로고인지"만 저장한다. 마스크 자체(blob URL)는 세션을 넘어
- * 재사용할 수 없어 메모리(fills)에만 두고, 새 세션에서 hasFill=true인 로고만 다시 분석한다.
+ * hasFill은 "채울 영역이 있는 로고인지"만 저장한다(true/false, 경계만 분석해 아직 모르면 null).
+ * 마스크 자체(blob URL)는 세션을 넘어 재사용할 수 없어 메모리(fills)에만 두고, 새 세션에서는
+ * 채우기를 요청한 요소가 있고 hasFill이 false가 아닌 로고만 다시 분석한다.
  * 좌표는 분석용 이미지의 픽셀 단위이고, CSS 적용 시 비율로 변환한다.
  * 완전히 투명한 이미지의 bounds는 null이다. 분석 실패도 화면에서는 원본으로 처리하지만,
  * 성공 결과와 달리 실패 결과는 localStorage에 저장하지 않고 메모리에서 잠시만 유지한다.
  *
- * 표시 진입점은 render(img, source, onReady)이다. reset/clearCache/getCachedBounds도 공개해
+ * 표시 진입점은 render(img, source, onReady, options)이다. reset/clearCache/getCachedBounds도 공개해
  * 호출자가 보정 해제·캐시 초기화·후속 대비 분석을 할 수 있게 한다. ScoreboardLogoContrast는
  * 준비 콜백과 캐시된 경계를 사용하므로 CSS 적용 전에 원본 그림 크기를 다시 추정하지 않는다.
  */
@@ -51,7 +59,8 @@ const LogoTrim = (() => {
     // 같은 파일의 쿼리/프래그먼트 변형에도 적용하되, 다른 출처의 동명 파일은 제외하지 않는다.
     return FILL_EXCLUDED_URLS.has(url.split(/[?#]/, 1)[0]);
   }
-  // URL별 진행 중인 Promise: 홈·원정이 같은 로고를 요청해도 분석은 한 번만 수행한다.
+  // 진행 중인 Promise: 홈·원정이 같은 로고를 요청해도 분석은 한 번만 수행한다.
+  // 키는 'fill:URL'(경계+마스크) 또는 'bounds:URL'(경계만). 경계만 필요한 요청은 진행 중인 전체 분석도 공유한다.
   const pending = new Map();
   // 캐시 초기화 이후 도착한 이전 분석 결과가 새 캐시에 다시 들어오지 않도록 구분한다.
   let cacheGeneration = 0;
@@ -121,7 +130,7 @@ const LogoTrim = (() => {
     }
     if (record && Number.isFinite(record.expiresAt) && record.expiresAt > Date.now()
         && record.expiresAt <= Date.now() + TTL && validBounds(record.bounds)
-        && typeof record.hasFill === 'boolean') {
+        && (typeof record.hasFill === 'boolean' || record.hasFill === null)) {
       memory.set(url, record);
       return record;
     }
@@ -135,9 +144,10 @@ const LogoTrim = (() => {
   /**
    * 분석을 마친 시점에 30일 만료 시각을 부여하고 좌표만 저장한다.
    * 저장 용량 초과·접근 제한이 있어도 메모리 결과는 유지해 현재 페이지에서는 재사용한다.
+   * hasFill=null은 경계만 분석해 채울 영역 여부를 아직 모른다는 뜻이다.
    */
   function writeCache(url, bounds, hasFill) {
-    const record = { bounds, hasFill: !!hasFill, expiresAt: Date.now() + TTL };
+    const record = { bounds, hasFill: hasFill === null ? null : !!hasFill, expiresAt: Date.now() + TTL };
     memory.set(url, record);
     if (!/^(data:|blob:)/i.test(url)) {
       try { localStorage.setItem(PREFIX + url, JSON.stringify(record)); } catch (_) { /* 영구 저장 실패 시 메모리 캐시로 계속 동작 */ }
@@ -174,12 +184,13 @@ const LogoTrim = (() => {
    * 채우기 마스크 생성이 실패해도 경계 결과는 살린다(채우기만 생략).
    * (2026-10-17) 가능하면 픽셀 계산을 Web Worker(logo-trim-worker.js)에서 하고, Worker를 쓸 수 없거나
    * 실패하면 같은 계산을 메인 스레드에서 한다. 두 경로는 같은 크기로 그린 같은 픽셀을 같은 함수로 분석한다.
+   * fill=false면 경계만 분석하고 마스크는 만들지 않는다(채우기를 요청한 요소가 없을 때).
    */
-  async function analyse(url) {
+  async function analyse(url, fill) {
     if (workerUsable() && !isSvgUrl(url)) {
       // PNG 등 래스터 로고는 받기·디코딩·분석을 모두 Worker에서 한다.
       try {
-        return await requestWorker({ url, fill: !isFillExcluded(url) }, []);
+        return await requestWorker({ url, fill }, []);
       } catch (error) {
         console.warn('[LogoTrim] Worker 분석 실패, 메인 스레드로 분석', url, error);
       }
@@ -188,7 +199,7 @@ const LogoTrim = (() => {
     const { width, height } = analysisSize(img, url);
     if (workerUsable() && isSvgUrl(url)) {
       try {
-        return await analyseInWorker(img, url, width, height);
+        return await analyseInWorker(img, url, width, height, fill);
       } catch (error) {
         // Worker 경로가 실패하면 결과를 버리고 메인 스레드에서 다시 분석한다(표시 결과는 같다).
         console.warn('[LogoTrim] Worker 분석 실패, 메인 스레드로 분석', url, error);
@@ -198,7 +209,7 @@ const LogoTrim = (() => {
     let fillUrl = null;
     let fillFailed = false;
     try {
-      if (!isFillExcluded(url)) fillUrl = await buildFillUrl(img, bounds);
+      if (fill) fillUrl = await buildFillUrl(img, bounds);
     } catch (error) {
       // 채우기 실패는 원본 표시로 대체하되, "채울 칸 없음"으로 30일 저장하지 않도록 표시한다(getBounds).
       fillFailed = true;
@@ -297,8 +308,7 @@ const LogoTrim = (() => {
     }
   }
   /** SVG 로고를 분석 크기로 그려 Worker에 넘기고 { bounds, fillUrl, fillFailed }를 돌려받는다. */
-  async function analyseInWorker(img, url, width, height) {
-    const fill = !isFillExcluded(url);
+  async function analyseInWorker(img, url, width, height, fill) {
     // 채우기 분석 크기는 경계 결과와 무관하게 캔버스 크기로만 정해지므로 미리 계산한다.
     const geometry = LogoTrimAnalysis.fillGeometry({ left: 0, top: 0, right: width, bottom: height, width, height });
     const bitmap = await bitmapAt(img, width, height);
@@ -328,29 +338,41 @@ const LogoTrim = (() => {
   }
 
   /**
-   * 화면 적용에 바로 쓸 수 있는 캐시만 반환한다. 채울 영역이 있는 로고(hasFill)인데 이번 세션에
-   * 마스크가 아직 없으면(새로고침 직후 등) 경계만으로는 부족하므로 캐시 미스로 보고 재분석한다.
-   * localStorage 기록 자체는 유효하므로 지우지 않는다.
+   * 채우기를 원하는 요소에 이 기록만으로는 부족한지 확인한다. 채울 영역이 있는 로고(hasFill=true)인데
+   * 이번 세션에 마스크가 아직 없거나(새로고침 직후 등), 경계만 분석해 채울 영역 여부를 모르면(null)
+   * 마스크 분석이 필요하다. 예외 로고는 hasFill=true로 저장됐어도 채우기 재분석을 생략한다.
    */
-  function usableCache(url) {
+  function needsMask(url, record) {
+    return !!record && record.hasFill !== false && !!record.bounds && !isFillExcluded(url) && !fills.has(url);
+  }
+
+  /** 화면 적용에 바로 쓸 수 있는 캐시만 반환한다. localStorage 기록 자체는 유효하므로 지우지 않는다. */
+  function usableCache(url, wantFill) {
     const cached = readCache(url);
-    // 예외 추가 전에 hasFill=true로 저장됐어도 경계 캐시는 재사용하고 채우기 재분석은 생략한다.
-    if (cached && cached.hasFill && !isFillExcluded(url) && !fills.has(url)) return null;
+    if (wantFill && needsMask(url, cached)) return null;
     return cached;
   }
 
   /** 유효한 캐시 → 진행 중인 분석 공유 → 새 분석 순서로 경계를 얻는다. */
-  function getBounds(url) {
+  function getBounds(url, wantFill) {
     // memory/pending은 URL 단위이고 elements는 DOM 요소 단위이다. 같은 로고를 여러 곳에
     // 표시할 때 분석은 공유하되, 늦은 결과 적용 여부는 각 render의 상태 객체에서 따로 검사한다.
-    const cached = usableCache(url);
+    const cached = usableCache(url, wantFill);
     if (cached) return Promise.resolve(cached);
-    if (pending.has(url)) return pending.get(url);
+    const fill = !!wantFill && !isFillExcluded(url);
+    const key = (fill ? 'fill:' : 'bounds:') + url;
+    if (pending.has('fill:' + url)) return pending.get('fill:' + url);
+    if (pending.has(key)) return pending.get(key);
     const generation = cacheGeneration;
-    const task = analyse(url).then(({ bounds, fillUrl, fillFailed }) => {
+    const task = analyse(url, fill).then(({ bounds, fillUrl, fillFailed }) => {
       if (generation !== cacheGeneration) {
         if (fillUrl) URL.revokeObjectURL(fillUrl);
         return { bounds, hasFill: false, expiresAt: Date.now() + TTL };
+      }
+      if (!fill) {
+        // 경계만 분석했다. 이번 세션에 이미 마스크 분석을 마쳤으면 그 결과를, 예외 로고면 false를, 아니면 모름(null)을 저장한다.
+        const hasFill = isFillExcluded(url) ? false : fills.has(url) ? !!fills.get(url) : null;
+        return writeCache(url, bounds, hasFill);
       }
       if (fillFailed) {
         // 채우기 분석이 예외로 실패하면 경계만 쓰고 1분 뒤 다시 시도한다(영구 저장 안 함).
@@ -368,16 +390,22 @@ const LogoTrim = (() => {
       if (generation === cacheGeneration) memory.set(url, retry);
       return retry;
     }).finally(() => {
-      if (pending.get(url) === task) pending.delete(url);
+      if (pending.get(key) === task) pending.delete(key);
     });
-    pending.set(url, task);
+    pending.set(key, task);
     return task;
   }
 
   /** 이전 로고의 자동 크기·중심 보정만 제거한다. 수동 설정과 원본 URL은 유지한다. */
   function clearLayout(img) {
-    img.classList.remove('logo-trimmed', 'logo-filled');
+    img.classList.remove('logo-trimmed');
     for (const name of properties) img.style.removeProperty(name);
+    clearFill(img);
+  }
+
+  /** 내부 채우기 마스크만 제거한다. 크기·중심 보정은 유지한다. */
+  function clearFill(img) {
+    img.classList.remove('logo-filled');
     for (const name of ['background-image', 'background-size', 'background-position', 'background-repeat']) {
       img.style.removeProperty(name);
     }
@@ -388,11 +416,11 @@ const LogoTrim = (() => {
    * 그대로 보이고 투명했던 안쪽에만 흰색이 비친다. 마스크는 원본과 같은 종횡비라
    * object-fit:contain과 같은 규칙(background-size:contain + 가운데 정렬)으로 맞추면
    * trim 보정/SVG 100% 박스 여부와 무관하게 로고와 정확히 겹친다.
+   * wanted=false(밝은 배경 등 요소가 채우기를 원하지 않음)거나 마스크가 없으면 이전 마스크를 걷어낸다.
    */
-  function applyFill(img, url) {
-    if (isFillExcluded(url)) return;
-    const fillUrl = fills.get(url);
-    if (!fillUrl) return;
+  function syncFill(img, url, wanted) {
+    const fillUrl = wanted && !isFillExcluded(url) ? fills.get(url) : null;
+    if (!fillUrl) { clearFill(img); return; }
     img.style.backgroundImage = `url("${fillUrl}")`;
     img.style.backgroundSize = 'contain';
     img.style.backgroundPosition = 'center';
@@ -438,7 +466,7 @@ const LogoTrim = (() => {
    * 같은 URL의 처리 중·캐시 유효 상태에서는 불필요한 이미지 재설정과 분석을 생략한다.
    * 오래 열린 페이지도 호출 시 만료를 확인하며, 만료 좌표 대신 원본을 표시하면서 재분석한다.
    */
-  function render(img, source, onReady) {
+  function render(img, source, onReady, options) {
     if (!img) return;
     const url = String(source || '').trim();
     let current = elements.get(img);
@@ -462,36 +490,42 @@ const LogoTrim = (() => {
         }, { once: true });
       }
     }
-    // 항상 최신 렌더의 콜백을 사용한다. 분석 중 색상만 바뀌어도 이전 색을 적용하지 않는다.
+    // 항상 최신 렌더의 콜백과 채우기 여부를 사용한다. 분석 중 색상·테마만 바뀌어도 이전 값을 적용하지 않는다.
     current.onReady = onReady;
-    if (!url || current.busy || current.expiresAt > Date.now()) {
+    current.wantFill = !options || options.fill !== false;
+    if (!url || current.busy) {
       current.onReady?.(current.ready);
       return;
     }
     // 캐시가 있으면 Promise를 기다리지 않고 즉시 적용해 반복 표시 시 크기 변화를 줄인다.
-    const cached = usableCache(url);
-    if (cached) {
-      applyLayout(img, cached.bounds);
-      applyFill(img, url);
-      current.expiresAt = cached.expiresAt;
-      current.ready = !!cached.bounds;
+    // 이미 이 기록으로 보정한 요소는 크기 속성을 다시 쓰지 않고 채우기 여부만 맞춘다.
+    // 오래 열린 페이지도 readCache가 만료를 확인하므로 만료 좌표 대신 원본을 표시하면서 재분석한다.
+    const record = readCache(url);
+    if (!record) {
+      clearLayout(img);
+      current.expiresAt = 0;
+      current.ready = false;
+    } else if (current.expiresAt !== record.expiresAt) {
+      applyLayout(img, record.bounds);
+      current.expiresAt = record.expiresAt;
+      current.ready = !!record.bounds;
+    }
+    if (record && !(current.wantFill && needsMask(url, record))) {
+      syncFill(img, url, current.wantFill);
       current.onReady?.(current.ready);
       return;
     }
-    clearLayout(img);
+    // 경계가 없거나, 채우기가 필요한데 마스크가 없다. 경계를 이미 알면 크기 보정은 유지한 채 마스크만 기다린다.
     current.busy = true;
-    current.ready = false;
-    current.onReady?.(false);
-    getBounds(url).then(record => {
+    current.onReady?.(current.ready);
+    getBounds(url, current.wantFill).then(() => {
       // 분석 중 경기가 바뀌거나 로고를 지웠다면 이전 요청의 응답은 적용하지 않는다.
       // URL 문자열뿐 아니라 상태 객체 자체를 비교하므로 A→B→A로 바뀐 경우도 구분된다.
       if (elements.get(img) !== current) return;
       current.busy = false;
-      current.expiresAt = record.expiresAt;
-      applyLayout(img, record.bounds);
-      applyFill(img, url);
-      current.ready = !!record.bounds;
-      current.onReady?.(current.ready);
+      current.expiresAt = 0;
+      // 저장된 결과로 다시 적용한다. 분석 중 채우기 요청이 생겼으면 여기서 마스크 분석을 이어서 시작한다.
+      render(img, url, current.onReady, { fill: current.wantFill });
     });
   }
 

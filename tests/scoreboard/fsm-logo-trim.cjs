@@ -252,6 +252,52 @@ const { openPage, settle } = require('../tactics/helpers');
       assert.deepEqual(decoration, { filled: false, trimmed: false, background: '' });
     }
     await page.locator('.scoreboard-main').screenshot({ path: path.join(screenshotDir, 'fsm-unl-logo-trim.png') });
+    // 내부 흰색 채우기는 로고 칸 뒤 배경이 밝은 무채색인 테마에서는 깔지 않고(흰 마스크가 화면을 바꾸지 않음),
+    // 유색·어두운·투명 배경 테마에서만 깐다. 같은 로고라도 패널 등 옵션 없이 그린 요소는 계속 채운다.
+    const fillCounts = { filled: 0, plain: 0 };
+    let lightTheme = null;
+    for (const theme of await page.evaluate(() => Object.keys(FSM_THEMES).filter(t => t !== 'unl'))) {
+      await page.evaluate(theme => applyTheme(theme, null), theme);
+      await page.waitForFunction(() => !pendingThemeLink);
+      await settle(page);
+      await page.evaluate(() => { render(); fsmBoardRender(); });
+      // 배경색 전환이 끝난 뒤의 실제 색으로 기대값을 정한다(판정 자체는 전환 도착값을 미리 읽는다).
+      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
+      await settle(page);
+      const results = await page.evaluate(() => ['homeLogo', 'awayLogo'].map(id => {
+        const img = document.getElementById(id);
+        let light = false;
+        for (let node = img.parentElement; node; node = node.parentElement) {
+          const style = getComputedStyle(node);
+          if (style.backgroundImage !== 'none') break;
+          const [r, g, b, a = 1] = (style.backgroundColor.match(/[\d.]+/g) || []).map(Number);
+          if (style.backgroundColor !== 'transparent' && a > 0) {
+            light = a >= .95 && Math.min(r, g, b) >= 225 && Math.max(r, g, b) - Math.min(r, g, b) <= 24;
+            break;
+          }
+          if (node.classList.contains('board')) break;
+        }
+        return { light, filled: img.classList.contains('logo-filled'), trimmed: img.classList.contains('logo-trimmed') };
+      }));
+      for (const result of results) {
+        assert(result.trimmed, `${theme}: trim stays applied regardless of fill`);
+        assert.equal(result.filled, !result.light, `${theme}: fill only on non-light logo backgrounds ${JSON.stringify(result)}`);
+        fillCounts[result.filled ? 'filled' : 'plain'] += 1;
+      }
+      if (!lightTheme && results.every(result => result.light)) lightTheme = theme;
+    }
+    assert(fillCounts.plain > 0 && fillCounts.filled > 0, `both light and non-light logo backgrounds exist ${JSON.stringify(fillCounts)}`);
+    await page.evaluate(theme => applyTheme(theme, null), lightTheme);
+    await page.waitForFunction(() => !pendingThemeLink);
+    await settle(page);
+    const panelFilled = await page.evaluate(async () => {
+      const img = document.createElement('img');
+      LogoTrim.render(img, state.homeLogo);
+      for (let i = 0; i < 100 && !img.classList.contains('logo-filled'); i++) await new Promise(resolve => setTimeout(resolve, 50));
+      return { panel: img.classList.contains('logo-filled'), board: document.getElementById('homeLogo').classList.contains('logo-filled') };
+    });
+    assert.deepEqual(panelFilled, { panel: true, board: false }, 'panel logos keep the fill while the light scoreboard skips it');
+    console.log('PASS logo fill follows the logo background', JSON.stringify(fillCounts));
     await page.evaluate(() => applyTheme('default', null));
     await page.waitForFunction(() => !pendingThemeLink);
     await page.evaluate(() => {

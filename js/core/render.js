@@ -512,8 +512,48 @@
         // 오인하지 않는다. 분석 완료 시점의 최신 팀 색상도 콜백 안에서 다시 읽는다.
         ScoreboardLogoContrast.render(el[`${side}Logo`], el[`${side}Card`],
           chromaSafe(state.colors[`${side}Bg`]), chromaSafe(state.colors[`${side}Text`]), ready);
-      });
+      }, { fill: scoreboardLogoNeedsFill(el[`${side}Logo`]) });
     }
+  }
+
+  /**
+   * 점수판 로고 뒤 배경이 밝은 무채색이 아니면 내부 흰색 채우기가 필요하다고 판단한다(2026-12-17).
+   *
+   * 채우기는 옛 점수판에서 팀 색상이 로고 안쪽으로 비치지 않게 하려고 만들었다. 지금은 테마 대부분이
+   * 로고 칸을 흰색/#F5F5F5로 칠하므로 흰 마스크를 깔아도 화면 차이가 없고 분석 비용만 든다.
+   * 로고 부모부터 .board까지 올라가며 처음 만나는 불투명 배경색을 확인한다:
+   *  - 밝은 무채색(상대 휘도 0.75 이상, 채널 차이 24 이하)이면 채우지 않는다.
+   *  - 유색·어두운 배경, 반투명 배경, 배경 이미지/그라데이션, 끝까지 투명(방송 화면이 비침)이면 채운다.
+   * 테마 전환 중에는 배경색 transition의 도착값을 읽어 중간 색으로 오판하지 않는다.
+   * 판단할 수 없으면 기존 동작(채우기)을 유지한다. 팀 컬러를 로고 칸에 쓰는 테마도 같은 기준을 따른다.
+   *
+   * @param {HTMLImageElement} img 점수판 홈/원정 로고
+   * @returns {boolean} 내부 채우기 필요 여부
+   */
+  function scoreboardLogoNeedsFill(img) {
+    const board = img?.closest('.board');
+    if (!board) return true;
+    for (let node = img.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.backgroundImage && style.backgroundImage !== 'none') return true;
+      let color = style.backgroundColor;
+      const transition = node.getAnimations?.().find(animation => animation.transitionProperty === 'background-color');
+      if (transition) {
+        const frames = transition.effect?.getKeyframes() || [];
+        color = frames[frames.length - 1]?.backgroundColor || color;
+      }
+      const channels = (color.match(/[\d.]+/g) || []).map(Number);
+      const [r, g, b] = channels;
+      const alpha = color === 'transparent' ? 0 : channels.length >= 4 ? channels[3] : 1;
+      if (alpha > 0 && Number.isFinite(b)) {
+        if (alpha < 0.95) return true;
+        const lum = [r, g, b].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+        const luminance = 0.2126 * lum[0] + 0.7152 * lum[1] + 0.0722 * lum[2];
+        return !(luminance >= 0.75 && Math.max(r, g, b) - Math.min(r, g, b) <= 24);
+      }
+      if (node === board) break;
+    }
+    return true;
   }
 
   /**
