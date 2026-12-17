@@ -267,6 +267,12 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 12);
     const editorHeight = () => modal.locator('.dp-manual-modal').evaluate(el => el.getBoundingClientRect().height);
     const height = await editorHeight();
+    const switchTeam = side => page.locator(`.dp-manual-backdrop.open .tn-tab[data-side="${side}"]`).click({ timeout: 3000 });
+    await switchTeam('away');
+    assert.equal(await editorHeight(), height);
+    assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 7);
+    await switchTeam('home');
+    assert.equal(await editorHeight(), height);
     // 오늘은 벤치가 없고 지난 경기는 12명인 경우에도 두 명단에서 같은 높이를 사용한다.
     await modal.getByRole('button', { name: '빈 명단' }).click();
     assert.equal(await activePanel.locator('[data-roster="bench"] .tn-player').count(), 0);
@@ -285,6 +291,9 @@ const root = path.resolve(__dirname, '../..');
     }));
     assert.deepEqual(accents[0], accents[1]);
     await draftName.fill('New Starter');
+    await switchTeam('away');
+    await switchTeam('home');
+    assert.equal(await draftName.inputValue(), 'New Starter');
     await draftName.press('Enter');
     assert(await activePanel.locator('[name="tn-name-home-1"]').evaluate(el => el === document.activeElement));
     await modal.locator('[data-source="previous"]').click();
@@ -303,6 +312,8 @@ const root = path.resolve(__dirname, '../..');
     const initialBench = await benchFields();
     const reordered = initialBench.slice();
     [reordered[1], reordered[8]] = [reordered[8], reordered[1]];
+    // 결과만 비교하면 행이 화면에서 정지한 채 놓는 순간 순번만 바뀌어도 통과한다.
+    // 포인터를 놓기 직전의 좌표까지 확인해 대시보드 축소 배율이 두 번 적용되는 오류를 잡는다.
     const from = await ranks.nth(8).boundingBox();
     const to = await ranks.nth(1).boundingBox();
     await page.mouse.move(from.x + 10, from.y + 10);
@@ -354,6 +365,8 @@ const root = path.resolve(__dirname, '../..');
     await page.evaluate(() => activatePage('main-small'));
     await load(previous);
     assert.deepEqual(await readTeam(), today);
+    // 저장한 뒤 새 응답을 다시 합성해야 지난 경기에서 삭제한 원본 후보가 되살아나는지 알 수 있다.
+    // 오늘과 지난 경기에 같은 선수가 있어도 복원 목록은 각각 독립적이어야 한다.
     const openBench = async source => {
       await page.locator('.layout-small [data-manual="lineup"][data-side="home"]').first().click({ timeout: 3000 });
       await modal.locator(`[data-source="${source}"]`).click();
@@ -438,11 +451,82 @@ const root = path.resolve(__dirname, '../..');
       return [sub.playerId, sub.photoUrl];
     }), [456, '/incoming.png']);
     assert.equal(await page.evaluate(() => lineupPanelState.lastEffectiveData.homeLineup.startXi[0].playerId), 456);
+    await nodes.first().click({ timeout: 3000 });
+    assert.match(await page.locator('#pmPopup').innerText(), /GK \(교체 위치\)/);
+    await page.evaluate(() => pmHideAll());
+    await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1601877 }, homeLineup: null,
+      events: [{ side: 'home', type: 'subst', elapsed: 7, playerName: 'Manual', playerId: 123,
+        assistName: 'Sub', assistId: 456 }],
+      playerStats: [{ side: 'home', playerId: 456, position: 'M' }] });
+    await nodes.first().click({ timeout: 3000 });
+    assert.match(await page.locator('#pmPopup').innerText(), /포지션: MF/);
+    await page.evaluate(() => pmHideAll());
     await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1601877 }, homeLineup: null });
     await nodes.first().click({ timeout: 3000 });
     await page.locator('#pirIdInput').fill('321');
     await page.locator('#pirSave').click();
     assert.equal(await page.evaluate(() => lineupPanelState.lastEffectiveData.homeLineup.startXi[0].playerId), 321);
+    // 네 가지 수신 상태에서 홈 → 원정 → 홈 순서로 편집한다. 공식 포메이션 창과 오늘 명단 창은
+    // 서로 다른 DOM을 사용하므로 지금 열려 있는 창의 실제 높이와 마지막 저장값을 확인한다.
+    const popupHeight = () => page.locator('.dp-manual-backdrop.open .dp-manual-modal').evaluate(el => el.getBoundingClientRect().height);
+    const official = team => ({ ...team, previousFixture: null, formation: '4-4-2' });
+    for (const [i, home, away] of [
+      [0, null, null],
+      [1, official(previous.homeLineup), official(previous.awayLineup)],
+      [2, official(previous.homeLineup), null],
+      [3, previous.homeLineup, previous.awayLineup],
+    ]) {
+      const id = 1601880 + i;
+      await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: id }, homeLineup: home, awayLineup: away });
+      await page.evaluate(() => openRosterFromPanel('lineup', 'home'));
+      const opened = await popupHeight();
+      const grid = page.locator('#manualGridFormation');
+      if (home && !home.previousFixture) await grid.selectOption('4-3-3');
+      else await draftName.fill('Home edit');
+      await switchTeam('away');
+      assert.equal(await popupHeight(), opened);
+      const awayName = activePanel.locator('[name="tn-name-away-0"]');
+      if (away && !away.previousFixture) await grid.selectOption('4-2-3-1');
+      else await awayName.fill('Away edit');
+      await switchTeam('home');
+      assert.equal(await popupHeight(), opened);
+      await page.locator('.dp-manual-backdrop.open .dp-manual-primary').click();
+      const saved = await page.evaluate(id => getManualEntry(String(id)), id);
+      const value = team => team.previousNames?.changes[0]?.name || team.lineup.startXi?.[0]?.name || team.lineup.formation;
+      assert.equal(value(saved.home), home && !home.previousFixture ? '4-3-3' : 'Home edit');
+      assert.equal(value(saved.away), away && !away.previousFixture ? '4-2-3-1' : 'Away edit');
+    }
+    // 1654376처럼 한 팀의 명단이 없으면 양 팀을 목록으로 표시한다. 폭이 좁은 쪽에서
+    // 배지가 팀명을 누르거나 편집 버튼을 밀어내지 않고, 폭이 넓어지면 다시 한 줄로 돌아와야 한다.
+    await load({ ...previous, matchInfo: { ...previous.matchInfo, fixtureId: 1654376,
+      homeTeamName: 'Real Ávila', awayTeamName: '레알 마드리드' }, homeLineup: null,
+      awayLineup: { ...previous.awayLineup, formation: '4-2-3-1' } });
+    const header = page.locator('.layout-small .dp-lineup-list-wrap [data-lineup-side="away"] .dp-side-header').first();
+    const measureHeader = width => header.evaluate((el, width) => {
+      el.style.width = width + 'px';
+      const rect = selector => el.querySelector(selector).getBoundingClientRect();
+      const name = el.querySelector('.dp-side-name');
+      const badge = rect('.lp-previous-match');
+      const row = ['.dp-side-name', '.dp-side-formation', '.dp-side-edit-btn'].map(rect);
+      return { clipped: name.scrollWidth > name.clientWidth || name.scrollHeight > name.clientHeight,
+        fits: [...row, badge].every(box => box.right <= el.getBoundingClientRect().right + 1),
+        singleRow: row.every(box => box.top < row[0].bottom && box.bottom > row[0].top),
+        wrapped: badge.top >= Math.max(...row.map(box => box.bottom)) };
+    }, width);
+    for (const width of [230, 400, 230]) {
+      assert.deepEqual(await measureHeader(width), { clipped: false, fits: true, singleRow: true, wrapped: width === 230 });
+    }
+    const benchHeader = page.locator('#benchPanel [data-bench-side="away"] .dp-side-header');
+    const benchWrap = await benchHeader.evaluate(el => {
+      el.style.width = '230px';
+      const name = el.querySelector('.dp-side-name');
+      const badge = el.querySelector('.lp-previous-match');
+      const wraps = () => badge.getBoundingClientRect().top >= name.getBoundingClientRect().bottom;
+      const short = wraps();
+      name.textContent = '레알 마드리드 카스티야 클루브 데 푸트볼';
+      return [short, wraps()];
+    });
+    assert.deepEqual(benchWrap, [false, true]);
     assert.deepEqual(errors, []);
     console.log('PASS: manual lineup, pitch swaps, stats, current/previous rosters, event links, polling, official lineups and reload.');
   } finally { await browser.close(); }
