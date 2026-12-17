@@ -16,6 +16,12 @@
  */
 (() => {
   let popup, source;
+  // 브라우저가 그리는 선택 목록에서 Escape를 누르면 뒤의 편집창은 그대로 유지한다.
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && CSS.supports('selector(select:open)') && document.querySelector('select:open')) {
+      event.stopPropagation();
+    }
+  }, true);
   // 네이티브 목록이 필요한 다중 선택/상시 목록과 비활성 입력은 건드리지 않는다.
   // 이벤트 발생 시마다 검사해 나중에 생성되거나 disabled 상태가 바뀐 select도 현재 상태를 따른다.
   const supported = el => window.obsstudio && typeof HTMLElement.prototype.showPopover === 'function' && el?.matches('select') && !el.disabled && !el.multiple && el.size <= 1;

@@ -153,9 +153,15 @@
 }
 
 /* 선수 상세·설정 보조 창까지 같은 표면과 상태 색을 이어 쓴다. */
-:root[data-ui-mode="light"] :is(.pm-modal, .panel-font-popover, .sp-select option) {
+:root[data-ui-mode="light"] :is(.pm-modal, .panel-font-popover) {
   background: var(--ui-surface-raised);
   color: var(--ui-text);
+}
+@supports not (appearance: base-select) {
+  :root[data-ui-mode="light"] .sp-select option {
+    background: var(--ui-surface-raised);
+    color: var(--ui-text);
+  }
 }
 :root[data-ui-mode="light"] :is(.pm-profile-name, .pm-chip, .sp-nickname-csv-result) { color: var(--ui-text); }
 :root[data-ui-mode="light"] :is(.pm-nick-badge, .md-body a, .about-submenu-link[aria-current="location"]) { color: #1e40af; }

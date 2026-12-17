@@ -1034,16 +1034,16 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
 /* Keep select menus consistent with the panel scrollbars. Native select behavior
    remains available in browsers that do not support customizable pickers. */
 @supports (appearance: base-select) {
-  :is(.pgroup select, .sp-select):not([multiple]):not([size]),
-  :is(.pgroup select, .sp-select):not([multiple]):not([size])::picker(select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
     appearance: base-select;
   }
-  :is(.pgroup select, .sp-select):not([multiple]):not([size]) {
+  select:not([multiple]):not([size]) {
     align-items: center;
     background-image: none;
     font-family: inherit;
   }
-  :is(.pgroup select, .sp-select)::picker(select) {
+  select:not([multiple]):not([size])::picker(select) {
     max-height: min(360px, 60dvh);
     overflow-y: auto;
     background: var(--ui-surface, #0b1220);
@@ -1055,18 +1055,18 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
     scrollbar-width: thin;
     scrollbar-color: rgba(var(--ui-ink-rgb, 255, 255, 255),.25) transparent;
   }
-  :is(.pgroup select, .sp-select)::picker(select)::-webkit-scrollbar { width: 6px; }
-  :is(.pgroup select, .sp-select)::picker(select)::-webkit-scrollbar-track { background: transparent; }
-  :is(.pgroup select, .sp-select)::picker(select)::-webkit-scrollbar-thumb { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.25); border-radius: 3px; }
-  :is(.pgroup select, .sp-select)::picker(select)::-webkit-scrollbar-thumb:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.4); }
-  :is(.pgroup select, .sp-select) option {
+  select:not([multiple]):not([size])::picker(select)::-webkit-scrollbar { width: 6px; }
+  select:not([multiple]):not([size])::picker(select)::-webkit-scrollbar-track { background: transparent; }
+  select:not([multiple]):not([size])::picker(select)::-webkit-scrollbar-thumb { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.25); border-radius: 3px; }
+  select:not([multiple]):not([size])::picker(select)::-webkit-scrollbar-thumb:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.4); }
+  select:not([multiple]):not([size]) option {
     min-height: 32px;
     padding: 6px 10px;
     border-radius: 6px;
     background: var(--ui-surface, #0b1220);
     color: var(--ui-text, #e5e7eb);
   }
-  :is(.pgroup select, .sp-select) option:is(:hover, :focus-visible, :checked) {
+  select:not([multiple]):not([size]) option:is(:hover, :focus-visible, :checked) {
     background: var(--control-accent);
     color: var(--control-accent-on);
   }
