@@ -187,6 +187,8 @@ function lpLinkManualEventPlayers(data) {
     if (!roster.some(needsId)) continue;
     const names = roster.map(lpCollectPlayerNames);
     const ids = new Set(roster.map(player => Number(player.playerId)));
+    // 선수 → 후보 ID와 ID → 후보 선수를 모두 확인한다. 같은 선수가 여러 이벤트에 나온 것은
+    // Set에서 한 번만 센다. 한 이름에 두 ID가 붙거나 한 ID에 동명이인 둘이 붙으면 보류한다.
     const candidates = new Map();
     const owners = new Map();
     for (const event of data.events) {
@@ -213,13 +215,17 @@ function lpLinkManualEventPlayers(data) {
       if (owners.get(id).size !== 1) continue;
       player.playerId = id;
       // 수동 선수의 기본 사진을 실제 교체 투입 선수의 사진으로 교체한다.
-      const stat = data.playerStats?.find(row => row?.side === side && Number(row.playerId) === id);
+      const stats = data.playerStats?.filter(row => row?.side === side && Number(row.playerId) === id);
+      const stat = stats?.length === 1 ? stats[0] : null;
+      // 교체 이벤트의 player는 OUT, assist는 IN이다. 골 이벤트의 도움 선수도 assistId를
+      // 사용하므로 투입 선수의 원어 이름과 사진은 교체 이벤트에서만 가져온다.
       const incoming = data.events.find(ev => ev?.side === side && Number(ev.assistId) === id
         && String(ev.type).toLowerCase() === 'subst');
       player.photoUrl = stat?.playerPhotoUrl || incoming?.assistPhotoUrl
         || `https://media-handle-obsoverlay.b-cdn.net/football/players/${id}.png`;
       player.nameKoLong = stat?.playerNameKoLong || incoming?.assistNameKoLong || player.nameKoLong;
       player.origName = incoming?.assistOrigName || player.origName;
+      player.pos = stat?.position || stat?.pos || player.pos;
       if (!player.number && stat?.number) player.number = stat.number;
     }
   }
@@ -616,6 +622,14 @@ function lpApplySubReflectToLineup(lineup, side, events) {
 
     // grid 승계 — 들어온 선수가 나간 선수의 자리를 차지
     const newStarter = { ...inPlayer, grid: outPlayer.grid || inPlayer.grid || null };
+    // 교체 위치는 선수의 등록 포지션과 다를 수 있어 메뉴에서만 보조 정보로 사용한다.
+    if (!inPlayer.pos && !inPlayer.position) {
+      const slot = newStarter.grid && lineup.formation ? buildManualGridValues(lineup.formation).indexOf(newStarter.grid) : -1;
+      // IN 선수가 다시 OUT될 수도 있다. 좌표를 찾을 수 없으면 앞선 교체 위치를 이어받되
+      // 실제 경기 기록의 포지션과 섞이지 않도록 pos 필드에는 저장하지 않는다.
+      newStarter._subSlot = (slot >= 0 && getFormationSlotLabels(lineup.formation)[slot])
+        || outPlayer._subSlot || outPlayer.pos || outPlayer.position;
+    }
     const benchPlayer = { ...outPlayer, grid: null };
 
     startXi.splice(outIdx, 1, newStarter);

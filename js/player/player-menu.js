@@ -355,6 +355,8 @@ function pmBindCaptainButton(player, side, reopen) {
     const key = buildCaptainPlayerKey(player);
     updateManualEntry(fixtureId, side, draft => {
       const current = lineupPanelState.lastEffectiveData?.[side + 'Lineup']?._currentLineup;
+      // 오늘 명단의 주장은 그 작성본에만 속한다. 명단 출처를 되돌릴 때 지난 경기의 주장이나
+      // 같은 경기에서 나중에 발표된 공식 명단의 주장까지 바뀌지 않도록 저장 위치를 구분한다.
       const target = current ? draft.currentLineup : draft;
       if (!target) return draft;
       if (target.captainKey === key) delete target.captainKey;
@@ -387,9 +389,12 @@ function pmShowMenu(playerId, clientX, clientY) {
   const displayName = nickname || (typeof pickName === 'function' ? pickName(player, 'roster') : shortName) || '-';
   const fullName = pmFormatPlayerName(longName || shortName);
   const number = player.number ?? '';
-  const pos    = pmPosKo(player.pos || player.position);
-
   const matchCandidates = pmFindMatchStatCandidates(pid, player);
+  // 선수 ID 연결과 위치 확인은 별도 단계다. 사진은 ID만으로 찾을 수 있지만 동명이인 기록을
+  // 임의로 골라 포지션을 단정할 수는 없다. 피치 좌표만 있으면 교체 위치임을 따로 표시한다.
+  const stat = matchCandidates.length === 1 ? matchCandidates[0] : null;
+  const position = player.pos || player.position || stat?.position || stat?.pos;
+  const pos = !position && player._subSlot ? pmPosKo(player._subSlot) + ' (교체 위치)' : pmPosKo(position);
   const hasMatchStats = matchCandidates.length > 0;
 
   const photoUrl = player.photoUrl || player.playerPhotoUrl || '';
