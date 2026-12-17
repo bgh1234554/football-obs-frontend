@@ -8,6 +8,7 @@
  *  3. 검색이 필요한 입력은 player-search.js의 상태/후보 UI를 사용한다.
  *  4. 저장 시 폼을 검증해 해당 종류의 수동값을 병합하고 라인업을 다시 그린다.
  *  5. 닫기/초기화에서는 편집 상태와 관련 UI를 정리하되 다른 종류의 저장값은 보존한다.
+ *  6. 홈·원정 전환은 lineup-current.js가 담당한다. 여기서는 선택한 팀의 입력 노드와 배치 상태를 복구한다.
  *
  * API가 실제로 제공한 선발과 스탯으로 추론한 선발은 구분한다. 어느 쪽이 우선하는지의
  * 최종 표시 정책은 lineup-data.js에 두고, 이 파일은 그 정책에 맞는 편집 입력을 만든다.
@@ -455,12 +456,16 @@ function swapManualGridSlots(sourceIdx, targetIdx) {
  */
 function bindManualGridPitch() {
   const layout = document.getElementById('manualGridLayout');
-  if (!layout || layout.dataset.bound) return;
-  layout.dataset.bound = 'true';
-  bindRosterPitch(layout, () => lineupPanelState.gridState, swapManualGridSlots);
+  if (!layout) return;
+  if (!layout.dataset.bound) {
+    layout.dataset.bound = 'true';
+    bindRosterPitch(layout, () => lineupPanelState.gridState, swapManualGridSlots);
+  }
   // 행 안 입력칸이 열리거나 모달 크기가 바뀌면 피치 높이를 다시 맞춘다.
   if (window.ResizeObserver) {
-    const observer = new ResizeObserver(() => {
+    // 팀 전환으로 노드를 분리하면 관찰을 중지한다. 같은 노드를 다시 붙이면 기존 관찰자를
+    // 재연결해 중복 콜백 없이 입력칸 높이 변화에 맞춰 피치를 조정한다.
+    const observer = layout.pitchObserver ??= new ResizeObserver(() => {
       if (!layout.isConnected) { observer.disconnect(); return; }
       syncManualGridPitch();
     });
@@ -469,7 +474,12 @@ function bindManualGridPitch() {
   }
 }
 
-// 두 편집창의 선택 상태와 저장 대상은 분리하고 드래그와 터치 조작은 같은 방식으로 처리한다.
+/**
+ * 선발·벤치 행과 바둑알의 표시 위치만 옮긴다. 선수 순서는 놓을 대상이 결정된 뒤 바꾼다.
+ * @param {HTMLElement} item 현재 끄는 행 또는 바둑알
+ * @param {number} dx 포인터를 누른 지점부터 clientX 기준으로 움직인 거리
+ * @param {number} dy 포인터를 누른 지점부터 clientY 기준으로 움직인 거리
+ */
 function moveRosterDragRow(item, dx, dy) {
   item.classList.add('is-dragging');
   // 포인터는 화면 좌표이므로 대시보드 배율을 제거해 행이 커서를 따라가게 한다.
@@ -849,7 +859,7 @@ function hasManualOverrideForKind(fixtureId, side, kind) {
  * 수동 입력 모달의 현재 종류(lineup / bench / injury)에 맞는 폼을 렌더한다.
  * lineup은 다시 grid 모드와 풀폼 모드로 갈라지고, bench/injury는 각 전용 full form을 사용한다.
  */
-function renderManualPanelForm(kind, side) {
+function renderManualPanelForm(kind, side, resume = null) {
   const fixtureId = getActiveFixtureId();
   const effectiveData = getManualModalEffectiveData();
   const content = document.getElementById('manualPanelContent');
@@ -875,6 +885,17 @@ function renderManualPanelForm(kind, side) {
   // 미니 피치 토글은 그리드 목록이 그려진 뒤 syncManualGridPitch가 다시 보여준다.
   const pitchToggleRow = document.getElementById('manualPanelPitchToggleRow');
   if (pitchToggleRow) pitchToggleRow.hidden = true;
+  if (resume) {
+    lineupPanelState.gridState = resume.grid;
+    // 제목과 버튼은 팀에 맞춰 갱신하고 본문에는 입력하던 노드를 돌려놓는다.
+    // 원본을 다시 그리면 아직 확정하지 않은 입력과 드래그 결과가 사라진다.
+    content.replaceChildren(...resume.nodes);
+    delete resume.nodes;
+    gridToggle.hidden = !content.querySelector('#manualLineupFullForm');
+    gridToggle.setAttribute('aria-pressed', String(!!resume.grid?.fullFormRows));
+    requestAnimationFrame(bindLineupGridDragDrop);
+    return;
+  }
 
   // 1) 선발 라인업은 grid-only override와 full form override를 구분해 렌더한다.
   if (kind === 'lineup') {
@@ -918,20 +939,28 @@ function renderManualPanelForm(kind, side) {
  * 2) 모달 상태 저장 + renderManualPanelForm으로 kind/side 맞는 폼 렌더.
  * 3) 백드롭에 .open 추가 → CSS transition으로 표시.
  */
-function openManualPanel(kind, side) {
+function openManualPanel(kind, side, resume = null) {
   const fixtureId = getActiveFixtureId();
   if (!fixtureId || !lineupPanelState.lastFixture) {
     alert('먼저 경기 데이터를 불러와야 합니다.');
     return;
   }
 
-  lineupPanelState.manualModal = { kind, side, fixtureId };
-  renderManualPanelForm(kind, side);
+  const modal = lineupPanelState.manualModal = resume || { kind, side, fixtureId };
+  renderManualPanelForm(kind, side, resume);
 
   const backdrop = document.getElementById('manualPanelBackdrop');
   if (backdrop) {
     backdrop.classList.add('open');
     backdrop.setAttribute('aria-hidden', 'false');
+    if (kind === 'lineup' || kind === 'bench') {
+      setupRosterTeams(backdrop, modal);
+      modal.initialValues ??= manualRosterValues();
+      if (!resume) {
+        fitRosterTeam(modal);
+        prepareRosterTeams(modal);
+      }
+    }
   }
 }
 
@@ -942,6 +971,8 @@ function closeManualPanel() {
   lineupPanelState.gridState = null;
   const backdrop = document.getElementById('manualPanelBackdrop');
   if (backdrop) {
+    backdrop.querySelector('.tn-tabs')?.remove();
+    backdrop.querySelector('.dp-manual-modal').style.height = '';
     backdrop.classList.remove('open');
     backdrop.setAttribute('aria-hidden', 'true');
   }
@@ -1084,6 +1115,23 @@ function extractInjuryOverrideFromForm(form, side) {
  * 저장 후에는 상세 패널 3종과 전술판을 같은 override 기준으로 즉시 다시 렌더한다.
  */
 function saveManualPanel() {
+  if (lineupPanelState.manualModal?.other) return saveRosterTeams();
+  const store = readManualStore();
+  if (!stageManualPanel(store)) return;
+  if (!writeManualStore(store)) {
+    document.getElementById('manualPanelMeta').textContent = '저장하지 못했습니다. 브라우저 저장 공간을 확인하세요.';
+    return;
+  }
+  closeManualPanel();
+  rerenderLineupPanels();
+}
+
+/**
+ * 현재 연결된 팀의 상세 폼만 읽는다. 두 팀이 같은 입력 필드 이름을 쓰므로 저장할 팀을 먼저 연결한다.
+ * @param {object} store 양쪽 팀에서 같은 경기 항목을 순서대로 갱신할 메모리 사본
+ * @returns {true|undefined} 폼을 읽었으면 true를 반환한다. 창이 닫혔으면 저장을 중단한다.
+ */
+function stageManualPanel(store) {
   const modalState = lineupPanelState.manualModal;
   const form = document.getElementById('manualPanelForm');
   if (!modalState || !form) return;
@@ -1092,7 +1140,7 @@ function saveManualPanel() {
   if (kind === 'lineup' && lineupPanelState.gridState?.fullFormRows) toggleManualLineupGrid();
 
   // 1) kind별 추출 함수를 통해 sideData를 갱신한다.
-  updateManualEntry(fixtureId, side, sideData => {
+  updateManualSideInStore(store, fixtureId, side, sideData => {
     if (kind === 'lineup') {
       // 그리드 모드 vs 풀폼 모드 분기. gridState가 살아있으면 그리드, 아니면 풀폼.
       const lineup = lineupPanelState.gridState
@@ -1174,19 +1222,23 @@ function saveManualPanel() {
     return sideData;
   });
 
-  // 2) 저장이 끝나면 모달을 닫고, 3) 같은 fixture를 기준으로 패널을 즉시 다시 그린다.
-  closeManualPanel();
-  rerenderLineupPanels();
+  return true;
 }
 
 /** 모달 "초기화" 버튼 — 현재 kind/side의 수동 override만 지우고 모달을 닫는다. */
 function resetManualPanelKind() {
   const modalState = lineupPanelState.manualModal;
   if (!modalState) return;
+  const keepOther = modalState.other && rosterTeamChanged(modalState.other);
   deleteManualKind(modalState.fixtureId, modalState.side, modalState.kind);
   // 교체 명단 모달엔 감독 칸도 있으므로 초기화 시 감독 수동값도 같이 지운다.
   if (modalState.kind === 'bench') deleteManualKind(modalState.fixtureId, modalState.side, 'coach');
-  closeManualPanel();
+  if (keepOther) {
+    switchRosterTeam(modalState.other.side);
+    const remaining = lineupPanelState.currentEditor || lineupPanelState.manualModal;
+    delete remaining.other;
+    prepareRosterTeams(remaining);
+  } else closeManualPanel();
   rerenderLineupPanels();
 }
 
@@ -1379,6 +1431,7 @@ document.addEventListener('click', event => {
   }
   if (event.target.id === 'manualPanelGridToggle') {
     toggleManualLineupGrid();
+    fitRosterTeam(lineupPanelState.manualModal);
     return;
   }
 

@@ -326,12 +326,16 @@
 .tn-pitch .dp-grid-token { background: var(--position-team); color: var(--position-ink); }
 .tn-player .dp-slot-label { cursor: grab; touch-action: none; }
 .tn-bench-rank { border: 0; font-family: inherit; font-variant-numeric: tabular-nums; user-select: none; }
+/* 이동 중인 원본 행이 포인터 바로 아래를 덮는다. 포인터 캡처는 유지하고 좌표 검사에서만
+   해당 행을 제외해야 그 아래에 있는 교환 대상의 순번과 입력칸을 찾을 수 있다. */
 .tn-player.is-dragging { pointer-events: none; }
 #tacticsNamesForm [data-roster="bench"] :is(.tn-player, .tn-head) {
   grid-template-columns: minmax(32px, 8%) minmax(44px, 10%) minmax(0, 1fr) 28px;
 }
 .tn-remove { border: 0; border-radius: 6px; background: #ef44441a; color: #f87171; font-size: 18px; cursor: pointer; }
 .tn-remove:hover { background: #ef444439; }
+/* 복원 목록이 생길 때 탭 줄의 높이가 달라지지 않도록 기존 버튼 안쪽에 맞춘다.
+   긴 선수 이름은 펼친 목록에서 보여 주고 닫힌 상태에서는 삭제 인원만 표시한다. */
 .tn-roster-tabs .tn-restore {
   align-self: center;
   width: 144px;
@@ -420,7 +424,8 @@
   background: rgba(var(--control-accent-rgb, 96, 165, 250), .18);
   box-shadow: inset 0 0 0 1px rgba(var(--control-accent-rgb, 96, 165, 250), .46);
 }
-#tacticsNamesBackdrop.is-draft .tn-tabs { display: none; }
+#tacticsNamesBackdrop.is-draft .tn-tabs { margin-bottom: 10px; }
+#manualPanelBackdrop .tn-tabs { padding-top: 10px; }
 .tn-tab, .tn-roster-tabs button {
   display: flex;
   align-items: center;

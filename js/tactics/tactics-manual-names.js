@@ -1,6 +1,8 @@
 /**
  * [전술판 수동 명단: 즉시 적용 필드와 저장 필드 분리]
  * 경기 미연동 시 팀과 선수를 편집하고, 지난 경기 명단은 팀별로 선발과 벤치를 편집한다.
+ * 경기 연동 후에는 lineup-current.js에서도 이 파일의 입력 행과 미니 피치를 사용한다.
+ * 전술판은 팀별로 현재 표시 중인 명단을, 라인업 창은 한 팀의 두 경기 명단을 각각 편집한다.
  *
  * 처리 순서:
  *  1. 현재 수동 명단과 포메이션을 읽어 홈/원정 편집 폼을 만든다.
@@ -128,6 +130,11 @@ function renderTacticsNamesPanel() {
   content.querySelectorAll('[data-tn-side-panel]').forEach(bindTacticsNamesSide);
 }
 
+/**
+ * 한 팀의 명단 출처에 맞춰 폼과 이벤트를 연결한다.
+ * 폴링으로 한쪽만 발표됐을 때도 이 함수를 다시 사용한다. 상대 팀의 입력 행을 교체하지 않아
+ * 아직 저장하지 않은 선수 이름과 드래그 순서가 남는다.
+ */
 function bindTacticsNamesSide(panel) {
   const side = panel.dataset.tnSidePanel;
   if (lineupPanelState.lastEffectiveData?.[side + 'Lineup']?._currentLineup) {
@@ -175,6 +182,7 @@ function tacticsSyncPreviousSource(next) {
       tacticsBenchState.changes = tacticsBenchState.changes.filter(change => change.side !== side);
     }
   }
+  if (lineupPanelState.manualModal?.other && changedFixture) closeManualPanel();
   if (lineupPanelState.currentEditor) {
     if (changedFixture) closeTacticsNamesPanel();
     else return syncCurrentEditor;
@@ -235,7 +243,11 @@ function fitTacticsNamesPanel(backdrop, keepHeight = false) {
   const height = modal.offsetHeight;
   const bodyHeight = form.offsetHeight;
   modal.classList.remove('tn-measure');
-  if (!keepHeight) modal.style.setProperty('--tn-modal-height', (height + 1) + 'px');
+  // 전술판은 두 팀을 같은 격자에 겹쳐 한 번에 잰다. 경기별 편집기는 비활성 팀이
+  // 문서에서 분리되어 있으므로 그 팀이 연결돼 있을 때 측정한 높이와 비교한다.
+  const editor = lineupPanelState.currentEditor;
+  if (editor && !keepHeight) editor.height = height + 1;
+  if (!keepHeight) modal.style.setProperty('--tn-modal-height', Math.max(height + 1, editor?.other?.height || 0) + 'px');
   form.style.setProperty('--tn-natural-height', bodyHeight + 'px');
 }
 
@@ -254,6 +266,10 @@ function syncTacticsNamesTabs(backdrop, sides) {
   });
 }
 
+/**
+ * 전술판과 오늘 명단이 공유하는 모달을 현재 전체화면 범위 안에 연다.
+ * @returns {HTMLElement|undefined} 탭과 본문을 채울 배경 요소. 해당 화면에 모달이 없으면 undefined를 반환한다.
+ */
 function showTacticsNamesBackdrop() {
   const backdrop = document.getElementById('tacticsNamesBackdrop');
   if (!backdrop) return;
@@ -268,6 +284,11 @@ function showTacticsNamesBackdrop() {
   return backdrop;
 }
 
+/**
+ * 전술판의 선수 입력 버튼에서 연다. 공식 명단으로 확정된 팀은 전술판 이름 덮어쓰기를 허용하지 않는다.
+ * @param {'home'|'away'} [preferredSide] 처음 열 팀. 편집할 수 없으면 허용된 첫 팀을 연다.
+ * @param {'start'|'bench'} [page] 벤치에서 진입하면 해당 팀의 후보 목록을 바로 표시한다.
+ */
 function openTacticsNamesPanel(preferredSide, page = 'start') {
   const sides = tacticsEditableSides();
   if (!sides.length) return;
@@ -290,6 +311,7 @@ function closeTacticsNamesPanel() {
   if (lineupPanelState.currentEditor) {
     lineupPanelState.currentEditor = null;
     backdrop.classList.remove('is-draft');
+    delete backdrop.querySelector('.tn-tabs').dataset.rosterTeams;
     backdrop.querySelector('.tn-draft-actions')?.remove();
     backdrop.querySelector('#tacticsNamesTitle').textContent = '전술판 명단 편집';
     backdrop.querySelector('#tacticsNamesSave').textContent = '저장';
@@ -493,7 +515,12 @@ function renderTacticsSwap(panel) {
   }
 }
 
-// 삭제한 선수는 명단별로 보관하고 저장 전까지는 입력 행의 원본 키와 함께 복원한다.
+/**
+ * 삭제한 선수의 원본 키, 입력 당시 정보와 순번을 보관한다. 지난 경기의 원본 응답은 다음 폴링에도
+ * 다시 오므로 행만 없애면 선수가 되살아난다. 저장할 때 삭제 목록도 전달해 합성 단계에서 제외한다.
+ * @param {HTMLElement} panel 팀과 경기 출처가 같은 편집 영역. 복원 목록을 다른 탭과 공유하지 않는다.
+ * @param {HTMLElement} list 순번을 다시 매길 벤치 입력 행의 부모 요소
+ */
 function bindBenchRemoval(panel, list) {
   const side = panel.dataset.tnSidePanel;
   const saved = getManualSideData(getActiveFixtureId(), side);
@@ -549,6 +576,8 @@ function bindBenchRemoval(panel, list) {
   restore.addEventListener('change', () => {
     if (!restore.value) return;
     const [item] = panel.removed.splice(Number(restore.value), 1);
+    // 오늘 명단은 다시 열 때 행마다 새 키를 부여한다. 예전 키를 재사용하면 다른 선수와 충돌한다.
+    // 지난 경기에서는 같은 선수를 원본 응답에서 다시 찾아야 하므로 삭제 전 키를 복원한다.
     const key = editor ? newTacticsBenchKey() : item.key;
     if (editor) editor.players.set(key, item.player);
     const ref = list.children[item.index];
@@ -574,7 +603,11 @@ function bindBenchRemoval(panel, list) {
   refresh();
 }
 
-// 순번과 입력칸은 자리에 두고 선택한 두 선수만 맞바꾼다. 추가한 행도 같은 이벤트를 사용한다.
+/**
+ * 순번 버튼 두 개를 선택하거나 첫 버튼을 두 번째 행까지 끌어 두 선수만 맞바꾼다.
+ * 포인터 캡처 중에는 이동 이벤트의 target이 처음 누른 버튼에 고정된다. 실제 목적지는
+ * elementFromPoint로 찾고, 포인터를 놓기 전에 취소되면 강조와 이동 효과만 해제한다.
+ */
 function bindBenchRanks(panel) {
   const list = panel.querySelector('[data-roster="bench"] .dp-manual-grid');
   bindBenchRemoval(panel, list);
@@ -728,7 +761,14 @@ function newTacticsBenchKey() {
   return 'added:' + crypto.getRandomValues(new Uint32Array(3)).join('-');
 }
 
-// 같은 열의 재배치는 원래 자리 키까지 옮긴다. 선발과 벤치 사이에서만 임시 교체로 기록한다.
+/**
+ * 두 입력 행의 값과 기본값을 함께 바꾼다. 기본값은 이름이 바뀌었는지 판단하는 기준이다.
+ * key는 현재 선수를 따라가고 origin은 지난 경기의 배치 순서를 기록한다. 선발과 후보 사이의
+ * 이동은 교체 기록으로 따로 재생하므로 같은 열에서 옮길 때만 origin도 맞바꾼다.
+ * @param {HTMLElement} panel 두 행이 속한 팀의 폼
+ * @param {HTMLElement} first 첫 행. 서로 다른 열이면 선발 행이다.
+ * @param {HTMLElement} second 두 번째 행. 서로 다른 열이면 벤치 행이다.
+ */
 function swapTacticsRosterRows(panel, first, second) {
   if (panel.currentEditor) panel.currentEditor.dirty = true;
   if (first.parentElement === second.parentElement) {
@@ -785,6 +825,13 @@ function buildPreviousNamesForm(side, lineup, team = tacticsState.lineup[side]) 
 }
 
 // 전술판의 팀 탭과 라인업 편집창의 지난 경기 탭에서 같은 기준으로 변경분을 모은다.
+/**
+ * 지난 경기 API 자료와 다른 이름·등번호·배치·벤치 순서·삭제 목록만 저장 사본에 합친다.
+ * @param {object} store 양쪽 팀 검증을 마친 뒤 한 번에 기록할 저장소 사본
+ * @param {'home'|'away'} side 현재 경기에서의 팀 구분
+ * @param {HTMLElement} panel 지난 경기 폼. 현재 경기의 수동 선발 입력과 분리해 읽는다.
+ * @param {boolean} reset 지난 경기용 배치와 수정 기록을 지워 원본을 다시 사용할지 결정한다.
+ */
 function stagePreviousRoster(store, side, panel, reset = false) {
   const fixtureId = getActiveFixtureId();
   const lineup = lineupPanelState.lastFixture[side + 'Lineup'];
@@ -887,7 +934,7 @@ function extractManualBench(form, side) {
 
 /** 저장 — 홈/원정 폼 입력값으로 새 lineup 객체를 만들어 전술판에 바로 적용한다. */
 function saveTacticsNamesPanel() {
-  if (lineupPanelState.currentEditor) return saveCurrentRoster();
+  if (lineupPanelState.currentEditor) return saveRosterTeams();
   if (lineupPanelState.lastFixture) return savePreviousNames();
   const form = document.getElementById('tacticsNamesForm');
   if (!form) return;
@@ -931,6 +978,7 @@ function resetTacticsNamesPanel() {
 document.addEventListener('click', event => {
   const tab = event.target.closest('.tn-tab');
   if (tab && !tab.disabled) {
+    if (tab.closest('.tn-tabs[data-roster-teams]')) return switchRosterTeam(tab.dataset.side);
     setTacticsNamesTab(tab.dataset.side);
     return;
   }

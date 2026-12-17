@@ -296,8 +296,11 @@ if (window.__POPOUT_MODE__) {
       if (trigger.matches('.ev-subst-picker-confirm') && !pickerModal?.classList.contains('ev-hide-mgr-modal')
         && !pickerModal?.querySelector('.ev-subst-picker-item.is-selected')) return;
       setTimeout(() => {
-        // 명단 검증이나 저장에 실패하면 편집창에 남은 입력을 그대로 보존한다.
-        if (trigger.id === 'tacticsNamesSave' && isTacticsNamesPanelOpen()) return;
+        // 저장 버튼을 누른 창과 오류를 수정할 창은 다를 수 있다. 예를 들어 홈 포메이션에서
+        // 저장했더라도 원정 수동 명단의 인원이 부족하면 원정 탭이 열린다. 초기화로 상대 팀의
+        // 미저장 입력을 다시 열었을 때도 브라우저 창이 닫히지 않도록 두 편집기를 모두 확인한다.
+        if (['tacticsNamesSave', 'manualPanelSave', 'manualPanelReset'].includes(trigger.id)
+            && (isTacticsNamesPanelOpen() || isManualPanelOpen())) return;
         window.close();
       }, 50);
     }, true);
