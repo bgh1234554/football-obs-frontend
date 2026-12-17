@@ -695,16 +695,27 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
 .dp-lineup-team-name-tag > .lp-previous-match,
 .dp-lineup-team-chip.is-home > .lp-previous-match { top: calc(100% + 4px); }
 .dp-lineup-team-chip.is-away > .lp-previous-match { bottom: calc(100% + 4px); }
-.dp-lineup-team-name-tag > .lp-previous-match.is-compact {
-  left: -6px;
-  font-size: 10px;
-  letter-spacing: -.04em;
-  padding-inline: 3px;
-  height: 21px;
+.dp-lineup-team-name-tag > .lp-previous-match {
+  transform-origin: top left;
 }
-.dp-lineup-team-name-tag > .lp-previous-match.is-compact svg { display: none; }
-.dp-lineup-team-name-tag > .lp-previous-match + .dp-lineup-switch-team {
-  top: calc(100% + 4px + 21px + 6px);
+.dp-lineup-team-name-tag > .lp-previous-match.is-above-formation {
+  transform-origin: bottom left;
+}
+.lp-previous-match.is-two-line {
+  width: min-content;
+  gap: 2px;
+  padding-inline: 3px;
+  white-space: normal;
+  word-break: keep-all;
+  text-align: center;
+}
+.lp-previous-match.is-two-line svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.dp-lineup-team-name-tag > .lp-previous-match:not(.is-above-formation) + .dp-lineup-switch-team {
+  top: calc(100% + 4px + var(--previous-height, 21px) + 6px);
 }
 .dp-side-header > .lp-previous-match { margin-right: auto; }
 .bc-cycle-title + .lp-previous-match { align-self: center; margin-block: 3px; }

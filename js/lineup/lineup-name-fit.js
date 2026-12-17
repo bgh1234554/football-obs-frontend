@@ -2096,6 +2096,60 @@ function fitTeamChip(chipEl, collisionEls, options = {}) {
   }
 }
 
+/** 분할 피치에서 지난 경기 표시를 팀명 아래에 우선 배치하고, 두 줄도 안 들어가면 포메이션 위로 옮긴다. */
+function fitPreviousLineupBadge(pitch, nameTag, teamChip) {
+  const badge = nameTag?.querySelector('.lp-previous-match');
+  if (!badge || !teamChip) return;
+  badge.classList.remove('is-two-line', 'is-above-formation');
+  badge.style.top = '';
+  badge.style.transform = '';
+  nameTag.style.removeProperty('--previous-height');
+
+  const base = badge.getBoundingClientRect();
+  if (!base.width || !base.height) return;
+  const bounds = pitch.getBoundingClientRect();
+  const unit = base.height / badge.offsetHeight;
+  const gap = 4 * unit;
+  const obstacles = Array.from(pitch.querySelectorAll(
+    '.dp-lineup-node, .dp-lineup-name, .dp-node-badge, .dp-node-rating, .dp-node-count, .dp-node-count-og, .dp-card'
+  ), el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+
+  // 한 줄은 아이콘까지 함께 줄이되 12px 글자가 약 10px보다 작아지지 않게 한다.
+  // 각 장애물의 왼쪽 또는 위쪽 중 한 방향으로만 떨어져도 충돌을 피할 수 있다.
+  function fitOneLine(rect, above) {
+    let scale = Math.min(1, (bounds.right - rect.left) / rect.width);
+    for (const r of obstacles) {
+      if (r.right + gap <= rect.left || (above ? r.top >= rect.bottom + gap : r.bottom + gap <= rect.top)) continue;
+      const width = r.left - gap - rect.left;
+      const height = above ? rect.bottom - gap - r.bottom : r.top - gap - rect.top;
+      scale = Math.min(scale, Math.max(width / rect.width, height / rect.height));
+    }
+    if (scale < 0.85) return false;
+    if (scale < 1) badge.style.transform = `scale(${scale})`;
+    return true;
+  }
+  if (fitOneLine(base, false)) return;
+
+  badge.classList.add('is-two-line');
+  const two = badge.getBoundingClientRect();
+  const chipTop = teamChip.getBoundingClientRect().top;
+  if (two.right <= bounds.right && two.bottom + gap <= chipTop && !obstacles.some(r =>
+    r.left < two.right + gap && r.right + gap > two.left && r.top < two.bottom + gap && r.bottom + gap > two.top
+  )) {
+    nameTag.style.setProperty('--previous-height', `${badge.offsetHeight}px`);
+    return;
+  }
+
+  // 같은 팀명 요소에 둔 채 위치만 바꿔 다음 리사이즈에서 기본 배치부터 다시 검사한다.
+  badge.classList.remove('is-two-line');
+  badge.classList.add('is-above-formation');
+  badge.style.top = `${(chipTop - nameTag.getBoundingClientRect().top - gap - base.height) / unit}px`;
+  if (!fitOneLine(badge.getBoundingClientRect(), true)) {
+    badge.classList.add('is-two-line');
+    badge.style.top = `${(chipTop - nameTag.getBoundingClientRect().top - gap - two.height) / unit}px`;
+  }
+}
+
 /** 큰/작은 캠 라인업 패널의 모든 팀칩에 대해 노드/이름라벨과의 충돌을 fitTeamChip으로 정리. */
 function fitBigLineupTeamChips(root) {
   const TEAM_LABEL_REFERENCE_WIDTH_PX = 280;
@@ -2180,13 +2234,7 @@ function fitBigLineupTeamChips(root) {
           teamChip.style.bottom = `${unified}px`;
         }
       }
-      // 측면 공격수와 겹치는 피치에서만 지난 경기 라벨을 좁게 표시한다.
-      const previous = nameTag?.querySelector('.lp-previous-match');
-      if (previous) {
-        previous.classList.remove('is-compact');
-        const targets = pitch.querySelectorAll('.dp-lineup-node, .dp-lineup-name, .dp-node-badge');
-        if ([...targets].some(target => wrapsOverlap(previous, target))) previous.classList.add('is-compact');
-      }
+      fitPreviousLineupBadge(pitch, nameTag, teamChip);
     });
   });
 }

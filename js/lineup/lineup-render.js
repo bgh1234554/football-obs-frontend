@@ -300,7 +300,7 @@ function shouldShowLineupManualButton(/* rawFixture, side */) {
 function previousLineupBadge(lineup, bench = false) {
   if (!(bench ? lineup?.previousFixture?.includesSubstitutes : lineup?.previousFixture)) return '';
   const icon = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 2.5v4h4M2.3 6a6 6 0 1 1 .7 5.5M8 5v3l2 1.5"/></svg>';
-  return `<span class="lp-previous-match" title="지난 경기 명단과 기록입니다. 현재 경기의 확정 명단이 아닙니다.">${icon}지난 경기</span>`;
+  return `<span class="lp-previous-match" title="지난 경기 명단과 기록입니다. 현재 경기의 확정 명단이 아닙니다.">${icon}<span>지난 경기</span></span>`;
 }
 
 /** 라인업 패널 한쪽(홈/원정) 헤더 HTML — 팀명 + 포메이션 + (있으면) 입력 버튼. */

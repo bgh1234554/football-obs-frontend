@@ -23,6 +23,43 @@ const { chromium } = require('playwright');
     });
     await page.goto('http://localhost/', { waitUntil: 'load' });
     await page.evaluate(() => document.fonts.ready);
+    const placements = await page.evaluate(() => {
+      const host = document.createElement('div');
+      host.className = 'layout-big';
+      host.style.cssText = 'position:fixed;left:0;top:0;width:368px;height:408px';
+      const data = { matchInfo: { homeTeamName: '알 이티하드' }, homeLineup: { formation: '4-3-3', previousFixture: {}, startXi: [] } };
+      host.innerHTML = '<div class="lp-lineup" data-dp-role="lineup" style="width:100%;height:100%">' +
+        buildSingleSidePitchHtml('home', data, data, { singleSide: true }) + '</div>';
+      document.body.append(host);
+      const pitch = host.querySelector('.dp-lineup-vertical-pitch');
+      pitch.style.cssText = 'width:100%;height:100%';
+      const badge = pitch.querySelector('.lp-previous-match');
+      const chip = pitch.querySelector('.dp-lineup-team-chip');
+      const button = pitch.querySelector('.dp-lineup-switch-team');
+      const obstacle = document.createElement('div');
+      obstacle.className = 'dp-node-badge';
+      pitch.append(obstacle);
+      const base = badge.getBoundingClientRect();
+      const bounds = pitch.getBoundingClientRect();
+      try {
+        const unit = bounds.width / pitch.offsetWidth;
+        return [2, .98, .75, .2, 2].map(fraction => {
+          obstacle.style.cssText = `position:absolute;transform:none;left:${(base.left - bounds.left + base.width * fraction) / unit}px;top:${(base.top - bounds.top) / unit + 8}px;width:40px;height:32px`;
+          fitBigLineupTeamChips(host);
+          const rect = badge.getBoundingClientRect();
+          const bottom = rect.top > bounds.top + bounds.height / 2;
+          return {
+            icon: badge.querySelector('svg').getBoundingClientRect().width > 0,
+            mode: bottom ? 'formation' : rect.height > base.height ? 'wrapped' : rect.width < base.width ? 'scaled' : 'full',
+            clear: rect.width > 0 && !wrapsOverlap(badge, obstacle) && !wrapsOverlap(badge, button) && rect.bottom < chip.getBoundingClientRect().top,
+          };
+        });
+      } finally {
+        host.remove();
+      }
+    });
+    assert.deepEqual(placements.map(p => p.mode), ['full', 'scaled', 'wrapped', 'formation', 'full']);
+    assert(placements.every(p => p.clear && p.icon), JSON.stringify(placements));
     const result = await page.evaluate(() => {
       settingsState.lineupNode = 'photo';
       const host = document.createElement('div');
