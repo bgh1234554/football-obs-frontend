@@ -59,6 +59,7 @@
 }
 :root[data-ui-mode="light"] :is(.sp-select, .ps-results, .pm-popup.ps-expanded) { color-scheme: light; }
 :root[data-ui-mode="light"] .sp-tab.is-active { color: #1d4ed8; background: #dbeafe; }
+:root[data-ui-mode="light"] .sp-section-title { color: var(--control-accent-text); }
 :root[data-ui-mode="light"] .sidebar-nav { background: var(--ui-surface-recessed); }
 :root[data-ui-mode="light"] :is(.sp-modal, .bg-picker, .pm-popup, .dp-manual-modal) { background: var(--ui-surface-raised); }
 :root[data-ui-mode="light"] :is(.sp-header, .bg-picker-header, .bg-picker-footer, .dp-manual-header, .dp-manual-footer) { background: var(--ui-surface); }
