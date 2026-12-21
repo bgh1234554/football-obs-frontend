@@ -153,6 +153,7 @@ function pmMountStatsModalControls(kind) {
   row.append(profile);
   const zoomControl = pmCreateStepControl('글씨 축소', '글씨 크기 배율 선택', '글씨 확대', PM_STATS_ZOOM_PRESETS);
   row.append(zoomControl);
+  // 같이보기에서는 프로필 열이 낮아 확대 버튼을 제목 옆으로 옮긴다. 같은 요소를 이동해 기존 배율 선택과 저장 처리를 공유한다.
   if (document.body.classList.contains('watch-active')) {
     const title=header.querySelector('.pm-modal-title');
     if (title) title.textContent=kind==='match'?'경기 스탯':'시즌 스탯';

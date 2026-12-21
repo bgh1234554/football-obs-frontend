@@ -472,6 +472,7 @@ function pmShowMenu(playerId, clientX, clientY) {
 function pmPositionPopup(el, cx, cy) {
   const point = toDisplayLayoutPoint(cx, cy);
   if (document.body.classList.contains('watch-active')) {
+    // 하단 메뉴는 클릭한 가로 위치만 따라간다. 오른쪽 명단은 패널 안의 상대 좌표도 저장하되 넓은 검색창이 필요한 미연결 선수는 제외한다.
     const right = getDisplayLayoutRect(document.getElementById('wt-right'));
     el.style.setProperty('--wt-click-x', point.x+'px');
     if (el.id !== 'pirPopup' && point.x >= right.left && point.x <= right.right && point.y >= right.top && point.y < right.bottom) {

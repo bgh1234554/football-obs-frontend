@@ -979,6 +979,7 @@ function isCameraLineupSplit() {
     || (settingsState.bigLineupDisplay === 'all' && settingsState.splitLineup === 'on');
 }
 
+// 이름 표기 방식과 얼굴 표시 방식에 맞는 기본 크기 배열을 반환한다. 같이보기는 이 중 통합 피치와 한 팀 피치의 값을 실제 영역에 맞춰 환산한다.
 function lineupDefaultNameSizes() {
   const names = settingsState.lineup === 'long' ? 'long'
     : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';

@@ -1,3 +1,7 @@
+// [같이보기 하단 패널의 렌더링과 자동 순환]
+// 1. 경기 데이터로 선택 가능한 목록을 구하고 자동 순환에 포함할 패널을 따로 추린다.
+// 2. 선발, 스탯, 이벤트는 하단 크기에 맞춰 구성하고 나머지는 큰 카메라 화면의 요소를 옮겨 쓴다.
+// 3. 현재 패널의 마지막 페이지까지 보여 준 뒤 다음 패널로 이동한다. 뷰를 떠나면 옮긴 요소를 돌려놓는다.
 // 오른쪽 팀 전환과 하단 패널 전환은 각자 순서를 기억한다. 폴링은 전환 시간을 다시 시작하지 않는다.
 ((v) => {
   const {page,content,bottom,drawer} = v;
@@ -18,12 +22,14 @@
   strip.innerHTML = '<button id="wt-choose" class="wt-control wt-btn" aria-controls="wt-drawer" type="button" title="클릭하면 다음 패널로 이동합니다. 마우스를 올리거나 ↓ 키로 목록을 엽니다."></button><b></b><button class="wt-control wt-btn" type="button"></button>';
   bottom.prepend(strip);
   const select = strip.querySelector('#wt-choose'), pause = strip.lastElementChild;
+  // mode는 사용자가 보던 패널이다. 새 이벤트가 들어오면 hold로 표시만 잠시 바꿔 원래 위치를 보존한다.
   let mode = '', paused = false, timer, rightTimer, hold = false, statPage = 0, pages = 1;
   let frame, fixture, borrowed, anchor, fixturePage=0;
   const current = () => window._eventsLastData || lineupPanelState.lastEffectiveData;
   const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,#wt-content .mi-value input');
   const running = () => v.active() && !paused && !editing() && getSetting('watchAuto') === 'on';
   const interval = () => getSetting('watchSeconds')*1000;
+  // 수동 선택은 자동 순환에서 제외한 항목도 허용한다. 선발은 별도 체크박스 대신 라인업 표시 위치를 따른다.
   function modes() {
     const list = lpStatAvailableModes(true);
     if (v.lineupAt('bottom') && ['home','away'].some(side => lineupPanelState.lastEffectiveData?.[side+'Lineup']?.startXi?.length)) list.unshift('lineup');
@@ -42,6 +48,7 @@
       lpStatUpdateVisibility();
     }
   }
+  // 원래 부모와 형제 순서를 기억할 수 있도록 주석 노드를 남긴다. 복제본을 쓰면 폴링과 직접 편집이 서로 다른 노드에 반영된다.
   function borrow(selector) {
     const el = document.querySelector('#page-main-big '+selector);
     if (!el) return;
@@ -50,6 +57,7 @@
     el.replaceWith(anchor);
     content.append(el);
   }
+  // 교체로 나간 선수는 나갈 당시 좌표를 우선한다. 포메이션에서 찾지 못하면 교체 슬롯, 등록 포지션 순으로 확인한다.
   function roleFor(team) {
     const slots=team?.formation ? buildManualGridValues(team.formation) : [];
     const roles=team?.formation ? getFormationSlotLabels(team.formation) : [];
@@ -70,9 +78,14 @@
       if (name && label.textContent !== name) label.textContent = name;
     }
     // 카드 안의 점수와 날짜가 차지하는 높이를 포함해 실제로 들어가는지 검사한다.
+    const text = document.createRange();
     const fits = label => {
       const row = label.closest('.tf-card,.dp-side-header');
-      return label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight + 1 &&
+      // 두 폭이 정수로 반올림되면 1px 미만의 차이로 발생한 말줄임을 놓친다.
+      // 글자와 칸을 같은 화면 좌표에서 비교해 마지막 글자까지 들어가는지 확인한다.
+      text.selectNodeContents(label);
+      return text.getBoundingClientRect().width <= label.getBoundingClientRect().width &&
+        label.scrollWidth <= label.clientWidth && label.scrollHeight <= label.clientHeight + 1 &&
         row.scrollHeight <= row.clientHeight + 1 && row.offsetHeight <= label.closest('.tf-team').clientHeight + 1 &&
         label.offsetHeight <= parseFloat(getComputedStyle(label).lineHeight)*2 + 1 + (label.matches('.dp-side-name') ? 5 : 0);
     };
@@ -153,12 +166,14 @@
   const sectionPage={events:0,hth:0};
   let sectionCount=1;
   let sectionItems, sectionCapacity, statItems;
+  // 마지막 페이지에 항목이 적으면 카메라 뷰의 시간 계산식을 공유한다. 이벤트와 상대전적은 현재 화면에서 구한 한 페이지 분량을 기준으로 삼는다.
   function pageInterval() {
     const base = interval();
     if (mode==='stats' && pages>1) return stPageIntervalMs(base,statItems);
     if (mode in sectionPage && sectionCount>1) return stPageIntervalMs(base,sectionItems,sectionCapacity);
     return base;
   }
+  // 창을 넓히거나 경기 기록을 지우면 기존 페이지 번호가 범위를 벗어날 수 있다. 보정한 번호를 기준으로 남은 항목 수도 다시 계산한다.
   function paginate(type,list,items,per) {
     sectionCount=Math.max(1,Math.ceil(items.length/per));
     const index=sectionPage[type]=Math.min(sectionPage[type],sectionCount-1);
@@ -208,6 +223,7 @@
       strip.append(pager);
     }
   }
+  // 공통 이벤트 렌더러가 만든 새 행에서 현재 페이지에 해당하는 부분만 꺼낸다. 원본 패널의 필터나 스크롤 위치는 변경하지 않는다.
   function events() {
     const rows = window.createWatchEventRows?.() || [];
     // 최신순 단일 목록으로 읽고, 좁은 패널에서는 교체 두 명을 두 줄에 배치한다.
@@ -256,6 +272,7 @@
     evRefitPanelRows(content,font);
     if (hold) content.querySelector('.wt-latest')?.classList.add('wt-fresh');
   }
+  // 경기 변경으로 선택한 패널이 사라지면 순환 대상부터 찾는다. 순환할 항목이 없더라도 수동으로 볼 수 있는 데이터가 있으면 표시한다.
   function draw() {
     if (!v.active() || !v.box) return;
     const available = modes(), allowed = cycle();
@@ -270,6 +287,7 @@
     pause.innerHTML = icon(paused ? 'play' : 'pause');
     pause.title = paused ? '자동 순환 재개' : '자동 순환 일시정지';
     pause.setAttribute('aria-label',pause.title);
+    // 같은 패널의 내용만 갱신됐다면 요소를 떼지 않는다. 편집 중인 입력과 기존 목록의 스크롤 위치를 유지한다.
     if (borrowed && content.dataset.mode === visible) {
       content.style.fontSize=Math.min(getSetting('watchOtherFont')*v.box.scale,content.clientHeight/4.2)+'px';
       if (visible==='hth') renderRecord();
@@ -384,6 +402,7 @@
     e.preventDefault();
     list.scrollLeft+=e.deltaY;
   },{passive:false});
+  // 처음과 끝에 각각 표시 시간의 12%를 남겨 첫 행과 마지막 행을 읽을 수 있게 한다. 사용자가 직접 움직이면 자동 스크롤만 중지한다.
   function scrollLists(delay=0) {
     const start = performance.now()+delay, duration = interval();
     // 폴링으로 목록이 교체돼도 같은 진행률로 새 요소를 찾는다.
@@ -398,6 +417,7 @@
     }
     scrollFrame=requestAnimationFrame(step);
   }
+  // 다음 이동 한 번만 예약한다. 새 이벤트를 보여 준 5초가 끝나면 페이지를 넘기지 않고 원래 패널로 복귀한다.
   function schedule() {
     stopScroll();
     clearTimeout(timer);
@@ -421,6 +441,7 @@
       draw(); schedule();
     },hold ? 5000 : pageInterval());
   }
+  // 오른쪽 한 팀 피치는 하단 자동 순환을 꺼도 교대로 표시할 수 있다. 사용자가 일시정지하거나 편집 중이면 두 타이머 모두 멈춘다.
   function restart() {
     clearTimeout(rightTimer);
     if (!running()) hold=false;
@@ -435,6 +456,7 @@
     }
     if (rotateTeam()) rightTimer = setTimeout(swap,interval());
   }
+  // 한 경기에서 여러 패널이 동시에 갱신돼도 한 프레임에 모아 처리한다. 경기 ID가 바뀐 경우에만 팀 순서와 페이지를 초기화한다.
   function update() {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
@@ -450,6 +472,7 @@
       } else draw();
     });
   }
+  // 목록을 열어 선택한 경우에는 닫힘 이벤트가 restart를 호출한다. 버튼으로 바로 이동했을 때만 여기서 직접 호출한다.
   function pick(id) {
     if (!modes().includes(id)) return;
     if (mode!==id) { sectionPage.events=sectionPage.hth=0; fixturePage=statPage=0; v.bottomPage=v.bottomSide=0; }
@@ -568,6 +591,7 @@
     restart();
   });
   let blocked=false;
+  // 공통 편집기마다 열림과 닫힘을 알리는 방식이 다르다. DOM 변경마다 순환 시간을 초기화하지 않고 편집 여부가 바뀔 때만 다시 예약한다.
   const observer = new MutationObserver(() => {
     const next=editing();
     if (next!==blocked) { blocked=next; restart(); }

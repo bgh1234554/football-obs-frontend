@@ -304,8 +304,7 @@
     bigPage = 0;
     document.querySelectorAll('[data-team-fixtures-panel]').forEach(el => el.replaceChildren());
   };
-  // 큰 캠은 작은 캠의 선택 페이지와 독립적으로 최근→예정 순환한다.
-  /** 큰 캠의 페이지를 선택하고 양 팀의 경기 목록을 새로 조회한다. */
+  // 경기 목록과 진행 중인 요청은 공유하지만, 같이보기에서 선택한 최근(0) 또는 예정(1) 페이지는 카메라 뷰와 따로 기억한다.
   let watchPage = 0;
   window.watchFixturesEnsure = (data,index) => {
     if (!hthGetTeamIds(data)) return;
@@ -314,6 +313,7 @@
     watchPage = index;
     return refresh(index);
   };
+  /** 큰 캠에서 선택한 페이지를 기록하고 해당 기간의 양 팀 경기 목록을 갱신한다. */
   window.teamFixturesEnsure = (data, index = 0) => {
     if (!hthGetTeamIds(data)) return Promise.resolve();
     window.teamFixturesSync(data);

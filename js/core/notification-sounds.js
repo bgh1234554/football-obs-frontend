@@ -51,6 +51,7 @@
     }
     return sampleRequests.get(set);
   }
+  // 같이보기에서 점수판을 끄면 공통 효과음 설정은 보존하고 이 화면에서만 재생을 막는다.
   const enabled = kind => !document.body.matches('body.watch-active:not(.watch-board)')
     && getSetting(kind === 'board' ? 'boardFlashSound' : 'eventSpotlightSound') === 'on';
 

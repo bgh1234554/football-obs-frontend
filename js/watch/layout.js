@@ -1,3 +1,7 @@
+// [같이보기 영역 계산과 메뉴 관리]
+// 1. 현재 창을 페이지 내부 좌표로 환산하고 영상의 오른쪽 아래 꼭짓점을 구한다.
+// 2. 나머지 영역을 오른쪽 명단, 하단 패널, 캠으로 나눠 CSS와 다른 모듈에 같은 치수를 전달한다.
+// 3. 경계를 놓으면 설정을 저장하고, 취소하거나 뷰를 떠나면 저장된 치수로 복원한다.
 // 같이보기는 별도의 경기나 폴링을 만들지 않고 현재 중계의 표시 영역만 관리한다.
 const WatchView = (() => {
   const page = document.getElementById('page-watch');
@@ -11,6 +15,7 @@ const WatchView = (() => {
   const active = () => page.classList.contains('active');
   const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
   let drag, frame;
+  // lineup.js와 panels.js가 이 객체에 그리기 함수를 추가한다. 창 크기가 바뀔 때마다 box를 교체하므로 사용할 때 다시 읽는다.
   const view = { lineupAt:where=>['both',where].includes(getSetting('watchLocation')), page, right, bottom, content, drawer, gear, active, layout, open, close, clamp };
   const value = axis => drag?.axis === axis ? drag.value : getSetting('watch' + axis);
 
@@ -32,9 +37,11 @@ const WatchView = (() => {
     const h = viewport.height * unit;
     const touch = matchMedia('(pointer:coarse)').matches;
     const controls = touch ? clamp(unit*.95,1,3.2) : 1;
+    // 영상 높이는 너비의 9/16이다. 조작부를 제외한 높이를 영상 너비의 백분율로 환산해 저장값을 덮어쓰지 않고 상한만 적용한다.
     const reserve = touch ? Math.min(102*controls,h*.26) : Math.min(90*scale,h*.15);
     const maxSize = Math.min(82, (h - reserve) * 1600 / (w * 9));
     const size = Math.min(value('Size'), maxSize);
+    // 세 축 모두 페이지 너비에 대한 백분율이다. 위쪽 경계도 같은 단위를 써야 창 높이가 달라져도 이동량이 같다.
     const x = w * size / 100, y = x * 9 / 16;
     const limits = {
       Size: [Math.min(70, maxSize), maxSize],
@@ -42,6 +49,7 @@ const WatchView = (() => {
       Up: [0, Math.min(45, Math.max(0, (y - 356 * scale) * 100 / w))]
     };
     const left = Math.min(value('Left'), limits.Left[1]) * w / 100;
+    // 기본 캠 높이에서 부족한 만큼 오른쪽 명단을 줄인다. 이미 높이가 충분한 창에서는 음수가 되어 명단을 아래로 늘린다.
     // 기본 캠 높이는 오른쪽 열의 폭에 맞춘다. 가로 확장과 직접 조절한 높이는 서로 독립적으로 유지한다.
     const squareUp = (w - x) - (h - y);
     const up = value('Up') === 'auto' ? Math.min(squareUp, limits.Up[1]*w/100)
@@ -68,6 +76,7 @@ const WatchView = (() => {
     page.dispatchEvent(new Event('watch:layout'));
   }
 
+  // 패널 목록과 빠른 설정은 같은 컨테이너를 번갈아 쓴다. 내용을 교체한 뒤 순환 타이머가 편집 상태를 다시 판단하도록 알린다.
   function open(type, nodes) {
     drawer.replaceChildren(...nodes);
     drawer.hidden = false;
@@ -104,6 +113,7 @@ const WatchView = (() => {
     if (drag?.id !== e.pointerId) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (dx === 0 && dy === 0 && drag.value === drag.start) return;
+    // 영상 모서리는 이동 벡터를 16 대 9 대각선에 투영한 뒤 가로 성분만 쓴다. 분모 337은 16² + 9²이다.
     const delta = drag.axis === 'Up' ? -dy : drag.axis === 'Left' ? -dx : (16*dx+9*dy)*16/337;
     drag.value = clamp(Math.round((drag.start + delta * 100 / drag.width) * 100) / 100, ...view.box.limits[drag.axis]);
     cancelAnimationFrame(frame);
@@ -114,6 +124,7 @@ const WatchView = (() => {
     grip.onpointerdown = e => {
       if (drag || e.button !== 0 || !e.isPrimary) return;
       e.preventDefault();
+      // 자동 높이도 포인터를 누른 순간의 실제 위치에서 시작해야 처음 움직일 때 경계가 튀지 않는다.
       const start = axis === 'Up' && value(axis) === 'auto'
         ? view.box.up * 100 / view.box.w : clamp(value(axis), ...view.box.limits[axis]);
       drag = { grip, axis, id:e.pointerId, start, value:start, x:e.clientX, y:e.clientY, width:page.getBoundingClientRect().width, height:Math.max(1,right.clientHeight) };

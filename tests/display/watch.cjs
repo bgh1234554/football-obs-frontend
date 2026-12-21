@@ -398,6 +398,11 @@ const assert = require('node:assert/strict');
     await click('.wt-pages button:last-child');
     assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
     assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
+    // 카드 설명의 줄 수가 달라도 승리 표시 줄은 같은 높이에 있어야 한다.
+    assert(await p.locator('#wt-content .hth-row:visible .hth-bar').evaluateAll(bars=>{
+      const tops=bars.map(bar=>bar.getBoundingClientRect().top);
+      return tops.length>1 && Math.max(...tops)-Math.min(...tops)<1;
+    }));
     await click('.wt-record button');
     assert.match(await p.innerText('.wt-record'),/14경기\s*7승 1무 6패/);
     assert.equal(await p.locator('#wt-content .hth-row').count(),14);
@@ -415,6 +420,10 @@ const assert = require('node:assert/strict');
     await set('teamName','long');
     await p.setViewportSize({width:1919,height:943});
     await settle(p);
+    assert(await p.locator('#wt-content .tf-body').evaluate(el=>el.scrollHeight<=el.clientHeight));
+    const choice=await box('#wt-choose');
+    const gearBox=await box('#wt-gear');
+    assert(choice.y>=gearBox.y+gearBox.height && choice.y+choice.height<=p.viewportSize().height);
     const opponent=p.locator('#wt-content .tf-opponent').filter({hasText:'브라이턴 앤 호브 앨비언'}).first();
     assert(await opponent.evaluate(el=>{
       const card=el.closest('.tf-card');
@@ -483,6 +492,19 @@ const assert = require('node:assert/strict');
       const [[x,width],[home,homeWidth],[away]]=await notes();
       assert(homeWidth>0 && Math.abs(x-home-homeWidth)<10 && Math.abs(away-x-width)<10);
     }
+    assert.deepEqual(errors,[]);
+    // openPage가 주입한 애니메이션 비활성화 스타일을 새 문서에서 제거하고 실제 CSS로 검사한다.
+    await p.reload();
+    await settle(p);
+    const sidebar=p.locator('#sidebarNav');
+    const sliding=()=>sidebar.evaluate(nav=>nav.getAnimations().some(a=>a.transitionProperty==='transform'));
+    for (const shortcut of ['1','0','1','0']) {
+      await key(shortcut);
+      await settle(p);
+      assert.equal(await sliding(),false,'뷰 전환 중 닫힌 메뉴가 화면을 가로지르면 안 된다');
+    }
+    await click('#tabsBar');
+    assert(await sliding(),'햄버거 버튼으로 열 때는 슬라이드 전환을 유지한다');
     assert.deepEqual(errors,[]);
     console.log('PASS: watch view');
   } finally { await browser.close(); }

@@ -1,9 +1,12 @@
+// [오른쪽 명단과 하단 선발 목록]
+// 오른쪽은 순위표, 피치, 목록 중 하나를 선택한다. 하단은 panels.js가 선발 패널을 선택한 경우에만 목록을 그린다.
 // 두 표시 영역은 같은 가공된 명단을 읽되 팀 순서와 표시 가능 인원은 따로 계산한다.
 ((v) => {
   const { right, page } = v;
   const sides = ['home','away'];
   const name = side => side === 'home' ? '홈' : '원정';
 
+  // 팀 인덱스는 홈 0, 원정 1이다. 하단 한 팀을 두 페이지로 나눌 때만 bottomPage로 같은 팀 안의 표시 범위를 정한다.
   v.rightSide = 0;
   v.bottomSide = 0;
   v.bottomPage = 0;
@@ -29,12 +32,14 @@
       const token = Math.min(42,Math.max(24,step-2.4*font-10));
       const nodes = pitch.querySelectorAll('.dp-lineup-node.is-'+side);
       const names = pitch.querySelectorAll('.dp-lineup-name-wrap.is-'+side);
+      // 화면에 남은 선수의 순번으로 줄을 다시 만들면 퇴장으로 빈 자리가 사라진다. 원래 포메이션의 슬롯을 기준으로 행과 열을 찾는다.
       const assignments = getFormationAssignments(lineup);
       assignments.forEach(({slot},i) => {
         const row = groups.findIndex(line => line.some(s=>s.originalIndex===slot.originalIndex));
         const line = groups[row];
         const col = line.findIndex(s=>s.originalIndex===slot.originalIndex);
         const home = side==='home';
+        // 원정은 행과 열을 함께 뒤집어 상대 진영에서도 선수 기준의 좌우 위치를 유지한다.
         const top = (home ? 3+row*step : height-3-(row+1)*step) + token/2+3;
         const left = (home ? col+.5 : line.length-col-.5) * 100 / line.length;
         const marker = nodes[i].nextElementSibling;
@@ -87,6 +92,9 @@
     for (const [label, size] of changes) label.style.setProperty('--wt-team-size', Math.max(11,size)+'px');
   };
 
+  // 1. 오른쪽은 피치 사용 가능 여부와 두 팀의 최소 높이를, 하단은 한 팀당 확보할 수 있는 폭을 검사한다.
+  // 2. 예상한 열 수로 먼저 그린 뒤 긴 이름이 잘리면 하단을 한 팀씩 다시 그린다.
+  // 3. 확정된 배치를 순환 타이머에 전달하고 팀 전환 버튼까지 넣은 뒤 제목 폭을 측정한다.
   function draw(target, vertical) {
     const w = target.clientWidth, h = target.clientHeight;
     const s = v.box.scale;
@@ -121,6 +129,7 @@
       } else {
         target.innerHTML = (both ? sides : [sides[selected]]).map(side => squad(side,field)).join('');
       }
+      // 하단을 분할하면 선발 11명과 감독을 여섯 행씩 두 페이지로 나눈다. 넓어진 뒤에는 첫 페이지로 되돌린다.
       if (!vertical) {
         v.bottomSplit=split;
         if (!split) v.bottomPage=0;
@@ -166,6 +175,7 @@
         el.style.flex = 'none';
         el.style.maxWidth = 'none';
         el.style.width = fullWidth+'px';
+        // 변환은 화면에 그리는 폭만 바꾼다. 줄어든 만큼 오른쪽 여백도 빼야 교체 시각과 아이콘이 이름 바로 뒤에 붙는다.
         el.style.transformOrigin = 'left';
         el.style.transform = 'scaleX('+ratio+')';
         el.style.marginRight = -gap+'px';
@@ -201,6 +211,7 @@
     standings.setAttribute('aria-pressed',String(standings.getAttribute('aria-pressed')!=='true'));
     v.drawRight();
   };
+  // 순위표를 열어 둔 상태에서 경기 데이터가 갱신되면 기존 컨테이너를 재사용한다. 지원하지 않는 경기로 바뀌면 명단 표시로 복귀한다.
   v.drawRight = () => {
     if (!v.active() || !v.box) return;
     const fixture = window._eventsLastData || lineupPanelState.lastEffectiveData;
@@ -224,6 +235,7 @@
     else { right.replaceChildren(); v.rightSingle=false; }
   };
   let pending;
+  // 한 번의 경기 갱신에서 명단과 설정 이벤트가 연이어 올 수 있어 마지막 요청만 다음 프레임에 그린다.
   function queueRight() {
     cancelAnimationFrame(pending);
     if (v.active()) pending=requestAnimationFrame(v.drawRight);

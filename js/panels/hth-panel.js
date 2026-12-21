@@ -543,6 +543,7 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       ? container.querySelector('.hth-list')?.scrollTop || 0 : 0;
     container._hthScrollFixtureKey = fixtureKey;
     const titleBar = hthCreateTitleBar(container);
+    // 카메라와 같이보기는 더보기로 펼친 범위를 공유한다. 다른 화면은 이 선택에 관계없이 기존 과거 경기 목록을 유지한다.
     const matches = container.closest('.lp-stat,#wt-content') ? _hthState.displayMatches : pastMatches;
     if (!matches.length) {
       const empty = document.createElement('div');

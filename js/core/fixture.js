@@ -275,6 +275,7 @@
     }
     closeOverlay();
     if (!result) return;
+    // 같이보기에서 경기만 교체한 경우에는 하단 패널과 캠 배치를 유지한다. 다른 화면에서 불러온 경우에만 기본 중계 화면으로 이동한다.
     if (document.body.classList.contains('watch-active')) return;
     const target = (typeof getSetting === 'function' && getSetting('mainPage') === 'small') ? 'main-small' : 'main-big';
     if (typeof window.activatePage === 'function') window.activatePage(target);
@@ -1095,6 +1096,7 @@
       // 자동 표시된 상대전적만 이벤트 발생 시 전환하고 직접 선택한 화면은 유지한다.
       if (typeof window.hthAutoSwitch === 'function') window.hthAutoSwitch(data.events);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(data);
+      // 같은 경기의 새 이벤트만 하단 순환을 잠시 중단한다. 첫 조회에서 받은 과거 기록은 일반 갱신으로 전달한다.
       window.watchFixtureUpdated?.(isNewEventForSameFixture);
       if (typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
       // HTH는 lazy-load. 새 fixture에서 이벤트가 없을 때만 대체 메인 패널용으로 자동 조회한다.

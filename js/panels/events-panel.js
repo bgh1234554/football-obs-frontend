@@ -1618,7 +1618,7 @@ function applyEventsPanel(fixtureData, options = {}) {
   // 같이보기에도 같은 필터와 수정 동작을 적용하기 위해 행을 새로 만든다.
   const createRow = item => item.kind === 'marker' ? evCreateMarkerRow(item.marker)
     : evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext);
-  // 같이보기에서는 현재 페이지의 기록만 DOM으로 만든다.
+  // 같이보기는 전후반 구분선을 빼고 페이지에 들어갈 행 수를 계산한다. 실제 DOM 생성은 해당 페이지에서 create를 호출할 때까지 미룬다.
   window.createWatchEventRows = () => renderItems.filter(item => item.kind !== 'marker')
     .map(item => ({create:()=>createRow(item), event:item.ev}));
 

@@ -809,6 +809,7 @@ function wrapsOverlap(leftWrap, rightWrap) {
   return lineupRectsOverlap(getDisplayLayoutRect(leftWrap), getDisplayLayoutRect(rightWrap));
 }
 
+// 한 번 측정한 사각형을 여러 상대와 비교할 수 있도록 DOM 조회를 분리한다. 두 사각형은 같은 레이아웃 좌표계여야 한다.
 function lineupRectsOverlap(leftRect, rightRect) {
   return leftRect.left < rightRect.right - 1
     && leftRect.right > rightRect.left + 1
@@ -2530,6 +2531,7 @@ function getLineupNameFitSignature(panel) {
     return [r.left - panelRect.left, r.top - panelRect.top, r.width, r.height].map(n => n.toFixed(3)).join(',');
   };
   const pitches = Array.from(panel.querySelectorAll('.dp-lineup-vertical-pitch'), rectKey).join('|');
+  // 같이보기의 피치 이름 크기는 패널 크기를 바꾸지 않고도 달라진다. 기준 글씨 크기가 바뀌면 이전 측정 결과를 재사용하지 않는다.
   const base = getComputedStyle(panel).getPropertyValue('--lp-name-base-size');
   return { first: labels[0] || null, count: labels.length, size: `${rectKey(panel)}|${pitches}|${base}`, font: getLineupNameLoadedFontCount(labels[0]) };
 }

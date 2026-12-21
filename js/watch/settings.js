@@ -1,3 +1,7 @@
+// [전체 설정과 같이보기 빠른 설정 연결]
+// 1. WATCH_SETTINGS의 그룹 번호와 선택지를 읽어 두 화면에 필요한 입력 요소를 만든다.
+// 2. 변경 사항은 setSetting으로 저장하고 sync에서 두 화면의 선택값과 사용 가능 여부를 함께 갱신한다.
+// 3. 하단 공간이 달라지면 arrange가 현재 조작 중인 항목이 포함된 페이지를 다시 찾는다.
 // 전체 설정의 설명과 하단 조작은 같은 설정 키와 변경 알림을 사용한다.
 ((view) => {
   const { page, drawer, gear } = view;
@@ -42,6 +46,7 @@
     return list;
   }
   const cycleKeys = specs.map(([key])=>key).filter(key=>key.startsWith('watchShow_'));
+  // 패널별 순환 여부는 한 묶음으로 표시하므로 개별 행에서는 제외한다. 공통 이름 설정은 빠른 설정에서만 추가한다.
   function groupFields(group,compact) {
     if (compact && group===groups.length) return Object.keys(shared).map(key=>field(key,true));
     const rows = specs.filter(([key,s])=>s[0]===group && !cycleKeys.includes(key)).map(([key])=>field(key,compact));
@@ -54,6 +59,7 @@
     }
     return rows;
   }
+  // compact가 참이면 영상 아래에 들어가는 버튼과 슬라이더를 만든다. 전체 설정에서는 같은 키를 기존 스위치와 초기화 버튼에 연결한다.
   function field(key, compact) {
     if (compact && key==='watchAuto') {
       const row = switches([key]);
@@ -123,7 +129,7 @@
       if (choices === 'color') el.type = 'color';
       else {
         Object.assign(el,{type:'range',min:choices,max,step});
-        // 첫 눈금은 자동으로 두고 실제 저장값은 수동 px와 구분한다.
+        // 피치 글씨의 자동 상태를 숫자 범위 바로 아래 한 칸에 둔다. 사용자가 선택한 최소 글씨 크기와 자동 계산을 구별한다.
         if (key === 'watchPitchFont') el.min = choices-1;
         row.append(document.createElement('output'));
       }
@@ -148,6 +154,7 @@
     return row;
   }
 
+  // 상위 선택에 따라 지금 적용할 수 없는 이유를 반환한다. 값을 지우지 않아 라인업이나 점수판을 다시 켜면 이전 선택을 그대로 쓸 수 있다.
   function disabledReason(key) {
     const board=getSetting('watchBoard')==='on';
     if (!board && ['watchBoardScale','watchAlert','watchAlertScale'].includes(key)) return '점수판을 켜면 사용할 수 있어요.';
@@ -166,6 +173,7 @@
     return '';
   }
 
+  // 저장된 설정과 실제 표시 상태를 구분한다. 다른 뷰에 있는 동안에는 같이보기 점수판 설정이 켜져 있어도 공통 점수판에 적용하지 않는다.
   function sync() {
     const share = getSetting('watchShare') === 'on';
     const board = view.active() && getSetting('watchBoard') === 'on';
@@ -214,6 +222,7 @@
       el.disabled = !!reason || (share && ['watchColor','watchAlpha'].includes(k));
       if (el.type !== 'range') continue;
       if (el.nextElementSibling?.classList.contains('sp-slider-reset')) el.nextElementSibling.disabled=el.disabled || val===WATCH_SETTINGS[k][2];
+      // 캠 높이가 자동이면 계산 결과를 슬라이더에만 표시한다. 창 크기가 바뀔 때마다 수동 설정으로 저장되는 것을 방지한다.
       const axis = k.slice(5), box = view.box;
       if (k === 'watchUp' && val === 'auto') {
         const live = view.active() && box;
@@ -273,6 +282,7 @@
   full.append(restoreAll,confirmReset);
 
   let group = 1, index = 0, fields, pager, grid;
+  // 배경색처럼 조건에 따라 사라지는 행은 페이지 수 계산에서 먼저 뺀다. 포커스가 남아 있으면 그 항목을 기준으로 페이지 번호를 보정한다.
   function arrange() {
     if (drawer.dataset.kind !== 'settings') return;
     const { clientWidth:w, clientHeight:h } = drawer;
@@ -303,6 +313,7 @@
     pager.firstChild.onclick = () => { index = (index+total-1)%total; arrange(); };
     pager.lastChild.onclick = () => { index = (index+1)%total; arrange(); };
   }
+  // 그룹 0의 화면 배치는 전체 설정에서만 제공한다. 빠른 설정의 공통 이름과 로고는 같이보기 초기화 범위에서 제외한다.
   function show(i) {
     group = i;
     index = 0;

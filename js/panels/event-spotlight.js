@@ -403,6 +403,7 @@
     window.evSpotlightStopPreview();
   });
   // 숨겨진 점수판은 다시 표시한 다음 프레임에서 테마별 높이가 결정된다.
+  // 설정 변경이나 점수판 크기 변경은 새 경기 이벤트가 아니다. 알림을 다시 재생하지 않고 현재 표시 중인 알림만 옮기거나 종료한다.
   function refreshWatchAlert() {
     if (!watching()) return;
     if (!enabled()) reset();

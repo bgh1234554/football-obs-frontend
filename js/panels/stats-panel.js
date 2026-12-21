@@ -343,6 +343,7 @@ function stIsAutoSwipeEnabled() {
 }
 
 // 같은 패널 안에서 항목이 적은 페이지의 대기 시간을 줄이되 읽을 시간을 확보한다.
+// baseMs는 한 페이지의 표시 시간이고 baseline은 가득 찬 페이지의 항목 수다. 예를 들어 9칸 중 3칸이면 기본 시간의 1/3과 최소 시간 중 큰 값을 쓴다.
 function stPageIntervalMs(baseMs, count, baseline = window.STATS_CONFIG?.autoSwipeBaselineItemsPerPage || 9) {
   if (!Number.isFinite(count) || count <= 0 || count >= baseline) return baseMs;
   const minSec = typeof STATS_SWIPE_SEC_MIN === 'number' ? STATS_SWIPE_SEC_MIN : 2.5;

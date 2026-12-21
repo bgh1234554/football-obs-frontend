@@ -581,6 +581,7 @@ function lpApplySubReflectToLineup(lineup, side, events) {
   const startXi = lineup.startXi.map(p => ({ ...p }));
   const substitutes = lineup.substitutes.map(p => ({ ...p }));
   const keeper = p => /^(g|gk|goalkeeper|골키퍼)$/i.test(String(p.pos || p.position || '').trim());
+  // 골키퍼 자리의 배열 위치와 새로 투입된 골키퍼를 따로 추적한다. 교체 두 건이 같은 시각에 기록되면 첫 교체 직후에는 필드 선수가 골문에 있을 수 있다.
   const keeperSlot = startXi.findIndex(p => p.grid === '1:1');
   const cards = lpAggregatePlayerEvents(events.filter(e => e?.side === side && String(e.type).toLowerCase() === 'card'));
   const dismissed = (p,ev) => {
@@ -651,6 +652,7 @@ function lpApplySubReflectToLineup(lineup, side, events) {
     if (keeperSlot < 0 || !incomingKeepers.size) return;
     const occupant = startXi[keeperSlot];
     if (!dismissed(occupant,ev) && (keeper(occupant) || keeperReplacedAt !== lpEventTimeKey(ev))) return;
+    // 퇴장을 제외하고 남은 골키퍼가 한 명이며 실제 교체로 들어온 경우에만 위치를 바꾼다. 후보가 여럿이면 원본 교체 순서를 유지한다.
     const active = startXi.filter(p => keeper(p) && !dismissed(p,ev));
     if (active.length !== 1 || !incomingKeepers.has(active[0])) return;
     const goalie = active[0], fieldSlot = startXi.indexOf(goalie);

@@ -144,7 +144,8 @@ function lpBuildRosterNameHtml(player, category) {
 
 /**
  * 벤치/선발-리스트 공통 행 HTML.
- * kind: 'bench' (교체명단 행) | 'starter' (선발 리스트 모드 행)
+ * kind가 bench이면 교체 명단, starter이면 선발 목록의 행을 만든다.
+ * 같이보기에서 position을 전달한 경우에만 포지션과 사진을 번호 앞에 추가한다.
  *
  * 레이아웃 — outer flex(num | content | rating). content는 내부 flex-wrap으로
  * 이름/카드/교체마커/골·어시를 한 줄에 시도하다 안 되면 둘째 줄로 넘김.
@@ -1381,6 +1382,7 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
   const away = Array.isArray(effectiveData?.awayInjuries) ? effectiveData.awayInjuries : [];
   window._lpStatInjuryCount = home.length + away.length;
   let changed = false;
+  // 같이보기에서 빌린 패널은 원래 카메라 컨테이너 밖에 있다. 데이터 갱신 시 현재 부모 위치에 관계없이 같은 패널을 찾는다.
   document.querySelectorAll(':is(.lp-stat,#wt-content) [data-injury-cycle-panel]').forEach(panel => {
     const html = `<div class="st-title-bar"${panelFontTitleAttrs('benchInjuryNameSize')}>미출전 선수 명단</div><div class="ic-body">${['home', 'away'].map(side => {
       const list = side === 'home' ? home : away;
