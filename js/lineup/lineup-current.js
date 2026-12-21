@@ -427,7 +427,11 @@ function stageCurrentRoster(editor, store) {
     : store[fixtureId]?.[side]?.currentLineup?.substitutes || [];
   const meta = backdrop.querySelector('.dp-manual-meta');
   const raw = lineupPanelState.lastFixture[side + 'Lineup'];
-  if (raw?.previousFixture && !raw.previousFixture.includesSubstitutes && raw.substitutes?.some(sub =>
+  // 공식 벤치 판정은 fillCurrentRoster()와 같다. 편집 중 폴링으로 공식 벤치가 들어오면 previousFixture가 없을 수 있으므로
+  // previousFixture 유무와 상관없이 최신 공식 벤치와 대조한다. 단 공식 선발까지 온 경우에는 저장한 명단이 표시되지 않으므로
+  // (lineup-data.js showCurrent) 검사하지 않는다.
+  const draftShown = !!raw?.previousFixture || !raw?.startXi?.length;
+  if (draftShown && !raw?.previousFixture?.includesSubstitutes && raw?.substitutes?.some(sub =>
     Number(sub.playerId) > 0 && startXi.some(player => Number(player.playerId) === Number(sub.playerId)))) {
     meta.textContent = '공식 벤치에 있는 선수가 선발에 포함되어 있습니다. 해당 선발을 변경하세요.';
     return;

@@ -207,8 +207,8 @@
       // 하단 패널 로고에 붙인 메뉴는 그 로고를 따른다. 패널이 다시 그려져 로고가 사라지면 마지막 위치에 둔다.
       const external = logoMenu._logoAnchor;
       if (external && !external.isConnected) return;
-      const bounds = external ? external.getBoundingClientRect()
-        : getDisplayLayoutRect(document.getElementById(logoMenu.dataset.logoAnchor));
+      // 메뉴 좌표는 배율이 적용된 body 안의 레이아웃 좌표이므로 하단 로고도 점수판 로고와 같이 레이아웃 좌표로 바꾼다.
+      const bounds = getDisplayLayoutRect(external || document.getElementById(logoMenu.dataset.logoAnchor));
       logoMenu.style.left = (bounds.left + (bounds.width - logoMenu.offsetWidth) / 2) + 'px';
       logoMenu.style.top = (bounds.bottom + 2) + 'px';
       pmClampPopupToViewport(logoMenu);

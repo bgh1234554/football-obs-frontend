@@ -203,6 +203,8 @@ body.watch-active .sidebar-nav[aria-hidden=true] {visibility:hidden;transition:t
 #page-watch .wt-strip .wt-page-pause {flex:none;margin-left:4px;background:rgba(var(--info-ink-rgb),.09)}
 #page-watch .wt-strip .wt-page-pause svg {width:14px;height:14px}
 .wt-pages.wt-solo span {font-size:14px;font-weight:600;opacity:.85}
+/* 최근/예정 경기 이전/다음 줄은 다른 패널의 페이지 번호 줄과 같은 글자로 보인다(js/watch/panels.js syncPagePause). */
+.wt-pages.wt-solo.wt-period-nav span {font-size:15px;font-weight:700;opacity:1}
 #page-watch .wt-choose-label {min-width:0;overflow:hidden;white-space:nowrap}
 #page-watch .wt-choose-icon-off svg {display:none}
 #page-watch .wt-choose-wrap .wt-choose-label {white-space:normal;word-break:keep-all;line-height:1.05;text-align:center}

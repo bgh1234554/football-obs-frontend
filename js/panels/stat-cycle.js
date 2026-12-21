@@ -99,6 +99,18 @@ function _lpIsStatsAutoSwipeOn() {
   return (typeof getSetting === 'function') && getSetting('statsAutoSwipe') === 'on';
 }
 
+/**
+ * 목록형 패널이 끝까지 간 뒤 다음 패널로 넘기지 않고 지금 패널을 처음부터 다시 돌지.
+ * 패널 일시정지, 패널 자동 전환 OFF(페이지 넘김만 켜진 경우), 순환 패널이 하나뿐인 경우가 해당한다.
+ * 패널 자동 전환이 꺼져 있으면 lpStatAutoAdvance()가 아무것도 하지 않으므로 여기서 반복을 맡아야 한다.
+ *
+ * @param {number} [minModes=2] 이 수보다 순환 패널이 적으면 반복한다.
+ * @returns {boolean}
+ */
+function _lpLoopCurrentMode(minModes = 2) {
+  return _lpStatCycle.paused || !_lpIsCycleAutoOn() || _lpAutoCycleModes().length < minModes;
+}
+
 /** 자동 전환 간격(ms). 사용자 설정(statsAutoSwipeSec) 우선, 없으면 STATS_CONFIG 기본값. */
 function _lpGetIntervalMs() {
   const cfgMs = window.STATS_CONFIG?.autoSwipeIntervalMs || 10000;
@@ -216,7 +228,7 @@ function _lpAdvanceAfterPanelScroll() {
   if (_lpStatCycle.mode === 'injuries') {
     const next = _lpInjuries.split && !_lpInjuries.index;
     _lpInjuries.index = next ? 1 : 0;
-    if (next || _lpStatCycle.paused || _lpAutoCycleModes().length === 1) {
+    if (next || _lpLoopCurrentMode()) {
       _lpLayoutInjuries();
       _lpAutoStart();
       return;
@@ -224,7 +236,7 @@ function _lpAdvanceAfterPanelScroll() {
   }
   if (_lpStatCycle.mode === 'fixtures') {
     if (_lpStatCycle.fixturesPage === 0) { window.lpStatShowTeamFixturesPage(1); return; }
-    if (_lpStatCycle.paused || _lpAutoCycleModes().length < 2) { window.lpStatShowTeamFixturesPage(0); return; }
+    if (_lpLoopCurrentMode()) { window.lpStatShowTeamFixturesPage(0); return; }
   }
   lpStatAutoAdvance();
 }
@@ -541,6 +553,10 @@ function _lpRenderPages(mode) {
     list.style.justifyContent = visible.size>1 && slack<height*.25 ? 'space-evenly' : 'flex-start';
   }
   for (const row of rows) row.classList.toggle('lp-off-page',!visible.has(row));
+  // 패널을 아주 낮게 줄이면 줄바꿈된 행 하나가 목록보다 높을 수 있다. 그 페이지만 세로 스크롤을 허용해
+  // 아래쪽 내용에 닿을 수 있게 한다. 평소 페이지는 넘치지 않으므로 그대로 페이지로 넘긴다.
+  const oversized = [...visible].some(row => row.getBoundingClientRect().height > height + 1);
+  list.classList.toggle('lp-page-oversized',oversized);
   nav.firstElementChild.disabled = state.index === 0;
   nav.children[2].disabled = state.index >= pages.length - 1;
   nav.children[1].textContent = (state.index+1)+' / '+Math.max(1,pages.length);
@@ -574,6 +590,13 @@ function _lpSchedulePage(mode, intervalMs) {
     const last = (state.pages?.length || 1) - 1;
     const next = hold ? last : state.index + (state.reverse ? -1 : 1);
     _lpAuto.pendingNewEventHoldMs = null;
+    // 이벤트 페이지 넘김을 일시정지한 상태면 새 이벤트를 보여 준 뒤 거꾸로 읽기를 시작하지 않는다.
+    // _lpAutoStart()가 일시정지 분기(현재 페이지 유지, 순환 패널이 있으면 다음 패널 예약)로 다시 잡는다.
+    if (hold && _lpPausedPages.has(mode)) {
+      state.reverse = false;
+      _lpAutoStart();
+      return;
+    }
     if (next >= 0 && next <= last && !(hold && !last)) {
       state.index = next;
       _lpSchedulePage(mode,intervalMs);
@@ -581,7 +604,7 @@ function _lpSchedulePage(mode, intervalMs) {
     }
     state.index = 0;
     state.reverse = false;
-    if (_lpStatCycle.paused || (!_lpNewEventReturn && _lpAutoCycleModes().length === 1)) {
+    if (_lpStatCycle.paused || !_lpIsCycleAutoOn() || (!_lpNewEventReturn && _lpAutoCycleModes().length === 1)) {
       window.evClearBigHeldGlow?.();
       _lpSchedulePage(mode,intervalMs);
     } else lpStatAutoAdvance();
@@ -679,7 +702,9 @@ function _lpStartHthPagesWhenReady(intervalMs) {
 
   _lpAuto.timer = setTimeout(() => lpStatAutoAdvance(), intervalMs);
   Promise.resolve(ready).then(() => {
-    if (generation !== _lpAuto.generation || _lpStatCycle.mode !== 'hth' || !_lpIsCycleAutoOn()) return;
+    // 패널 자동 전환이 꺼져 있어도 페이지 넘김(statsAutoSwipe)만 켜져 있으면 _lpAutoStart()와 같이 페이지를 넘긴다.
+    if (generation !== _lpAuto.generation || _lpStatCycle.mode !== 'hth') return;
+    if (!_lpIsCycleAutoOn() && !_lpIsStatsAutoSwipeOn()) return;
     if (_lpAuto.timer) { clearTimeout(_lpAuto.timer); _lpAuto.timer = null; }
     _lpSchedulePage('hth', intervalMs);
   });

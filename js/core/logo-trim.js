@@ -392,6 +392,12 @@ const LogoTrim = (() => {
       // CORS·네트워크 등의 일시적 실패를 30일 동안 고정하지 않는다.
       // 실패 결과는 메모리에 1분만 두어 반복 요청을 막고, 이후 render 호출 시 재시도한다.
       // 별도 타이머로 1분 뒤 자동 재시도하는 방식은 아니다.
+      // 경계 분석과 채우기 분석은 키가 달라 같은 URL에서 겹칠 수 있다. 겹친 작업이 먼저 성공해 기록을 남겼으면
+      // 이 실패로 덮지 않고 그 기록을 쓴다(성공한 기록이 없을 때만 1분 재시도 대기를 둔다).
+      if (generation === cacheGeneration) {
+        const saved = readCache(url);
+        if (saved) return saved;
+      }
       const retry = { bounds: null, hasFill: false, expiresAt: Date.now() + 60000 };
       if (generation === cacheGeneration) memory.set(url, retry);
       return retry;

@@ -448,6 +448,7 @@ function evMissingSubOut(ev) {
  *  3. 후보는 그 팀 교체 명단 중 이 이벤트보다 먼저 IN으로 들어온 선수다.
  *     이미 다른 교체의 OUT으로 기록된 선수는 제외한다.
  *  4. 그 선수의 출전 시간(playerStats.minutes)이 "이번 교체 시각 - 투입 시각"과 정확히 같아야 한다.
+ *     경기 시계(matchInfo.elapsed)가 이번 교체 시각보다 2분 이상 지난 경우에만 판단한다(계속 뛰는 선수와 구별).
  *  5. 조건을 만족하는 후보가 정확히 한 명일 때만 연결한다.
  *
  * 참고: 오연결보다 미연결이 안전하므로 조금이라도 모호하면 비워 둔다. 교체 선수 선택 메뉴에서
@@ -460,7 +461,12 @@ function evMissingSubOut(ev) {
  */
 function evInferSubOut(events, data, overrides) {
   const result = new Map();
+  // 출전 시간만으로는 "그때 나갔다"와 "아직 뛰는 중"을 구별할 수 없다(60분 투입 선수는 80분에 아직 뛰고 있어도 20분).
+  // 경기 시계가 그 교체 시각보다 충분히 지나 있어야, 계속 뛰고 있는 선수라면 출전 시간이 더 길게 나와 구별된다.
+  // 스탯이 경기 시계보다 1분쯤 늦게 갱신될 수 있어 2분 이상 지난 교체만 추정한다. 아니면 OUT을 비워 둔다.
+  const clock = Number(data?.matchInfo?.elapsed) || 0;
   for (const ev of events.filter(evMissingSubOut)) {
+    if (!(clock - ev.elapsed >= 2)) continue;
     const side = ev.side;
     const subs = events.filter(e=>e?.side===side && e.type==='subst');
     if (overrides[evSubstEventKey(ev)]?.player || subs.filter(e=>evMissingSubOut(e) && e.elapsed===ev.elapsed).length!==1) continue;

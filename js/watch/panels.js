@@ -163,6 +163,21 @@
   }
 
   /**
+   * 현재 경기 팀 로고(.wt-team-logo[data-side])를 키보드로도 누를 수 있게 한다.
+   * 점수판을 끈 상태에서만 로고 교체 메뉴를 열 수 있으므로 그때만 탭 이동 대상(tabIndex 0)이 되고,
+   * 점수판이 보이면 탭 순서에서 뺀다. Enter/Space 처리는 아래 content keydown 핸들러가 맡는다.
+   *
+   * @param {HTMLImageElement} logo
+   */
+  function syncLogoAction(logo) {
+    const usable=!document.body.classList.contains('watch-board');
+    logo.setAttribute('role','button');
+    logo.setAttribute('aria-label',(logo.dataset.side==='away' ? '원정' : '홈')+' 팀 로고 바꾸기');
+    logo.tabIndex=usable ? 0 : -1;
+    logo.setAttribute('aria-disabled',String(!usable));
+  }
+
+  /**
    * 경기 정보의 홈/원정 감독 칸을 "로고 + 팀 이름 감독 / 감독 이름" 모양으로 바꾸고 글자를 칸에 맞춘다.
    *
    * 처리 순서:
@@ -198,6 +213,7 @@
         logo.dataset.url=url;
         logo.dataset.side=side;
         logo.onerror=()=>{logo.hidden=true;};
+        syncLogoAction(logo);
         row.prepend(logo);
         if (typeof LogoTrim!=='undefined') LogoTrim.render(logo,url);
         else logo.src=url;
@@ -277,6 +293,7 @@
             // 점수판을 끈 상태에서 누르면 점수판 로고 칸과 같은 로고 교체 메뉴를 연다(아래 클릭 처리).
             logo.dataset.side=side;
             logo.onerror=()=>{logo.hidden=true;};
+            syncLogoAction(logo);
             header.prepend(logo);
             if (typeof LogoTrim!=='undefined') LogoTrim.render(logo,url);
             else logo.src=url;
@@ -571,14 +588,28 @@
     const swap = strip.querySelector('.wt-swap');
     if (swap) strip.append(swap);
     strip.querySelector('.wt-pages.wt-solo')?.remove();
-    if (!v.active() || getSetting('watchAuto')!=='on' || !hasPages()) return;
+    // 최근/예정 경기는 다른 패널의 페이지 번호 줄처럼 이전/다음 버튼으로도 넘길 수 있게 한다(자동 전환과 무관).
+    // 두 페이지뿐이므로 양쪽 버튼 모두 다른 기간으로 바꾼다. 자동 전환이 켜져 있으면 끝에 페이지 일시정지 버튼이 붙는다.
+    const fixturesNav = v.active() && mode==='fixtures' && !hold && borrowed?.hasAttribute('data-team-fixtures-panel');
+    if (!fixturesNav && (!v.active() || getSetting('watchAuto')!=='on' || !hasPages())) return;
     let pager = strip.querySelector('.wt-pages');
     if (!pager) {
       pager = document.createElement('div');
       pager.className = 'wt-pages wt-control wt-solo';
       // 선발 다음 페이지 버튼이 같은 정보를 보여 주므로 이름표 대신 그 버튼을 페이지 일시정지 옆에 둔다.
       if (swap && isLineup(mode)) pager.append(swap);
-      else {
+      else if (fixturesNav) {
+        pager.classList.add('wt-period-nav');
+        pager.innerHTML = '<button type="button" aria-label="이전 기간">'+icon('prev')+'</button><span></span><button type="button" aria-label="다음 기간">'+icon('next')+'</button>';
+        pager.querySelector('span').textContent = fixturePage ? '예정 경기' : '최근 경기';
+        pager.querySelectorAll('button').forEach((btn,i)=>{
+          btn.onclick=()=>{
+            showPeriod(fixturePage ? 0 : 1);
+            schedule();
+            strip.querySelectorAll('.wt-pages button')[i]?.focus({preventScroll:true});
+          };
+        });
+      } else {
         const label = document.createElement('span');
         label.textContent = mode==='fixtures' ? (fixturePage ? '예정 경기' : '최근 경기')
           : (v.bottomSide ? '원정' : '홈')+' '+(v.bottomPage+1)+'/2';
@@ -586,6 +617,7 @@
       }
       strip.append(pager);
     }
+    if (getSetting('watchAuto')!=='on' || !hasPages()) return;
     const stopped = pagePaused.has(mode);
     const button = document.createElement('button');
     button.type = 'button';
@@ -753,7 +785,9 @@
     const startHold = Math.max(1500, base*.1), duration = base*.65, endHold = Math.max(2000, base*.25);
     const start = performance.now();
     function step(now) {
-      if (!running()) return;
+      // 패널 전환만 고정(paused)하고 페이지 넘김은 켜 둔 경우에도 schedule()이 이 시간 뒤 다음 페이지로 넘기므로
+      // 스크롤도 같은 조건(paging)으로 계속한다. 같이보기 비활성·편집 중이면 paging()도 false다.
+      if (!paging()) return;
       const progress = Math.min(1,Math.max(0,(now-start-startHold)/duration));
       for (const el of content.querySelectorAll(SCROLL_LISTS)) {
         if (el.scrollWidth > el.clientWidth) el.scrollLeft = progress*(el.scrollWidth-el.clientWidth);
@@ -801,20 +835,31 @@
     },hold ? (STATS_CONFIG.newEventHoldMs || 5000) : scrollTime || (pagePaused.has(mode) ? interval() : pageInterval()));
   }
   // 오른쪽 한 팀 피치는 하단 자동 순환을 꺼도 교대로 표시할 수 있다. 사용자가 일시정지하거나 편집 중이면 두 타이머 모두 멈춘다.
+  function rotateTeam() {
+    return running() || (v.active() && !paused && !editing() && getSetting('watchPitchTeams')==='single' && v.right.querySelector('.wt-pitch'));
+  }
+  function swap() {
+    rightTimer = null;
+    if (!rotateTeam()) return;
+    if (v.rightSingle && !hold) { v.rightSide ^= 1; v.drawRight(); }
+    if (!rightTimer) rightTimer = setTimeout(swap,interval());
+  }
   function restart() {
     clearTimeout(rightTimer);
+    rightTimer = null;
     if (!running()) hold=false;
     draw(); schedule();
-    function swap() {
-      if (!rotateTeam()) return;
-      if (v.rightSingle && !hold) { v.rightSide ^= 1; v.drawRight(); }
-      rightTimer = setTimeout(swap,interval());
-    }
-    function rotateTeam() {
-      return running() || (v.active() && !paused && !editing() && getSetting('watchPitchTeams')==='single' && v.right.querySelector('.wt-pitch'));
-    }
     if (rotateTeam()) rightTimer = setTimeout(swap,interval());
   }
+  /**
+   * 오른쪽을 그린 뒤 한 팀 교대 타이머가 없으면 시작한다(lineup.js drawRight가 부른다).
+   * 다른 뷰에서 경기를 불러온 뒤 처음 들어오면 restart()가 오른쪽 피치보다 먼저 실행돼 rotateTeam()이
+   * 피치를 못 찾고 타이머를 잡지 않는다. 같은 경기 갱신은 draw()만 하므로 그리기가 끝난 시점에 다시 확인한다.
+   * 이미 예약된 타이머는 그대로 두고, 같이보기 활성·일시정지·편집 중 조건은 rotateTeam()이 그대로 검사한다.
+   */
+  v.syncRightTimer = () => {
+    if (!rightTimer && rotateTeam()) rightTimer = setTimeout(swap,interval());
+  };
   // 한 경기에서 여러 패널이 동시에 갱신돼도 한 프레임에 모아 처리한다. 경기 ID가 바뀐 경우에만 팀 순서와 페이지를 초기화한다.
   function update() {
     cancelAnimationFrame(frame);
@@ -943,7 +988,7 @@
   document.addEventListener('theme:colors-changed',update);
   document.addEventListener('events-panel:rendered',update);
   document.addEventListener('page:activated',() => {
-    if (!v.active()) { stopScroll(); release(); hold=false; clearTimeout(timer); clearTimeout(rightTimer); }
+    if (!v.active()) { stopScroll(); release(); hold=false; clearTimeout(timer); clearTimeout(rightTimer); rightTimer=null; }
     else restart();
   });
   document.addEventListener('settings:change',e => {
@@ -957,6 +1002,8 @@
   let blocked=false;
   // 공통 편집기마다 열림과 닫힘을 알리는 방식이 다르다. DOM 변경마다 순환 시간을 초기화하지 않고 편집 여부가 바뀔 때만 다시 예약한다.
   const observer = new MutationObserver(() => {
+    // 점수판을 켜고 끌 때(body.watch-board) 로고의 탭 이동 가능 여부도 맞춘다.
+    content.querySelectorAll('.wt-team-logo[data-side]').forEach(syncLogoAction);
     const next=editing();
     if (next!==blocked) { blocked=next; restart(); }
   });
@@ -967,6 +1014,15 @@
   content.addEventListener('click',e=>{
     const logo=e.target.closest('.wt-team-logo[data-side]');
     if (!logo || document.body.classList.contains('watch-board') || !window.openScoreboardLogoMenu) return;
+    e.stopPropagation();
+    window.openScoreboardLogoMenu(logo.dataset.side,logo);
+  });
+  // 키보드 사용자는 로고에 포커스를 두고 Enter/Space로 같은 메뉴를 연다. 점수판이 보이면 클릭과 같이 무시한다.
+  content.addEventListener('keydown',e=>{
+    if (e.key!=='Enter' && e.key!==' ') return;
+    const logo=e.target.closest?.('.wt-team-logo[data-side]');
+    if (!logo || document.body.classList.contains('watch-board') || !window.openScoreboardLogoMenu) return;
+    e.preventDefault();
     e.stopPropagation();
     window.openScoreboardLogoMenu(logo.dataset.side,logo);
   });

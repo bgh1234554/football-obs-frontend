@@ -316,6 +316,11 @@ const assert = require('node:assert/strict');
     await click('#wt-content .wt-team-logo[data-side=away]');
     assert.equal(await p.locator('#scoreboardLogoMenu').getAttribute('data-logo-side'),'away');
     assert(await box('#scoreboardLogoMenu'));
+    // 키보드 사용자도 로고에 포커스를 두고 Enter로 같은 메뉴를 연다.
+    await p.evaluate(()=>pmHideAll());
+    await p.focus('#wt-content .wt-team-logo[data-side=away]');
+    await p.keyboard.press('Enter');
+    assert.equal(await p.locator('#scoreboardLogoMenu').getAttribute('data-logo-side'),'away');
     await p.evaluate(old=>{pmHideAll();state.awayLogo=old;},awayLogo);
     await choose('events');
     assert.equal(await p.locator('#wt-content .wt-player').first().getAttribute('data-number'),'2');
@@ -536,6 +541,12 @@ const assert = require('node:assert/strict');
       return el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight+1 &&
         card.offsetHeight<=card.closest('.tf-team').clientHeight+1;
     }));
+    // 오른쪽 줄의 이전/다음 버튼으로도 최근/예정 경기를 넘긴다.
+    await click('.wt-period-nav button[aria-label="다음 기간"]');
+    assert.equal(await p.locator('.wt-period [aria-pressed=true]').innerText(),'예정 경기');
+    assert.equal(await p.locator('.wt-period-nav span').innerText(),'예정 경기');
+    await click('.wt-period-nav button[aria-label="이전 기간"]');
+    assert.equal(await p.locator('.wt-period [aria-pressed=true]').innerText(),'최근 경기');
     await click('.wt-period button:last-child');
     assert.equal(await p.locator('.wt-period [aria-pressed=true]').innerText(),'예정 경기');
     await p.waitForSelector('#wt-content .tf-body[data-period=next] .tf-card');

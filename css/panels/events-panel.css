@@ -921,6 +921,8 @@
 /* 페이지 밖의 행도 같은 폭으로 조판해 폰트와 줄바꿈이 바뀌면 높이를 다시 측정한다. */
 .lp-stat .ev-list:has(+ .lp-page-nav) { position:relative; padding-right:0; overflow:hidden; }
 .lp-stat .ev-list > .lp-off-page { position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none; }
+/* 지금 페이지의 행 하나가 목록보다 높을 때만 스크롤한다(js/panels/stat-cycle.js _lpRenderPages). */
+.lp-stat .ev-list.lp-page-oversized:has(+ .lp-page-nav) { overflow-y:auto; scrollbar-width:thin; }
 .st-controls.lp-page-nav, .lp-hth-record { display:none; }
 .lp-stat .lp-page-nav, .lp-stat .lp-hth-record:not([hidden]) {
   display:flex; align-items:center; justify-content:center; gap:6px; flex:none;

@@ -178,7 +178,8 @@
     const row = label.closest('[data-player-id]');
     if (!row) return '';
     const id = Number(row.dataset.playerId) || 0;
-    if (id && typeof getPlayerNickname === 'function' && getPlayerNickname(id)) return '';
+    // ID가 0인 선수의 닉네임은 API 원본 이름으로 저장된다(getPlayerNickname 두 번째 인자).
+    if (typeof getPlayerNickname === 'function' && getPlayerNickname(id, row.dataset.playerOrigName)) return '';
     const team = v.rosterData()?.[row.dataset.playerSide+'Lineup'];
     const player = [...(team?.startXi || []),...(team?.substitutes || [])].find(p =>
       id ? Number(p.playerId) === id : (p.name || p.playerName) === row.dataset.playerOrigName);
@@ -393,6 +394,8 @@
     page.classList.toggle('wt-sub',getSetting('watchMarks')==='sub');
     if (v.lineupAt('right')) draw(right,true);
     else { right.replaceChildren(); v.rightSingle=false; }
+    // 피치가 그려진 뒤에야 한 팀 교대 타이머를 시작할 수 있다(panels.js syncRightTimer).
+    v.syncRightTimer?.();
   };
   let pending;
   // 한 번의 경기 갱신에서 명단과 설정 이벤트가 연이어 올 수 있어 마지막 요청만 다음 프레임에 그린다.

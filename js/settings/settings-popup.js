@@ -124,7 +124,9 @@ const WATCH_PANELS = {
 };
 const WATCH_SETTINGS = {
   watchSize: [0,'영상 크기 조절',80,70,82,.1,'%'],
-  watchUp: [0,'캠 높이 늘리기','auto',0,45,.05,'%'],
+  // 최소값이 음수인 것은 자동 높이가 음수(명단을 캠 아래까지 늘림)인 창에서 그 위치를 저장할 수 있게 하기 위해서다.
+  // 실제 하한은 창 크기마다 js/watch/layout.js가 정한다(box.limits.Up).
+  watchUp: [0,'캠 높이 늘리기','auto',-45,45,.05,'%'],
   watchLeft: [0,'캠 너비 늘리기',0,0,20,.1,'%'],
   watchLocation: [1,'선발 라인업 표시 위치','right',{right:'오른쪽 고정',bottom:'하단 순환',both:'양쪽 모두',off:'표시 안 함'}],
   watchPitch: [1,'오른쪽 공간 라인업 형식','auto',{auto:'자동',pitch:'피치 고정',list:'목록 고정'}],

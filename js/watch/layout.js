@@ -47,17 +47,18 @@ const WatchView = (() => {
     const size = Math.min(value('Size'), maxSize);
     // 세 축 모두 페이지 너비에 대한 백분율이다. 위쪽 경계도 같은 단위를 써야 창 높이가 달라져도 이동량이 같다.
     const x = w * size / 100, y = x * 9 / 16;
-    const limits = {
-      Size: [Math.min(70, maxSize), maxSize],
-      Left: [0, Math.min(20, Math.max(0, size - 47))],
-      Up: [0, Math.min(45, Math.max(0, (y - 356 * scale) * 100 / w))]
-    };
-    const left = Math.min(value('Left'), limits.Left[1]) * w / 100;
     // 기본 캠 높이에서 부족한 만큼 오른쪽 명단을 줄인다. 이미 높이가 충분한 창에서는 음수가 되어 명단을 아래로 늘린다.
     // 기본 캠 높이는 오른쪽 열의 폭에 맞춘다. 가로 확장과 직접 조절한 높이는 서로 독립적으로 유지한다.
     const squareUp = (w - x) - (h - y);
+    const limits = {
+      Size: [Math.min(70, maxSize), maxSize],
+      Left: [0, Math.min(20, Math.max(0, size - 47))],
+      // 자동 높이가 음수(명단을 아래로 늘린 상태)여도 드래그와 저장값이 그 위치에서 이어지도록 하한을 거기까지 넓힌다.
+      Up: [Math.max(-45, Math.min(0, Math.floor(squareUp * 10000 / w) / 100)), Math.min(45, Math.max(0, (y - 356 * scale) * 100 / w))]
+    };
+    const left = Math.min(value('Left'), limits.Left[1]) * w / 100;
     const up = value('Up') === 'auto' ? Math.min(squareUp, limits.Up[1]*w/100)
-      : Math.min(value('Up'), limits.Up[1]) * w / 100;
+      : clamp(value('Up'), ...limits.Up) * w / 100;
     view.box = { w, h, x, y, left, up, scale, limits, size };
     document.body.style.setProperty('--wt-controls',String(controls));
     view.controls = controls;

@@ -155,6 +155,8 @@
         Object.assign(el,{type:'range',min:choices,max,step});
         // 피치 글씨의 자동 상태를 숫자 범위 바로 아래 한 칸에 둔다. 사용자가 선택한 최소 글씨 크기와 자동 계산을 구별한다.
         if (key === 'watchPitchFont') el.min = choices-1;
+        // 캠 높이의 음수 하한은 창 크기에 따라 sync()가 정한다. 처음에는 0부터 보인다.
+        if (key === 'watchUp') el.min = 0;
         row.append(document.createElement('output'));
       }
     }
@@ -260,6 +262,7 @@
       const axis = k.slice(5), box = view.box;
       if (k === 'watchUp' && val === 'auto') {
         const live = view.active() && box;
+        el.min = live ? box.limits.Up[0] : 0;
         el.max = live ? box.limits.Up[1] : WATCH_SETTINGS[k][4];
         el.value = live ? box.up*100/box.w : 8.75;
         const label = live ? '자동 ('+Math.round(box.h-box.y+box.up)+'px)' : '자동';
@@ -277,11 +280,16 @@
       let label = Number(val.toFixed(2)) + WATCH_SETTINGS[k][6];
       el.removeAttribute('aria-valuetext');
       if (view.active() && box && box.limits[axis]) {
+        // 캠 높이의 하한은 창마다 다르다(자동 높이가 음수인 창에서는 0보다 작다).
+        el.min = box.limits[axis][0];
         el.max = box.limits[axis][1];
-        el.value = Math.min(val,box.limits[axis][1]);
-        label = axis === 'Size' ? Math.round(box.x)+' × '+Math.round(box.y)
-          : '+'+Math.round(axis === 'Up' ? box.up : box.left)+'px';
-      } else el.max = WATCH_SETTINGS[k][4];
+        el.value = Math.min(Math.max(val,box.limits[axis][0]),box.limits[axis][1]);
+        const px = Math.round(axis === 'Up' ? box.up : box.left);
+        label = axis === 'Size' ? Math.round(box.x)+' × '+Math.round(box.y) : (px < 0 ? '' : '+')+px+'px';
+      } else {
+        el.min = axis === 'Up' ? 0 : WATCH_SETTINGS[k][3];
+        el.max = WATCH_SETTINGS[k][4];
+      }
       el.previousElementSibling.textContent = label;
     }
     const alpha = getSetting('greenscreen') === 'on' ? 1 : 1-getSetting('watchAlpha')/100;

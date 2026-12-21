@@ -75,6 +75,11 @@ function tacticsBenchApplyFixture(data) {
     // 선발과 후보를 함께 검색해야 공식 교체가 들어왔을 때 같은 선수의 수동 교체를 멈출 수 있다.
     const sourceLineup = raw._currentLineup ? lineupPanelState.beforeSubstitutions[side + 'Lineup'] : timeline?.fixture?.[`${side}Lineup`];
     const roster = [...(sourceLineup?.startXi || []), ...(sourceLineup?.substitutes || [])];
+    // 지난 경기 편집에서 선발 A와 벤치 B를 맞바꾼 뒤 벤치로 내려간 A를 삭제하면, 삭제 기록은 A의 선발 키로 남는다.
+    // lineup-data.js는 원래 벤치 선수만 삭제 기록으로 거르므로, 교체를 재생할 때 삭제된 선수는 벤치에 다시 넣지 않는다.
+    const saved = raw.previousFixture && typeof readManualStore === 'function'
+      ? readManualStore()?.[String(canonical?.matchInfo?.fixtureId ?? '')]?.[side]?.previousNames : null;
+    const removedKeys = new Set(saved?.fixtureId === raw.previousFixture?.fixtureId ? (saved?.removed || []).map(item => item.key) : []);
     for (const change of tacticsBenchState.changes) {
       // 과거 시점으로 슬라이더를 옮기면 미래의 수동 기록은 적용하지 않는다. 기록을 삭제하지
       // 않으므로 같은 경기에서 다시 해당 시점 이후로 이동하면 유효한 기록을 다시 합성할 수 있다.
@@ -102,7 +107,7 @@ function tacticsBenchApplyFixture(data) {
       if (outIndex < 0 || inIndex < 0) continue;
       const outgoing = starters[outIndex];
       starters[outIndex] = { ...bench[inIndex], grid: outgoing.grid || null };
-      bench.splice(inIndex, 1, { ...outgoing, grid: null });
+      bench.splice(inIndex, 1, ...(removedKeys.has(change.outgoing) ? [] : [{ ...outgoing, grid: null }]));
     }
     result[`${side}Lineup`] = { ...raw, startXi: starters, substitutes: bench };
   }
