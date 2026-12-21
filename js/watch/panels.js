@@ -77,7 +77,18 @@
     if (borrowed) {
       v.restoreScorerNames(borrowed);
       borrowed.querySelectorAll('.bc-body [data-role]').forEach(el=>delete el.dataset.role);
-      borrowed.querySelectorAll('.wt-team-logo').forEach(el=>el.remove());
+      borrowed.querySelectorAll('.wt-team-logo,.wt-league-logo').forEach(el=>el.remove());
+      borrowed.querySelectorAll('.wt-mi-league').forEach(el=>el.classList.remove('wt-mi-league'));
+      // 경기 정보 감독 칸에서 바꾼 제목("첼시 감독")과 이름 크기를 카메라 뷰의 원래 상태("홈 감독")로 되돌린다.
+      borrowed.querySelectorAll('.mi-row[data-mi-coach]').forEach(row=>{
+        const label=row.querySelector('.mi-label');
+        if (label?.dataset.wtOriginal) { label.textContent=label.dataset.wtOriginal; delete label.dataset.wtOriginal; }
+        row.querySelectorAll('.mi-label,.mi-value').forEach(resetCoachFit);
+        row.querySelector('.mi-label')?.style.removeProperty('box-shadow');
+        row.style.removeProperty('--wt-team-bg');
+        row.style.removeProperty('--wt-team-ink');
+        row.classList.remove('wt-mi-team');
+      });
       const badge = borrowed.querySelector('.bc-cycle-title > .lp-previous-match');
       if (badge) badge.parentElement.after(badge);
       anchor.replaceWith(borrowed);
@@ -151,6 +162,99 @@
     for (const {label} of remaining) label.classList.remove('wt-wrap');
   }
 
+  /**
+   * 경기 정보의 홈/원정 감독 칸을 "로고 + 팀 이름 감독 / 감독 이름" 모양으로 바꾸고 글자를 칸에 맞춘다.
+   *
+   * 처리 순서:
+   *   1) 칸 왼쪽에 현재 경기 팀 로고를 넣는다(.wt-team-logo라 점수판을 끈 상태에서는 눌러 로고를 바꿀 수 있다).
+   *   2) 제목의 "홈 감독"/"원정 감독"을 "{팀 이름} 감독"으로 바꾼다. 팀 이름은 닉네임과 풀네임 설정을 따른다(getTeamName).
+   *      낮은 하단(wt-low)에서 로고가 있으면 제목은 "감독"만 둔다.
+   *   3) 제목과 감독 이름을 한 줄로 두고 넘치면 글자를 원래의 80%까지 줄인다.
+   *   4) 그래도 넘치는 감독 이름은 띄어쓰기 단위로 두 줄까지 나누고, 두 줄로도 넘치면 다시 줄인다.
+   *      선수/팀 이름과 같이 말줄임은 쓰지 않는다.
+   *
+   * 참고:
+   *   - 카메라 뷰에서 빌려온 패널이라 원래 제목은 data-wt-original에 두고 release()가 되돌린다.
+   *   - 감독 이름을 직접 입력하는 중(input이 있을 때)에는 크기를 건드리지 않는다.
+   */
+  // 맞춤으로 바꾼 글자 속성만 지운다. 제목의 style에는 카메라 뷰가 넣은 팀 컬러 막대 색(--mi-label-color)이 있다.
+  function resetCoachFit(el) {
+    for (const name of ['font-size','white-space','word-break']) el.style.removeProperty(name);
+  }
+  function arrangeCoachRows() {
+    const data=current();
+    const rows=[...content.querySelectorAll('.mi-row[data-mi-coach]')];
+    for (const row of rows) {
+      const side=row.dataset.miCoach;
+      const label=row.querySelector('.mi-label'), value=row.querySelector('.mi-value');
+      if (!label || !value) continue;
+      const url=evResolveTeamLogo({side},data);
+      let logo=row.querySelector('.wt-team-logo');
+      if (logo && logo.dataset.url!==url) { logo.remove(); logo=null; }
+      if (!logo && url) {
+        logo=document.createElement('img');
+        logo.className='wt-team-logo';
+        logo.alt='';
+        logo.dataset.url=url;
+        logo.dataset.side=side;
+        logo.onerror=()=>{logo.hidden=true;};
+        row.prepend(logo);
+        if (typeof LogoTrim!=='undefined') LogoTrim.render(logo,url);
+        else logo.src=url;
+      }
+      row.classList.toggle('wt-mi-team',!!logo);
+      label.dataset.wtOriginal ||= label.textContent;
+      // 낮은 하단(wt-low)은 로고, 제목, 이름이 한 줄에 놓여 감독 이름 자리가 부족하므로 팀은 로고로만 구분하고 제목은 "감독"만 둔다.
+      const team=logo && page.classList.contains('wt-low') ? '' : getTeamName(data,side) || label.dataset.wtOriginal.replace(/ 감독$/,'');
+      label.textContent=team ? team+' 감독' : '감독';
+      for (const el of [label,value]) resetCoachFit(el);
+      // 제목은 다른 하단 팀 라벨과 같은 팀 컬러 라벨(배경 = 팀 컬러, 글자 = 등번호 색)로 그린다.
+      // 패널 바탕과 팀 컬러가 비슷하면 teamOutlineLowContrast가 글자색 테두리를 더한다.
+      if (logo) {
+        const colors=getLineupSideColors(data,side);
+        row.style.setProperty('--wt-team-bg',colors.bg);
+        row.style.setProperty('--wt-team-ink',colors.text);
+        teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(bottom));
+      }
+    }
+    // 읽기와 쓰기를 단계별로 모아 칸마다 레이아웃을 다시 계산하지 않는다.
+    const targets=rows.flatMap(row=>[...row.querySelectorAll('.mi-label,.mi-value')]).filter(el=>!el.querySelector('input'));
+    const over=el=>el.scrollWidth>el.clientWidth+1;
+    const shrink=targets.filter(over).map(el=>[el,parseFloat(getComputedStyle(el).fontSize),el.clientWidth/el.scrollWidth]);
+    for (const [el,size,ratio] of shrink) el.style.fontSize=Math.max(size*.8,Math.floor(size*ratio*10)/10)+'px';
+    const wrap=shrink.map(([el])=>el).filter(el=>el.matches('.mi-value') && over(el));
+    for (const el of wrap) { el.style.fontSize=''; el.style.whiteSpace='normal'; el.style.wordBreak='keep-all'; }
+    const tall=wrap.filter(el=>over(el) || el.offsetHeight>parseFloat(getComputedStyle(el).lineHeight)*2+1 || el.parentElement.scrollHeight>el.parentElement.clientHeight+1);
+    for (const el of tall) {
+      const size=parseFloat(getComputedStyle(el).fontSize);
+      el.style.fontSize=Math.max(11,size*Math.min(el.clientWidth/el.scrollWidth,el.parentElement.clientHeight/el.parentElement.scrollHeight,.8))+'px';
+    }
+  }
+  /**
+   * 경기 정보의 대회 칸 왼쪽에 리그 로고를 넣는다. 감독 칸과 같은 "로고 + 제목 / 값" 배치를 쓴다.
+   *
+   * 참고:
+   *   - 카메라 뷰 마크업에는 대회 칸 표시가 따로 없어 제목 글자("대회")로 찾는다.
+   *   - 로고 주소가 없거나 불러오지 못하면 로고 없이 원래 배치로 둔다. release()가 로고와 클래스를 지운다.
+   */
+  function arrangeLeagueRow() {
+    const row=[...content.querySelectorAll('.mi-row')].find(el=>el.querySelector('.mi-label')?.textContent.trim()==='대회');
+    if (!row) return;
+    const url=current()?.matchInfo?.leagueLogoUrl || '';
+    let logo=row.querySelector('.wt-league-logo');
+    if (logo && logo.dataset.url!==url) { logo.remove(); logo=null; }
+    if (!logo && url) {
+      logo=document.createElement('img');
+      logo.className='wt-league-logo';
+      logo.alt='';
+      logo.dataset.url=url;
+      logo.onerror=()=>{logo.hidden=true;row.classList.remove('wt-mi-league');};
+      row.prepend(logo);
+      if (typeof LogoTrim!=='undefined') LogoTrim.render(logo,url);
+      else logo.src=url;
+    }
+    row.classList.toggle('wt-mi-league',!!logo && !logo.hidden);
+  }
   // 카메라의 세로 명단을 빌려올 때 하단 높이에 맞춰 위에서 아래로 채울 행 수를 정한다.
   function arrangeBench() {
     // 카메라용 출처 버튼은 제목의 다음 형제다. 가로 명단에서는 별도 열이 되지 않도록 제목 안에 둔다.
@@ -197,6 +301,7 @@
       label.style.setProperty('--wt-accent-edge',contrast<MI_LABEL_MIN_CONTRAST ? miLabelBorderColor() : 'transparent');
     }
     if (content.querySelector('.tf-body')) fitFixtureNames();
+    if (content.querySelector('.mi-row[data-mi-coach]')) { arrangeCoachRows(); arrangeLeagueRow(); }
     const list = content.querySelector('.bc-body');
     if (!list) {
       v.fitTeamLabels(content.querySelectorAll('.ic-team .dp-side-name'));

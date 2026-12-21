@@ -227,7 +227,20 @@ const assert = require('node:assert/strict');
     await p.waitForTimeout(3500);
     assert.equal(await selected(),'lineup_home');
     assert.equal(await p.locator('#wt-content .dp-item').count(),11);
-    assert.equal(await p.locator('#wt-content .dp-grid-slot-label').count(),11);
+    assert.equal(await p.locator('#wt-content .dp-item .dp-grid-slot-label').count(),11);
+    assert.equal(await p.locator('#wt-content .wt-coach .dp-grid-slot-label').count(),1);
+    // 포지션 배지는 평소 흐린 강조색이고 가리킨 선수 행에서만 팀 컬러 배경이 된다.
+    const slot=p.locator('#wt-content .wt-list .dp-item .dp-grid-slot-label').first();
+    const restBg=await slot.evaluate(el=>getComputedStyle(el).backgroundColor);
+    await slot.hover();
+    const hoverBg=await slot.evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el.closest('.wt-team')).getPropertyValue('--position-team').trim()]);
+    assert(hoverBg[0]!==restBg && hoverBg[1],JSON.stringify([restBg,hoverBg]));
+    await p.mouse.move(5,5);
+    // 하단 명단의 경고/퇴장 이름도 오른쪽 목록과 같은 상태 색을 쓴다(하단 기본 글자색 규칙이 덮지 않는다).
+    assert(await p.evaluate(()=>['is-yellow','is-red'].every(cls=>{
+      const color=root=>{const name=document.querySelector(root+' .dp-item-name');name.classList.add(cls);const c=getComputedStyle(name).color;name.classList.remove(cls);return c;};
+      return !document.querySelector('#wt-right .dp-item-name') || color('#wt-content')===color('#wt-right');
+    })));
     // 패널 일시정지와 페이지 일시정지는 따로 동작한다. 패널만 고정하면 최근/예정 경기는 계속 넘어가고, 둘 다 멈추면 보던 페이지가 유지된다.
     await choose('fixtures');
     await p.mouse.move(10,10);
@@ -476,6 +489,15 @@ const assert = require('node:assert/strict');
     await settle(p);
     await choose('match_info');
     assert.equal(await p.locator('#wt-content .mi-row').count(),7);
+    // 감독 칸은 "홈 감독" 대신 팀 로고와 "{팀 이름} 감독"을 보여 주고, 글자는 말줄임 없이 칸 안에 들어간다.
+    const coach=await p.locator('#wt-content .mi-row[data-mi-coach=home]').evaluate(row=>({
+      logo:!!row.querySelector('.wt-team-logo[data-side=home]'), label:row.querySelector('.mi-label').textContent,
+      fits:[...row.querySelectorAll('.mi-label,.mi-value')].every(el=>el.scrollWidth<=el.clientWidth+1)}));
+    assert(coach.logo && coach.fits && /감독$/.test(coach.label) && coach.label!=='홈 감독',JSON.stringify(coach));
+    // 경기 데이터에 리그 로고가 있으면 대회 칸에도 감독 칸과 같은 자리(왼쪽)에 로고를 넣는다.
+    if (await p.evaluate(()=>!!(lineupPanelState.lastEffectiveData?.matchInfo?.leagueLogoUrl))) {
+      assert(await p.locator('#wt-content .mi-row.wt-mi-league > .wt-league-logo:first-child').count(),'대회 칸 리그 로고');
+    }
     await choose('hth');
     await p.waitForSelector('#wt-content .hth-row');
     assert.equal(await p.locator('#wt-content .hth-row:visible').count(),5);

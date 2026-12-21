@@ -94,6 +94,18 @@
     return data;
   };
 
+  /**
+   * 선발 목록 마지막 줄의 감독 행. 선수 행과 같은 행 상자와 포지션 배지("감독") 뒤에 바로 이름을 둔다.
+   * 감독은 사진과 등번호가 없으므로 그 칸은 만들지 않는다.
+   * 선수 메뉴가 열리지 않도록 .dp-item은 붙이지 않는다(모양은 css/watch.css가 같은 값을 준다).
+   *
+   * @param {object} [team] homeLineup/awayLineup. coach가 없으면 "미정".
+   * @returns {string} .wt-coach 행 HTML.
+   */
+  function coachRow(team) {
+    return '<div class="wt-coach"><span class="dp-grid-slot-label">감독</span>'+
+      '<span class="wt-coach-name">'+dpEscape(getCoachName(team) || '미정')+'</span></div>';
+  }
   function squad(side, pitch, data) {
     const raw = lineupPanelState.lastFixture;
     const team = data?.[side+'Lineup'];
@@ -109,9 +121,13 @@
       return lpBuildRosterRowHtml(player,'starter',side,roles[slot < 0 ? i : slot] || player.pos || '–');
     }).join('');
     const colors = getLineupSideColors(data, side);
-    return '<section class="wt-team" style="--position-accent:'+dpEscape(colors.bg)+'" data-lineup-side="'+side+'">'+heading+
+    // 포지션 배지는 평소 흐린 강조색이고 가리킨 행만 팀 컬러가 된다. 글자색은 포메이션 설정(syncPositionLabelColors)과
+    // 같이 등번호 색이 팀 컬러와 대비가 부족하면 흑백 중 읽히는 쪽을 쓴다.
+    const ink = teamColorContrastRatio(colors.bg,colors.text)>=4.5 ? colors.text : teamColorReadableText(colors.bg);
+    return '<section class="wt-team" style="--position-accent:'+dpEscape(colors.bg)+';--position-team:'+dpEscape(colors.bg)+
+      ';--position-ink:'+dpEscape(ink)+'" data-lineup-side="'+side+'">'+heading+
       '<div class="wt-list">'+(list || buildEmptyHtml('선발 명단 없음'))+
-      '<div class="wt-coach">감독　<span>'+dpEscape(getCoachName(team) || '미정')+'</span></div></div></section>';
+      coachRow(team)+'</div></section>';
   }
 
   // 팀명과 선수명 모두 아이콘을 제외한 실제 이름 칸을 기준으로 줄인다.
@@ -219,7 +235,7 @@
    *   - 주장 표시(C)는 단축명으로 바꿀 때도 유지한다.
    *   - 움직임 줄이기 설정이면 4) 대신 들어갈 때까지 글자를 줄인다.
    *
-   * @param {HTMLElement} label .dp-item-name 또는 .wt-coach span.
+   * @param {HTMLElement} label .dp-item-name 또는 .wt-coach-name.
    */
   v.fitName = label => {
     resetName(label);
@@ -321,7 +337,7 @@
       teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(section));
     }
     if (vertical) v.rightSingle = !both;
-    for (const el of target.querySelectorAll('.dp-item-name,.wt-coach span')) v.fitName(el);
+    for (const el of target.querySelectorAll('.dp-item-name,.wt-coach-name')) v.fitName(el);
     // 오른쪽은 팀 전환, 하단은 한 팀을 나눈 경우의 다음 페이지 버튼만 둔다. 팀 전환은 패널 선택이 맡는다.
     if (vertical ? !both : v.bottomSplit) {
       const swap = document.createElement('button');

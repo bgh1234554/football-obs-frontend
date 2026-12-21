@@ -71,7 +71,8 @@ body.controls-hidden :is(#wt-gear,.wt-grip) {display:none!important}
 #page-watch .dp-side-name {flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:inherit;font-size:inherit}
 #page-watch .dp-side-edit-word {display:none}
 #page-watch button.wt-swap {font-size:13px;padding:1px 4px}
-#page-watch #wt-right .wt-team .dp-side-header :is(.dp-side-edit-btn,.wt-swap) {font-size:clamp(10px,.58em,14px);font-weight:600;height:min(24px,var(--wt-header));padding:0 .55em;border-radius:6px;box-sizing:border-box;flex:none}
+/* 오른쪽 라인업과 하단 라인업 패널의 포메이션 설정 버튼은 같은 모양(모서리 6px, 높이 24px 이하)으로 그린다. */
+#page-watch .wt-team .dp-side-header :is(.dp-side-edit-btn,.wt-swap) {font-size:clamp(10px,.58em,14px);font-weight:600;height:min(24px,var(--wt-header));padding:0 .55em;border-radius:6px;box-sizing:border-box;flex:none}
 #page-watch #wt-right.wt-compact .wt-list {row-gap:1px}
 #page-watch .wt-pitch + .wt-swap {position:absolute;right:2px;top:2px;z-index:5}
 .wt-list {display:grid;grid-auto-flow:column;grid-template-rows:repeat(calc(12 / var(--wt-cols)),minmax(0,1fr));grid-template-columns:repeat(var(--wt-cols),minmax(0,1fr));height:calc(100% - var(--wt-header));column-gap:12px;padding:0 6px;font-size:var(--wt-font)}
@@ -81,7 +82,8 @@ body.controls-hidden :is(#wt-gear,.wt-grip) {display:none!important}
 #page-watch .dp-item-content {display:flex;align-items:center;flex:1;min-width:0;gap:3px}
 #page-watch .dp-item-name {min-width:0;display:block;overflow:hidden;white-space:nowrap;text-overflow:clip;font-size:inherit;line-height:1.18}
 #page-watch .dp-rating {font-size:.78em;line-height:1.12;flex:none}
-.wt-coach {color:var(--wt-accent);font-weight:600;font-size:.88em}
+/* 감독 행은 선수 행과 같은 글자 크기와 굵기를 쓴다(js/watch/lineup.js coachRow). */
+.wt-coach {font-weight:600}
 .watch-active .dp-manual-backdrop,.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty),.watch-active #settingsBackdrop {position:fixed;inset:var(--wt-y) auto auto 0;width:var(--wt-bw);height:var(--wt-bh);overflow:auto;background:var(--ui-surface,#132130);padding:0;align-items:flex-start;justify-content:center;z-index:1100}
 .watch-active .dp-manual-backdrop .dp-manual-modal,.watch-active #settingsBackdrop .sp-modal {margin:0 auto;max-height:none;height:auto;max-width:100%}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty)>div:not([data-watch-anchor]) {position:relative!important;inset:auto!important;margin:auto;max-height:none;transform:none!important}
@@ -121,14 +123,20 @@ body.watch-active #copy-toast {top:auto;bottom:6px;left:calc(var(--wt-bw) / 2)}
 
 /* 편집기의 슬롯 배지, 원형 사진과 번호 상자를 행 높이에 맞춘다. */
 #page-watch .wt-list {row-gap:2px;padding:1px 5px}
-#page-watch .wt-list .dp-item {
+#page-watch .wt-list :is(.dp-item,.wt-coach) {
   background:rgba(var(--ui-ink-rgb,255,255,255),.045);
   border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.095);
   border-radius:6px;padding:0 .23em;gap:.26em;cursor:pointer;
 }
 #page-watch .wt-list .dp-item:hover {background:rgba(var(--ui-ink-rgb,255,255,255),.12)}
+#page-watch .wt-list .wt-coach {cursor:default}
 #page-watch .wt-list .dp-grid-slot-label {
   flex:0 0 3em;font-size:.68em;padding:.13em 0;line-height:1.18;
+}
+/* 포메이션 설정 창과 같이 가리킨 선수 행의 포지션 배지만 팀 컬러로 바꾼다(색은 js/watch/lineup.js squad). */
+#page-watch .wt-list .dp-item:is(:hover,:focus-within) .dp-grid-slot-label {
+  color:var(--position-ink);background:var(--position-team);
+  box-shadow:inset 0 0 0 1px rgba(var(--ui-ink-rgb,255,255,255),.22),0 2px 8px color-mix(in srgb,var(--position-team) 26%,transparent);
 }
 #page-watch .wt-list .dp-grid-photo {width:1.04em;height:1.04em;flex:none}
 #page-watch .wt-list .dp-item-num {
@@ -160,7 +168,9 @@ body.watch-active #copy-toast {top:auto;bottom:6px;left:calc(var(--wt-bw) / 2)}
 body.watch-active,body.watch-active .pages,#page-watch,#wt-bottom {overflow:clip}
 #wt-content :is(.st-title,.st-val:not(.is-emphasized)) {color:var(--wt-text)}
 #wt-content,.wt-team {--ui-ink-rgb:var(--info-ink-rgb)}
-#wt-content .dp-item-name,.wt-team .dp-side-name {color:var(--wt-text)}
+/* 하단 명단 이름의 기본 글자색. 경고(is-yellow)/퇴장(is-red) 이름은 오른쪽 목록·카메라 뷰와 같이
+   bench-injury.css의 상태 색을 그대로 쓰도록 제외한다(이 규칙이 우선순위가 높아 상태 색을 덮고 있었다). */
+#wt-content .dp-item-name:not(.is-yellow,.is-red),.wt-team .dp-side-name {color:var(--wt-text)}
 body.watch-active .sidebar-nav[aria-hidden=true] {visibility:hidden;transition:transform .2s,visibility 0s .2s}
 @media(prefers-reduced-motion:reduce){body.watch-active .sidebar-nav[aria-hidden=true]{transition:none}}
 
@@ -303,7 +313,7 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #page-watch .wt-list .dp-item-content .dp-item-name {white-space:nowrap!important;overflow:hidden;text-overflow:clip;min-width:0}
 /* Chrome은 nowrap에서도 <wbr>에서 줄을 바꾼다. 같이보기 명단 이름은 항상 한 줄로 두고 fitName으로 맞춘다. */
 #page-watch :is(.wt-list,.bc-body) .dp-item-name :is(br,wbr) {display:none}
-#page-watch :is(.dp-item-name,.wt-coach span).wt-name-tight {font-size:var(--wt-fit-size);text-overflow:clip}
+#page-watch :is(.dp-item-name,.wt-coach-name).wt-name-tight {font-size:var(--wt-fit-size);text-overflow:clip}
 #page-watch .wt-name-track {display:block;width:max-content;white-space:nowrap}
 #page-watch .wt-name-track wbr {display:none}
 @media (prefers-reduced-motion:no-preference) {
@@ -346,6 +356,23 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #wt-content .mi-sep,#wt-content :is(.ev-title-bar,.st-controls) {display:none}
 #wt-content .mi-row {display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:0 .6em;gap:.22em;font-size:inherit;border:1px solid rgba(var(--info-ink-rgb),.11);border-radius:8px;min-height:0}
 #wt-content .mi-row[data-mi-venue] {grid-column:span 2}
+/* 감독 칸: 왼쪽에 팀 로고, 오른쪽에 "{팀 이름} 감독"과 감독 이름(js/watch/panels.js arrangeCoachRows).
+   로고가 팀을 구분하므로 제목 앞의 팀 컬러 막대는 숨긴다. 로고를 못 불러오면 기존 모양(막대 + 제목)을 유지한다. */
+#wt-content .mi-row.wt-mi-team {display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:.6em;row-gap:.22em}
+#wt-content .mi-row.wt-mi-team .wt-team-logo {grid-row:1/3;align-self:center;width:clamp(22px,calc(var(--wt-bh)*.26),60px)}
+#wt-content .mi-row.wt-mi-team .wt-team-logo[hidden] {display:none}
+#wt-content .mi-row.wt-mi-team:has(.wt-team-logo:not([hidden])) .mi-label::before {display:none}
+#wt-content .mi-row.wt-mi-team:has(.wt-team-logo:not([hidden])) .mi-label {justify-self:start;background:var(--wt-team-bg);color:var(--wt-team-ink);opacity:1;font-weight:700;border-radius:5px;padding:.12em .45em .06em}
+#wt-content .mi-row.wt-mi-team :is(.mi-label,.mi-value) {min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip}
+#page-watch.wt-low #wt-content .mi-row.wt-mi-team {grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto}
+#page-watch.wt-low #wt-content .mi-row.wt-mi-team .wt-team-logo {grid-row:auto;width:1.3em}
+/* 대회 칸: 감독 칸과 같은 자리(왼쪽)에 리그 로고(js/watch/panels.js arrangeLeagueRow). 제목은 다른 칸과 같은 색을 유지한다. */
+#wt-content .mi-row.wt-mi-league {display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-content:center;column-gap:.6em;row-gap:.22em}
+#wt-content .mi-row.wt-mi-league .wt-league-logo {grid-row:1/3;align-self:center;width:clamp(22px,calc(var(--wt-bh)*.26),60px);aspect-ratio:1;object-fit:contain}
+#wt-content .mi-row.wt-mi-league :is(.mi-label,.mi-value) {min-width:0;max-width:100%}
+#page-watch.wt-low #wt-content .mi-row.wt-mi-league {grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:auto}
+#page-watch.wt-low #wt-content .mi-row.wt-mi-league .wt-league-logo {grid-row:auto;width:1.3em}
+#page-watch.wt-low #wt-content .mi-row.wt-mi-league .mi-value {justify-self:end}
 #wt-content .mi-label {font-size:.73em;line-height:1.1;opacity:.9}
 #wt-content .mi-value {flex:none;font-size:1em;max-width:100%;line-height:1.16;font-weight:650;text-align:left;white-space:normal;overflow-wrap:anywhere}
 #page-watch.wt-low .mi-row {flex-direction:row;align-items:center;justify-content:space-between;gap:.3em;font-size:.82em}
@@ -381,7 +408,10 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #page-watch.wt-low .tf-card .tf-date {line-height:1}
 #page-watch .wt-strip .wt-pages.wt-btn {background:rgba(var(--ui-ink-rgb,255,255,255),.08)}
 #page-watch .wt-strip .wt-pages.wt-btn:hover {background:rgba(var(--control-accent-rgb),.18)}
-#wt-content .mi-label {text-shadow:none;-webkit-text-stroke:0;color:var(--control-accent-text)}
+/* 항목 이름(주심/대회/라운드/경기장/킥오프)은 카메라 뷰 경기 정보 패널(stats-panel.css .mi-label)과 같은 색을 쓴다.
+   빌려온 패널이 .lp 밖으로 나와 appearance.css의 밝은 정보 패널 규칙을 받지 못하므로 여기서 같은 값을 다시 지정한다. */
+#wt-content .mi-label {text-shadow:none;-webkit-text-stroke:0;color:var(--mi-label-color,#60A5FA)}
+:root[data-info-tone="light"] #wt-content .mi-label {color:var(--info-label-color)}
 #wt-content .mi-row[data-mi-coach] .mi-label {position:relative;border-left:0;padding-left:.7em;color:inherit}
 
 #wt-content .hth-list .hth-content {padding:0;box-sizing:border-box;min-height:0}
@@ -400,8 +430,15 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #wt-content[data-mode=events]>.ev-row {overflow:hidden}
 #wt-content[data-mode=events]>.ev-row>.ev-bar {align-self:stretch;flex:0 0 max(4px,.2em);margin-right:.4em}
 /* 구간 구분선(하프타임/풀타임 등)은 다른 뷰와 같이 배경 없이 가운데 라벨과 양옆 선만 보인다. */
-#wt-content[data-mode=events]>.ev-row.ev-period-marker {background:transparent;border:0;padding:0 .45em;justify-content:center;gap:.6em}
-#wt-content[data-mode=events]>.ev-row.ev-period-marker .ev-marker-label {font-size:.8em;opacity:.85}
+/* 구간 구분자(하프타임/풀타임 등). 카메라 뷰는 글자 크기를 패널 기준 px로 직접 넣으므로(evCreateMarkerRow)
+   같이보기 글자 크기를 따르도록 덮어쓰고, 이벤트 행 높이 한 칸 안에서 눈에 띄는 가운데 칩 + 양옆 구분선으로 그린다. */
+#wt-content[data-mode=events]>.ev-row.ev-period-marker {background:transparent;border:0;padding:0 .45em;justify-content:center;gap:.7em}
+#wt-content[data-mode=events]>.ev-row.ev-period-marker .ev-marker-line {height:2px;border-radius:1px;background:linear-gradient(90deg,transparent,rgba(var(--info-ink-rgb),.3))}
+#wt-content[data-mode=events]>.ev-row.ev-period-marker .ev-marker-line:last-child {background:linear-gradient(90deg,rgba(var(--info-ink-rgb),.3),transparent)}
+#wt-content[data-mode=events]>.ev-row.ev-period-marker .ev-marker-label {
+  font-size:.8em!important;line-height:1.2;font-weight:800;letter-spacing:.06em;
+  padding:.18em .9em .12em;border-radius:999px;border:1px solid rgba(var(--info-ink-rgb),.28);background:rgba(var(--info-ink-rgb),.08)
+}
 
 
 #wt-content:is([data-mode=hth],[data-mode=fixtures]) > [data-hth-panel],
@@ -782,7 +819,7 @@ body.watch-active #fixture-overlay .input-group button:hover {filter:brightness(
 body.watch-active #fixture-overlay .input-group>:focus-visible {outline:2px solid var(--control-accent);outline-offset:1px}
 
 
-.wt-coach span {min-width:0;text-overflow:clip;overflow:hidden}
+.wt-coach-name {min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:clip;line-height:1.18}
 
 
 @media (pointer:coarse) {

@@ -53,7 +53,7 @@ const LogoTrim = (() => {
   const memory = new Map();
   // URL별 내부 채우기 마스크 blob URL(채울 영역이 없으면 null). 세션 한정이라 메모리에만 둔다.
   const fills = new Map();
-  // 예외 목록은 logo-fill-exceptions.js에서 관리한다. 바깥 여백 trim과 중심/크기 보정은 유지한다.
+  // 예외 목록은 js/data/logo-fill-exceptions.js에서 관리한다. 바깥 여백 trim과 중심/크기 보정은 유지한다.
   const FILL_EXCLUDED_URLS = new Set(LOGO_FILL_EXCLUDED_URLS);
   function isFillExcluded(url) {
     // 같은 파일의 쿼리/프래그먼트 변형에도 적용하되, 다른 출처의 동명 파일은 제외하지 않는다.

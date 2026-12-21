@@ -1740,7 +1740,7 @@
 <script src="js/core/event-icons.js"></script>
 <script src="js/core/state.js"></script>
 <!-- 점수판 render가 LogoTrim을 사용하므로 로고 경계 분석·캐시 모듈을 먼저 로드한다. -->
-<script src="js/core/logo-fill-exceptions.js"></script>
+<script src="js/data/logo-fill-exceptions.js"></script>
 <!-- 로고 픽셀 분석 공용 함수. logo-trim.js와 Web Worker(logo-trim-worker.js)가 함께 쓴다. -->
 <script src="js/core/logo-trim-analysis.js"></script>
 <script src="js/core/logo-trim.js"></script>
@@ -1833,7 +1833,7 @@
   js/core/utils.js                 — 공통 유틸 ($, setCSS, fmtClock, clampNum, downloadBlob 등) + 팀 컬러 함수 + 크로마키 색 변환
   js/core/event-icons.js           — 이벤트 아이콘 이미지 정의 (원본을 렌더 시 잘라서 사용)
   js/core/state.js                 — 전역 state 객체, DOM el 참조, LocalStorage 저장/복원
-  js/core/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록
+  js/data/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록
   js/core/logo-trim-analysis.js    — 로고 픽셀 분석 공용 함수 (메인 스레드와 워커 공용)
   js/core/logo-trim.js             — 점수판 홈·원정 로고 바깥 투명 여백 자동 보정
   js/core/scoreboard-logo-contrast.js — 로고가 카드 배경에 묻힐 때 대비 보정

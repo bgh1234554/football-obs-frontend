@@ -113,6 +113,18 @@
 }
 :root .lp:not(.lp-lineup):not(.lp-lineup-s) .dp-sub-marker.is-in { color: var(--roster-in-text); }
 :root .lp:not(.lp-lineup):not(.lp-lineup-s) .dp-sub-marker.is-out { color: var(--roster-out-text); }
+/* 같이보기 명단(#wt-content 하단 패널, .wt-team 오른쪽 목록)도 위 카메라 뷰 정보 패널과 같은 경고/교체 색을 쓴다.
+   .lp 밖에 있어 따로 넣지 않으면 기본 색(bench-injury.css)만 받는다. 피치는 자체 색을 쓰므로 넣지 않는다.
+   카메라 뷰 규칙의 우선순위가 바뀌지 않도록 :is()로 묶지 않고 따로 적는다. */
+:root #wt-content .dp-item-name.is-yellow, :root .wt-team .dp-item-name.is-yellow { color: var(--info-yellow-text); }
+:root[data-info-tone="light"] #wt-content .dp-item-name.is-yellow,
+:root[data-info-tone="light"] .wt-team .dp-item-name.is-yellow { -webkit-text-stroke: 0; }
+:root #wt-content .dp-sub-marker.is-in, :root .wt-team .dp-sub-marker.is-in { color: var(--roster-in-text); }
+:root #wt-content .dp-sub-marker.is-out, :root .wt-team .dp-sub-marker.is-out { color: var(--roster-out-text); }
+:root[data-info-tone="light"] #wt-content, :root[data-info-tone="light"] .wt-team {
+  --lineup-red-text: var(--overlay-event-red-card-text-light, #9f2638);
+  --lineup-red-text-rgb: var(--lineup-red-text-light-rgb, 159, 38, 56);
+}
 :root[data-info-tone="light"] .lp:not(.lp-lineup):not(.lp-lineup-s) {
   --lineup-red-text: var(--overlay-event-red-card-text-light, #9f2638);
   --lineup-red-text-rgb: var(--lineup-red-text-light-rgb, 159, 38, 56);
