@@ -189,6 +189,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const open = (target, x, y) => {
     if (target.dataset.teamNicknameKey) {
       showTeamNicknameEditor({ key: target.dataset.teamNicknameKey, name: target.dataset.teamNicknameName }, x, y);
+      // 최근/예정 경기처럼 행 단위 키를 쓰는 라벨도 현재 경기의 홈/원정 팀이면 팀컬러를 함께 편집한다.
+      const matchInfo = lineupPanelState.lastEffectiveData?.matchInfo || lineupPanelState.lastFixture?.matchInfo;
+      const side = ['home', 'away'].find(s => teamNicknameIdentity(matchInfo, s)?.key === target.dataset.teamNicknameKey);
+      appendWatchTeamColor(side);
       return;
     }
     const scoreboard = target.id === 'homeName' || target.id === 'awayName';
@@ -197,6 +201,18 @@ document.addEventListener('DOMContentLoaded', () => {
     const identity = scoreboard ? scoreboardTeamIdentity(side)
       : teamNicknameIdentity(lineupPanelState.lastEffectiveData?.matchInfo || lineupPanelState.lastFixture?.matchInfo, side);
     showTeamNicknameEditor(identity, x, y);
+    appendWatchTeamColor(side);
+  };
+  /**
+   * 같이보기에서는 점수판 메뉴(팀이름 수정 / 팀컬러 수정)를 거치지 않으므로, 현재 경기 팀 라벨을 누르면
+   * 방금 연 이름 편집 창에 팀컬러 편집(팔레트·HEX·RGB, theme.js appendTeamColorEditor)도 함께 넣는다.
+   * 다른 뷰이거나 현재 경기 팀이 아니면(상대전적의 다른 팀 등) 이름 편집만 둔다.
+   * @param {'home'|'away'|undefined} side 라벨의 팀.
+   */
+  const appendWatchTeamColor = side => {
+    const popup = document.getElementById('teamNickPopup');
+    if (!popup || (side !== 'home' && side !== 'away') || !document.body.classList.contains('watch-active')) return;
+    window.appendTeamColorEditor?.(popup, side);
   };
   // 선수 메뉴의 바깥 클릭 처리가 끝난 뒤 같은 팝업 컨테이너에 팀 편집기를 연다.
   document.addEventListener('click', e => {

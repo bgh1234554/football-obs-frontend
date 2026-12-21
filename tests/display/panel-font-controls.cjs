@@ -806,6 +806,11 @@ const root = path.resolve(__dirname, '../..');
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
         parent.style.height = '180px'; parent.style.flex = '0 0 180px';
         const list = parent.querySelector('.hth-list');
+        if (view === 'main-big') {
+          const match = _hthState.hthData.matches[0];
+          applyHthPanel({matches:Array.from({length:8},(_,i)=>({...match,fixtureId:800000+i}))}, _hthState.fixtureData);
+          return {pages:_lpPages.hth.pages.length};
+        }
         const row = list.firstElementChild;
         for (let i = 0; i < 8; i++) list.append(row.cloneNode(true));
         list.scrollTop = list.scrollHeight;
@@ -813,6 +818,7 @@ const root = path.resolve(__dirname, '../..');
           overflow: getComputedStyle(list).overflowY,
           parentHeight: parent.getBoundingClientRect().height };
       }, view);
+      if (view === 'main-big') { assert(scroll.pages>1); continue; }
       assert(scroll.top > 0 && scroll.total > scroll.height, JSON.stringify({ view, ...scroll }));
       assert.equal(scroll.overflow, 'auto');
       await page.screenshot({ path: `screenshots/tests/hth-font-scroll-${view}.png` });

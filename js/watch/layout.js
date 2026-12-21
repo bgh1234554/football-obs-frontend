@@ -23,7 +23,11 @@ const WatchView = (() => {
   page.addEventListener('click', e => {
     if (!e.target.closest('[data-manual],[data-lineup-source],[data-formation-edit],#wt-drawer button')) return;
     const useRight = right.contains(e.target) || (drawer.contains(e.target) && view.lineupAt('right'));
-    for (const modal of document.querySelectorAll('.dp-manual-backdrop')) modal.classList.toggle('wt-edit-right',useRight);
+    // 지난 경기와 오늘 경기를 오가는 편집기는 탭과 포메이션만으로도 낮은 하단을 채운다.
+    // 하단 교체 명단에서 열어도 이 편집기는 오른쪽에 배치해 입력 행을 확보한다.
+    for (const modal of document.querySelectorAll('.dp-manual-backdrop')) {
+      modal.classList.toggle('wt-edit-right', useRight || modal.id === 'tacticsNamesBackdrop');
+    }
   },true);
 
   // 창 높이가 줄어도 가로 폭으로 정한 영상 좌표를 유지한다. 하단 조작 공간조차 없는 경우에만 제한한다.

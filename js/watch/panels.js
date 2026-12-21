@@ -5,38 +5,72 @@
 // 오른쪽 팀 전환과 하단 패널 전환은 각자 순서를 기억한다. 폴링은 전환 시간을 다시 시작하지 않는다.
 ((v) => {
   const {page,content,bottom,drawer} = v;
-  const labels = {lineup:'선발 라인업',...WATCH_PANELS};
+  const labels = {lineup_home:'홈 선발',lineup_away:'원정 선발',...WATCH_PANELS};
   const paths = {
-    stats:'M4 20V10M12 20V4M20 20V7', events:'M3 12h5l3-9 4 18 2-9h4',
-    lineup:'M4 3h16v18H4zM4 12h16M9 3v4h6V3M9 21v-4h6v4',
-    bench_home:'M3 8h17l-4-4M21 16H4l4 4', bench_away:'M21 8H4l4-4M3 16h17l-4 4',
-    injuries:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z', hth:'M4 5l16 14M20 5 4 19M4 10V5h5M15 5h5v5',
-    fixtures:'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M8 15h3', match_info:'M12 11v6M12 7v.5M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0',
-    standings:'M3 20v-9h6V4h6v10h6v6z',
+    lineup_home:'M4 3h16v18H4zM4 12h16M9 3v4h6V3M9 21v-4h6v4', lineup_away:'M4 3h16v18H4zM4 12h16M9 3v4h6V3M9 21v-4h6v4',
     grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     pause:'M8 5v14M16 5v14', play:'M7 4v16l12-8z', prev:'M15 5l-7 7 7 7', next:'M9 5l7 7-7 7', close:'M6 6l12 12M18 6 6 18'
   };
-  const icon = id => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[id] || paths.grid)+'"/></svg>';
+  // 패널 아이콘은 카메라 뷰와 같은 것(stat-cycle.js _STAT_CYCLE_ICONS)을 쓰고, 그쪽에 없는 선발/버튼 아이콘만 paths로 그린다.
+  const icon = id => _STAT_CYCLE_ICONS[id]?.replace('<svg ', '<svg aria-hidden="true" ')
+    || '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[id] || paths.grid)+'"/></svg>';
   const strip = document.createElement('div');
   strip.className = 'wt-strip';
-  strip.innerHTML = '<button id="wt-choose" class="wt-control wt-btn" aria-controls="wt-drawer" type="button" title="클릭하면 다음 패널로 이동합니다. 마우스를 올리거나 ↓ 키로 목록을 엽니다."></button><b></b><button class="wt-control wt-btn" type="button"></button>';
+  // 카메라 뷰와 같이 일시정지를 두 개로 나눈다. 패널 전환은 패널 이름 옆, 페이지 전환은 페이지 번호 옆에 둔다.
+  strip.innerHTML = '<div class="wt-strip-head"><button id="wt-choose" class="wt-control wt-btn" aria-controls="wt-drawer" type="button" title="클릭하면 다음 패널로 이동합니다. 마우스를 올리거나 ↓ 키로 목록을 엽니다."></button><button class="wt-control wt-btn wt-panel-pause" type="button"></button></div><b></b>';
   bottom.prepend(strip);
-  const select = strip.querySelector('#wt-choose'), pause = strip.lastElementChild;
+  const select = strip.querySelector('#wt-choose'), pause = strip.querySelector('.wt-panel-pause');
   // mode는 사용자가 보던 패널이다. 새 이벤트가 들어오면 hold로 표시만 잠시 바꿔 원래 위치를 보존한다.
   let mode = '', paused = false, timer, rightTimer, hold = false, statPage = 0, pages = 1;
   let frame, fixture, borrowed, anchor, fixturePage=0;
   const current = () => window._eventsLastData || lineupPanelState.lastEffectiveData;
   const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,#wt-content .mi-value input');
   const running = () => v.active() && !paused && !editing() && getSetting('watchAuto') === 'on';
+  /**
+   * 하단 선발 패널 판별. 하단 선발은 교체 명단처럼 홈과 원정을 별도 패널(lineup_home, lineup_away)로 둔다.
+   * lineupSide()는 lineup.js가 쓰는 팀 인덱스(홈 0, 원정 1)로 바꾼다. drawPanel()이 그리기 전에
+   * v.bottomSide에 넣어, lineup.js가 패널 이름과 같은 팀을 그리게 한다.
+   */
+  const isLineup = id => id==='lineup_home' || id==='lineup_away';
+  const lineupSide = id => id==='lineup_away' ? 1 : 0;
+  /**
+   * 지금 패널 안에 넘길 페이지가 있는지.
+   *   - 선발: 화면이 좁아 한 팀을 두 페이지로 나눈 경우(v.bottomSplit)만.
+   *   - 스탯: 페이지가 둘 이상일 때.
+   *   - 이벤트·상대전적: paginate()가 계산한 페이지가 둘 이상일 때.
+   *   - 최근/예정 경기: 항상 두 페이지.
+   * 페이지 일시정지 버튼의 표시 여부와, 패널 고정 중에도 타이머를 돌릴지(paging) 판단에 쓴다.
+   */
+  const hasPages = () => (isLineup(mode) && v.bottomSplit) || (mode==='stats' && pages>1) ||
+    (mode in sectionPage && sectionCount>1) || mode==='fixtures';
+  /**
+   * 페이지 전환을 멈춘 패널 모드 목록. 카메라 뷰의 _lpPausedPages와 같은 방식으로 패널별로 기억하며,
+   * 다른 경기를 불러오면 update()가 비운다.
+   */
+  const pagePaused = new Set();
+  /**
+   * 하단 전환 타이머를 돌려도 되는지.
+   *
+   * 두 일시정지의 조합:
+   *   - 둘 다 해제: 페이지를 넘기고 마지막 페이지 뒤에 다음 패널로 간다.
+   *   - 패널만 고정(paused): 넘길 페이지가 있으면 그 패널 안에서만 계속 넘긴다. 없으면 멈춘다.
+   *   - 페이지만 고정(pagePaused): 지금 페이지를 설정 간격 동안 보여 준 뒤 다음 패널로 간다.
+   *   - 둘 다 고정: 멈춘다.
+   * 같이보기가 아니거나, 자동 전환이 꺼졌거나, 편집 창·메뉴가 열려 있으면(editing) 항상 멈춘다.
+   */
+  const paging = () => v.active() && !editing() && getSetting('watchAuto') === 'on' &&
+    (!paused || (hasPages() && !pagePaused.has(mode)));
   const interval = () => getSetting('watchSeconds')*1000;
   // 수동 선택은 자동 순환에서 제외한 항목도 허용한다. 선발은 별도 체크박스 대신 라인업 표시 위치를 따른다.
   function modes() {
+    if (v.manualRoster()) return [...(v.lineupAt('bottom') ? ['lineup_home','lineup_away'] : []),'bench_home','bench_away'];
     const list = lpStatAvailableModes(true);
-    if (v.lineupAt('bottom') && ['home','away'].some(side => lineupPanelState.lastEffectiveData?.[side+'Lineup']?.startXi?.length)) list.unshift('lineup');
+    if (v.lineupAt('bottom')) list.unshift(...['home','away']
+      .filter(side => lineupPanelState.lastEffectiveData?.[side+'Lineup']?.startXi?.length).map(side => 'lineup_'+side));
     return list;
   }
   function cycle() {
-    return modes().filter(m => m === 'lineup' || getSetting('watchShow_'+m)==='on');
+    return modes().filter(m => isLineup(m) || getSetting('watchShow_'+m)==='on');
   }
   // 이동한 실제 패널을 제자리에 돌려놓아 기존 이벤트 핸들러와 위젯 인스턴스를 유지한다.
   function release() {
@@ -44,6 +78,8 @@
       v.restoreScorerNames(borrowed);
       borrowed.querySelectorAll('.bc-body [data-role]').forEach(el=>delete el.dataset.role);
       borrowed.querySelectorAll('.wt-team-logo').forEach(el=>el.remove());
+      const badge = borrowed.querySelector('.bc-cycle-title > .lp-previous-match');
+      if (badge) badge.parentElement.after(badge);
       anchor.replaceWith(borrowed);
       borrowed = null;
       lpStatUpdateVisibility();
@@ -117,6 +153,9 @@
 
   // 카메라의 세로 명단을 빌려올 때 하단 높이에 맞춰 위에서 아래로 채울 행 수를 정한다.
   function arrangeBench() {
+    // 카메라용 출처 버튼은 제목의 다음 형제다. 가로 명단에서는 별도 열이 되지 않도록 제목 안에 둔다.
+    const badge = content.querySelector('.bc-cycle-title + .lp-previous-match');
+    if (badge) badge.previousElementSibling.append(badge);
     for (const el of content.querySelectorAll('.bc-cycle-title [data-team-nickname-side],[data-injury-side],.tf-team[data-fixture-side]')) {
       const side=el.dataset.teamNicknameSide || el.dataset.injurySide || el.dataset.fixtureSide;
       const colors = getLineupSideColors(current(),side);
@@ -131,6 +170,8 @@
             logo.className='wt-team-logo';
             logo.alt='';
             logo.dataset.url=url;
+            // 점수판을 끈 상태에서 누르면 점수판 로고 칸과 같은 로고 교체 메뉴를 연다(아래 클릭 처리).
+            logo.dataset.side=side;
             logo.onerror=()=>{logo.hidden=true;};
             header.prepend(logo);
             if (typeof LogoTrim!=='undefined') LogoTrim.render(logo,url);
@@ -140,6 +181,20 @@
       }
       el.style.setProperty('--wt-team-bg',colors.bg);
       el.style.setProperty('--wt-team-ink',colors.text);
+      const label = el.querySelector('.dp-side-name,.tf-team-name') || el;
+      teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(bottom));
+    }
+    // 창모드에서 세 명 이상이면 최소 세 줄을 확보한다. 저장한 글씨 크기는 바꾸지 않는다.
+    const injuries = [...content.querySelectorAll('.ic-list')];
+    if (injuries.length && injuries.some(el=>el.querySelectorAll('.dp-item').length>=3)) {
+      const available = Math.min(...injuries.map(el=>el.parentElement.clientHeight));
+      const cap = (available-11)/3/1.5;
+      if (cap>0) content.style.fontSize=Math.min(getSetting('watchOtherFont')*v.box.scale,cap)+'px';
+    }
+    for (const label of content.querySelectorAll('.mi-row[data-mi-coach] .mi-label')) {
+      const accent = getComputedStyle(label).getPropertyValue('--mi-label-color').trim();
+      const contrast = teamColorContrastRatio(accent,teamPanelBackground(label.parentElement));
+      label.style.setProperty('--wt-accent-edge',contrast<MI_LABEL_MIN_CONTRAST ? miLabelBorderColor() : 'transparent');
     }
     if (content.querySelector('.tf-body')) fitFixtureNames();
     const list = content.querySelector('.bc-body');
@@ -147,7 +202,8 @@
       v.fitTeamLabels(content.querySelectorAll('.ic-team .dp-side-name'));
       return;
     }
-    const players = window._lpStatBenchData?.[list.dataset.benchSide] || [];
+    const players = (v.manualRoster() ? v.rosterData()[list.dataset.benchSide+'Lineup']?.substitutes
+      : window._lpStatBenchData?.[list.dataset.benchSide]) || [];
     v.restoreScorerNames(list);
     const items = list.querySelectorAll('.dp-item');
     const preferred = Math.min(getSetting('watchOtherFont')*v.box.scale,content.clientHeight/4.8);
@@ -177,21 +233,27 @@
       const pos = resolve(players[i]);
       if (pos) el.dataset.role = pos;
     });
+    // 포지션 라벨은 지우지 않는다. 이름은 공통 순서(축소 > 압축 > 단축명 > 왕복)로만 맞춘다.
     for (const el of items) {
       const name = el.querySelector('.dp-item-name');
-      if (name && name.scrollWidth>name.clientWidth && !v.fitScorerName(name)) delete el.dataset.role;
+      if (name) v.fitName(name);
     }
   }
   const sectionPage={events:0,hth:0};
   let sectionCount=1;
   let sectionItems, statItems;
-  // 기본 전체화면의 이벤트 5건, 상대전적 5경기를 전환 간격 한 번의 기준으로 삼는다.
-  // 창이 낮아져도 같은 수의 항목에는 같은 시간을 배정하며, 한 페이지뿐이어도 비례 계산한다.
-  const sectionBaseline = 5;
+  /**
+   * 지금 페이지를 보여 줄 시간(ms). 카메라 뷰와 같은 stPageIntervalMs()로 항목 수에 비례해 정한다.
+   *   - 스탯: 페이지가 둘 이상일 때만 스탯 기준 항목 수로 비례 계산한다.
+   *   - 이벤트·상대전적: stListBaselineItems() 기준. 창이 낮아져도 같은 수의 항목에는 같은 시간을 배정하며,
+   *     한 페이지뿐이어도 비례 계산한다.
+   *   - 그 외(선발, 교체 명단 등): 설정 간격 그대로.
+   * 페이지 일시정지 중이면 schedule()이 이 값 대신 설정 간격을 쓴다.
+   */
   function pageInterval() {
     const base = interval();
     if (mode==='stats' && pages>1) return stPageIntervalMs(base,statItems);
-    if (mode in sectionPage) return stPageIntervalMs(base,sectionItems,sectionBaseline);
+    if (mode in sectionPage) return stPageIntervalMs(base,sectionItems,stListBaselineItems());
     return base;
   }
   // 창을 넓히거나 경기 기록을 지우면 기존 페이지 번호가 범위를 벗어날 수 있다. 보정한 번호를 기준으로 남은 항목 수도 다시 계산한다.
@@ -243,18 +305,71 @@
       strip.append(pager);
     }
   }
+  /**
+   * 새 이벤트 행 글로우 상태. 카메라 뷰(events-panel.js evAnimateListInsertion)와 같은 효과를 낸다.
+   *   - fixture: seen을 만든 경기 ID. 경기가 바뀌면 그때 있던 이벤트는 모두 본 것으로 시작한다(글로우 없음).
+   *   - seen: 이미 화면에 알린 이벤트 렌더 키.
+   *   - until: 키별 글로우 종료 시각. 애니메이션(EVENTS_PANEL_ROW_GLOW_MS, 900ms) 동안만 클래스를 붙인다.
+   *   - held: 새 이벤트 표시(hold) 중에 들어온 키. 카메라 뷰의 자동 전환 중 강조처럼 hold가 끝날 때까지 빛을 유지한다.
+   */
+  const glow = {fixture:null, seen:new Set(), until:new Map(), held:new Set()};
+  /**
+   * 현재 이벤트 목록과 seen을 비교해 새 키를 글로우 대상으로 올린다.
+   *
+   * 처리 순서:
+   *  1. 경기가 바뀌었으면 지금 목록을 전부 seen으로 두고 끝낸다(첫 로딩의 과거 이벤트는 빛나지 않는다).
+   *  2. 처음 보는 키는 seen에 넣고, 표시 중(announce)이면 글로우 종료 시각을 기록한다.
+   *     hold 중이면 held에도 넣는다. 이벤트 패널이 안 보일 때는 기록만 해 나중에 패널을 열어도 빛나지 않는다.
+   *  3. hold가 끝났으면 held를 비운다.
+   *
+   * @param {{key:string}[]} rows createWatchEventRows() 결과.
+   * @param {boolean} announce 이벤트 패널이 지금 그려지는 중인지.
+   */
+  function syncGlow(rows, announce) {
+    const id = current()?.matchInfo?.fixtureId;
+    if (glow.fixture !== id) {
+      glow.fixture = id;
+      glow.seen = new Set(rows.map(row => row.key));
+      glow.until.clear();
+      glow.held.clear();
+      return;
+    }
+    const now = performance.now();
+    for (const {key} of rows) {
+      if (!key || glow.seen.has(key)) continue;
+      glow.seen.add(key);
+      if (!announce) continue;
+      glow.until.set(key, now + (typeof EVENTS_PANEL_ROW_GLOW_MS === 'number' ? EVENTS_PANEL_ROW_GLOW_MS : 900));
+      if (hold) glow.held.add(key);
+    }
+    if (!hold) glow.held.clear();
+  }
   // 공통 이벤트 렌더러가 만든 새 행에서 현재 페이지에 해당하는 부분만 꺼낸다. 원본 패널의 필터나 스크롤 위치는 변경하지 않는다.
   function events() {
     const rows = window.createWatchEventRows?.() || [];
-    // 최신순 단일 목록으로 읽고, 좁은 패널에서는 교체 두 명을 두 줄에 배치한다.
-    const font=parseFloat(content.style.fontSize);
-    const narrow=content.clientWidth<font*39;
+    syncGlow(rows, true);
+    // 페이지당 이벤트 수 배치:
+    //  1. 설정값(watchEventCount)은 최대 개수다. 12개는 3열, 6개 이상은 2열, 그 밖에는 1열로 나눈다.
+    //  2. 한 열 폭이 좁으면(480px 미만, 1920 기준) 시간·내용을 두 줄로 쌓는 배치(wt-event-stack)를 쓴다.
+    //  3. 창 높이에 들어가는 행 수(lines)만큼만 한 열에 넣는다. 창이 낮을 때만 설정값보다 줄어든다.
+    //  4. 글씨는 설정 크기, 행 높이, 열 폭에서 나온 값 중 가장 작은 값으로 맞춘다.
+    const limit = Number(getSetting('watchEventCount'));
+    const columns = limit===12 ? 3 : limit>=6 ? 2 : 1;
+    const width = content.clientWidth / columns;
+    const narrow = width < 480*v.box.scale;
+    const line = narrow ? 2.85 : 1.52;
+    const gap = parseFloat(getComputedStyle(content).rowGap) || 0;
+    const height = content.clientHeight - 8;
+    const lines = Math.max(1,Math.min(limit/columns,Math.floor((height+gap)/(Math.max(12,15*v.box.scale)*line+gap))));
+    const per = lines*columns;
+    const font = Math.min(getSetting('watchEventsFont')*v.box.scale,((height+gap)/lines-gap)/line,width/(narrow?26:36));
+    content.style.fontSize = font+'px';
     content.classList.toggle('wt-event-stack',narrow);
-    const per=Math.max(1,Math.floor((content.clientHeight-6)/((narrow?3.25:1.5)*font+5)));
-    content.style.setProperty('--wt-event-count',String(per));
+    content.classList.toggle('wt-multi-events',columns>1);
+    content.style.setProperty('--wt-event-count',String(lines));
     const first=Math.min(sectionPage.events,Math.max(0,Math.ceil(rows.length/per)-1))*per;
     const visibleRows=rows.slice(first,first+per);
-    content.style.gridTemplateColumns='minmax(0,1fr)';
+    content.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
     // 이름 중복이나 미연결 기록을 잘못 표시하지 않도록 팀과 선수 ID가 일치할 때만 보강한다.
     const players = new Map();
     for (const side of ['home','away']) {
@@ -267,22 +382,35 @@
         players.set(side+player.playerId,{number:player.number,role});
       }
     }
-    visibleRows.forEach(({create,event},i) => {
+    const now = performance.now();
+    // 가장 최근 이벤트 강조는 구간 구분선이 아닌 첫 행에 준다.
+    const latest = first ? -1 : visibleRows.findIndex(item => !item.marker);
+    visibleRows.forEach(({create,event,key,marker},i) => {
       const row=create();
+      if (marker) { content.append(row); return; }
+      // 새 이벤트 글로우: 색은 행의 이벤트 종류 클래스(.ev-bar-*)를 CSS가 그대로 쓴다.
+      if (glow.held.has(key)) row.classList.add('ev-row-new','wt-glow-held');
+      else if (glow.until.get(key) > now) {
+        row.classList.add('ev-row-new');
+        row.style.animationDelay = (glow.until.get(key)-now-900)+'ms';
+      }
       for (const el of row.querySelectorAll('.ev-text-name,.ev-text-assist')) {
         const assist = el.matches('.ev-text-assist') || el.closest('.ev-text-in');
         const info = players.get(event.side+(assist ? event.assistId : event.playerId));
-        if (!info) continue;
+        if (!info) {
+          if (el.matches('.ev-text-assist')) el.textContent = el.textContent.replace(/^어시스트:/,'도움:');
+          continue;
+        }
         const tag = document.createElement('span');
         tag.className='wt-player';
         const text = el.textContent;
         el.replaceChildren(tag);
-        if (el.matches('.ev-text-assist')) el.prepend('도움 ');
+        if (el.matches('.ev-text-assist')) el.prepend('도움: ');
         if (info.number != null) tag.dataset.number=info.number;
         tag.textContent = text.replace(/^어시스트:\s*/,'');
         if (info.role && !/^\d+$/.test(info.role)) tag.dataset.role=info.role;
       }
-      if (!first && !i) row.classList.add('wt-latest');
+      if (i === latest) row.classList.add('wt-latest');
       content.append(row);
     });
     paginate('events',content,rows,per);
@@ -290,22 +418,101 @@
       if (tag.scrollWidth > tag.clientWidth) delete tag.dataset.role;
     }
     evRefitPanelRows(content,font);
-    if (hold) content.querySelector('.wt-latest')?.classList.add('wt-fresh');
   }
   // 경기 변경으로 선택한 패널이 사라지면 순환 대상부터 찾는다. 순환할 항목이 없더라도 수동으로 볼 수 있는 데이터가 있으면 표시한다.
+  /**
+   * 패널 선택 버튼 안의 패널 이름을 버튼 크기에 맞춘다.
+   * 이름 길이와 관계없이 버튼 크기와 위치는 그대로 둔다. 패널마다 버튼이 움직이면 조작 위치가 바뀌기 때문이다.
+   *
+   * 맞추는 순서:
+   *  1. 이전 조정(글자 크기, 아이콘 숨김, 두 줄)을 지우고 기본 크기로 잰다.
+   *  2. 넘치면 글자를 1px씩 12px까지 줄인다.
+   *  3. 그래도 넘치면 아이콘을 숨겨 이름 칸을 넓힌다(wt-choose-icon-off).
+   *  4. 그래도 넘치면 두 줄로 나눈다(wt-choose-wrap).
+   */
+  function fitSelect() {
+    const label = select.querySelector('.wt-choose-label');
+    select.classList.remove('wt-choose-icon-off','wt-choose-wrap');
+    label.style.removeProperty('font-size');
+    if (!label.clientWidth || label.scrollWidth <= label.clientWidth) return;
+    let size = parseFloat(getComputedStyle(label).fontSize);
+    while (size > 12 && label.scrollWidth > label.clientWidth) label.style.fontSize = --size+'px';
+    if (label.scrollWidth <= label.clientWidth) return;
+    select.classList.add('wt-choose-icon-off');
+    if (label.scrollWidth > label.clientWidth) select.classList.add('wt-choose-wrap');
+  }
   function draw() {
+    drawPanel();
+    syncPagePause();
+  }
+  /**
+   * 패널 이름 아래 줄에 페이지 일시정지 버튼을 붙인다. 카메라 뷰처럼 페이지 번호 바로 옆에 둔다.
+   *
+   * 줄 구성:
+   *   - 페이지 번호(.wt-pages)가 있는 패널(스탯, 이벤트, 상대전적): 그 줄 끝에 버튼만 붙인다.
+   *   - 번호가 없는 패널: 페이지 이름 줄(.wt-solo)을 새로 만든다.
+   *       최근/예정 경기 -> "최근 경기" / "예정 경기"
+   *       두 페이지로 나눈 선발 -> 낮은 화면에서 이 줄로 옮겨 온 다음 페이지 버튼("홈 1/2 ›"),
+   *                               없으면 "홈 1/2" 이름표
+   *   - 넘길 페이지가 없거나 자동 전환이 꺼져 있으면 아무것도 붙이지 않는다.
+   *
+   * 참고:
+   *   - 패널을 다시 그릴 때, 선발 팀 페이지를 바꿀 때(watch:bottom-page), 경기 목록 기간을 바꿀 때마다 부른다.
+   *   - 기존 줄을 지우기 전에 선발 다음 페이지 버튼을 strip으로 꺼내 둬야 함께 사라지지 않는다.
+   */
+  function syncPagePause() {
+    strip.querySelector('.wt-page-pause')?.remove();
+    // 낮은 화면에서 선발 다음 페이지 버튼이 이 줄에 들어와 있으면, 줄을 지우기 전에 꺼내 둔다.
+    const swap = strip.querySelector('.wt-swap');
+    if (swap) strip.append(swap);
+    strip.querySelector('.wt-pages.wt-solo')?.remove();
+    if (!v.active() || getSetting('watchAuto')!=='on' || !hasPages()) return;
+    let pager = strip.querySelector('.wt-pages');
+    if (!pager) {
+      pager = document.createElement('div');
+      pager.className = 'wt-pages wt-control wt-solo';
+      // 선발 다음 페이지 버튼이 같은 정보를 보여 주므로 이름표 대신 그 버튼을 페이지 일시정지 옆에 둔다.
+      if (swap && isLineup(mode)) pager.append(swap);
+      else {
+        const label = document.createElement('span');
+        label.textContent = mode==='fixtures' ? (fixturePage ? '예정 경기' : '최근 경기')
+          : (v.bottomSide ? '원정' : '홈')+' '+(v.bottomPage+1)+'/2';
+        pager.append(label);
+      }
+      strip.append(pager);
+    }
+    const stopped = pagePaused.has(mode);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'wt-page-pause';
+    button.innerHTML = icon(stopped ? 'play' : 'pause');
+    button.title = stopped ? '페이지 전환 재개' : '페이지 전환 일시정지';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-pressed',String(stopped));
+    button.onclick = () => {
+      if (pagePaused.has(mode)) pagePaused.delete(mode); else pagePaused.add(mode);
+      restart();
+      strip.querySelector('.wt-page-pause')?.focus({preventScroll:true});
+    };
+    pager.append(button);
+  }
+  function drawPanel() {
     if (!v.active() || !v.box) return;
     const available = modes(), allowed = cycle();
     const auto = getSetting('watchAuto')==='on';
     if (!available.includes(mode)) mode = (auto && allowed.length ? allowed : available)[0] || '';
     const visible = hold ? 'events' : mode;
-    select.innerHTML = icon('grid');
-    select.append(labels[visible] || '패널 선택');
+    // 이벤트 패널이 안 보이는 동안 들어온 이벤트는 본 것으로만 기록한다(나중에 열었을 때 빛나지 않게).
+    if (visible !== 'events') syncGlow(window.createWatchEventRows?.() || [], false);
+    // 버튼 아이콘도 패널 목록과 같은 그림으로 바꿔, 이름을 읽지 않아도 지금 패널을 알 수 있게 한다.
+    select.innerHTML = icon(visible || 'grid')+'<span class="wt-choose-label"></span>';
+    select.lastChild.textContent = labels[visible] || '패널 선택';
+    fitSelect();
     select.setAttribute('aria-expanded',String(drawer.dataset.kind === 'panels'));
     strip.querySelector('b').textContent = labels[visible] || '경기 정보';
     pause.hidden = !auto;
     pause.innerHTML = icon(paused ? 'play' : 'pause');
-    pause.title = paused ? '자동 순환 재개' : '자동 순환 일시정지';
+    pause.title = paused ? '패널 전환 재개' : '패널 전환 일시정지';
     pause.setAttribute('aria-label',pause.title);
     // 같은 패널의 내용만 갱신됐다면 요소를 떼지 않는다. 편집 중인 입력과 기존 목록의 스크롤 위치를 유지한다.
     if (borrowed && content.dataset.mode === visible) {
@@ -317,17 +524,24 @@
     release();
     content.replaceChildren();
     content.dataset.mode = visible;
-    content.className = visible==='lineup' ? 'wt-rosters' : '';
+    content.className = isLineup(visible) ? 'wt-rosters' : '';
     content.style.gridTemplateColumns='';
     const font = visible==='stats'?'Stats':visible==='events'?'Events':'Other';
     content.style.fontSize = Math.min(getSetting('watch'+font+'Font')*v.box.scale,content.clientHeight/4.2)+'px';
-    if (visible==='lineup') v.drawLineup(content);
+    if (isLineup(visible)) { v.bottomSide = lineupSide(visible); v.drawLineup(content); }
     else if (visible==='stats') stats();
     else if (visible==='events') events();
     else if (visible) {
       if (visible==='hth') lpStatEnsureModeReady(visible);
       const attr = {injuries:'injury-cycle',fixtures:'team-fixtures'}[visible] || visible.replace('_','-');
-      borrow('[data-'+attr+'-panel]');
+      if (v.manualRoster() && visible.startsWith('bench_')) {
+        const side = visible.slice(6);
+        const data = v.rosterData(), team = data[side+'Lineup'];
+        const panel = document.createElement('div');
+        panel.setAttribute('data-'+attr+'-panel','');
+        panel.innerHTML = buildBenchCyclePanelHtml(team?.substitutes,getTeamName(data,side),state.colors[side+'Bg'],side,team);
+        content.append(panel);
+      } else borrow('[data-'+attr+'-panel]');
       if (visible==='hth') renderRecord();
       if (visible==='fixtures') {
         const group = document.createElement('div');
@@ -364,22 +578,8 @@
     record.className='wt-record';
     const data=_hthState.fixtureData;
     if (!data) { record.remove(); return; }
-    const totals={home:0,draw:0,away:0};
-    for (const match of _hthState.displayMatches || []) {
-      if (match.homeScore==null || match.awayScore==null) continue;
-      const result=hthGetColorSide(match,data);
-      if (result in totals) totals[result]++;
-    }
-    const count=totals.home+totals.draw+totals.away;
-    record.hidden=!count;
-    record.innerHTML='<span>최근 '+count+'경기</span><strong><i class="tf-win">'+totals.home+'승</i> <i class="tf-draw">'+totals.draw+'무</i> <i class="tf-loss">'+totals.away+'패</i></strong>';
-    const team=document.createElement('b');
-    team.textContent=getTeamName(data,'home') || '홈팀';
-    team.title=team.textContent+' (홈팀) 기준';
-    const colors=getLineupSideColors(data,'home');
-    team.style.background=colors.bg;
-    team.style.color=colors.text;
-    record.prepend(team);
+    hthFillRecord(record,data);
+    const team=record.querySelector("b");
     const more=borrowed?.querySelector('.hth-more');
     if (more) {
       const expand=document.createElement('button');
@@ -412,6 +612,7 @@
     fixturePage=index;
     content.querySelectorAll('.wt-period button').forEach((button,i)=>button.setAttribute('aria-pressed',String(i===index)));
     window.watchFixturesEnsure(current(),index);
+    syncPagePause();
   }
   let scrollFrame;
   function stopScroll() { cancelAnimationFrame(scrollFrame); }
@@ -422,44 +623,77 @@
     e.preventDefault();
     list.scrollLeft+=e.deltaY;
   },{passive:false});
-  // 처음과 끝에 각각 표시 시간의 12%를 남겨 첫 행과 마지막 행을 읽을 수 있게 한다. 사용자가 직접 움직이면 자동 스크롤만 중지한다.
-  function scrollLists(delay=0) {
-    const start = performance.now()+delay, duration = interval();
-    // 폴링으로 목록이 교체돼도 같은 진행률로 새 요소를 찾는다.
+  const SCROLL_LISTS = '.bc-body,.ic-list,.ic-body,.mi-body,.tf-body';
+  /**
+   * 빌려 온 목록 패널(교체·미출전 명단, 최근/예정 경기, 경기 정보)을 위에서 아래로 한 번 스크롤한다.
+   *
+   * 처리 순서:
+   *  1. 맨 위 대기: max(1.5초, 간격의 10%) 동안 첫 행을 보여 준다.
+   *  2. 이동: 간격의 65% 동안 경과 비율로 scrollTop(가로 목록은 scrollLeft)을 옮긴다.
+   *  3. 맨 아래 대기: max(2초, 간격의 25%) 동안 마지막 행을 보여 준 뒤 다음으로 넘어간다.
+   *     비율은 카메라 뷰(stat-cycle.js의 LP_PANEL_SCROLL_*_RATIO)와 같고, 간격이 짧아도
+   *     양 끝을 읽을 시간이 남도록 대기에 최솟값을 둔다.
+   *
+   * 참고:
+   *   - 넘치는 목록이 없으면 스크롤하지 않고 0을 반환한다. schedule()은 이때 원래 간격을 쓴다.
+   *   - 폴링으로 목록이 교체돼도 같은 진행률로 새 요소를 찾는다.
+   *   - 사용자가 직접 움직이면(wheel/pointerdown 등) 자동 스크롤만 중지한다.
+   *
+   * @returns {number} 대기와 이동을 합친 전체 표시 시간(ms). 스크롤할 목록이 없으면 0.
+   */
+  function scrollLists() {
+    const lists = [...content.querySelectorAll(SCROLL_LISTS)];
+    if (!lists.some(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return 0;
+    const base = interval();
+    const startHold = Math.max(1500, base*.1), duration = base*.65, endHold = Math.max(2000, base*.25);
+    const start = performance.now();
     function step(now) {
       if (!running()) return;
-      const progress = Math.min(1,Math.max(0,(now-start-duration*.12)/(duration*.76)));
-      for (const el of content.querySelectorAll('.bc-body,.ic-list,.ic-body,.mi-body,.tf-body')) {
+      const progress = Math.min(1,Math.max(0,(now-start-startHold)/duration));
+      for (const el of content.querySelectorAll(SCROLL_LISTS)) {
         if (el.scrollWidth > el.clientWidth) el.scrollLeft = progress*(el.scrollWidth-el.clientWidth);
         if (el.scrollHeight > el.clientHeight) el.scrollTop = progress*(el.scrollHeight-el.clientHeight);
       }
       if (progress<1) scrollFrame=requestAnimationFrame(step);
     }
     scrollFrame=requestAnimationFrame(step);
+    return startHold + duration + endHold;
   }
-  // 다음 이동 한 번만 예약한다. 새 이벤트를 보여 준 5초가 끝나면 페이지를 넘기지 않고 원래 패널로 복귀한다.
+  /**
+   * 다음 이동 한 번만 예약한다. 타이머가 끝나면 아래 순서로 한 가지만 하고 다시 예약한다.
+   *
+   *  1. 새 이벤트 표시 중(hold): 표시를 끝내고 원래 패널로 돌아간다. 페이지는 넘기지 않는다.
+   *     표시 시간은 카메라 뷰와 같은 STATS_CONFIG.newEventHoldMs다.
+   *  2. 페이지 일시정지가 아니면 그 패널 안에서 다음 페이지로 간다.
+   *     이벤트·상대전적 -> 최근 경기 -> 예정 경기 -> 선발 두 번째 페이지 -> 스탯 다음 페이지 순으로 확인한다.
+   *  3. 넘길 페이지가 없으면 페이지를 처음으로 되돌리고, 패널 고정이 아니면 다음 패널로 간다.
+   *
+   * 대기 시간: hold면 newEventHoldMs, 페이지 일시정지면 설정 간격, 그 밖에는 pageInterval().
+   * 남의 패널을 빌려 쓰는 중이면(borrowed) 목록을 위에서 아래로 스크롤하고, 넘치는 목록이 있으면
+   * 대기 시간 대신 scrollLists()가 돌려준 시간(맨 위 대기 + 이동 + 맨 아래 대기)을 쓴다.
+   */
   function schedule() {
     stopScroll();
     clearTimeout(timer);
-    if (!running()) return;
-    if (borrowed && mode!=='hth') scrollLists();
+    if (!paging()) return;
+    const scrollTime = borrowed && mode!=='hth' && !hold ? scrollLists() : 0;
     timer = setTimeout(() => {
-      if (!running()) return;
+      if (!paging()) return;
+      const inner = !pagePaused.has(mode);
       if (hold) hold = false;
-      else if (mode in sectionPage && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
-      else if (mode==='fixtures' && !fixturePage) { showPeriod(1); schedule(); return; }
-      else if (mode==='lineup' && v.bottomSplit && !v.bottomPage) v.bottomPage=1;
-      else if (mode==='lineup' && v.bottomSingle && !v.bottomSide) { v.bottomSide=1; v.bottomPage=0; }
-      else if (mode==='stats' && statPage+1<pages) statPage++;
+      else if (inner && mode in sectionPage && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
+      else if (inner && mode==='fixtures' && !fixturePage) { showPeriod(1); draw(); schedule(); return; }
+      else if (inner && isLineup(mode) && v.bottomSplit && !v.bottomPage) v.bottomPage=1;
+      else if (inner && mode==='stats' && statPage+1<pages) statPage++;
       else {
         sectionPage.events=sectionPage.hth=0;
         const list = cycle();
-        if (list.length) mode = list[(list.indexOf(mode)+1)%list.length];
+        if (!paused && list.length) mode = list[(list.indexOf(mode)+1)%list.length];
         fixturePage = v.bottomPage = v.bottomSide = statPage = 0;
         if (mode==='fixtures' && borrowed?.hasAttribute('data-team-fixtures-panel')) showPeriod(0);
       }
       draw(); schedule();
-    },hold ? 5000 : pageInterval());
+    },hold ? (STATS_CONFIG.newEventHoldMs || 5000) : scrollTime || (pagePaused.has(mode) ? interval() : pageInterval()));
   }
   // 오른쪽 한 팀 피치는 하단 자동 순환을 꺼도 교대로 표시할 수 있다. 사용자가 일시정지하거나 편집 중이면 두 타이머 모두 멈춘다.
   function restart() {
@@ -483,6 +717,7 @@
       const id = current()?.matchInfo?.fixtureId;
       if (fixture !== id) {
         fixture=id;
+        pagePaused.clear();
         sectionPage.events=sectionPage.hth=0;
         hold=false;
         fixturePage=v.rightSide=v.bottomPage=v.bottomSide=statPage=0;
@@ -594,6 +829,8 @@
     else update();
   };
   page.addEventListener('watch:layout',update);
+  // 하단 선발의 팀 전환 버튼은 lineup.js가 직접 다시 그린다. 페이지 이름만 맞춘다.
+  page.addEventListener('watch:bottom-page',syncPagePause);
   content.addEventListener('bench-panel:rendered',arrangeBench);
   content.addEventListener('team-fixtures:rendered',arrangeBench);
   page.addEventListener('watch:drawer',restart);
@@ -608,7 +845,7 @@
     const k=e.detail.category;
     if (!k?.startsWith('watch')) return;
     if (k==='watchAuto') paused=false;
-    if (k==='watchLocation' && v.lineupAt('bottom') && !mode) mode='lineup';
+    if (k==='watchLocation' && v.lineupAt('bottom') && !mode) mode='lineup_home';
     if (getSetting('watchAuto')==='on' && !cycle().includes(mode)) mode='';
     restart();
   });
@@ -620,6 +857,14 @@
   });
   for (const el of [document.body,...document.querySelectorAll('.dp-manual-backdrop'),document.getElementById('settingsBackdrop'),document.getElementById('fixture-overlay')])
     observer.observe(el,{attributes:true,attributeFilter:['class'],childList:true});
+  // 점수판을 끄면 점수판 로고 칸을 누를 수 없으므로 하단 패널의 현재 경기 팀 로고가 같은 로고 교체 메뉴를 연다(theme.js).
+  // 점수판이 보일 때는 기존처럼 점수판 로고 칸에서만 연다. 메뉴가 떠 있는 동안은 editing()이 자동 전환을 멈춘다.
+  content.addEventListener('click',e=>{
+    const logo=e.target.closest('.wt-team-logo[data-side]');
+    if (!logo || document.body.classList.contains('watch-board') || !window.openScoreboardLogoMenu) return;
+    e.stopPropagation();
+    window.openScoreboardLogoMenu(logo.dataset.side,logo);
+  });
   content.addEventListener('focusin',e=>{ if(e.target.matches('.mi-value input')) stopScroll(); });
   content.addEventListener('focusout',e=>{ if(e.target.matches('.mi-value input')) requestAnimationFrame(schedule); });
   document.addEventListener('click',() => {

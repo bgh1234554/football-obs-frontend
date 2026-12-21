@@ -165,23 +165,11 @@
         }
         body.append(section);
       });
-      const controls = node('div', 'st-controls');
       const select = index => {
         if (isBig) window.lpStatShowTeamFixturesPage(index);
         else { page = index; refresh(index); }
       };
-      const prev = node('button', 'st-arrow', '‹');
-      prev.type = 'button'; prev.title = '이전 페이지'; prev.onclick = () => select(1 - viewPage);
-      const dots = node('div', 'st-dots');
-      titles.forEach((title, index) => {
-        const dot = node('button', `st-dot${index === viewPage ? ' is-active' : ''}`);
-        dot.type = 'button'; dot.title = title; dot.setAttribute('aria-label', title);
-        dot.setAttribute('aria-pressed', String(index === viewPage)); dot.onclick = () => select(index);
-        dots.append(dot);
-      });
-      const next = node('button', 'st-arrow', '›');
-      next.type = 'button'; next.title = '다음 페이지'; next.onclick = () => select(1 - viewPage);
-      controls.append(prev, dots, next);
+      const controls = isBig ? lpCycleControls('fixtures',viewPage,2,select) : stPageControls(viewPage,2,select);
       // 같은 페이지를 다시 그릴 때 자동 스크롤 대상과 사용자 위치를 유지한다.
       const previousBody = container.querySelector('.tf-body');
       if (previousBody?.dataset.period === body.dataset.period) {

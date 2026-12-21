@@ -47,7 +47,7 @@ async function assertFits(page, selector) {
   try {
     // 새로운 문서와 새로고침 모두 검사한다. 경기 로딩이 버튼 복구 조건이 되면 안 된다.
     const page = await openColdPage(browser);
-    assert.equal(await page.locator('.support-button .bmc-btn').count(), 4);
+    assert.equal(await page.locator('.support-button .bmc-btn').count(), 6);
     const data = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/1637598-lineup.json'), 'utf8'));
     data.teamStats = [{ side: 'home', totalShots: 4 }, { side: 'away', totalShots: 2 }];
     data.matchInfo.homeTeamId ||= 1;

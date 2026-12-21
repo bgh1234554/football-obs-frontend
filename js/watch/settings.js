@@ -9,7 +9,7 @@
     ['화면 배치','크기는 전체 너비 기준이다. 모서리는 비율을 유지하며, 캠 경계를 끌면 영상 위치가 유지된다.'],
     ['라인업','기본은 양 팀을 한 피치에 표시한다. 한 팀씩 자동 전환은 패널 전환 간격을 사용한다. 채팅 공간이 필요하면 하단 순환을 선택한다.'],
     ['패널','데이터가 있는 패널만 순환한다. 선발은 라인업 위치에 따라 포함된다.'],
-    ['글씨와 배경','1920px 기준 글씨 크기다. 공간이 좁으면 저장값을 유지하고 표시 크기만 조정한다.'],
+    ['글씨','1920px 기준 글씨 크기다. 공간이 좁으면 저장값을 유지하고 표시 크기만 조정한다.'],
     ['점수판','점수판이 꺼지면 알림과 소리도 멈춘다.']
   ];
   // 기존 공통 설정을 바로 조정한다. 같이보기 전용 저장 및 초기화 대상에는 포함하지 않는다.
@@ -56,6 +56,14 @@
       row.innerHTML='<div class="sp-row-label"><span class="sp-label-main">자동 전환 시 표시할 패널</span></div>';
       row.firstChild.append(switches(cycleKeys));
       rows.push(row);
+      // 빠른 설정의 3열 배치에서 각 열 위에 붙는 제목. arrange()가 배치 방식에 따라 보이거나 숨긴다.
+      if (compact) rows.push(...['전환 방식','배경','자동 전환 시 표시할 패널'].map((text,i)=>{
+        const caption = document.createElement('div');
+        caption.className = 'wt-caption';
+        caption.style.gridArea = '1/'+(i+1);
+        caption.textContent = text;
+        return caption;
+      }));
     }
     return rows;
   }
@@ -103,13 +111,13 @@
       row.append(cluster);
       return row;
     }
-    if (compact && typeof choices === 'object') {
+    if (compact && key!=='watchEventCount' && typeof choices === 'object') {
       // 브라우저 기본 선택 목록은 영상 위로 펼쳐질 수 있어 하단 안에서만 값을 고른다.
       const segment=document.createElement('div');
       segment.className='wt-segments';
       segment.setAttribute('role','group');
       segment.setAttribute('aria-label',label);
-      const short = {watchLocation:['오른쪽','하단','양쪽','숨김'],watchPitch:['자동','피치','목록'],watchPitchTeams:['양 팀','한 팀씩']};
+      const short = {watchLocation:['오른쪽','하단','양쪽','숨김'],watchPitch:['자동','피치','목록'],watchPitchTeams:['양 팀','한 팀씩'],watchShare:['카메라 뷰','직접']};
       Object.entries(choices).forEach(([value,text],i)=>{
         const b=button(short[key]?.[i] || text,()=>setSetting(key,value));
         b.dataset.choice=value;
@@ -126,7 +134,23 @@
       for (const [value,text] of Object.entries(choices)) el.add(new Option(text,value));
     } else {
       el = document.createElement('input');
-      if (choices === 'color') el.type = 'color';
+      // 입력 종류:
+      //   - 배경색: 색상 선택기. 설정 팝업과 같은 HEX/RGB 편집기를 initSettingsColorEditors()가 붙인다.
+      //   - 전환 간격: 0.5초 단위 숫자 입력. 슬라이더로는 2.5~60초 범위에서 정확한 값을 고르기 어렵다.
+      //     Enter를 누르면 입력을 마친 것으로 보고 포커스를 뺀다(change 발생).
+      //   - 그 밖의 숫자: 아래 슬라이더 경로.
+      if (choices === 'color') {
+        const swatch = document.createElement('label');
+        el.type = 'color';
+        el.dataset.settingsColor = key;
+        swatch.append(el);
+        row.append(swatch);
+      } else if (key==='watchSeconds') {
+        Object.assign(el,{type:'number',min:choices,max,step,inputMode:'decimal'});
+        el.addEventListener('keydown',event=>{
+          if (event.key==='Enter') el.blur();
+        });
+      }
       else {
         Object.assign(el,{type:'range',min:choices,max,step});
         // 피치 글씨의 자동 상태를 숫자 범위 바로 아래 한 칸에 둔다. 사용자가 선택한 최소 글씨 크기와 자동 계산을 구별한다.
@@ -136,6 +160,16 @@
     }
     el.dataset.watchKey = key;
     el.setAttribute('aria-label',label);
+    // 숫자·색상 입력은 값을 확정했을 때(change)만 저장한다. 범위를 벗어나거나 setSetting이 거절하면
+    // sync()로 저장된 값을 다시 보여 줘 잘못된 값이 입력칸에 남지 않게 한다.
+    if (el.type==='number' || el.type==='color') {
+      el.addEventListener('change',()=>{
+        const value = el.type==='number' ? el.valueAsNumber : el.value;
+        if (!el.validity.valid || !setSetting(key,value)) sync();
+      });
+      if (el.type==='number') row.append(el,'초');
+      return row;
+    }
     el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
       const auto = key === 'watchPitchFont' && el.value === el.min;
       if (!setSetting(key, auto ? 'auto' : el.type === 'range' ? Number(el.value) : el.value)) sync();
@@ -164,7 +198,7 @@
     const right=view.lineupAt('right'), bottom=view.lineupAt('bottom');
     if (!right && ['watchPitch','watchPitchTeams','watchPitchAlpha','watchRightFont','watchPitchFont'].includes(key))
       return '표시 위치에서 오른쪽 또는 양쪽을 선택하세요.';
-    if (!bottom && ['watchTeams','watchBottomFont'].includes(key))
+    if (!bottom && key==='watchBottomFont')
       return '표시 위치에서 하단 또는 양쪽을 선택하세요.';
     if (!right && !bottom && key==='watchMarks') return '선발 라인업을 표시하면 사용할 수 있어요.';
     if (getSetting('watchPitch')==='list' && ['watchPitchTeams','watchPitchAlpha','watchPitchFont'].includes(key))
@@ -280,34 +314,70 @@
     button('취소',cancelReset),button('모두 초기화',()=>{reset(Object.keys(WATCH_SETTINGS)); cancelReset();}));
   function cancelReset() { confirmReset.hidden=true; restoreAll.hidden=false; }
   full.append(restoreAll,confirmReset);
+  initSettingsColorEditors(full);
 
   let group = 1, index = 0, fields, pager, grid;
   // 배경색처럼 조건에 따라 사라지는 행은 페이지 수 계산에서 먼저 뺀다. 포커스가 남아 있으면 그 항목을 기준으로 페이지 번호를 보정한다.
   function arrange() {
     if (drawer.dataset.kind !== 'settings') return;
     const { clientWidth:w, clientHeight:h } = drawer;
-    // 배경을 직접 지정하면 색과 투명도까지 한 화면에서 조정할 수 있게 한다.
-    const rows = Math.min(group===3 ? 5 : 4,Math.max(2, Math.floor((h-36)/32)));
+    const rows = Math.min(4,Math.max(2, Math.floor((h-36)/32)));
     const cols = w>=1020 ? 3 : 2;
+    const captions = fields.filter(el=>el.classList.contains('wt-caption'));
     const activeFields=fields.filter(el=>{
+      if (captions.includes(el)) return false;
       const key=el.querySelector('[data-watch-key]')?.dataset.watchKey;
       const skip=(['watchColor','watchAlpha'].includes(key) && getSetting('watchShare')==='on');
       el.hidden=skip;
       return !skip;
     });
-    const count = rows*cols, total = Math.ceil(activeFields.length/count);
-    const focus = activeFields.findIndex(item => item.contains(document.activeElement));
-    index = focus < 0 ? Math.min(total-1,index) : Math.floor(focus/count);
     drawer.classList.toggle('wt-tight', h < 130 || w < 1150);
+    // pages: 페이지마다 보여 줄 항목 목록. 포커스가 있는 항목의 페이지를 우선한다.
+    let pages;
     if (group===2) {
-      grid.style.gridTemplateColumns = 'minmax(176px,24%) 1fr';
-      grid.style.gridTemplateRows = 'repeat(2,minmax(0,1fr))';
-      pager.hidden=true;
-      return;
+      // 패널 탭은 순환 방식·패널 배경과 순환할 패널 스위치를 나란히 고정 배치한다.
+      //   높이 충분(열 제목 + 3줄):
+      //     1열: 자동 전환 / 전환 간격 / 페이지당 이벤트 (순환 방식)
+      //     2열: 패널 배경 / 배경색 / 패널 투명도 (직접 설정일 때만 아래 두 칸이 보인다)
+      //     3열: 자동 전환 시 표시할 패널 스위치 묶음 (CSS에서 1~3행에 고정)
+      //   높이 부족: 위 항목을 3열 2줄로 두고 스위치 묶음은 두 번째 페이지 전체를 쓴다.
+      // 위에서 숨긴 배경색·투명도는 자리를 차지하지 않으므로 열 단위 배치(gridAutoFlow column)로 위쪽부터 채운다.
+      const cycleRow = activeFields.at(-1);
+      // 3열 배치는 열 제목 한 줄 + 36px 세 줄이 들어갈 높이(머리글 포함 약 190px)가 있을 때만 쓴다.
+      const columns = h >= 190;
+      captions.forEach(el => el.hidden = !columns);
+      grid.style.gridAutoFlow = 'column';
+      if (columns) {
+        // 세 줄 높이를 고정해 왼쪽 두 열의 칸이 같은 간격으로 맞물리고, 스위치 묶음도 같은 높이의 상자가 된다.
+        // 첫 줄은 열 제목이라 자동 배치 항목은 2~4행을 열 순서대로 채운다.
+        grid.dataset.layout = 'columns';
+        grid.style.gridTemplateColumns = 'minmax(190px,23%) minmax(260px,31%) 1fr';
+        grid.style.gridTemplateRows = 'auto repeat(3,36px)';
+        cycleRow.style.gridArea = '';
+        // 스위치 8개는 3열 폭에 맞춰 4열 2줄 / 3열 3줄 / 2열 4줄 중 하나로 둔다.
+        // 긴 이름('미출전 선수 명단')이 줄바꿈되지 않는 칸 폭(약 150px)을 기준으로 고른다.
+        const cycleWidth = w - Math.max(190,w*.23) - Math.max(260,w*.31) - 30;
+        grid.style.setProperty('--wt-cycle-cols', cycleWidth>=620 ? 4 : cycleWidth>=450 ? 3 : 2);
+        pages = [activeFields];
+      } else {
+        grid.dataset.layout = 'pages';
+        grid.style.gridTemplateColumns = 'repeat(3,minmax(0,1fr))';
+        grid.style.gridTemplateRows = 'repeat(2,minmax(0,1fr))';
+        cycleRow.style.gridArea = '1/1/3/4';
+        grid.style.setProperty('--wt-cycle-cols', 4);
+        pages = [activeFields.slice(0,-1), [cycleRow]];
+      }
+    } else {
+      const count = rows*cols;
+      grid.style.gridAutoFlow = '';
+      grid.style.gridTemplateColumns = 'repeat('+cols+',minmax(0,1fr))';
+      grid.style.gridTemplateRows = 'repeat('+Math.min(rows,Math.ceil(activeFields.length/cols))+',minmax(0,1fr))';
+      pages = Array.from({length:Math.ceil(activeFields.length/count)},(_,i)=>activeFields.slice(i*count,(i+1)*count));
     }
-    grid.style.gridTemplateColumns = 'repeat('+cols+',minmax(0,1fr))';
-    grid.style.gridTemplateRows = 'repeat('+Math.min(rows,Math.ceil(activeFields.length/cols))+',minmax(0,1fr))';
-    activeFields.forEach((el,i) => el.hidden = Math.floor(i/count) !== index);
+    const total = pages.length;
+    const focus = pages.findIndex(list => list.some(item => item.contains(document.activeElement)));
+    index = focus < 0 ? Math.min(total-1,index) : focus;
+    pages.forEach((list,i) => list.forEach(el => el.hidden = i !== index));
     pager.hidden = total <= 1;
     pager.querySelector('output').textContent = (index+1)+'/'+total;
     pager.firstChild.onclick = () => { index = (index+total-1)%total; arrange(); };
@@ -322,7 +392,7 @@
     const title = document.createElement('b');
     title.innerHTML = '<span>같이보기 설정</span>';
     head.append(title);
-    [...groups,['이름과 로고(공통)']].forEach(([name],n) => {
+    [...groups,['이름/로고']].forEach(([name],n) => {
       if (n===0) return;
       const b = button(name, () => show(n));
       b.dataset.watchGroup=n;
@@ -360,6 +430,7 @@
     pager.className = 'wt-pager';
     pager.append(button('‹'),document.createElement('output'),button('›'));
     view.open('settings',[head,grid,pager]);
+    initSettingsColorEditors(grid);
     arrange();
     sync();
     head.querySelector('[aria-pressed=true]').focus({preventScroll:true});

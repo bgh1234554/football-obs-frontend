@@ -342,12 +342,50 @@ function stIsAutoSwipeEnabled() {
   return swipeMode === 'on';
 }
 
-// 같은 패널 안에서 항목이 적은 페이지의 대기 시간을 줄이되 읽을 시간을 확보한다.
-// baseMs는 한 페이지의 표시 시간이고 baseline은 가득 찬 페이지의 항목 수다. 예를 들어 9칸 중 3칸이면 기본 시간의 1/3과 최소 시간 중 큰 값을 쓴다.
+/**
+ * 한 페이지를 보여 줄 시간을 그 페이지의 항목 수에 비례해 정한다.
+ * 패널 크기와 관계없이 항목 하나를 읽는 시간이 일정하도록 하기 위함이다.
+ *
+ * 계산:
+ *   표시 시간 = baseMs x min(count / baseline, autoSwipeMaxStretch)
+ *   - 항목이 기준보다 적으면 짧게: 9칸 기준에 3칸이면 기본 시간의 1/3.
+ *   - 항목이 기준보다 많으면 길게: 5칸 기준에 8칸이면 1.6배지만 상한 1.5배로 자른다.
+ *   - 결과는 STATS_SWIPE_SEC_MIN(기본 2.5초)보다 짧아지지 않는다.
+ *
+ * 참고:
+ *   - 개수를 알 수 없거나(NaN, 0) 기준과 같으면 baseMs를 그대로 쓴다.
+ *   - 같은 함수를 카메라 뷰 스탯/이벤트/상대전적과 같이보기 페이지 전환이 함께 쓴다.
+ *     기준만 다르다: 스탯은 autoSwipeBaselineItemsPerPage, 목록은 stListBaselineItems().
+ *
+ * @param {number} baseMs 설정한 전환 간격(ms). 기준 개수가 들어간 페이지의 표시 시간.
+ * @param {number} count 지금 페이지에 실제로 보이는 항목 수.
+ * @param {number} [baseline] 기준 항목 수.
+ * @returns {number} 이 페이지의 표시 시간(ms).
+ */
 function stPageIntervalMs(baseMs, count, baseline = window.STATS_CONFIG?.autoSwipeBaselineItemsPerPage || 9) {
-  if (!Number.isFinite(count) || count <= 0 || count >= baseline) return baseMs;
+  if (!Number.isFinite(count) || count <= 0 || count === baseline) return baseMs;
   const minSec = typeof STATS_SWIPE_SEC_MIN === 'number' ? STATS_SWIPE_SEC_MIN : 2.5;
-  return Math.max(Math.round(minSec*1000), Math.round(baseMs*count/baseline));
+  // 큰 패널에 항목이 더 들어가도 항목당 노출 시간을 유지한다. 한 페이지에 너무 오래 머물지 않게 상한을 둔다.
+  const ratio = Math.min(count/baseline, stPageMaxStretch());
+  return Math.max(Math.round(minSec*1000), Math.round(baseMs*ratio));
+}
+/**
+ * 한 페이지가 설정 간격보다 길게 머무를 수 있는 최대 배율(STATS_CONFIG.autoSwipeMaxStretch).
+ * 1보다 작게 적혀 있으면 1로 본다(늘리지 않음).
+ *
+ * 참고: stat-cycle.js가 다중 페이지 스탯의 안전 타이머(cycle-done을 못 받았을 때 강제로 넘기는
+ * 시간)를 계산할 때도 쓴다. 페이지가 늘어난 만큼 안전 타이머도 늘려야 중간에 넘어가지 않는다.
+ */
+function stPageMaxStretch() {
+  return Math.max(1, window.STATS_CONFIG?.autoSwipeMaxStretch || 1.5);
+}
+/**
+ * 이벤트·상대전적 목록 한 페이지의 기준 항목 수(STATS_CONFIG.autoSwipeListBaselineItemsPerPage).
+ * 기본 전체화면에서 한 페이지에 들어가는 이벤트 수에 맞춘 값이다. 카메라 뷰와 같이보기가 같은
+ * 값을 읽어 두 화면의 페이지 표시 시간이 어긋나지 않게 한다.
+ */
+function stListBaselineItems() {
+  return window.STATS_CONFIG?.autoSwipeListBaselineItemsPerPage || 5;
 }
 
 /**
@@ -355,13 +393,12 @@ function stPageIntervalMs(baseMs, count, baseline = window.STATS_CONFIG?.autoSwi
  * - settings에서 statsAutoSwipe='on' + statsAutoSwipeSec 읽음.
  * - 없으면 STATS_CONFIG.autoSwipeIntervalMs 기본값.
  * - state.paused가 true이면 ON이어도 타이머 시작 안 함 (사용자가 일시정지 누른 상태).
- * - currentPageItemCount(현재 페이지에 실제로 표시되는 항목 수, 페이지당 최대 수용치가 아님)가
- *   STATS_CONFIG.autoSwipeBaselineItemsPerPage(기본 9)보다 적으면, 설정된 간격을 그 비율만큼
- *   줄인다 — 항목 하나당 노출 시간을 페이지 크기와 무관하게 일정하게 유지하기 위함. 예를 들어
+ * - currentPageItemCount(현재 페이지에 실제로 표시되는 항목 수, 페이지당 최대 수용치가 아님)와
+ *   STATS_CONFIG.autoSwipeBaselineItemsPerPage(기본 9)의 비율만큼 설정된 간격을 조정한다 —
+ *   항목 하나당 노출 시간을 페이지 크기와 무관하게 일정하게 유지하기 위함. 예를 들어
  *   9,8로 나뉜 마지막 페이지(8개)는 9개짜리 페이지 대기 시간의 8/9만큼 표시한다.
- *   그 이상 들어갈 때는 설정값을 그대로 사용(줄어들 때만 비례 적용, 요청 범위 밖의
- *   "늘어날 때" 동작은 건드리지 않음). 최종 값은 STATS_SWIPE_SEC_MIN(기본 2.5초) 밑으로는
- *   내려가지 않도록 하한을 둔다.
+ *   더 많이 들어가면 같은 비율로 늘리되 autoSwipeMaxStretch(기본 1.5배)를 넘기지 않는다.
+ *   최종 값은 STATS_SWIPE_SEC_MIN(기본 2.5초) 밑으로는 내려가지 않도록 하한을 둔다.
  */
 function stSetupAutoSwipe(panel, state, totalPages, currentPageItemCount) {
   stClearAutoSwipe(state);
@@ -389,32 +426,48 @@ function stSetupAutoSwipe(panel, state, totalPages, currentPageItemCount) {
 }
 
 /**
- * 컨테이너 높이 기반으로 한 페이지에 들어갈 수 있는 row 수를 동적 계산.
- * 화면이 클수록 더 많은 항목이 한 페이지에 들어가서 페이지 수 자동으로 줄어듦.
- * 측정 못하면 STATS_CONFIG.itemsPerPage 기본값.
+ * 페이지 조작부(이전 / "현재 / 전체" / 다음 / 일시정지)를 만든다.
+ * 스탯, 이벤트, 상대전적, 최근/예정 경기, 미출전 명단이 같은 모양과 위치를 쓰도록 한 곳에서 만든다.
+ *
+ * 구성:
+ *   children[0] 이전 버튼, children[1] 페이지 번호, children[2] 다음 버튼,
+ *   toggle이 있으면 마지막에 페이지 전환 일시정지 버튼(.st-pause).
+ *   이전/다음은 처음과 끝에서 반대쪽으로 순환한다. 순환하지 않아야 하는 목록은 호출자가 onclick을 덮어쓴다.
+ *
+ * @param {number} index 현재 페이지(0부터).
+ * @param {number} count 전체 페이지 수. data-pages로도 남겨 다른 모듈이 DOM에서 읽는다.
+ * @param {(index:number)=>void} select 이전/다음을 눌렀을 때 고른 페이지로 부른다.
+ * @param {((paused:boolean)=>void)|null} [toggle] 일시정지 상태가 바뀔 때 부른다. 없으면 버튼을 만들지 않는다.
+ * @param {boolean} [paused] 처음 그릴 때의 일시정지 상태.
+ * @returns {HTMLElement} .st-controls 요소.
  */
+function stPageControls(index, count, select, toggle, paused=false) {
+  const nav = document.createElement('div');
+  nav.className = 'st-controls';
+  nav.dataset.pages = count;
+  nav.innerHTML = '<button type="button" class="st-arrow st-arrow-prev" title="이전 페이지" aria-label="이전 페이지">‹</button><span class="st-count"></span><button type="button" class="st-arrow st-arrow-next" title="다음 페이지" aria-label="다음 페이지">›</button>';
+  nav.children[1].textContent = (index+1)+' / '+count;
+  nav.children[0].onclick = ()=>select((index+count-1)%count);
+  nav.children[2].onclick = ()=>select((index+1)%count);
+  if (toggle) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'st-pause';
+    function sync() {
+      button.classList.toggle('is-paused',paused);
+      button.title = paused ? '페이지 전환 재개' : '페이지 전환 일시정지';
+      button.setAttribute('aria-label',button.title);
+      button.textContent = paused ? '▶' : '❚❚';
+    }
+    button.onclick = ()=>{ paused=!paused; sync(); toggle(paused); };
+    sync();
+    nav.append(button);
+  }
+  return nav;
+}
+
 function stCreateControlsProbe() {
-  const controls = document.createElement('div');
-  controls.className = 'st-controls';
-
-  const prev = document.createElement('button');
-  prev.className = 'st-arrow st-arrow-prev';
-  prev.type = 'button';
-
-  const dots = document.createElement('div');
-  dots.className = 'st-dots';
-  const dot = document.createElement('span');
-  dot.className = 'st-dot is-active';
-  dots.appendChild(dot);
-
-  const next = document.createElement('button');
-  next.className = 'st-arrow st-arrow-next';
-  next.type = 'button';
-
-  controls.appendChild(prev);
-  controls.appendChild(dots);
-  controls.appendChild(next);
-  return controls;
+  return stPageControls(0,2,()=>{});
 }
 
 /** 기본 글씨 크기의 제목·9줄·페이지 버튼 높이로 초기화 크기를 구한다. */
@@ -625,60 +678,13 @@ function stRenderPanel(panel, fixtureData) {
 
   // 페이지 컨트롤 (페이지 2개 이상일 때만)
   if (pages.length > 1) {
-    const controls = document.createElement('div');
-    controls.className = 'st-controls';
-
-    const prev = document.createElement('button');
-    prev.className = 'st-arrow st-arrow-prev';
-    prev.type = 'button';
-    prev.setAttribute('aria-label', '이전 페이지');
-    prev.textContent = '‹';
-    prev.addEventListener('click', () => {
-      state.page = (state.page - 1 + pages.length) % pages.length;
-      stRenderPanel(panel, fixtureData);
-    });
-
-    const dots = document.createElement('div');
-    dots.className = 'st-dots';
-    pages.forEach((_, i) => {
-      const dot = document.createElement('span');
-      dot.className = 'st-dot' + (i === state.page ? ' is-active' : '');
-      dot.addEventListener('click', () => {
-        state.page = i;
-        stRenderPanel(panel, fixtureData);
-      });
-      dots.appendChild(dot);
-    });
-
-    // 일시정지 버튼 — 자동 스와이프 ON일 때만 좌우 화살표 사이에 노출.
-    // paused 상태면 ▶ (재생) 표시, 진행 중이면 ❚❚ (일시정지) 표시.
-    let pauseBtn = null;
-    if (stIsAutoSwipeEnabled()) {
-      pauseBtn = document.createElement('button');
-      pauseBtn.className = 'st-pause' + (state.paused ? ' is-paused' : '');
-      pauseBtn.type = 'button';
-      pauseBtn.setAttribute('aria-label', state.paused ? '자동 스와이프 재생' : '자동 스와이프 일시정지');
-      pauseBtn.textContent = state.paused ? '▶' : '❚❚';
-      pauseBtn.addEventListener('click', () => {
-        state.paused = !state.paused;
-        stRenderPanel(panel, fixtureData);
-      });
-    }
-
-    const next = document.createElement('button');
-    next.className = 'st-arrow st-arrow-next';
-    next.type = 'button';
-    next.setAttribute('aria-label', '다음 페이지');
-    next.textContent = '›';
-    next.addEventListener('click', () => {
-      state.page = (state.page + 1) % pages.length;
-      stRenderPanel(panel, fixtureData);
-    });
-
-    controls.appendChild(prev);
-    controls.appendChild(dots);
-    controls.appendChild(next);
-    if (pauseBtn) controls.appendChild(pauseBtn); // 오른쪽 구석에 absolute 배치 (CSS .st-pause)
+    const controls = stPageControls(state.page,pages.length,index=>{
+      state.page = index;
+      stRenderPanel(panel,fixtureData);
+    },stIsAutoSwipeEnabled() ? paused=>{
+      state.paused = paused;
+      stRenderPanel(panel,fixtureData);
+    } : null,state.paused);
     wrap.appendChild(controls);
   }
 

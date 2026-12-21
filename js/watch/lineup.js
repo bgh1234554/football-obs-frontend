@@ -6,7 +6,8 @@
   const sides = ['home','away'];
   const name = side => side === 'home' ? '홈' : '원정';
 
-  // 팀 인덱스는 홈 0, 원정 1이다. 하단 한 팀을 두 페이지로 나눌 때만 bottomPage로 같은 팀 안의 표시 범위를 정한다.
+  // 팀 인덱스는 홈 0, 원정 1이다. 하단은 panels.js가 홈/원정 선발 패널에 맞춰 bottomSide를 정한다.
+  // 하단 한 팀을 두 페이지로 나눌 때만 bottomPage로 같은 팀 안의 표시 범위를 정한다.
   v.rightSide = 0;
   v.bottomSide = 0;
   v.bottomPage = 0;
@@ -55,10 +56,45 @@
         names[i].title = names[i].textContent.trim();
       });
     }
+    // 포메이션을 편집 버튼 옆으로 옮겨 팀명과 골키퍼 이름이 겹치지 않게 한다.
+    for (const main of pitch.querySelectorAll('.dp-lineup-team-main')) {
+      const formation = main.querySelector('.dp-lineup-team-fm');
+      if (formation) main.after(formation);
+    }
     return pitch;
   }
-  function squad(side, pitch) {
-    const data = lineupPanelState.lastEffectiveData;
+  /**
+   * 경기 ID 없이 수동으로 방송하는 중인지.
+   * 경기가 연동되지 않았고, 수동 모드이거나 전술판에 직접 입력한 명단이 있으면 true.
+   * 이때 같이보기는 API 명단 대신 전술판에 저장한 명단(v.rosterData)을 읽는다.
+   */
+  v.manualRoster = () => !lineupPanelState.lastFixture && (state.manualMode || sides.some(tacticsIsManualLineupSide));
+  /**
+   * 같이보기가 그릴 명단 데이터.
+   *   - 경기 연동 중: 수동 입력까지 합친 현재 경기 데이터를 그대로 쓴다.
+   *   - 수동 방송: 전술판 명단을 경기 데이터와 같은 모양으로 만든다. 팀 이름은 점수판 이름,
+   *     grid는 포메이션에서 계산하고, 이름을 입력하지 않은 포지션(예시 선수)은 뺀다.
+   * 선발 목록, 교체 명단, 이름 줄이기(shortNameFor)가 모두 이 함수로 같은 데이터를 읽는다.
+   *
+   * @returns {object} matchInfo와 homeLineup/awayLineup을 가진 경기 데이터.
+   */
+  v.rosterData = () => {
+    if (!v.manualRoster()) return lineupPanelState.lastEffectiveData;
+    const data = {matchInfo:{}};
+    for (const side of sides) {
+      data.matchInfo[side+'TeamName'] = state[side+'Name'] || name(side);
+      const team = tacticsState.lineup?.[side];
+      if (!team?._manual) continue;
+      const grids = buildManualGridValues(team.formation);
+      data[side+'Lineup'] = {
+        formation:team.formation,coach:team.coach,substitutes:team.bench,
+        startXi:team.players.map((player,i)=>({...player,grid:grids[i]})).filter(player=>player._enteredName)
+      };
+    }
+    return data;
+  };
+
+  function squad(side, pitch, data) {
     const raw = lineupPanelState.lastFixture;
     const team = data?.[side+'Lineup'];
     if (pitch && canRenderPitchMode(team)) {
@@ -97,30 +133,130 @@
     for (const [label, size] of changes) label.style.setProperty('--wt-team-size', Math.max(11,size)+'px');
   };
 
-  // 하단에서 득점이나 도움 때문에 좁아진 이름만 움직인다. 카드와 평점은 이름 바깥에 그대로 둔다.
+  // 하단에서 득점·도움 아이콘이 있는 이름은 두 팀 배치 판정에서 넘침을 허용한다.
   v.hasAttackMark = label => !!label.parentElement.querySelector('.dp-event-assist,.dp-event-goal:not(.dp-event-own-goal)');
-  v.fitScorerName = label => {
-    if (!label.clientWidth || !v.hasAttackMark(label) || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-    if (label.scrollWidth <= label.clientWidth) return false;
-    label.style.setProperty('--wt-fit-size',fittedSize(label,.9,1)+'px');
+
+  // [이름 공간이 부족할 때의 처리 순서] 오른쪽 목록과 하단 명단이 같은 순서를 쓴다.
+  // 1) 글자 크기를 원래의 85%까지 줄인다. 같은 목록 안에서 크기 차이가 눈에 띄지 않는 범위다.
+  // 2) 가로로 90%까지 좁힌다. 1)과 합쳐 원래 폭의 약 77%까지 수용한다.
+  // 3) 풀네임을 표시 중이면 그 선수만 단축명(name, 예: H. 카마라)으로 바꾼 뒤 1)~2)를 다시 시도한다.
+  // 4) 그래도 넘치면 좌우로 왕복한다. 스트리머가 전체 이름을 확인할 방법이 없으므로 말줄임은 쓰지 않는다.
+  // FIT_FONT_MIN    - 1) 단계에서 줄일 수 있는 최소 글자 크기 비율.
+  // FIT_CONDENSE_MIN - 2) 단계에서 가로로 좁힐 수 있는 최소 비율. 이보다 더 좁히면 글자가 눌려 보인다.
+  const FIT_FONT_MIN = .85, FIT_CONDENSE_MIN = .9;
+  // 3) 단계에서 단축명으로 바꾼 이름표의 원래 HTML. 다시 맞출 때 resetName()이 되돌린다.
+  // 이름표 요소가 사라지면 함께 지워지도록 WeakMap에 둔다.
+  const originalNames = new WeakMap();
+  /**
+   * 3) 단계에서 쓸 단축명을 찾는다.
+   *
+   * 조건:
+   *   - 행의 선수 ID(없으면 API 원본 이름)로 표시 데이터에서 선수를 찾는다.
+   *   - 닉네임을 정한 선수는 사용자가 고른 이름이므로 바꾸지 않는다.
+   *   - 단축명이 지금 이름보다 짧을 때만 쓴다. 이미 단축명이면 빈 문자열.
+   *
+   * @param {HTMLElement} label .dp-item-name 요소.
+   * @returns {string} 바꿀 단축명. 바꿀 필요가 없으면 빈 문자열.
+   */
+  function shortNameFor(label) {
+    const row = label.closest('[data-player-id]');
+    if (!row) return '';
+    const id = Number(row.dataset.playerId) || 0;
+    if (id && typeof getPlayerNickname === 'function' && getPlayerNickname(id)) return '';
+    const team = v.rosterData()?.[row.dataset.playerSide+'Lineup'];
+    const player = [...(team?.startXi || []),...(team?.substitutes || [])].find(p =>
+      id ? Number(p.playerId) === id : (p.name || p.playerName) === row.dataset.playerOrigName);
+    const short = player?.name ? formatPlayerDisplayName(player.name) : '';
+    return short && short.length < label.textContent.trim().length ? short : '';
+  }
+  /**
+   * fitName()이 바꾼 것을 모두 되돌린다: 왕복 트랙, 단축명, 축소 글자 크기, 가로 압축.
+   * 창 크기나 글자 설정이 바뀐 뒤 다시 맞출 때 이전 결과가 남지 않도록 항상 먼저 부른다.
+   *
+   * @param {HTMLElement} label
+   */
+  function resetName(label) {
+    const track = label.querySelector('.wt-name-track');
+    if (track) track.replaceWith(...track.childNodes);
+    if (originalNames.has(label)) {
+      label.innerHTML = originalNames.get(label);
+      originalNames.delete(label);
+    }
+    label.classList.remove('wt-name-tight','wt-name-moving');
+    for (const prop of ['--wt-fit-size','flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
+  }
+  /**
+   * 1)~2) 단계. 글자를 FIT_FONT_MIN까지 줄이고, 그래도 넘치면 FIT_CONDENSE_MIN까지 가로로 좁힌다.
+   *
+   * 참고:
+   *   - 가로 압축은 transform이라 레이아웃 폭은 그대로다. 그래서 폭을 전체 이름 폭으로 고정하고,
+   *     줄어든 만큼 오른쪽 여백을 음수로 줘서 뒤따르는 교체 시각·아이콘이 이름 바로 뒤에 붙게 한다.
+   *   - 필요한 압축 비율이 한도보다 작으면 아무것도 적용하지 않고 false를 돌려 다음 단계로 넘긴다.
+   *
+   * @param {HTMLElement} label
+   * @returns {boolean} 이 단계로 다 들어갔으면 true.
+   */
+  function shrinkName(label) {
+    label.style.setProperty('--wt-fit-size',fittedSize(label,FIT_FONT_MIN,1)+'px');
     label.classList.add('wt-name-tight');
     if (label.scrollWidth <= label.clientWidth) return true;
+    // 정수 단위 측정에서 잘리는 마지막 글자도 조판 폭에 포함한다.
+    const fullWidth = label.scrollWidth + 2;
+    const ratio = label.clientWidth / fullWidth;
+    if (ratio < FIT_CONDENSE_MIN) return false;
+    // 변환은 화면에 그리는 폭만 바꾼다. 줄어든 만큼 오른쪽 여백도 빼야 교체 시각과 아이콘이 이름 바로 뒤에 붙는다.
+    Object.assign(label.style,{flex:'none',maxWidth:'none',width:fullWidth+'px',transformOrigin:'left',
+      transform:'scaleX('+ratio+')',marginRight:-(fullWidth-label.clientWidth)+'px'});
+    return true;
+  }
+  /**
+   * 이름표 하나를 칸에 맞춘다. 위의 1)~4) 순서를 차례로 시도하고, 맞는 단계에서 멈춘다.
+   * 오른쪽 목록, 하단 선발, 하단 교체 명단, 감독 이름이 모두 이 함수를 쓴다.
+   *
+   * 참고:
+   *   - 숨은 요소(clientWidth 0)나 이미 들어가는 이름은 건드리지 않는다.
+   *   - 넘치는 이름은 title에 전체 이름을 남긴다.
+   *   - 주장 표시(C)는 단축명으로 바꿀 때도 유지한다.
+   *   - 움직임 줄이기 설정이면 4) 대신 들어갈 때까지 글자를 줄인다.
+   *
+   * @param {HTMLElement} label .dp-item-name 또는 .wt-coach span.
+   */
+  v.fitName = label => {
+    resetName(label);
+    if (!label.clientWidth || label.scrollWidth <= label.clientWidth) return;
+    label.title = label.textContent.trim();
+    if (shrinkName(label)) return;
+    const short = label.matches('.dp-item-name') && shortNameFor(label);
+    if (short) {
+      originalNames.set(label,label.innerHTML);
+      const captain = label.querySelector('.dp-roster-captain');
+      label.replaceChildren(...(captain ? [captain] : []),short);
+      label.classList.remove('wt-name-tight');
+      label.style.removeProperty('--wt-fit-size');
+      if (label.scrollWidth <= label.clientWidth || shrinkName(label)) return;
+      for (const prop of ['flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
+    }
+    // 움직임 줄이기 설정에서는 왕복 대신 남은 폭에 맞을 때까지 글자를 줄인다.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      label.style.setProperty('--wt-fit-size',fittedSize(label,0,1)+'px');
+      label.classList.add('wt-name-tight');
+      return;
+    }
+    // 4) 85% 크기에서 넘치는 만큼만 왕복한다. 양 끝에서 잠시 멈춰 처음과 끝을 읽을 수 있게 한다.
     const text = document.createElement('span');
     text.className = 'wt-name-track';
     text.append(...label.childNodes);
     label.append(text);
+    label.classList.add('wt-name-moving');
     const distance = Math.max(0,text.scrollWidth-label.clientWidth);
     text.style.setProperty('--wt-travel',-distance+'px');
     text.style.animationDuration = Math.min(8,Math.max(3,distance/30+1.5))+'s';
-    return true;
   };
   // 교체 명단은 카메라와 공유하므로 영역을 다시 재거나 원래 화면으로 돌려주기 전에 원래 구조를 복구한다.
   v.restoreScorerNames = list => {
-    for (const label of list.querySelectorAll('.wt-name-tight')) {
-      const text = label.querySelector('.wt-name-track');
-      if (text) text.replaceWith(...text.childNodes);
-      label.style.removeProperty('--wt-fit-size');
-      label.classList.remove('wt-name-tight');
+    for (const label of list.querySelectorAll('.wt-name-tight,.wt-name-moving')) resetName(label);
+    for (const label of list.querySelectorAll('.dp-item-name')) {
+      if (originalNames.has(label)) resetName(label);
     }
   };
 
@@ -132,16 +268,16 @@
     const s = v.box.scale;
     const pitch = vertical && (getSetting('watchPitch') === 'pitch' ||
       (getSetting('watchPitch') === 'auto' && w >= 470*s && h >= 500*s));
-    const data = lineupPanelState.lastEffectiveData;
-    const field = pitch && sides.every(side => canRenderPitchMode(data?.[side+'Lineup']));
+    const data = v.rosterData();
+    const field = pitch && !v.manualRoster() && sides.every(side => canRenderPitchMode(data?.[side+'Lineup']));
     // 목록은 팀별 제목과 12행(감독 포함)의 최소 글자 높이, 행 테두리와 간격을 먼저 확보한다.
     const compact = vertical && !field && h < 680*s;
     const headerHeight = compact ? Math.max(24,27*s) : 32*s;
     const minRow = Math.max(12,18*s)*1.1 + 3;
     const fitsLists = h >= 2*(headerHeight + 12*minRow + 2) + 2 + (v.rightSingle ? 10*s : 0);
     target.classList.toggle('wt-compact',compact && fitsLists);
-    let both = vertical ? (field ? getSetting('watchPitchTeams')==='both' && h >= 675*s : fitsLists) :
-      getSetting('watchTeams') === 'both' && h >= 192*s && w >= 1250*s;
+    // 하단 선발은 교체 명단처럼 팀별 패널이라 항상 한 팀만 그린다.
+    let both = vertical && (field ? getSetting('watchPitchTeams')==='both' && h >= 675*s : fitsLists);
     const selected = vertical ? v.rightSide : v.bottomSide;
     const cap = getSetting(vertical ? 'watchRightFont':'watchBottomFont') * s;
     function render() {
@@ -159,7 +295,7 @@
       if (both && field) {
         target.replaceChildren(combinedPitch(data,w,h));
       } else {
-        target.innerHTML = (both ? sides : [sides[selected]]).map(side => squad(side,field)).join('');
+        target.innerHTML = (both ? sides : [sides[selected]]).map(side => squad(side,field,data)).join('');
       }
       // 하단을 분할하면 선발 11명과 감독을 여섯 행씩 두 페이지로 나눈다. 넓어진 뒤에는 첫 페이지로 되돌린다.
       if (!vertical) {
@@ -177,10 +313,6 @@
       target.style.setProperty('--lp-name-base-size',pitchFont(w,h,both)+'px');
       fitLineupNamePills(target);
     }
-    if (!vertical && both && [...target.querySelectorAll('.dp-item-name')].some(el=>el.scrollWidth>el.clientWidth*1.06 && !v.hasAttackMark(el))) {
-      both = false;
-      render();
-    }
     for (const section of target.querySelectorAll('.wt-team')) {
       const label = section.querySelector('.dp-side-name');
       const colors = getLineupSideColors(data,section.dataset.lineupSide);
@@ -189,31 +321,9 @@
       teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(section));
     }
     if (vertical) v.rightSingle = !both;
-    else v.bottomSingle = !both;
-    for (const el of target.querySelectorAll('.dp-item-name,.wt-coach span')) {
-      if (el.scrollWidth <= el.clientWidth) continue;
-      el.title = el.textContent.trim();
-      if (!vertical && el.classList.contains('dp-item-name') && v.fitScorerName(el)) continue;
-      if (el.scrollWidth > el.clientWidth/.94) {
-        el.style.fontSize = fittedSize(el,.76,0,1)+'px';
-      }
-      // 정수 단위 측정에서 잘리는 마지막 글자도 조판 폭에 포함한다.
-      const fullWidth = el.scrollWidth + 2;
-      const ratio = el.clientWidth/fullWidth;
-      if (el.scrollWidth < el.clientWidth) continue;
-      // 이름의 원래 폭에서 먼저 조판해야 말줄임표까지 압축하는 현상을 피할 수 있다.
-      if (ratio >= .74) {
-        const gap = fullWidth-el.clientWidth;
-        el.style.flex = 'none';
-        el.style.maxWidth = 'none';
-        el.style.width = fullWidth+'px';
-        // 변환은 화면에 그리는 폭만 바꾼다. 줄어든 만큼 오른쪽 여백도 빼야 교체 시각과 아이콘이 이름 바로 뒤에 붙는다.
-        el.style.transformOrigin = 'left';
-        el.style.transform = 'scaleX('+ratio+')';
-        el.style.marginRight = -gap+'px';
-      }
-    }
-    if (!both) {
+    for (const el of target.querySelectorAll('.dp-item-name,.wt-coach span')) v.fitName(el);
+    // 오른쪽은 팀 전환, 하단은 한 팀을 나눈 경우의 다음 페이지 버튼만 둔다. 팀 전환은 패널 선택이 맡는다.
+    if (vertical ? !both : v.bottomSplit) {
       const swap = document.createElement('button');
       swap.className = 'wt-btn wt-control wt-swap';
       const split = !vertical && v.bottomSplit;
@@ -221,10 +331,10 @@
       swap.title = split ? '다음 선발 명단' : '표시 팀 전환';
       swap.onclick = () => {
         if (vertical) v.rightSide ^= 1;
-        else if (split && !v.bottomPage) v.bottomPage=1;
-        else { v.bottomPage=0; v.bottomSide ^= 1; }
+        else v.bottomPage ^= 1;
         swap.remove();
         draw(target,vertical);
+        if (!vertical) page.dispatchEvent(new Event('watch:bottom-page'));
       };
       const strip = !vertical && page.classList.contains('wt-low') && page.querySelector('.wt-strip');
       (strip || target.querySelector('.dp-side-header') || target).append(swap);
@@ -237,7 +347,9 @@
   standings.type='button';
   standings.setAttribute('aria-controls','wt-right');
   standings.setAttribute('aria-pressed','false');
-  standings.textContent='순위표';
+  // 글자 대신 카메라 뷰/대시보드 뷰와 같은 순위표 아이콘(stat-cycle.js _STAT_CYCLE_ICONS)을 쓴다. 이름은 aria-label과 title로 알린다.
+  standings.innerHTML=_STAT_CYCLE_ICONS.standings.replace('<svg ','<svg aria-hidden="true" ');
+  standings.setAttribute('aria-label','순위표');
   document.getElementById('wt-actions').prepend(standings);
   standings.onclick = () => {
     standings.setAttribute('aria-pressed',String(standings.getAttribute('aria-pressed')!=='true'));
@@ -250,7 +362,7 @@
     standings.disabled = !window.scoreaxisStandingsHasEmbeds?.(fixture);
     if (standings.disabled) standings.setAttribute('aria-pressed','false');
     const showing = standings.getAttribute('aria-pressed')==='true';
-    standings.title = standings.disabled ? '지원하지 않는 경기' : showing ? '순위표 닫기' : '오른쪽 순위표 열기';
+    standings.title = standings.disabled ? '순위표: 지원하지 않는 경기' : showing ? '순위표 닫기' : '오른쪽 순위표 열기';
     if (showing) {
       v.rightSingle=false;
       let table = right.querySelector('.wt-standings');

@@ -75,7 +75,7 @@
       ['start', '시작하기'], ['broadcast', 'OBS 송출 환경'],
       ['guide', '데이터 안내'], ['keys', '단축키'],
       ['scoreboard', '점수판 클릭 조작'],
-      ['main', '중계 화면'], ['settings', '설정'], ['theme', '테마'],
+      ['main', '중계 화면'], ['watch', '같이보기'], ['settings', '설정'], ['theme', '테마'],
       ['schedule', '일정 확인'], ['tactics', '전술판'], ['advanced', '고급'], ['info', '문의 / 기타'],
     ];
     const sections = new Map(groups.map(([key, label]) => {
@@ -109,6 +109,8 @@
       } else if (featureSection && node.tagName === 'H3') {
         const title = aboutSlug(node.textContent);
         group = title.startsWith('중계-화면') ? 'main'
+          // 같이보기는 카메라 뷰·대시보드 뷰와 화면 구성과 설정이 달라 별도 탭으로 나눈다.
+          : title.startsWith('같이보기') ? 'watch'
           : title.startsWith('설정-팝업') ? 'settings'
           : title.startsWith('테마-탭') ? 'theme'
           : title.startsWith('일정-확인') ? 'schedule' : 'tactics';

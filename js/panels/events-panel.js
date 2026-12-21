@@ -421,6 +421,63 @@ function evInferSubstInFromStats(events, fixtureData, overrides) {
 }
 
 /**
+ * OUT 선수 정보가 비어 있는 교체 이벤트인지 판단한다.
+ *
+ * 조건:
+ *   - 교체 이벤트이고 OUT 선수 ID가 선수 목록과 연결되지 않았다.
+ *   - 표시용 이름(영문/한글/원본)이 모두 비었거나 문자열 "null"이다.
+ *     공급자가 빈 이름을 "null" 글자로 보내는 경우가 있어 함께 빈 값으로 본다.
+ *
+ * 참고: 이름이 하나라도 있으면 사용자가 직접 고쳤거나 공급자가 준 값이므로 추정 대상에서 뺀다.
+ *
+ * @param {object} ev 이벤트.
+ * @returns {boolean}
+ */
+function evMissingSubOut(ev) {
+  return ev?.type === 'subst' && evSubstHasUnlinkedId(ev,'player') &&
+    [ev.playerName,ev.playerNameKoLong,ev.playerOrigName].every(value => !value || /^(null)?$/i.test(String(value).trim()));
+}
+
+/**
+ * 교체로 들어왔다가 다시 교체되어 나간 선수의 OUT 정보를 추정한다.
+ * 공급자가 두 번째 교체의 OUT 선수를 비워 보내는 경우(예: 경기 1557521의 대니 웰벡)를 채운다.
+ *
+ * 판단 순서:
+ *  1. evMissingSubOut()에 해당하는 교체만 대상으로 한다. 사용자가 OUT을 직접 고른 이벤트는 건너뛴다.
+ *  2. 같은 팀, 같은 분에 OUT이 빈 교체가 둘 이상이면 누가 누구인지 알 수 없으므로 건너뛴다.
+ *  3. 후보는 그 팀 교체 명단 중 이 이벤트보다 먼저 IN으로 들어온 선수다.
+ *     이미 다른 교체의 OUT으로 기록된 선수는 제외한다.
+ *  4. 그 선수의 출전 시간(playerStats.minutes)이 "이번 교체 시각 - 투입 시각"과 정확히 같아야 한다.
+ *  5. 조건을 만족하는 후보가 정확히 한 명일 때만 연결한다.
+ *
+ * 참고: 오연결보다 미연결이 안전하므로 조금이라도 모호하면 비워 둔다. 교체 선수 선택 메뉴에서
+ * 사용자가 직접 고를 수 있다.
+ *
+ * @param {object[]} events 경기 이벤트 전체.
+ * @param {object} data 경기 데이터(교체 명단과 playerStats 사용).
+ * @param {object} overrides 사용자가 저장한 교체 수정값(evSubstEventKey 기준).
+ * @returns {Map<object, object>} 이벤트 -> 추정한 OUT 선수.
+ */
+function evInferSubOut(events, data, overrides) {
+  const result = new Map();
+  for (const ev of events.filter(evMissingSubOut)) {
+    const side = ev.side;
+    const subs = events.filter(e=>e?.side===side && e.type==='subst');
+    if (overrides[evSubstEventKey(ev)]?.player || subs.filter(e=>evMissingSubOut(e) && e.elapsed===ev.elapsed).length!==1) continue;
+    const candidates = (data[side+'Lineup']?.substitutes || []).filter(player=>{
+      const id = Number(player.playerId);
+      if (!(id>0) || subs.some(e=>Number(overrides[evSubstEventKey(e)]?.player?.playerId ?? e.playerId)===id)) return false;
+      const incoming = subs.find(e=>Number(overrides[evSubstEventKey(e)]?.assist?.playerId ?? e.assistId)===id);
+      if (!incoming || incoming.elapsed>=ev.elapsed) return false;
+      const stats = (data.playerStats || []).filter(p=>p.side===side && Number(p.playerId)===id);
+      return stats.length===1 && Number(stats[0].minutes)===ev.elapsed-incoming.elapsed;
+    });
+    if (candidates.length===1) result.set(ev,candidates[0]);
+  }
+  return result;
+}
+
+/**
  * [교체 자동 매칭: 이벤트 반영 단계]
  * 이벤트 패널 갱신(core/fixture.js), 라인업 데이터 합성(lineup/lineup-data.js), 전술 타임라인
  * (tactics/tactics-timeline.js)에서 사용하는 보완 진입점이다. 경기별 수동 override를 읽고,
@@ -433,6 +490,7 @@ function evPatchSubstEvents(events, fixtureId, fixtureData = window._eventsLastD
   // 기본 인자인 화면 데이터가 다른 경기일 수 있으므로 자동 추론은 fixtureId가 같을 때만 한다.
   // 추론한 이름을 저장하지 않아 스탯이 늦게 도착해도 이후 원본 응답에서 다시 판단할 수 있다.
   const sameFixture = String(fixtureData?.matchInfo?.fixtureId ?? '') === String(fixtureId);
+  const outgoing = sameFixture ? evInferSubOut(events,fixtureData,overrides) : new Map();
   const statsInferred = sameFixture ? evInferSubstInFromStats(events, fixtureData, overrides) : new Map();
   // 스탯 추론과 별개인 기존 단일 후보 보완이다. 출전 스탯이 없어도 같은 팀 전체에서
   // 미연결 교체 필드와 ID 0 명단 선수가 각각 하나뿐이면 역할을 확인해 빈 이름을 채운다.
@@ -463,7 +521,7 @@ function evPatchSubstEvents(events, fixtureId, fixtureData = window._eventsLastD
     if (String(ev?.type || '').toLowerCase() !== 'subst') return ev;
     const key = evSubstEventKey(ev);
     const evOverride = overrides[key];
-    if (!evOverride && fallback[ev.side]?.ev !== ev && !statsInferred.has(ev)) return ev._evSubstKey ? ev : { ...ev, _evSubstKey: key };
+    if (!evOverride && !outgoing.has(ev) && fallback[ev.side]?.ev !== ev && !statsInferred.has(ev)) return ev._evSubstKey ? ev : { ...ev, _evSubstKey: key };
     const patched = { ...ev, _evSubstKey: key };
     const statsPlayer = statsInferred.get(ev);
     // 자동 매칭은 이름만 복사한다. 미연결 ID를 그대로 남겨 밑줄/선수 선택 창을 통한
@@ -479,6 +537,12 @@ function evPatchSubstEvents(events, fixtureId, fixtureData = window._eventsLastD
       patched[`${inferred.field}Name`] = inferred.candidate.name || inferred.candidate.nameKoLong;
       patched[`${inferred.field}NameKoLong`] = inferred.candidate.nameKoLong || null;
       patched[`${inferred.field}OrigName`] = inferred.candidate.origName || null;
+    }
+    const out = outgoing.get(ev);
+    if (out) {
+      patched.playerName = out.name || out.nameKoLong;
+      patched.playerNameKoLong = out.nameKoLong || null;
+      patched.playerOrigName = out.origName || null;
     }
     // 수동 지정은 마지막에 적용하며 ID도 반영한다. 자동 추론 결과를 로컬 저장소에 쓰지 않으므로
     // 자동 연결이 사용자의 저장된 선택을 대체하거나 다음 응답에 수동 지정으로 남지 않는다.
@@ -1618,9 +1682,12 @@ function applyEventsPanel(fixtureData, options = {}) {
   // 같이보기에도 같은 필터와 수정 동작을 적용하기 위해 행을 새로 만든다.
   const createRow = item => item.kind === 'marker' ? evCreateMarkerRow(item.marker)
     : evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext);
-  // 같이보기는 전후반 구분선을 빼고 페이지에 들어갈 행 수를 계산한다. 실제 DOM 생성은 해당 페이지에서 create를 호출할 때까지 미룬다.
-  window.createWatchEventRows = () => renderItems.filter(item => item.kind !== 'marker')
-    .map(item => ({create:()=>createRow(item), event:item.ev}));
+  // 같이보기는 구간 구분선(하프타임/풀타임 등)도 한 행으로 세어 페이지에 들어갈 행 수를 계산한다.
+  // 실제 DOM 생성은 해당 페이지에서 create를 호출할 때까지 미룬다.
+  //   - key: 행의 data-ev-key와 같은 렌더 키. 같이보기가 새로 들어온 이벤트를 골라 글로우를 줄 때 쓴다(구분선은 없음).
+  //   - marker: 구간 구분선이면 true. 선수 정보 보강과 '가장 최근 이벤트' 표시에서 제외한다.
+  window.createWatchEventRows = () => renderItems
+    .map(item => ({create:()=>createRow(item), event:item.ev, key:item.renderKey, marker:item.kind === 'marker'}));
 
   containers.forEach(container => {
     const previousFixtureId = String(container.dataset.evFixtureId || '').trim();

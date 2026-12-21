@@ -170,13 +170,14 @@ function lpBuildRosterRowHtml(player, kind, side, position = null) {
     ? '<span class="dp-roster-captain" title="주장">C</span>'
     : '';
 
+  // 이름 뒤에는 교체 시각을 먼저 두고 카드·득점·도움 아이콘을 한데 모은다. 선발과 교체 명단이 같은 순서를 쓴다.
   return `<div class="${itemClass}" data-player-side="${dpEscape(side)}" data-player-id="${dpEscape(player.playerId ?? 0)}"${Number(player.playerId ?? 0) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : ''}>
     ${position === null ? '' : buildGridIdentityHtml(player, position)}
     <span class="dp-item-num">${dpEscape(player.number ?? '')}</span>
     <span class="dp-item-content">
       <span class="${nameClass}"${title}>${captainHtml}${lpBuildRosterNameHtml(player, kind === 'bench' ? 'roster' : 'lineup')}</span>
-      ${cardsHtml}
       ${subHtml}
+      ${cardsHtml}
       ${goalsAssistsHtml}
     </span>
     ${ratingHtml}
@@ -1277,10 +1278,10 @@ function lpFitBenchCycleTitle(titleEl) {
   const sideMargin = Math.max(leftEdge, rightGap, 0) + BC_CYCLE_TITLE_SAFE_GAP_PX;
   const availableWidth = Math.max(20, panelRect.width - sideMargin * 2);
 
-  const text = titleEl.textContent;
+  const text = [...titleEl.children].map(el=>el.textContent).join('');
   const MEASURE_BUFFER_PX = 2; // canvas vs 실제 DOM 렌더 간 미세한 커닝 차이 대비
   let size = BC_CYCLE_TITLE_FONT_MAX;
-  while (bcMeasureTitleWidth(text, size, titleEl) + MEASURE_BUFFER_PX > availableWidth && size > BC_CYCLE_TITLE_FONT_MIN) {
+  while (bcMeasureTitleWidth(text, size, titleEl) + size*.3 + MEASURE_BUFFER_PX > availableWidth && size > BC_CYCLE_TITLE_FONT_MIN) {
     size--;
   }
   titleEl.style.fontSize = size + 'px';
@@ -1998,6 +1999,58 @@ function syncTacticsBoard(effectiveData, options = {}) {
 }
 
 
+/**
+ * 지난 경기 상세 기록에서 읽은 선수별 출전 시간 캐시.
+ *   key   - 지난 경기 fixtureId
+ *   value - Map(playerId -> 출전 시간(분)). 조회가 끝나기 전에는 빈 Map이라 같은 경기를 두 번 조회하지 않는다.
+ * 오늘 경기가 바뀌면 applyLineupPanels()가 비운다.
+ */
+const lpPreviousMinutes = new Map();
+/**
+ * 지난 경기 명단에 표시할 교체·카드·골 이벤트를 만든다.
+ * 오늘 경기와 같은 evPatchSubstEvents()를 거쳐, OUT이 빈 재교체(투입 후 다시 교체된 선수)도
+ * 오늘 경기와 같은 규칙으로 채운다.
+ *
+ * 처리 순서:
+ *  1. 지난 경기 이벤트에 오늘 경기 기준 side를 붙인다. 같은 팀이 그 경기에서는 반대편이었을 수 있다.
+ *  2. OUT이 빈 교체가 있고 그보다 앞선 교체가 있는데 요약에 출전 시간이 없으면, 상세 기록을
+ *     한 번만 조회한다. 응답이 오면 아직 같은 지난 경기를 보여 주는 중일 때만 다시 그린다.
+ *  3. 캐시에 있는 출전 시간을 채운 뒤 evPatchSubstEvents()로 OUT을 추정하고, 집계용 ID를 맞춘다.
+ *
+ * 참고: 조회가 실패하면 OUT은 빈 채로 남고 경고만 남긴다. 화면에는 영향이 없다.
+ *
+ * @param {object} source 지난 경기 요약(previousFixture).
+ * @param {object} lineup 그 경기의 우리 팀 라인업.
+ * @param {'home'|'away'} side 오늘 경기 기준 팀.
+ * @param {object[]} stats 그 경기의 선수 기록. 출전 시간을 이 배열에 채운다.
+ * @returns {object[]} 집계에 쓸 이벤트.
+ */
+function lpPreviousMarkers(source, lineup, side, stats) {
+  const events = (source.events || []).map(event=>({...event,side}));
+  const id = source.fixtureId;
+  if (!id || typeof evPatchSubstEvents !== 'function') return events;
+  const missing = events.find(evMissingSubOut);
+  if (missing && events.some(e=>e.type==='subst' && e.elapsed<missing.elapsed) &&
+      !stats.some(p=>p.minutes>0) && typeof fetchFixture==='function') {
+    if (!lpPreviousMinutes.has(id)) {
+      const entry = new Map();
+      lpPreviousMinutes.set(id,entry);
+      fetchFixture(id,{silent:true,timeoutMs:10000}).then(data=>{
+        if (lpPreviousMinutes.get(id)!==entry) return;
+        for (const p of data?.playerStats || []) {
+          if (p.playerId>0 && p.minutes>0) entry.set(Number(p.playerId),p.minutes);
+        }
+        if (entry.size && lineupPanelState.lastFixture?.[side+'Lineup']?.previousFixture?.fixtureId===id) rerenderLineupPanels();
+      }).catch(error=>console.warn('지난 경기 출전 시간 조회 실패',id,error));
+    }
+    for (const p of stats) p.minutes ??= lpPreviousMinutes.get(id).get(Number(p.playerId));
+  }
+  const data = {matchInfo:{fixtureId:id},[side+'Lineup']:lineup,playerStats:stats,events};
+  data.events = evPatchSubstEvents(events,id,data);
+  return lpResolveSubstEventIdsForAggregation(data);
+}
+
+
 // ─── 라인업 패널 재렌더 진입점 ──────────────────────────────────────────
 // fixture 재적용, 수동 저장/초기화, 페이지 재활성화 시 모두 이 경로로 들어온다.
 /**
@@ -2055,7 +2108,7 @@ function rerenderLineupPanels(options = {}) {
     if (!source) continue;
     const stats = (source.playerStats || []).map(player => ({ ...player, side }));
     previous[side] = {
-      eventsByPlayer: lpAggregatePlayerEvents((source.events || []).map(event => ({ ...event, side }))),
+      eventsByPlayer: lpAggregatePlayerEvents(lpPreviousMarkers(source,lineup,side,stats)),
       ratingByPlayer: lpBuildRatingMap(stats),
       captainSet: lpBuildCaptainSet(stats),
       playerStats: stats,
@@ -2120,6 +2173,7 @@ function applyLineupPanels(fixtureData) {
   // 이전 출처와의 비교는 lastFixture를 덮어쓰기 전에, 입력란 복구는 rerenderLineupPanels가
   // 새 표시용 명단을 만든 뒤에 한다. 두 시점을 잇는 콜백에는 변경된 팀만 담긴다.
   const syncDrafts = typeof tacticsSyncPreviousSource === 'function' && tacticsSyncPreviousSource(incoming);
+  if (incomingId !== currentId) lpPreviousMinutes.clear();
   lineupPanelState.lastFixture = incoming;
   rerenderLineupPanels({ awaitWidthLock: incomingId !== currentId });
   if (syncDrafts) syncDrafts();

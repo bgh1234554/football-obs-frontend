@@ -68,7 +68,9 @@ const assert = require('node:assert/strict');
     assert.deepEqual(refreshed,['true']);
     assert(await p.locator('#wt-refresh').isDisabled());
     await p.evaluate(()=>{activeFixtureId=null;clearPolling();});
+    const support = await box('#wt-support');
     const gear=await box('#wt-gear');
+    assert(support.x>=gear.x+gear.width && Math.abs(support.y-gear.y)<1);
     await click('#wt-gear');
     await p.locator('#wt-drawer .wt-head > button:last-child').click({trial:true});
     const done=await box('.wt-head > button:last-child');
@@ -89,7 +91,7 @@ const assert = require('node:assert/strict');
     assert.equal(await p.inputValue('.sp-section [data-watch-key=watchLocation]'),'bottom');
     assert(await p.locator('.sp-section [data-watch-key=watchPitch]').isDisabled());
     assert(await p.locator('#wt-drawer [data-watch-key=watchPitch] button').first().isDisabled());
-    assert(await p.locator('#wt-drawer [data-watch-key=watchTeams] button').first().isEnabled());
+    assert(await p.locator('#wt-drawer [data-watch-key=watchMarks] button').first().isEnabled());
     await key('Escape');
     await p.evaluate(() => { openSettingsPopup(); applySettingsTab('watch'); });
     await p.selectOption('.sp-section [data-watch-key=watchLocation]','both');
@@ -155,6 +157,23 @@ const assert = require('node:assert/strict');
       const bounds = await popup.boundingBox();
       assert(bounds.x >= right.x && bounds.x+bounds.width <= right.x+right.width);
       assert(bounds.y >= right.y && bounds.y+bounds.height <= right.y+right.height);
+      // 팀 라벨은 이름 편집 아래에 팀컬러 편집(팔레트/HEX/RGB)을 함께 열고, 입력값이 점수판 색상에 반영된다.
+      if (target === '.dp-side-name') {
+        const editor = popup.locator('.wt-team-color-edit');
+        assert.equal(await editor.locator('input[type=color]').count(),2);
+        const before = await p.evaluate(()=>({...state.colors}));
+        const side = await p.locator('#wt-right .dp-side-name').first().evaluate(el=>el.closest('[data-lineup-side]')?.dataset.lineupSide || 'home');
+        const hex = editor.locator('input.sp-color-code').first();
+        await hex.fill('#123456');
+        await hex.press('Enter');
+        assert.equal(await p.evaluate(s=>state.colors[s+'Bg'],side),'#123456');
+        await editor.locator('.sp-color-format-btn').first().click();
+        const red = editor.locator('.sp-color-rgb input').first();
+        await red.fill('255');
+        await red.press('Tab');
+        assert.equal(await p.evaluate(s=>state.colors[s+'Bg'],side),'#ff3456');
+        await p.evaluate(c=>{ Object.assign(state.colors,c); state.teamColorOverride=false; window.applyTeamColors?.(); render(); },before);
+      }
       await key('Escape');
     }
     const hamburger = await box('#tabsBar');
@@ -179,7 +198,6 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('#wt-right .dp-item').count(),22);
     assert(await p.locator('#wt-right .dp-item').evaluateAll(rows=>rows.every(row=>row.scrollHeight<=row.clientHeight+1)));
     await set('watchUp',20);
-    await set('watchTeams','both');
     await set('watchSeconds',2.5);
     const selector=p.locator('#wt-choose');
     const initialPanel=await selector.innerText();
@@ -198,9 +216,31 @@ const assert = require('node:assert/strict');
       await click('.wt-options [data-panel="'+id+'"]');
     };
     const selected = () => p.locator('#wt-content').getAttribute('data-mode');
-    await choose('lineup');
-    assert.equal(await p.locator('#wt-content .dp-item').count(),22);
-    assert.equal(await p.locator('#wt-content .dp-grid-slot-label').count(),22);
+    // 하단 선발은 교체 명단처럼 홈/원정 패널이 따로 있고, 패널을 고정하면 그 팀만 계속 보인다.
+    for (const side of ['away','home']) {
+      await choose('lineup_'+side);
+      assert.equal(await selected(),'lineup_'+side);
+      assert.deepEqual(await p.locator('#wt-content [data-lineup-side]').evaluateAll(els=>els.map(el=>el.dataset.lineupSide)),[side]);
+    }
+    await click('.wt-panel-pause');
+    await p.mouse.move(10,10);
+    await p.waitForTimeout(3500);
+    assert.equal(await selected(),'lineup_home');
+    assert.equal(await p.locator('#wt-content .dp-item').count(),11);
+    assert.equal(await p.locator('#wt-content .dp-grid-slot-label').count(),11);
+    // 패널 일시정지와 페이지 일시정지는 따로 동작한다. 패널만 고정하면 최근/예정 경기는 계속 넘어가고, 둘 다 멈추면 보던 페이지가 유지된다.
+    await choose('fixtures');
+    await p.mouse.move(10,10);
+    await p.waitForFunction(()=>document.querySelector('.wt-pages.wt-solo span')?.textContent==='예정 경기',null,{timeout:3500});
+    await click('.wt-page-pause');
+    assert.equal(await p.locator('.wt-page-pause').getAttribute('aria-pressed'),'true');
+    const pinned = await p.locator('.wt-pages.wt-solo span').innerText();
+    await p.waitForTimeout(3500);
+    assert.equal(await p.locator('.wt-pages.wt-solo span').innerText(),pinned);
+    assert.equal(await selected(),'fixtures');
+    await click('.wt-page-pause');
+    await click('.wt-panel-pause');
+    await choose('lineup_home');
     await p.setViewportSize({width:1920,height:980});
     await settle(p);
     await click('#wt-content [data-formation-edit]');
@@ -218,6 +258,8 @@ const assert = require('node:assert/strict');
     await settle(p);
     assert.equal(await p.locator('#wt-right .dp-item').count(),11);
     assert.equal((await box('#wt-right .wt-swap')).height,(await box('#wt-right [data-formation-edit]')).height);
+    // 닫기 버튼을 누른 마우스가 패널 선택 버튼 위에 머물면 선택 목록이 열려 순환이 멈춘다.
+    await p.mouse.move(10,10);
     await p.waitForSelector('#wt-right [data-lineup-side=away]',{timeout:4700});
     await set('watchAuto','off');
     await choose('stats');
@@ -255,12 +297,28 @@ const assert = require('node:assert/strict');
     await settle(p);
     assert.equal(await box('#boardStageWrap'),null);
     assert.equal(await box('.ev-spotlight'),null);
+    // 점수판을 끄면 하단 패널의 팀 로고가 점수판 로고 칸과 같은 로고 교체 메뉴를 연다.
+    const awayLogo = await p.evaluate(()=>{const old=state.awayLogo;state.awayLogo='/resources/imgs/manual-player.png';return old;});
+    await choose('bench_away');
+    await click('#wt-content .wt-team-logo[data-side=away]');
+    assert.equal(await p.locator('#scoreboardLogoMenu').getAttribute('data-logo-side'),'away');
+    assert(await box('#scoreboardLogoMenu'));
+    await p.evaluate(old=>{pmHideAll();state.awayLogo=old;},awayLogo);
     await choose('events');
     assert.equal(await p.locator('#wt-content .wt-player').first().getAttribute('data-number'),'2');
     await p.waitForTimeout(1900);
+    // 이벤트 종류 색 막대는 행 왼쪽 끝을 행 높이만큼 채운다.
+    const bar = await p.locator('#wt-content>.ev-row').first().evaluate(row => {
+      const a = row.querySelector('.ev-bar').getBoundingClientRect(), b = row.getBoundingClientRect();
+      return {left:a.left-b.left, height:a.height/b.height};
+    });
+    assert(bar.left < 1 && bar.height > .9);
     await goal();
     await p.waitForTimeout(2800);
     assert.equal(await p.locator('#wt-content').getAttribute('data-mode'),'events');
+    // 새 이벤트 표시 중에는 카메라 뷰와 같은 글로우가 새 행에만 유지된다.
+    assert.equal(await p.locator('#wt-content .ev-row-new').count(),1);
+    assert.equal(await p.locator('#wt-content .ev-row.wt-latest').getAttribute('class').then(c=>/ev-row-new/.test(c)),true);
     await set('watchAuto','off');
     // 한 페이지에 두 건만 있으면 10초 중 4초를 사용한다. 신규 이벤트 우선 표시가 끝난 일반 순환을 검사한다.
     await set('watchSeconds',10);
@@ -287,12 +345,24 @@ const assert = require('node:assert/strict');
     await click('.ev-subst-picker-close');
     const minutes=()=>p.locator('#wt-content .ev-time').allTextContents();
     const before=await minutes();
-    assert(before.length>=5);
+    assert.equal(before.length,5);
+    // 표시 개수를 바꿔도 최신 순서를 유지하고 페이지 안에 모든 행이 들어가야 한다.
+    for (const limit of [3,4,5,6,8,10,12]) {
+      await set('watchEventCount',String(limit));
+      const grid = await p.locator('#wt-content').evaluate(el=>({
+        columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,
+        fits:el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1
+      }));
+      assert.equal(grid.columns,limit===12?3:limit>=6?2:1);
+      assert(grid.fits);
+      assert.equal((await minutes()).length,Math.min(11,limit));
+    }
+    await set('watchEventCount','5');
     assert.deepEqual(before.map(t=>parseInt(t,10)),[58,57,56,55,54]);
     assert(await p.locator('#wt-content .ev-row').evaluateAll(rows=>rows.every((row,i)=>
       (!i || rows[i-1].getBoundingClientRect().bottom<=row.getBoundingClientRect().top) &&
       row.scrollHeight<=row.clientHeight+1)));
-    await click('.wt-pages button:last-child');
+    await click('.wt-pages button[aria-label^="다음"]');
     assert((await minutes()).every(time=>!before.includes(time)));
     assert(await p.locator('#wt-content').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
     await choose('stats');
@@ -382,6 +452,11 @@ const assert = require('node:assert/strict');
     await set('watchAuto','off');
     await click('#wt-gear');
     await click('.wt-head [data-watch-group="2"]');
+    // 높이가 2줄뿐인 하단에서는 패널 스위치 묶음이 두 번째 페이지에 있다.
+    if (!await p.locator('#wt-drawer .wt-cycle').isVisible()) {
+      assert(await p.locator('#wt-drawer [data-watch-key=watchEventCount]').isVisible());
+      await click('#wt-drawer .wt-pager button:last-child');
+    }
     const statsSwitch = '[data-watch-key=watchShow_stats]';
     await click('#wt-drawer .wt-cycle label');
     assert(await p.locator('.sp-section '+statsSwitch).isChecked());
@@ -404,7 +479,7 @@ const assert = require('node:assert/strict');
     await choose('hth');
     await p.waitForSelector('#wt-content .hth-row');
     assert.equal(await p.locator('#wt-content .hth-row:visible').count(),5);
-    await click('.wt-pages button:last-child');
+    await click('.wt-pages button[aria-label^="다음"]');
     assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
     assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
     // 카드 설명의 줄 수가 달라도 승리 표시 줄은 같은 높이에 있어야 한다.
@@ -480,14 +555,47 @@ const assert = require('node:assert/strict');
     });
     await p.setViewportSize({width:1920,height:980});
     await settle(p);
-    for (const panel of ['bench_home','bench_away','lineup']) {
+    for (const panel of ['bench_home','bench_away','lineup_home','lineup_away']) {
       await choose(panel);
       await settle(p);
       const lists=p.locator('#wt-content,.wt-strip,#wt-content .bc-body,#wt-content .dp-side-header');
       assert(await lists.evaluateAll(nodes=>nodes.every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)),panel);
       if (panel!=='bench_away') assert(await p.locator('#wt-content .wt-name-track').count(),panel);
-      assert.equal(await p.locator('#wt-right .wt-name-track').count(),0);
+      // 이름은 말줄임으로 자르지 않는다. 축소·단축명으로도 넘치는 이름만 왕복한다.
+      assert(await p.locator('#page-watch .dp-item-name').evaluateAll(names=>names.every(el=>
+        el.scrollWidth<=el.clientWidth+1 || el.querySelector('.wt-name-track'))),panel);
     }
+    // 지난 경기 버튼이 교체 명단의 독립 열을 차지하거나, 선발 팀명을 밀어내면 안 된다.
+    await p.evaluate(()=>{
+      const data=structuredClone(lineupPanelState.lastFixture);
+      for (const side of ['home','away']) {
+        data[side+'Lineup'].previousFixture={fixtureId:side==='home'?71:72,includesSubstitutes:true,events:[],playerStats:[]};
+      }
+      applyLineupPanels(data);
+    });
+    for (const height of [953,1080]) {
+      await p.setViewportSize({width:1920,height});
+      await settle(p);
+      for (const panel of ['bench_home','bench_away','lineup_home','lineup_away']) {
+        await choose(panel);
+        await settle(p);
+        const source=p.locator('#wt-content :is(.bc-cycle-title,.dp-side-header) [data-lineup-source]').first();
+        assert(await source.isVisible(),panel);
+        assert(await p.locator('#wt-content .bc-body,#wt-content .dp-side-header,#wt-right .dp-side-name').evaluateAll(nodes=>
+          nodes.every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)),panel);
+      }
+    }
+    await p.setViewportSize({width:1920,height:953});
+    await settle(p);
+    await choose('bench_home');
+    await click('.wt-strip [data-manual=bench]');
+    assert((await box('#tacticsNamesBackdrop')).x >= (await box('#wt-video')).width-1);
+    await click('#tacticsNamesCancel');
+    await p.locator('#wt-right [data-lineup-source]').first().click();
+    assert.equal(await p.locator('#tacticsNamesBackdrop .tn-pitch:visible').count(),0);
+    await p.locator('#tacticsNamesBackdrop .tn-coach input').fill('새 감독');
+    await click('#tacticsNamesSave');
+    assert(await p.locator('#wt-right .wt-coach').allTextContents().then(names=>names.some(name=>name.includes('새 감독'))));
     // 선수 정보가 추가된 뒤에도 창 높이에 따라 프로필만 다시 맞춘다.
     await p.evaluate(()=>{
       pmShowMatchStats(100,{name:'후안 리켈메 앙굴로',number:50},{minutes:1});

@@ -826,6 +826,7 @@ function _applyLinkedMode(col) {
     // 3) 양쪽 최소 높이를 확보하고 남은 공간을 스탯에 배분한다.
     chatH = Math.max(BIG_PANEL_MIN_H, Math.min(usable - BIG_PANEL_MIN_H, chatH));
     const statH = usable - chatH;
+    col.style.setProperty('--lp-stat-height',statH+'px');
     chatPanel.style.flex = `0 0 ${chatH}px`;
     chatPanel.style.height = `${chatH}px`;
     statPanel.style.flex = `0 0 ${statH}px`;

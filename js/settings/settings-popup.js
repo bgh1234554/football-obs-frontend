@@ -120,7 +120,7 @@ const BACKGROUND_PRESET_IMAGES = {
 // 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
 const WATCH_PANELS = {
   stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
-  injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근 및 예정 경기', match_info:'경기 정보'
+  injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근/예정 경기', match_info:'경기 정보'
 };
 const WATCH_SETTINGS = {
   watchSize: [0,'영상 크기 조절',80,70,82,.1,'%'],
@@ -129,11 +129,14 @@ const WATCH_SETTINGS = {
   watchLocation: [1,'선발 라인업 표시 위치','right',{right:'오른쪽 고정',bottom:'하단 순환',both:'양쪽 모두',off:'표시 안 함'}],
   watchPitch: [1,'오른쪽 공간 라인업 형식','auto',{auto:'자동',pitch:'피치 고정',list:'목록 고정'}],
   watchPitchTeams: [1,'피치에 표시할 팀','both',{both:'양 팀 함께',single:'한 팀씩 자동 전환'}],
-  watchTeams: [1,'하단 선발 명단','one',{one:'한 팀씩',both:'양 팀 우선'}],
   watchMarks: [1,'선수명 옆 아이콘 크기','normal',{sub:'작게',normal:'기본'}],
   watchPitchAlpha: [1,'피치 투명도',25,0,100,1,'%'],
   watchAuto: [2,'자동 전환','on',{on:'ON',off:'OFF'}],
   watchSeconds: [2,'전환 간격',10,2.5,60,.5,'초'],
+  watchEventCount: [2,'페이지당 이벤트','5',Object.fromEntries([3,4,5,6,8,10,12].map(n=>[n,n+'개']))],
+  watchShare: [2,'패널 배경','on',{on:'카메라 뷰와 동일',off:'직접 설정'}],
+  watchColor: [2,'배경색','#0b1220','color'],
+  watchAlpha: [2,'패널 투명도',25,0,100,1,'%'],
   ...Object.fromEntries(Object.entries(WATCH_PANELS).map(([id,label]) =>
     ['watchShow_'+id, [2,label,'on',{on:'포함',off:'제외'}]])),
   watchRightFont: [3,'오른쪽 선수 이름',22,16,32,1,'px'],
@@ -142,9 +145,6 @@ const WATCH_SETTINGS = {
   watchStatsFont: [3,'경기 스탯',28,16,36,1,'px'],
   watchEventsFont: [3,'이벤트',22,16,36,1,'px'],
   watchOtherFont: [3,'그 외 경기 정보',22,14,32,1,'px'],
-  watchShare: [3,'패널 배경','on',{on:'카메라 뷰와 동일',off:'직접 설정'}],
-  watchColor: [3,'배경색','#0b1220','color'],
-  watchAlpha: [3,'패널 투명도',25,0,100,1,'%'],
   watchBoard: [4,'점수판 표시','off',{on:'ON',off:'OFF'}],
   watchBoardScale: [4,'점수판 크기',100,50,180,1,'%'],
   watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
@@ -1965,8 +1965,19 @@ function notifyRejectedChromaKey(category, value) {
     + '회색·검정·흰색에 가까운 색은 같은 색의 점수판·득점자 색을 보호할 수 없습니다. 초록·파랑처럼 선명한 색을 선택하세요.');
 }
 
-function initSettingsColorEditors() {
-  document.querySelectorAll('input[data-settings-color]').forEach(swatch => {
+/**
+ * 색상 선택기(input[data-settings-color]) 옆에 HEX/RGB 직접 입력 편집기를 붙인다.
+ *
+ * 참고:
+ *   - root를 받아 설정 팝업 전체뿐 아니라, 나중에 만들어지는 같이보기 빠른 설정·전체 설정의
+ *     색상 입력에도 같은 편집기를 붙일 수 있다.
+ *   - 이미 편집기가 붙은 입력은 건너뛰므로 같은 범위에 여러 번 불러도 된다.
+ *   - 배경색(bgColor)은 별도 배경 설정 UI가 있어 제외한다.
+ *
+ * @param {ParentNode} [root] 색상 입력을 찾을 범위. 기본은 문서 전체.
+ */
+function initSettingsColorEditors(root = document) {
+  root.querySelectorAll('input[data-settings-color]').forEach(swatch => {
     const category = swatch.dataset.settingsColor;
     if (category === 'bgColor' || swatch.closest('[data-color-editor]')) return;
     const label = swatch.closest('label');

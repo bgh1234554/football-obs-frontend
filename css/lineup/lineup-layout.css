@@ -556,6 +556,8 @@ body.lp-lineup-resizing { cursor: nesw-resize; user-select: none; }
   height: 6px;
   cursor: ns-resize;
 }
+/* 팬 반응을 숨기면 캠 위에 너비 조절선이 남지 않도록 스탯 높이에만 맞춘다. */
+body.no-fan-reaction .lp-col.is-big-linked > .lp-big-col-left-handle {top:auto;height:var(--lp-stat-height,50%)}
 .lp-big-col-left-handle:hover,
 .lp-big-edge-left:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.18); }
 

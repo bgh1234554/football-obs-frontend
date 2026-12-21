@@ -20,6 +20,11 @@
  */
 function openRosterFromPanel(kind, side) {
   const raw = lineupPanelState.lastFixture?.[side + 'Lineup'];
+  // 경기 ID 없이 방송할 때는 저장할 경기가 없으므로, 전술판 선수 이름 입력(선발/벤치 탭)으로 연다.
+  // 같이보기의 수동 명단(v.rosterData)이 이 입력을 읽는다.
+  if (!lineupPanelState.lastFixture && (kind === 'lineup' || kind === 'bench')) {
+    return openTacticsNamesPanel(side,kind === 'bench' ? 'bench' : 'start');
+  }
   if ((kind !== 'lineup' && kind !== 'bench') || !getActiveFixtureId()) return openManualPanel(kind, side);
   const team = lineupPanelState.beforeSubstitutions?.[side + 'Lineup'];
   if (kind === 'bench' && (team?._officialBench || (team?.previousFixture && !canEditPreviousBench(team)))) {
@@ -239,13 +244,16 @@ function openCurrentRoster(side, page = 'start', source = 'current', resume = nu
     mountPreviousRoster(editor, page);
   }
   if (!editor.separate) {
-    for (const [kind, label] of [['lineup', '선발 기록·주장'], ['bench', '벤치·감독 상세']]) {
+    for (const [kind, label] of [['lineup', '선발 기록/주장'], ['bench', '벤치 상세']]) {
       addAction(label, () => {
         closeTacticsNamesPanel();
         openManualPanel(kind, side);
       });
     }
   }
+  // 지난 경기와 오늘 경기 탭 사이에서 감독 입력은 공유하고 홈과 원정은 따로 유지한다.
+  actions.insertAdjacentHTML('beforeend',coachField(side));
+  editor.coach = actions.querySelector('.dp-manual-coach-input');
   renderCurrentRoster(saved ? 'saved' : previous ? 'previous' : 'manual', page);
   editor.initialSource = editor.source;
   setupRosterTeams(backdrop, editor);
@@ -292,7 +300,7 @@ function syncCurrentEditor() {
     button.setAttribute('aria-pressed', String(button.dataset.source === editor.source));
   });
   editor.backdrop.querySelector('#tacticsNamesTitle').textContent =
-    getTeamName(lineupPanelState.lastFixture, editor.side) + (previous ? ' · 지난 경기 명단' : ' · 오늘 경기 명단');
+    getTeamName(lineupPanelState.lastFixture, editor.side) + (previous ? ' 지난 경기 명단' : ' 오늘 경기 명단');
   if (editor.importButton) editor.importButton.disabled = previous || !available;
   editor.blankButton.disabled = previous;
   const meta = editor.backdrop.querySelector('.dp-manual-meta');
@@ -453,7 +461,7 @@ function rosterTeamChanged(editor) {
   if (!editor.panel) return editor === lineupPanelState.manualModal
     ? editor.initialValues !== manualRosterValues() : editor.dirty;
   const previous = editor.previousPanel;
-  return editor.dirty || editor.replaced || editor.source !== editor.initialSource || editor.previousDirty
+  return editor.coach?.value !== editor.coach?.defaultValue || editor.dirty || editor.replaced || editor.source !== editor.initialSource || editor.previousDirty
     || previous?.benchReordered || previous?.namesGrid?.changed || previous?.pendingSwaps?.length;
 }
 
@@ -503,6 +511,10 @@ function stageRosterTeam(editor, store, swaps) {
   if (previous && store[fixtureId]?.[side]?.currentLineup) {
     store[fixtureId][side].lineupSource = 'previous';
   }
+  updateManualSideInStore(store, fixtureId, side, data => {
+    stageCoachField(data, side, editor.coach);
+    return data;
+  });
   if (validPrevious && previousPanel.pendingSwaps) swaps.push(...previousPanel.pendingSwaps);
   return true;
 }

@@ -432,18 +432,18 @@ async function testStatsCapacity(page) {
   await frames(page);
   const statsPanel = page.locator('.page.active [data-stat-panel]');
   await statsPanel.locator('.st-pause').click();
-  const activeDot = () => statsPanel.locator('.st-dot.is-active').evaluate(el => [...el.parentElement.children].indexOf(el));
-  const firstPage = await activeDot();
+  const activePage = () => statsPanel.locator('.st-count').innerText();
+  const firstPage = await activePage();
   await statsPanel.locator('.st-arrow-next').click();
-  assert.notEqual(await activeDot(), firstPage, 'next button changes stats page');
+  assert.notEqual(await activePage(), firstPage, 'next button changes stats page');
   await statsPanel.locator('.st-arrow-prev').click();
-  assert.equal(await activeDot(), firstPage, 'previous button restores stats page');
+  assert.equal(await activePage(), firstPage, 'previous button restores stats page');
   await page.waitForTimeout(2800);
-  assert.equal(await activeDot(), firstPage, 'paused stats page stays still');
+  assert.equal(await activePage(), firstPage, 'paused stats page stays still');
   await statsPanel.locator('.st-pause').click();
   await page.waitForFunction(() => {
     const panel = document.querySelector('.page.active [data-stat-panel]');
-    return [...panel.querySelectorAll('.st-dot')].findIndex(dot => dot.classList.contains('is-active')) !== 0;
+    return panel.querySelector('.st-count')?.textContent.startsWith('2 /');
   }, null, { timeout: 6000 });
   await page.evaluate(() => {
     setSetting('statsAutoSwipe', 'off');

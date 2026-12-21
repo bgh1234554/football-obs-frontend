@@ -45,21 +45,24 @@ const draftRoot = path.resolve(process.argv[2] || root);
     assert.equal(state.mode,'events'); assert.equal(state.top,0);
     assert(state.visible && state.held); assert(state.transition.includes('transform'));
     assert.notEqual(state.shadow,'none');
-    await page.waitForTimeout(4900);
-    await page.waitForFunction(()=>{const el=document.querySelector('.layout-big .lp-stat .ev-list');return el.scrollTop>400;});
-    const bottom=await snapshot(); assert(bottom.held);
-    await page.waitForTimeout(1500);
-    const before=await snapshot(); assert(before.top<bottom.top && before.top>0);
-    await page.evaluate(()=>applyEventsPanel(window._eventsLastData));
-    await page.waitForTimeout(500);
-    const after=await snapshot(); assert(after.top<before.top && after.top>0,'polling must keep scrolling the visible list');
-    assert(after.held); assert.notEqual(after.shadow,'none');
-    await page.waitForFunction(()=>document.querySelector('.layout-big .lp-stat .ev-list').scrollTop===0,{},{timeout:20000});
-    assert.equal((await snapshot()).held,true,'glow survives until panel transition');
-    await page.waitForFunction(()=>_lpStatCycle.mode==='match_info');
+    const pager=page.locator('.layout-big [data-events-panel] .lp-page-nav span');
+    const last=Number((await pager.innerText()).split('/')[1]);
+    assert(last>=3);
+    await page.waitForTimeout(4300);
+    assert.equal(await pager.innerText(),'1 / '+last);
+    for (let n=last;n>=1;n--) {
+      await page.waitForFunction(n=>_lpPages.events.index===n-1,n,{timeout:4000});
+      assert.equal((await snapshot()).top,0);
+      if (n===last) {
+        await page.evaluate(()=>applyEventsPanel(window._eventsLastData));
+        assert.equal(await pager.innerText(),last+' / '+last,'폴링 후에도 읽던 페이지를 유지한다.');
+      }
+    }
+    assert((await snapshot()).held);
+    await page.waitForFunction(()=>_lpStatCycle.mode==='match_info',null,{timeout:4000});
     assert.equal((await snapshot()).held,false);
     assert.deepEqual(errors,[]);
-    console.log('PASS: visible top insertion, five-second hold, bottom-to-top scroll, polling continuity, glow through completion and previous-panel return.');
+    console.log('PASS: visible top insertion, five-second hold, oldest-to-newest pages, polling continuity, glow through completion and previous-panel return.');
 
     // 여기까지는 실제 시간으로 새 이벤트의 삽입과 이동을 관찰한다. 이후에는 긴 상대전적과
     // 이벤트 구간 알림의 대기를 가상 시계로 진행한다. 실제 시계에서 만든 예약을 먼저
@@ -96,6 +99,17 @@ const draftRoot = path.resolve(process.argv[2] || root);
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
       }, view);
       await page.clock.runFor(100);
+      if (view==='main-big') {
+        const nav=page.locator('.layout-big [data-hth-panel] .lp-page-nav');
+        assert.match(await page.locator('.layout-big .lp-hth-record').innerText(),/최근 10경기/);
+        await nav.getByLabel('다음 페이지').click();
+        const current=await nav.locator('span').innerText();
+        assert.match(current,/^2 /);
+        await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
+        assert.equal(await nav.locator('span').innerText(),current);
+        await nav.getByLabel('이전 페이지').click();
+        continue;
+      }
       await page.locator(selector).evaluate(list => { list.scrollTop = 200; });
       const before = await page.locator(selector).evaluate(list => list.scrollTop);
       assert(before > 0, `${view}: long HTH overflows: ${JSON.stringify(await page.locator(selector).evaluate(list => ({ mode: _lpStatCycle.mode, height: list.clientHeight, total: list.scrollHeight, rows: list.children.length, display: getComputedStyle(list.parentElement).display, available: lpStatAvailableModes() })))}`);
@@ -108,21 +122,10 @@ const draftRoot = path.resolve(process.argv[2] || root);
       _lpAutoClear(); _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility();
     });
     await page.clock.runFor(2600);
-    assert.equal(await page.locator('.layout-big .hth-list').evaluate(list => list.scrollTop), 0, 'HTH first holds the newest matches for three seconds');
-    await page.clock.runFor(2200);
-    const hthBefore = await page.locator('.layout-big .hth-list').evaluate(list => list.scrollTop);
-    await page.evaluate(() => applyHthPanel(scrollHth, scrollFixture));
-    await page.clock.runFor(600);
-    const hthAfter = await page.locator('.layout-big .hth-list').evaluate(list => list.scrollTop);
-    assert(hthAfter > 0 && hthAfter < hthBefore, 'HTH auto scroll continues on the new visible list');
-    const remainingHthTravel = await page.evaluate(() => {
-      const interval = _lpGetIntervalMs();
-      return _lpHthScrollOptions(interval).scrollDurationMs + interval * 0.1 - 2400 + 100;
-    });
-    // 시작과 이동 중의 위치는 위에서 실제 rAF로 검사했다. 남은 긴 이동은 마지막
-    // 프레임까지 건너뛰어, 재렌더 뒤에도 끝 위치에 도달하는지 별도로 확인한다.
-    await page.clock.fastForward(remainingHthTravel);
-    assert.equal(await page.locator('.layout-big .hth-list').evaluate(list => list.scrollTop), 0, 'long HTH finishes the full scroll after rerender');
+    assert.equal(await page.evaluate(()=>_lpPages.hth.index),1);
+    await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
+    assert.equal(await page.evaluate(()=>_lpPages.hth.index),1);
+    assert(await page.locator('.layout-big .hth-list').evaluate(list=>list.scrollHeight<=list.clientHeight));
     for (const side of ['home', 'away']) {
       await page.evaluate(side => {
         _lpAutoClear(); _lpStatCycle.mode = `bench_${side}`;
