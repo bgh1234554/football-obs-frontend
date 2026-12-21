@@ -78,6 +78,12 @@
       '<div class="wt-coach">감독　<span>'+dpEscape(getCoachName(team) || '미정')+'</span></div></div></section>';
   }
 
+  // 팀명과 선수명 모두 아이콘을 제외한 실제 이름 칸을 기준으로 줄인다.
+  function fittedSize(label, minScale, reserve = 0, precision = 10) {
+    const size = parseFloat(getComputedStyle(label).fontSize);
+    return Math.max(size * minScale, Math.floor(size * (label.clientWidth - reserve) / label.scrollWidth * precision) / precision);
+  }
+
   // 포메이션과 전환 버튼, 로고가 모두 배치된 뒤 남은 폭만큼 팀명 글자를 맞춘다.
   // 패널을 다시 그리거나 창을 넓히면 원래 크기부터 측정해 이전 축소값을 남기지 않는다.
   v.fitTeamLabels = labels => {
@@ -86,10 +92,36 @@
     for (const label of labels) {
       const width = label.clientWidth;
       if (!width || label.scrollWidth <= width) continue;
-      const size = parseFloat(getComputedStyle(label).fontSize);
-      changes.push([label, Math.floor(size * (width - 2) / label.scrollWidth * 10) / 10]);
+      changes.push([label, fittedSize(label,0,2)]);
     }
     for (const [label, size] of changes) label.style.setProperty('--wt-team-size', Math.max(11,size)+'px');
+  };
+
+  // 하단에서 득점이나 도움 때문에 좁아진 이름만 움직인다. 카드와 평점은 이름 바깥에 그대로 둔다.
+  v.hasAttackMark = label => !!label.parentElement.querySelector('.dp-event-assist,.dp-event-goal:not(.dp-event-own-goal)');
+  v.fitScorerName = label => {
+    if (!label.clientWidth || !v.hasAttackMark(label) || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    if (label.scrollWidth <= label.clientWidth) return false;
+    label.style.setProperty('--wt-fit-size',fittedSize(label,.9,1)+'px');
+    label.classList.add('wt-name-tight');
+    if (label.scrollWidth <= label.clientWidth) return true;
+    const text = document.createElement('span');
+    text.className = 'wt-name-track';
+    text.append(...label.childNodes);
+    label.append(text);
+    const distance = Math.max(0,text.scrollWidth-label.clientWidth);
+    text.style.setProperty('--wt-travel',-distance+'px');
+    text.style.animationDuration = Math.min(8,Math.max(3,distance/30+1.5))+'s';
+    return true;
+  };
+  // 교체 명단은 카메라와 공유하므로 영역을 다시 재거나 원래 화면으로 돌려주기 전에 원래 구조를 복구한다.
+  v.restoreScorerNames = list => {
+    for (const label of list.querySelectorAll('.wt-name-tight')) {
+      const text = label.querySelector('.wt-name-track');
+      if (text) text.replaceWith(...text.childNodes);
+      label.style.removeProperty('--wt-fit-size');
+      label.classList.remove('wt-name-tight');
+    }
   };
 
   // 1. 오른쪽은 피치 사용 가능 여부와 두 팀의 최소 높이를, 하단은 한 팀당 확보할 수 있는 폭을 검사한다.
@@ -145,7 +177,7 @@
       target.style.setProperty('--lp-name-base-size',pitchFont(w,h,both)+'px');
       fitLineupNamePills(target);
     }
-    if (!vertical && both && [...target.querySelectorAll('.dp-item-name')].some(el=>el.scrollWidth>el.clientWidth*1.06)) {
+    if (!vertical && both && [...target.querySelectorAll('.dp-item-name')].some(el=>el.scrollWidth>el.clientWidth*1.06 && !v.hasAttackMark(el))) {
       both = false;
       render();
     }
@@ -161,9 +193,9 @@
     for (const el of target.querySelectorAll('.dp-item-name,.wt-coach span')) {
       if (el.scrollWidth <= el.clientWidth) continue;
       el.title = el.textContent.trim();
+      if (!vertical && el.classList.contains('dp-item-name') && v.fitScorerName(el)) continue;
       if (el.scrollWidth > el.clientWidth/.94) {
-        const size = parseFloat(getComputedStyle(el).fontSize);
-        el.style.fontSize = Math.max(size*.76,Math.floor(size*el.clientWidth/el.scrollWidth))+'px';
+        el.style.fontSize = fittedSize(el,.76,0,1)+'px';
       }
       // 정수 단위 측정에서 잘리는 마지막 글자도 조판 폭에 포함한다.
       const fullWidth = el.scrollWidth + 2;

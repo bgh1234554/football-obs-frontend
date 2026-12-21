@@ -41,6 +41,7 @@
   // 이동한 실제 패널을 제자리에 돌려놓아 기존 이벤트 핸들러와 위젯 인스턴스를 유지한다.
   function release() {
     if (borrowed) {
+      v.restoreScorerNames(borrowed);
       borrowed.querySelectorAll('.bc-body [data-role]').forEach(el=>delete el.dataset.role);
       borrowed.querySelectorAll('.wt-team-logo').forEach(el=>el.remove());
       anchor.replaceWith(borrowed);
@@ -147,12 +148,30 @@
       return;
     }
     const players = window._lpStatBenchData?.[list.dataset.benchSide] || [];
-    const size = Math.min(getSetting('watchOtherFont')*v.box.scale,content.clientHeight/4.8);
-    const rows = Math.min(5,Math.max(1,Math.floor((content.clientHeight-3)/(size*1.3+3))));
-    content.style.fontSize=size+'px';
+    v.restoreScorerNames(list);
+    const items = list.querySelectorAll('.dp-item');
+    const preferred = Math.min(getSetting('watchOtherFont')*v.box.scale,content.clientHeight/4.8);
+    content.style.fontSize=preferred+'px';
+    // 제목과 로고를 제외한 실제 너비에 맞춰 열 수를 정한다. 9em은 CSS의 선수 한 칸 최소 폭이다.
+    // 행을 한 줄 더 쓰는 편이 글씨를 덜 줄일 때만 행 수를 늘린다.
+    const style = getComputedStyle(list);
+    const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
+    const width = list.clientWidth, height = list.offsetHeight;
+    const capacity = Math.floor((height+gapY)/(preferred*1.3+2+gapY));
+    let rows = Math.max(1,Math.min(5,capacity,items.length));
+    let size = 0;
+    for (let n=rows; n<=Math.min(5,items.length); n++) {
+      const cols = Math.ceil(items.length/n);
+      const maxWidth = (width-(cols-1)*gapX-1)/cols/9;
+      const maxHeight = ((height-(n-1)*gapY)/n-2)/1.3;
+      const fit = Math.min(preferred,maxWidth,maxHeight);
+      if (fit>size) { size=fit; rows=n; }
+      if (size===preferred) break;
+    }
+    // 읽을 수 있는 크기보다 더 좁아지면 기존 가로 이동을 허용해 마지막 선수까지 접근할 수 있게 한다.
+    content.style.fontSize=Math.min(preferred,Math.max(12*v.box.scale,size))+'px';
     content.style.setProperty('--bench-rows',rows);
     v.fitTeamLabels(content.querySelectorAll('.bc-cycle-title [data-team-nickname-side]'));
-    const items = list.querySelectorAll('.dp-item');
     const resolve=roleFor(lineupPanelState.lastEffectiveData?.[list.dataset.benchSide+'Lineup']);
     items.forEach((el,i) => {
       const pos = resolve(players[i]);
@@ -160,24 +179,25 @@
     });
     for (const el of items) {
       const name = el.querySelector('.dp-item-name');
-      if (name && name.scrollWidth>name.clientWidth) delete el.dataset.role;
+      if (name && name.scrollWidth>name.clientWidth && !v.fitScorerName(name)) delete el.dataset.role;
     }
   }
   const sectionPage={events:0,hth:0};
   let sectionCount=1;
-  let sectionItems, sectionCapacity, statItems;
-  // 마지막 페이지에 항목이 적으면 카메라 뷰의 시간 계산식을 공유한다. 이벤트와 상대전적은 현재 화면에서 구한 한 페이지 분량을 기준으로 삼는다.
+  let sectionItems, statItems;
+  // 기본 전체화면의 이벤트 5건, 상대전적 5경기를 전환 간격 한 번의 기준으로 삼는다.
+  // 창이 낮아져도 같은 수의 항목에는 같은 시간을 배정하며, 한 페이지뿐이어도 비례 계산한다.
+  const sectionBaseline = 5;
   function pageInterval() {
     const base = interval();
     if (mode==='stats' && pages>1) return stPageIntervalMs(base,statItems);
-    if (mode in sectionPage && sectionCount>1) return stPageIntervalMs(base,sectionItems,sectionCapacity);
+    if (mode in sectionPage) return stPageIntervalMs(base,sectionItems,sectionBaseline);
     return base;
   }
   // 창을 넓히거나 경기 기록을 지우면 기존 페이지 번호가 범위를 벗어날 수 있다. 보정한 번호를 기준으로 남은 항목 수도 다시 계산한다.
   function paginate(type,list,items,per) {
     sectionCount=Math.max(1,Math.ceil(items.length/per));
     const index=sectionPage[type]=Math.min(sectionPage[type],sectionCount-1);
-    sectionCapacity=per;
     sectionItems=Math.min(per,items.length-index*per);
     if (type==="hth") items.forEach((el,i)=>el.classList.toggle('wt-other-page',Math.floor(i/per)!==index));
     list.scrollLeft=list.scrollTop=0;
@@ -495,7 +515,9 @@
       button.type = 'button';
       button.dataset.panel = id;
       button.innerHTML = icon(id);
-      button.append(labels[id]);
+      const caption = document.createElement('span');
+      caption.textContent = labels[id];
+      button.append(caption);
       button.setAttribute('aria-pressed',String(id===mode));
       button.onclick = () => pick(id);
       list.append(button);

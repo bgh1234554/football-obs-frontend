@@ -262,6 +262,15 @@ const assert = require('node:assert/strict');
     await p.waitForTimeout(2800);
     assert.equal(await p.locator('#wt-content').getAttribute('data-mode'),'events');
     await set('watchAuto','off');
+    // 한 페이지에 두 건만 있으면 10초 중 4초를 사용한다. 신규 이벤트 우선 표시가 끝난 일반 순환을 검사한다.
+    await set('watchSeconds',10);
+    assert.equal(await p.locator('#wt-content .ev-row').count(),2);
+    await set('watchAuto','on');
+    const started=Date.now();
+    await p.waitForFunction(()=>document.querySelector('#wt-content').dataset.mode!=='events',null,{timeout:6500});
+    assert(Date.now()-started>=3500);
+    await set('watchAuto','off');
+    await set('watchSeconds',2.5);
     await p.evaluate(()=>{
       const data=window._eventsLastData;
       for(let i=0;i<9;i++) data.events.push({...data.events[0],elapsed:50+i,_hideSig:'goal-'+i});
@@ -451,6 +460,50 @@ const assert = require('node:assert/strict');
     const label=p.locator('#wt-right [data-lineup-side=away] .dp-side-name');
     assert.match(await label.innerText(),/크리스탈 팰리스/);
     assert(await label.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    // 긴 패널 이름은 선택 표시가 붙어도 버튼 안에 남아야 한다.
+    await selector.press('ArrowDown');
+    assert.equal(await p.locator('.wt-options [data-panel=injuries]').innerText(),'미출전 선수 명단');
+    assert(await p.locator('.wt-options button').evaluateAll(nodes=>nodes.every(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight)));
+    await key('Escape');
+    await set('watchLeft',12);
+    await set('watchOtherFont',32);
+    await p.evaluate(()=>{
+      const data=structuredClone(lineupPanelState.lastFixture);
+      const name='알렉산데르 아놀드 살리바 윌리엄';
+      for (const [i,team] of [data.homeLineup,data.awayLineup].entries()) {
+        team.substitutes=Array.from({length:15},(_,n)=>({name:n?'후보'+n:name,number:60+n,playerId:600+i*100+n,pos:'D'}));
+        team.startXi[1].name=name;
+      }
+      data.events=[{type:'Goal',detail:'Normal Goal',side:'home',teamId:1,playerId:101,playerName:name,assistId:600,assistName:name,elapsed:20}];
+      applyLineupPanels(data);
+      applyEventsPanel(data);
+    });
+    await p.setViewportSize({width:1920,height:980});
+    await settle(p);
+    for (const panel of ['bench_home','bench_away','lineup']) {
+      await choose(panel);
+      await settle(p);
+      const lists=p.locator('#wt-content,.wt-strip,#wt-content .bc-body,#wt-content .dp-side-header');
+      assert(await lists.evaluateAll(nodes=>nodes.every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)),panel);
+      if (panel!=='bench_away') assert(await p.locator('#wt-content .wt-name-track').count(),panel);
+      assert.equal(await p.locator('#wt-right .wt-name-track').count(),0);
+    }
+    // 선수 정보가 추가된 뒤에도 창 높이에 따라 프로필만 다시 맞춘다.
+    await p.evaluate(()=>{
+      pmShowMatchStats(100,{name:'후안 리켈메 앙굴로',number:50},{minutes:1});
+      pmRenderSeasonProfile({name:'후안 리켈메 앙굴로',nationality:'에콰도르',age:18,height:183,weight:70,birth:{date:'2005-06-11',place:'Bakhchisaray',country:'우크라이나'}},50);
+    });
+    const photos=[];
+    for (const height of [949,1020,1080,949]) {
+      await p.setViewportSize({width:1920,height});
+      await settle(p);
+      assert(await p.locator('#pmSznProfile').evaluate(el=>el.scrollHeight<=el.clientHeight),String(height));
+      photos.push((await box('#pmSznProfile .pm-avatar-lg')).height);
+    }
+    assert(photos[2]>photos[0] && photos[0]===photos[3]);
+    await click('#pmModalClose');
+    await set('watchLeft',0);
+    await set('watchOtherFont',22);
     await p.setViewportSize(originalViewport);
     await settle(p);
     await choose('stats');

@@ -120,7 +120,7 @@ const BACKGROUND_PRESET_IMAGES = {
 // 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
 const WATCH_PANELS = {
   stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
-  injuries:'미출전', hth:'상대전적', fixtures:'최근 및 예정 경기', match_info:'경기 정보'
+  injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근 및 예정 경기', match_info:'경기 정보'
 };
 const WATCH_SETTINGS = {
   watchSize: [0,'영상 크기 조절',80,70,82,.1,'%'],
