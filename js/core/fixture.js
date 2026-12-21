@@ -117,7 +117,11 @@
     renderLastFixturePoll();
     if (currentFixtureId) lastSeenFixtureId = currentFixtureId;
     selectedEls.forEach(selectedEl => { selectedEl.textContent = currentFixtureId ?? '-'; });
-    fixtureInlineWraps.forEach(fixtureInlineWrap => { fixtureInlineWrap.style.display = currentFixtureId ? '' : 'none'; });
+    fixtureInlineWraps.forEach(wrap => {
+      wrap.style.display = currentFixtureId ? '' : 'none';
+      // 인라인 스타일 속성을 CSS에서 검색하면 선수 이름 폭을 바꿀 때마다 스타일을 재계산한다.
+      wrap.classList.toggle('is-empty', !currentFixtureId);
+    });
     if (panelFixtureLoadBtn && !_mainShowBtnBusy) {
       panelFixtureLoadBtn.disabled = !currentFixtureId;
     }
@@ -271,6 +275,7 @@
     }
     closeOverlay();
     if (!result) return;
+    if (document.body.classList.contains('watch-active')) return;
     const target = (typeof getSetting === 'function' && getSetting('mainPage') === 'small') ? 'main-small' : 'main-big';
     if (typeof window.activatePage === 'function') window.activatePage(target);
   }
@@ -1090,6 +1095,7 @@
       // 자동 표시된 상대전적만 이벤트 발생 시 전환하고 직접 선택한 화면은 유지한다.
       if (typeof window.hthAutoSwitch === 'function') window.hthAutoSwitch(data.events);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(data);
+      window.watchFixtureUpdated?.(isNewEventForSameFixture);
       if (typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
       // HTH는 lazy-load. 새 fixture에서 이벤트가 없을 때만 대체 메인 패널용으로 자동 조회한다.
       const hasEvents = Array.isArray(data.events) && data.events.length > 0;

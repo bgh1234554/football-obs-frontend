@@ -372,15 +372,15 @@
   max-width: none;
 }
 html.is-popout .sp-row-panel-modes .sp-row-label { max-width: none !important; }
-.sp-panel-mode-toggles {
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 10px 14px;
   width: 100%;
 }
-.sp-panel-mode-toggles .sp-mini-toggle-item { min-width: 0; }
-.sp-panel-mode-toggles .sp-switch { flex-shrink: 0; }
-.sp-panel-mode-toggles .sp-mini-toggle-label { white-space: normal; overflow-wrap: anywhere; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-mini-toggle-item { min-width: 0; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-switch { flex-shrink: 0; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-mini-toggle-label { white-space: normal; overflow-wrap: anywhere; }
 .sp-manual-reset-toggles-nowrap {
   flex-wrap: nowrap;
   gap: 10px;
@@ -895,7 +895,7 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
    sp-body 최상단에 가로로 배치. 클릭 시 data-sp-tab과 일치하는 data-sp-tab-section 만 표시. */
 .sp-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 32px;
+  grid-template-columns: 1.4fr .95fr 1.2fr 1fr 1.15fr .8fr 32px;
   gap: 6px;
   padding: 0 0 6px;
   margin: 0 0 12px;
@@ -922,7 +922,7 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .sp-tab {
   min-width: 0;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 4px;
   border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.14);
   border-radius: 999px;
   background: rgba(var(--ui-ink-rgb, 255, 255, 255),.04);

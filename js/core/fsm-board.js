@@ -1287,10 +1287,11 @@ function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
  * 허용 너비 안에서 팀명 공간을 먼저 확보하고, 필요한 경우 글꼴 크기와 세로 위치를 맞춘다.
  * 경기 데이터는 바꾸지 않고 점수판 요소의 크기·스타일만 갱신한다.
  */
-function adjustScoreboardWidth() {
-  const board = document.querySelector('.fsm-board');
+function adjustScoreboardWidth(doc = document) {
+  // 설정 미리보기는 숨은 원본 대신 iframe 안의 카드와 점수 폭으로 계산한다.
+  const board = doc.querySelector('.fsm-board');
   const scoreboard = board?.querySelector('.scoreboard-main');
-  const cards = [document.getElementById('homeCard'), document.getElementById('awayCard')];
+  const cards = [doc.getElementById('homeCard'), doc.getElementById('awayCard')];
   const names = cards.map(card => card?.querySelector('.team-name'));
   const texts = names.map(name => name?.querySelector('.text'));
   if (!scoreboard || texts.some(text => !text)) return;
@@ -1307,7 +1308,7 @@ function adjustScoreboardWidth() {
   if (_currentTheme === 'jleague') {
     // 글자의 실제 높이에서 원호가 차지하는 최대 폭을 구해 최소한의 여백만 확보한다.
     const radius = cards[0].clientHeight;
-    const context = document.createElement('canvas').getContext('2d');
+    const context = doc.createElement('canvas').getContext('2d');
     const inkHeight = Math.max(...texts.map(text => {
       const style = getComputedStyle(text);
       context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
@@ -1331,8 +1332,8 @@ function adjustScoreboardWidth() {
   if (_currentTheme === 'unl') {
     // 회전된 로고 박스의 안쪽 꼭짓점까지는 팀명 영역에서 제외한다.
     const scale = scoreboard.getBoundingClientRect().width / scoreboard.offsetWidth || 1;
-    const homeLogo = document.getElementById('team-logo-left').getBoundingClientRect();
-    const awayLogo = document.getElementById('team-logo-right').getBoundingClientRect();
+    const homeLogo = doc.getElementById('team-logo-left').getBoundingClientRect();
+    const awayLogo = doc.getElementById('team-logo-right').getBoundingClientRect();
     const overlap = Math.max(0,
       (homeLogo.right - cards[0].getBoundingClientRect().left) / scale,
       (cards[1].getBoundingClientRect().right - awayLogo.left) / scale);
@@ -1342,8 +1343,8 @@ function adjustScoreboardWidth() {
     // 절대 위치의 점수 영역이 팀 카드와 겹치므로 실제 표시 경계를 기준으로
     // 세리에 A의 기울기까지 반영하여 바깥쪽 팀명 영역을 계산한다.
     const scale = scoreboard.getBoundingClientRect().width / scoreboard.offsetWidth || 1;
-    const homeScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? document.getElementById('totalScoreLeft').parentElement : document.getElementById('team-score-left')).getBoundingClientRect();
-    const awayScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? document.getElementById('totalScoreRight').parentElement : document.getElementById('team-score-right')).getBoundingClientRect();
+    const homeScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? doc.getElementById('totalScoreLeft').parentElement : doc.getElementById('team-score-left')).getBoundingClientRect();
+    const awayScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? doc.getElementById('totalScoreRight').parentElement : doc.getElementById('team-score-right')).getBoundingClientRect();
     const overlap = Math.max(0,
       (cards[0].getBoundingClientRect().right - homeScore.left) / scale,
       (awayScore.right - cards[1].getBoundingClientRect().left) / scale);
@@ -1414,7 +1415,7 @@ function adjustScoreboardWidth() {
     board.style.setProperty('--ukr-score-radius', `${Math.hypot(halfWidth, 24)}px`);
   }
   if (_currentTheme === 'azerbaijan') syncAzerbaijanGeometry(board);
-  if (_currentTheme === 'ekstraklasa') {
+  if (doc === document && _currentTheme === 'ekstraklasa') {
     window.syncEkstraklasaBoundaryPixelGrid();
   }
   const background = board.querySelector('.div-background');
@@ -1435,7 +1436,7 @@ function adjustScoreboardWidth() {
     // 글꼴의 줄 박스가 아니라 실제 글자 높이를 기준으로 가운데 정렬한다.
     // Gmarket 글꼴의 비대칭 상하 높이와 팀 카드의 테두리 높이 차이를 반영한다.
     const textStyle = getComputedStyle(text);
-    const context = document.createElement('canvas').getContext('2d');
+    const context = doc.createElement('canvas').getContext('2d');
     context.font = `${textStyle.fontWeight} ${textStyle.fontSize} ${textStyle.fontFamily}`;
     const metrics = context.measureText(text.textContent);
     const sharedMetrics = context.measureText(sharedInkText);

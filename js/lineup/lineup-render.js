@@ -150,7 +150,7 @@ function lpBuildRosterNameHtml(player, category) {
  * 이름/카드/교체마커/골·어시를 한 줄에 시도하다 안 되면 둘째 줄로 넘김.
  * 평점은 outer flex에 있어서 항상 최우측 정렬 + 첫 줄 위치 유지.
  */
-function lpBuildRosterRowHtml(player, kind, side) {
+function lpBuildRosterRowHtml(player, kind, side, position = null) {
   const events = lpGetPlayerEventsForPlayer(player, side);
   const cardKind = typeof lpCardKind === 'function' ? lpCardKind(events) : null;
   const isOff = !!(events?.red);
@@ -170,6 +170,7 @@ function lpBuildRosterRowHtml(player, kind, side) {
     : '';
 
   return `<div class="${itemClass}" data-player-side="${dpEscape(side)}" data-player-id="${dpEscape(player.playerId ?? 0)}"${Number(player.playerId ?? 0) === 0 ? ` data-player-orig-name="${dpEscape(player.name || player.playerName || '')}"` : ''}>
+    ${position === null ? '' : buildGridIdentityHtml(player, position)}
     <span class="dp-item-num">${dpEscape(player.number ?? '')}</span>
     <span class="dp-item-content">
       <span class="${nameClass}"${title}>${captainHtml}${lpBuildRosterNameHtml(player, kind === 'bench' ? 'roster' : 'lineup')}</span>
@@ -1380,7 +1381,7 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
   const away = Array.isArray(effectiveData?.awayInjuries) ? effectiveData.awayInjuries : [];
   window._lpStatInjuryCount = home.length + away.length;
   let changed = false;
-  document.querySelectorAll('.lp-stat [data-injury-cycle-panel]').forEach(panel => {
+  document.querySelectorAll(':is(.lp-stat,#wt-content) [data-injury-cycle-panel]').forEach(panel => {
     const html = `<div class="st-title-bar"${panelFontTitleAttrs('benchInjuryNameSize')}>미출전 선수 명단</div><div class="ic-body">${['home', 'away'].map(side => {
       const list = side === 'home' ? home : away;
       const provided = Array.isArray(rawData?.[`${side}Injuries`]) || Array.isArray(effectiveData?.[`${side}Injuries`]);
@@ -1407,7 +1408,7 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
 /** lp-stat 교체명단 사이클 패널 HTML 빌드. 선수 없으면 빈 상태 표시. */
 function buildBenchCyclePanelHtml(players, teamName, accentColor, side, lineup) {
   const accentStyle = accentColor ? ` style="--dp-team-accent:${dpEscape(accentColor)}"` : '';
-  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)}>${dpEscape(teamName)}</span>&nbsp;<span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
+  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)}>${dpEscape(teamName)}</span> <span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
   if (!players || !players.length) {
     return `${title}<div class="st-empty">교체 선수 없음</div>`;
   }
@@ -1489,14 +1490,14 @@ function renderBenchCyclePanels(effectiveData) {
     away: awaySubs.length > 0 ? awaySubs : null,
   };
 
-  document.querySelectorAll('.lp-stat [data-bench-home-panel]').forEach(el => {
+  document.querySelectorAll(':is(.lp-stat,#wt-content) [data-bench-home-panel]').forEach(el => {
     el.innerHTML = buildBenchCyclePanelHtml(homeSubs, getTeamName(effectiveData, 'home'), homeColor, 'home', effectiveData.homeLineup);
     // DOM 교체 직후 동기적으로 알린다. 다음 rAF의 배치 측정까지 기다리면, 분리된 이전
     // 목록의 scroll 이벤트가 먼저 도착해 자동 이동을 취소하거나 새 목록의 맨 위가 노출된다.
     // stat-cycle.js는 이 이벤트에서 새 .bc-body에 현재 위치와 중단 리스너를 즉시 넘긴다.
     el.dispatchEvent(new CustomEvent('bench-panel:rendered', { bubbles: true }));
   });
-  document.querySelectorAll('.lp-stat [data-bench-away-panel]').forEach(el => {
+  document.querySelectorAll(':is(.lp-stat,#wt-content) [data-bench-away-panel]').forEach(el => {
     el.innerHTML = buildBenchCyclePanelHtml(awaySubs, getTeamName(effectiveData, 'away'), awayColor, 'away', effectiveData.awayLineup);
     el.dispatchEvent(new CustomEvent('bench-panel:rendered', { bubbles: true }));
   });
@@ -1619,7 +1620,7 @@ function renderMatchInfoCyclePanel(effectiveData, rawData) {
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
   const homeAccent = cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb'));
   const awayAccent = cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626'));
-  document.querySelectorAll('.lp-stat [data-match-info-panel]').forEach(el => {
+  document.querySelectorAll(':is(.lp-stat,#wt-content) [data-match-info-panel]').forEach(el => {
     el.innerHTML = hasData ? buildMatchInfoCyclePanel(effectiveData) : '';
     if (!hasData) return;
     setCoachElement(el.querySelector('[data-mi-coach="home"] .dp-coach-name'), effectiveData, rawData, 'home', homeAccent);
@@ -2076,6 +2077,7 @@ function rerenderLineupPanels(options = {}) {
   renderMatchInfoCyclePanel(effectiveData, lineupPanelState.lastFixture);
   renderBenchCyclePanels(effectiveData);
   renderInjuryCyclePanel(effectiveData, lineupPanelState.lastFixture);
+  document.dispatchEvent(new Event('lineup:updated'));
 
   // 3) 화면 폭 보정과 렌더 후 피팅을 같은 예약으로 합친다.
   // 먼저 최종 폭을 잠근 뒤 활성 패널을 맞추며, 숨은 패널은 페이지 활성화 때 맞춘다.
@@ -2128,6 +2130,7 @@ function clearLineupPanels() {
   lineupPanelState.lastFixture = null;
   lineupPanelState.beforeSubstitutions = null;
   lineupPanelState.lastEffectiveData = null;
+  document.dispatchEvent(new Event('lineup:updated'));
   lineupPanelState.context = null;
   lineupPanelState.manualModal = null;
   if (typeof setLineupInitialCollisionContext === 'function') {

@@ -1615,6 +1615,12 @@ function applyEventsPanel(fixtureData, options = {}) {
   const events = evFilterEvents(processedEvents);
   const periodMarkers = evBuildPeriodMarkers(fixtureData?.matchInfo, processedEvents);
   const renderItems = evMergeWithPeriodMarkers(events, periodMarkers, timeContext.active, timeContext.observations);
+  // 같이보기에도 같은 필터와 수정 동작을 적용하기 위해 행을 새로 만든다.
+  const createRow = item => item.kind === 'marker' ? evCreateMarkerRow(item.marker)
+    : evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext);
+  // 같이보기에서는 현재 페이지의 기록만 DOM으로 만든다.
+  window.createWatchEventRows = () => renderItems.filter(item => item.kind !== 'marker')
+    .map(item => ({create:()=>createRow(item), event:item.ev}));
 
   containers.forEach(container => {
     const previousFixtureId = String(container.dataset.evFixtureId || '').trim();
@@ -1652,13 +1658,7 @@ function applyEventsPanel(fixtureData, options = {}) {
 
     const list = document.createElement('div');
     list.className = 'ev-list';
-    renderItems.forEach(item => {
-      if (item.kind === 'marker') {
-        list.appendChild(evCreateMarkerRow(item.marker));
-        return;
-      }
-      list.appendChild(evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext));
-    });
+    renderItems.forEach(item => list.appendChild(createRow(item)));
     if (container.closest('.layout-big .lp-stat')) {
       list.querySelectorAll('.ev-row[data-ev-key]').forEach(row => {
         if (evBigHeldGlowKeys.has(row.dataset.evKey)) row.classList.add('ev-row-new', 'ev-row-glow-held');

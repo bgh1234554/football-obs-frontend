@@ -769,6 +769,7 @@
   window.createSmallPanelModeButtons = createSmallPanelModeButtons;
   window.applyScoreaxisStandingsPanel = applyScoreaxisStandingsPanel;
   window.scoreaxisStandingsHasEmbeds = hasEmbeds;
+  window.renderWatchStandings = (el, data) => renderPanel(el, data, getEmbeds(data), 0);
   window.scoreaxisStandingsShowForFixture = scoreaxisStandingsShowForFixture;
   window.scoreaxisStandingsShowEvents = scoreaxisStandingsShowEvents;
   window.scoreaxisStandingsOpenPopup = openStandingsPopup;

@@ -471,6 +471,14 @@ function pmShowMenu(playerId, clientX, clientY) {
 /** 클릭한 화면 좌표를 레이아웃 좌표로 변환해 팝업을 옆에 배치하고 화면 경계 안으로 보정한다. */
 function pmPositionPopup(el, cx, cy) {
   const point = toDisplayLayoutPoint(cx, cy);
+  if (document.body.classList.contains('watch-active')) {
+    const right = getDisplayLayoutRect(document.getElementById('wt-right'));
+    el.style.setProperty('--wt-click-x', point.x+'px');
+    if (el.id !== 'pirPopup' && point.x >= right.left && point.x <= right.right && point.y >= right.top && point.y < right.bottom) {
+      el.dataset.watchAnchor = String(point.y-right.top);
+      el.style.setProperty('--wt-anchor-x',(point.x-right.left)+'px');
+    }
+  }
   el.style.left = (point.x + 12) + 'px';
   el.style.top  = (point.y + 12) + 'px';
   pmClampPopupToViewport(el);
@@ -488,6 +496,17 @@ function pmPositionPopup(el, cx, cy) {
 function pmClampPopupToViewport(el, margin = 8) {
   if (!el) el = document.getElementById('pmPopup');
   if (!el) return;
+  // 검색 결과는 넓은 하단에서 보여 주고 뒤로 가면 원래 위치에 메뉴를 다시 연다.
+  if (el.querySelector('#pmIdFetch')) delete el.dataset.watchAnchor;
+  // 오른쪽에서 연 짧은 메뉴는 내용이 바뀌어도 같은 영역 안에서 위아래로만 이동한다.
+  if (el.dataset.watchAnchor && document.body.classList.contains('watch-active')) {
+    const height = document.getElementById('wt-right').clientHeight;
+    const y = Number(el.dataset.watchAnchor);
+    const top = y+16+el.offsetHeight <= height ? y+12 : y-el.offsetHeight-12;
+    el.style.setProperty('--wt-popup-height',(el.offsetHeight+8)+'px');
+    el.style.setProperty('--wt-anchor-y',Math.max(margin,top)+'px');
+    return;
+  }
   const rect = getDisplayLayoutRect(el);
   const W = document.body.clientWidth, H = document.body.clientHeight;
   let dx = 0, dy = 0;
@@ -801,7 +820,7 @@ async function pmShowMatchStats(playerId, player, stats) {
       const nick = getPlayerNickname(playerId);
       const fullName = nick || pmFormatPlayerName(data.player.fullName || data.player.name || displayName);
       const titleEl = document.querySelector('#pmBackdrop .pm-modal-title');
-      if (titleEl) titleEl.textContent = `경기 스탯 — ${fullName}`;
+      if (titleEl && !document.body.classList.contains('watch-active')) titleEl.textContent = `경기 스탯 — ${fullName}`;
     }
   } catch (_) {
     // fetchPlayerStats 실패 시 기본 프로필 유지

@@ -61,7 +61,7 @@
    * @param {number|string} teamId  기준 팀 ID (상대팀 판별용)
    * @param {number} viewPage  현재 보고 있는 기간 페이지
    */
-  function card(match, teamId, viewPage) {
+  function card(match, teamId, viewPage, watch) {
     const home = Number(match.homeTeamId) === Number(teamId);
     const opponent = home ? 'away' : 'home';
     const el = node('div', 'tf-card');
@@ -82,13 +82,16 @@
       else img.src = url;
     }
     el.append(box);
-    const name = `${teamName(match, opponent) || '상대팀'} (${home ? 'H' : 'A'})`;
+    const venue = home ? ' (H)' : ' (A)';
+    const suffix = watch ? '' : venue;
+    const name = (teamName(match, opponent) || '상대팀') + suffix;
     const label = node('div', 'tf-opponent', name);
     bindTeamNicknameLabel(label, match, opponent);
-    label.dataset.longName = `${getTeamNickname(teamNicknameIdentity(match, opponent)) || match[`${opponent}TeamName`] || teamName(match, opponent)} (${home ? 'H' : 'A'})`;
-    label.dataset.shortName = `${getTeamNickname(teamNicknameIdentity(match, opponent)) || match[`${opponent}TeamNameShort`] || teamName(match, opponent)} (${home ? 'H' : 'A'})`;
-    label.title = label.dataset.longName;
+    label.dataset.longName = `${getTeamNickname(teamNicknameIdentity(match, opponent)) || match[`${opponent}TeamName`] || teamName(match, opponent)}${suffix}`;
+    label.dataset.shortName = `${getTeamNickname(teamNicknameIdentity(match, opponent)) || match[`${opponent}TeamNameShort`] || teamName(match, opponent)}${suffix}`;
+    label.title = label.dataset.longName + (watch ? venue : '');
     el.append(label);
+    if (watch) el.append(node('span','wt-venue',home?'홈':'원정'));
     const score = node('div', 'tf-score');
     if (viewPage === 0) {
       const main = node('div', 'hth-score-main');
@@ -107,6 +110,7 @@
     }
     const date = new Date(match.date);
     el.append(score, node('div', 'tf-date', match.date && !isNaN(date) ? date.toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }) : '날짜 미정'));
+    if (watch && match.date && !isNaN(date)) el.lastChild.textContent = date.toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',weekday:'short'});
     return el;
   }
 
@@ -114,7 +118,7 @@
   function render() {
     document.querySelectorAll('[data-team-fixtures-panel]').forEach(container => {
       const isBig = !!container.closest('.lp-stat');
-      const viewPage = isBig ? bigPage : page;
+      const viewPage = container.closest('#wt-content') ? watchPage : isBig ? bigPage : page;
       const rows = dataRows[periods[viewPage]] || [];
       const bar = node('div', 'ev-title-bar');
       if (!isBig) bar.append(window.createSmallPanelModeButtons('fixtures', fixture));
@@ -125,6 +129,7 @@
       body.dataset.period = periods[viewPage];
       ['home', 'away'].forEach((side, index) => {
         const section = node('section', 'tf-team');
+        section.dataset.fixtureSide=side;
         const header = node('div', 'dp-side-header');
         const label = node('span', 'dp-side-name', teamName(fixture?.matchInfo, side) || (side === 'home' ? '홈팀' : '원정팀'));
         bindTeamNicknameLabel(label, fixture?.matchInfo, side);
@@ -155,7 +160,7 @@
             const date = new Date(match.date);
             return isNaN(date) || date.toLocaleDateString('ko-KR', dateOptions) !== today;
           }).slice(0, 5);
-          matches.forEach(match => grid.append(card(match, fixture.matchInfo[`${side}TeamId`], viewPage)));
+          matches.forEach(match => grid.append(card(match, fixture.matchInfo[`${side}TeamId`], viewPage, !!container.closest('#wt-content'))));
           content.append(matches.length ? grid : node('div', 'tf-message', '경기 데이터가 없습니다'));
         }
         body.append(section);
@@ -185,6 +190,7 @@
       } else {
         container.replaceChildren(bar, body, controls);
       }
+      container.dispatchEvent(new CustomEvent('team-fixtures:rendered',{bubbles:true}));
     });
     requestAnimationFrame(alignCardRows);
   }
@@ -192,7 +198,7 @@
   /** 긴 이름과 승부차기가 있어도 점수·날짜 시작선을 맞추고, 커진 내용은 팀별 영역에서 스크롤한다. */
   function alignCardRows() {
     document.querySelectorAll('[data-team-fixtures-panel]').forEach(panel => {
-      if (!panel.offsetWidth) return;
+      if (!panel.offsetWidth || panel.closest('#wt-content')) return;
       panel.querySelectorAll('.tf-opponent, .dp-side-name').forEach(label => {
         const isCard = label.classList.contains('tf-opponent');
         label.classList.remove('tf-name-clamped');
@@ -300,6 +306,14 @@
   };
   // 큰 캠은 작은 캠의 선택 페이지와 독립적으로 최근→예정 순환한다.
   /** 큰 캠의 페이지를 선택하고 양 팀의 경기 목록을 새로 조회한다. */
+  let watchPage = 0;
+  window.watchFixturesEnsure = (data,index) => {
+    if (!hthGetTeamIds(data)) return;
+    window.teamFixturesSync(data);
+    fixture = data;
+    watchPage = index;
+    return refresh(index);
+  };
   window.teamFixturesEnsure = (data, index = 0) => {
     if (!hthGetTeamIds(data)) return Promise.resolve();
     window.teamFixturesSync(data);

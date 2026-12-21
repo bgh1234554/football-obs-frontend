@@ -1322,6 +1322,18 @@
     btn.addEventListener('click', () => setBoardPosition(btn.dataset.boardPositionValue));
   });
   let noteResizeFrame = null;
+  let wasWatching = false;
+  document.addEventListener('page:activated', e => {
+    const watching = e.detail?.page ? e.detail.page === 'watch' : document.body.classList.contains('watch-active');
+    // 숨긴 보드에서 폴링한 경우 팀명 폭이 0 기준으로 계산된다. 복귀한 화면에서 보드와 득점자를 함께 복원한다.
+    if (wasWatching && !watching) requestAnimationFrame(() => {
+      if (document.body.classList.contains('watch-active')) return;
+      render();
+      if (typeof fsmBoardRender === 'function') fsmBoardRender();
+      autoLayoutNotes();
+    });
+    wasWatching = watching;
+  });
   window.addEventListener('resize', () => {
     if (noteResizeFrame !== null) return;
     noteResizeFrame = requestAnimationFrame(() => {

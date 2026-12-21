@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/", "destination": "/overlay_dashboard.html" },
     { "source": "/detail", "destination": "/overlay_dashboard.html" },
+    { "source": "/watch", "destination": "/overlay_dashboard.html" },
     { "source": "/theme", "destination": "/overlay_dashboard.html" },
     { "source": "/schedule", "destination": "/overlay_dashboard.html" },
     { "source": "/tactics", "destination": "/overlay_dashboard.html" },

@@ -51,7 +51,8 @@
     }
     return sampleRequests.get(set);
   }
-  const enabled = kind => getSetting(kind === 'board' ? 'boardFlashSound' : 'eventSpotlightSound') === 'on';
+  const enabled = kind => !document.body.matches('body.watch-active:not(.watch-board)')
+    && getSetting(kind === 'board' ? 'boardFlashSound' : 'eventSpotlightSound') === 'on';
 
   /**
    * AudioContext를 생성하거나 재개하고 선택한 샘플의 사전 준비를 시작한다.
@@ -275,6 +276,8 @@
    * @param {Element|null} target 취소 시 재생을 정리할 화면 애니메이션 대상.
    */
   function play(kind, duration, target = null) {
+    // 오디오 잠금이 풀리기 전에 대상 뷰가 사라지거나 음소거가 적용될 수 있다.
+    if (target && (!enabled(kind) || !target.getClientRects().length)) return;
     // 오디오 잠금/잘못된 길이/무음은 즉시 버린다. 뒤늦게 준비됐을 때 과거 알림을
     // 재생하지 않도록 미재생 요청 자체를 저장하지 않는다.
     if (!context || context.state !== 'running' || !Number.isFinite(duration) || duration <= .03) return;

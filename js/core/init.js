@@ -41,6 +41,9 @@
       // 전환 애니메이션 중에는 위치만 따라가고 끝난 뒤 한 번 피팅한다(render.js autoLayoutNotesOnResize).
       const noteLayoutObserver = new ResizeObserver(() => autoLayoutNotesOnResize());
       noteLayoutObserver.observe(board);
+      // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
+      const wrap = $('boardStageWrap');
+      if (wrap) noteLayoutObserver.observe(wrap);
       board.querySelectorAll('.scoreboard-main, .scoreboard-timer, .time, .extra-time')
         .forEach(node => noteLayoutObserver.observe(node));
     }

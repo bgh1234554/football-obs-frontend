@@ -117,7 +117,41 @@ const BACKGROUND_PRESET_IMAGES = {
   "black-mesh": "resources/backgrounds/dark/black-mesh.webp"
 };
 
+// 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
+const WATCH_PANELS = {
+  stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
+  injuries:'미출전', hth:'상대전적', fixtures:'최근 및 예정 경기', match_info:'경기 정보'
+};
+const WATCH_SETTINGS = {
+  watchSize: [0,'영상 크기 조절',80,70,82,.1,'%'],
+  watchUp: [0,'캠 높이 늘리기','auto',0,45,.05,'%'],
+  watchLeft: [0,'캠 너비 늘리기',0,0,20,.1,'%'],
+  watchLocation: [1,'선발 라인업 표시 위치','right',{right:'오른쪽 고정',bottom:'하단 순환',both:'양쪽 모두',off:'표시 안 함'}],
+  watchPitch: [1,'오른쪽 공간 라인업 형식','auto',{auto:'자동',pitch:'피치 고정',list:'목록 고정'}],
+  watchPitchTeams: [1,'피치에 표시할 팀','both',{both:'양 팀 함께',single:'한 팀씩 자동 전환'}],
+  watchTeams: [1,'하단 선발 명단','one',{one:'한 팀씩',both:'양 팀 우선'}],
+  watchMarks: [1,'선수명 옆 아이콘 크기','normal',{sub:'작게',normal:'기본'}],
+  watchPitchAlpha: [1,'피치 투명도',25,0,100,1,'%'],
+  watchAuto: [2,'자동 전환','on',{on:'ON',off:'OFF'}],
+  watchSeconds: [2,'전환 간격',10,2.5,60,.5,'초'],
+  ...Object.fromEntries(Object.entries(WATCH_PANELS).map(([id,label]) =>
+    ['watchShow_'+id, [2,label,'on',{on:'포함',off:'제외'}]])),
+  watchRightFont: [3,'오른쪽 선수 이름',22,16,32,1,'px'],
+  watchPitchFont: [3,'피치 이름','auto',10,22,1,'px'],
+  watchBottomFont: [3,'하단 선발',28,16,36,1,'px'],
+  watchStatsFont: [3,'경기 스탯',28,16,36,1,'px'],
+  watchEventsFont: [3,'이벤트',22,16,36,1,'px'],
+  watchOtherFont: [3,'그 외 경기 정보',22,14,32,1,'px'],
+  watchShare: [3,'패널 배경','on',{on:'카메라 뷰와 동일',off:'직접 설정'}],
+  watchColor: [3,'배경색','#0b1220','color'],
+  watchAlpha: [3,'패널 투명도',25,0,100,1,'%'],
+  watchBoard: [4,'점수판 표시','off',{on:'ON',off:'OFF'}],
+  watchBoardScale: [4,'점수판 크기',100,50,180,1,'%'],
+  watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
+  watchAlertScale: [4,'알림 크기',100,75,250,5,'%']
+};
 const SETTINGS_DEFAULTS = {
+  ...Object.fromEntries(Object.entries(WATCH_SETTINGS).map(([k,spec]) => [k,spec[2]])),
   uiMode: 'dark',
   teamName: 'long',   // 라인업 chip + 벤치/부상 컬럼 헤더의 팀명 표시 (default 풀네임)
   lineup: 'short',
@@ -426,6 +460,7 @@ const SCREEN_FULLSCREEN_DEFAULTS = { eventSpotlightScale: 125 };
 const FULLSCREEN_SETTING_DEFAULTS = { ...DASHBOARD_FULLSCREEN_DEFAULTS, ...SCREEN_FULLSCREEN_DEFAULTS };
 // 기본값 이력을 저장하기 전 버전의 기준표. 앞으로 기본값을 변경해도 이 표는 유지한다.
 const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
+  watchUp: 0,
   "uiMode": "dark",
   "teamName": "long",
   "lineup": "short",
@@ -669,6 +704,13 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
 
 /** 설정 종류별 허용 값·범위를 검사하며, 알 수 없는 값은 저장·복원 대상에서 제외한다. */
 function isValidSetting(category, value) {
+  if (Object.hasOwn(WATCH_SETTINGS, category)) {
+    if ((category === 'watchPitchFont' || category === 'watchUp') && value === 'auto') return true;
+    const [,,, min, max] = WATCH_SETTINGS[category];
+    if (min === 'color') return typeof value === 'string' && HEX_COLOR_RE.test(value);
+    if (typeof min === 'object') return typeof value === 'string' && Object.hasOwn(min, value);
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
   if (category === 'notificationSoundSet') return typeof value === 'string' && /^(?:[1-9]|10)$/.test(value);
   if (category === 'notificationSoundSetRevision') return value === 4;
   if (category === 'notificationSoundVolume') return Number.isFinite(value) && value >= 0 && value <= 100;
@@ -782,6 +824,13 @@ function loadSettings() {
     const shouldMigrateAlphaTransparency =
       parsed.alphaTransparencyMode !== SETTINGS_DEFAULTS.alphaTransparencyMode;
     let normalizedSettings = false;
+    // 이전 버전에서 마지막으로 사용한 화면의 점수판 표시 상태를 유지한다.
+    if ('watchSource' in parsed || 'watchCamBoard' in parsed) {
+      if (parsed.watchSource === 'cam') parsed.watchBoard = parsed.watchCamBoard === 'off' ? 'off' : 'on';
+      delete parsed.watchSource;
+      delete parsed.watchCamBoard;
+      normalizedSettings = true;
+    }
     // 기존 가운데 한 팀 설정을 위치와 표시 팀으로 분리한다.
     if (['center-home', 'center-away'].includes(parsed.bigLineupPosition)) {
       parsed.bigLineupDisplay = parsed.bigLineupPosition.slice('center-'.length);
@@ -930,6 +979,12 @@ function isCameraLineupSplit() {
     || (settingsState.bigLineupDisplay === 'all' && settingsState.splitLineup === 'on');
 }
 
+function lineupDefaultNameSizes() {
+  const names = settingsState.lineup === 'long' ? 'long'
+    : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
+  return LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
+}
+
 function getLineupNameSize() {
   const dashboard = !!document.querySelector('#page-main-small.active');
   const fullscreen = isScreenFullscreen();
@@ -937,9 +992,7 @@ function getLineupNameSize() {
     ? settingsState.lineupNameSizeFullscreen ?? settingsState.lineupNameSize
     : settingsState.lineupNameSize;
   if (Number.isFinite(size)) return size;
-  const names = settingsState.lineup === 'long' ? 'long'
-    : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
-  const sizes = LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
+  const sizes = lineupDefaultNameSizes();
   if (dashboard) return sizes[fullscreen ? 4 : 3];
   if (settingsState.bigLineupDisplay !== 'all' && ['left', 'right'].includes(settingsState.bigLineupPosition)) return sizes[2];
   return sizes[isCameraLineupSplit() ? 0 : 1];
@@ -1821,14 +1874,10 @@ document.addEventListener('page:activated', closePanelFontPopup);
 document.addEventListener('fullscreenchange', closePanelFontPopup);
 window.addEventListener('resize', closePanelFontPopup);
 // 화면 모드가 바뀌면 저장값은 유지하고 현재 화면의 기본값과 입력 UI만 다시 적용한다.
-let lastDashboardFontContext = null;
 function syncDashboardFontContext() {
   const categories = Object.keys(FULLSCREEN_SETTING_DEFAULTS);
-  // 적용 값이 그대로면 화면 전환/리사이즈마다 이름 전체 피팅을 다시 돌리지 않고, 피팅 입력(패널 크기 등)이 바뀐 라인업만 맞춘다.
-  const context = JSON.stringify(categories.map(category => getSetting(category)));
-  const changed = context !== lastDashboardFontContext;
-  lastDashboardFontContext = context;
-  applyLayoutSettings({ refitLineups: changed });
+  // 뷰별 기본 글자 크기가 달라도 돌아온 패널의 크기와 글꼴이 같으면 기존 배치를 재사용한다.
+  applyLayoutSettings({ refitLineups: false });
   categories.forEach(category => {
     syncSettingUi(category);
     emitSettingsChange(category);
@@ -2808,8 +2857,10 @@ function renderSettingsLiveExample(container, category) {
     if (board) {
       const fit = () => {
         const stage = board.parentElement;
+        if (!stage.clientWidth || !board.isConnected) return;
         // 로고·카드·추가시간처럼 본체 밖으로 나온 자식까지 실제 표시 경계에 포함한다.
         board.style.transform = 'none';
+        if (board.dataset.fsmTheme === _currentTheme) adjustScoreboardWidth(doc);
         const rects = [...board.querySelectorAll('.scoreboard-main, .scoreboard-main *, .scoreboard-timer, .scoreboard-timer *, .pso-status, .pso-status *')]
           .filter(el => {
             const css = getComputedStyle(el);
@@ -3009,6 +3060,11 @@ function syncSettingsTabSectionHeights() {
   const body = document.querySelector('.sp-body');
   const sections = Array.from(document.querySelectorAll('[data-sp-tab-section]'));
   if (!modal || !body || !sections.length) return;
+  // 같이보기에서는 하단 영역 높이가 고정되므로 다른 탭의 최소 높이를 물려받지 않는다.
+  if (document.body.classList.contains('watch-active')) {
+    sections.forEach(section => section.style.removeProperty('min-height'));
+    return;
+  }
 
   // 1) 측정용 width — sp-body의 content area 폭 (padding 제외).
   const bodyRect = body.getBoundingClientRect();
@@ -3140,6 +3196,7 @@ function filterSettings(query) {
   const terms = settingsSearchTerms(query);
   const searching = terms.length > 0;
   backdrop.classList.toggle('sp-search-active', searching);
+  if (document.body.classList.contains('watch-active')) backdrop.querySelector('.sp-body').scrollTop = 0;
   const matches = text => {
     const normalized = text.toLowerCase().replace(/\s+/g, '');
     return terms.every(alternatives => alternatives.some(term => normalized.includes(term)));
@@ -3221,6 +3278,7 @@ function applySettingsTab(tabName) {
     if (section.dataset.spTabSection === tabName) section.removeAttribute('hidden');
     else section.setAttribute('hidden', '');
   });
+  if (document.body.classList.contains('watch-active')) document.querySelector('#settingsBackdrop .sp-body').scrollTop = 0;
   syncSettingsTabSectionHeights();
   try { localStorage.setItem(SETTINGS_TAB_KEY, tabName); } catch {}
 }

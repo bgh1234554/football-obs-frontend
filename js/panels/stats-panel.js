@@ -342,6 +342,13 @@ function stIsAutoSwipeEnabled() {
   return swipeMode === 'on';
 }
 
+// 같은 패널 안에서 항목이 적은 페이지의 대기 시간을 줄이되 읽을 시간을 확보한다.
+function stPageIntervalMs(baseMs, count, baseline = window.STATS_CONFIG?.autoSwipeBaselineItemsPerPage || 9) {
+  if (!Number.isFinite(count) || count <= 0 || count >= baseline) return baseMs;
+  const minSec = typeof STATS_SWIPE_SEC_MIN === 'number' ? STATS_SWIPE_SEC_MIN : 2.5;
+  return Math.max(Math.round(minSec*1000), Math.round(baseMs*count/baseline));
+}
+
 /**
  * 자동 스와이프 ON 시 일정 간격으로 페이지 advance.
  * - settings에서 statsAutoSwipe='on' + statsAutoSwipeSec 읽음.
@@ -364,12 +371,9 @@ function stSetupAutoSwipe(panel, state, totalPages, currentPageItemCount) {
   // settings는 초 단위로 저장됨(0.5초 단위 입력). ms로 변환.
   const userSec = (typeof getSetting === 'function') ? Number(getSetting('statsAutoSwipeSec')) : NaN;
   const minSec = typeof STATS_SWIPE_SEC_MIN === 'number' ? STATS_SWIPE_SEC_MIN : 2.5;
-  let intervalMs = Number.isFinite(userSec) && userSec >= minSec ? Math.round(userSec * 1000) : cfgInterval;
+  const baseMs = Number.isFinite(userSec) && userSec >= minSec ? Math.round(userSec * 1000) : cfgInterval;
 
-  const baselineItems = window.STATS_CONFIG?.autoSwipeBaselineItemsPerPage || 9;
-  if (Number.isFinite(currentPageItemCount) && currentPageItemCount > 0 && currentPageItemCount < baselineItems) {
-    intervalMs = Math.max(Math.round(minSec * 1000), Math.round(intervalMs * currentPageItemCount / baselineItems));
-  }
+  const intervalMs = stPageIntervalMs(baseMs, currentPageItemCount);
 
   state.autoTimer = setInterval(() => {
     const isLastPage = state.page === totalPages - 1;

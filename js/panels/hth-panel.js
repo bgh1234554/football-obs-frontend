@@ -227,8 +227,8 @@ function hthFormatRound(round) {
 function hthResolveLogoUrl(teamId, fallbackLogo, fixtureData) {
   const m = fixtureData?.matchInfo;
   if (!m) return fallbackLogo;
-  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && state.homeLogo) || fallbackLogo;
-  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && state.awayLogo) || fallbackLogo;
+  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && state.homeLogo) || fallbackLogo || m.homeTeamLogo;
+  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && state.awayLogo) || fallbackLogo || m.awayTeamLogo;
   return fallbackLogo;
 }
 
@@ -373,9 +373,19 @@ function hthCreateRow(match, fixtureData, panelBackground) {
   metaRight.className = 'hth-meta hth-meta-right';
   const venue = [match.venueName, match.venueCity].filter(Boolean).join(', ');
   metaRight.textContent = [venue, hthFormatDate(match.date)].filter(Boolean).join(' · ');
+  const details=document.createElement('span');
+  details.className='wt-match-details';
+  for (const text of [metaLeft.textContent,venue,hthFormatDate(match.date)]) {
+    if (!text) continue;
+    const line=document.createElement('span');
+    line.textContent=text;
+    details.append(line);
+  }
+  details.title=Array.from(details.children,el=>el.textContent).join('\n');
 
   metaRow.append(metaLeft, metaRight);
   content.appendChild(metaRow);
+  content.appendChild(details);
 
   row.appendChild(content);
   return row;
@@ -533,7 +543,7 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       ? container.querySelector('.hth-list')?.scrollTop || 0 : 0;
     container._hthScrollFixtureKey = fixtureKey;
     const titleBar = hthCreateTitleBar(container);
-    const matches = container.closest('.lp-stat') ? _hthState.displayMatches : pastMatches;
+    const matches = container.closest('.lp-stat,#wt-content') ? _hthState.displayMatches : pastMatches;
     if (!matches.length) {
       const empty = document.createElement('div');
       empty.className = 'ev-empty';

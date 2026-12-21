@@ -585,7 +585,7 @@ function lpStatAutoAdvance() {
 // ─── 가용 모드 / 가시성 / 버튼 ───────────────────────────────────────────────
 
 /** 현재 데이터로 표시하거나 조회할 수 있는 패널을 수동 전환 순서대로 반환한다. 자동 전환 설정은 별도 적용한다. */
-function lpStatAvailableModes() {
+function lpStatAvailableModes(independent = false) {
   // stats도 다른 모드와 동일하게 "실제로 보여줄 데이터가 있을 때만" 포함시킨다.
   // 리그에 따라 API가 팀 스탯을 전혀 안 주는 경우(양 팀 전 항목 null) "데이터가 없다"만
   // 뜨는 빈 패널이 자동/수동 전환 목록에 남지 않도록 함. stHasStatsRows 로드 전(스크립트
@@ -608,7 +608,7 @@ function lpStatAvailableModes() {
   if (hasEvents) modes.push('events');
   if (hasBenchHome) modes.push('bench_home');
   if (hasBenchAway) modes.push('bench_away');
-  if (window._lpStatInjuryCount > 0 && (typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
+  if (window._lpStatInjuryCount > 0 && (independent || typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
   if (hasHth) modes.push('hth');
   if (window.hthCanLoadForFixture?.(window._eventsLastData)) modes.push('fixtures');
   if (hasMatchInfo) modes.push('match_info');

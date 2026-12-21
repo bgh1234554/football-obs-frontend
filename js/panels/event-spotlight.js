@@ -66,11 +66,15 @@
     queue.length = 0;
   }
 
-  const mode = () => (typeof getSetting === 'function' ? getSetting('eventSpotlight') : 'off');
+  const watching = () => document.body.classList.contains('watch-active');
+  const mode = () => watching()
+    ? (document.body.classList.contains('watch-board') ? getSetting('watchAlert') : 'off')
+    : (typeof getSetting === 'function' ? getSetting('eventSpotlight') : 'off');
   const enabled = () => ['board', 'bottom'].includes(mode());
 
   /** 지금 보이는 메인 페이지와 그 페이지의 이벤트 패널 칼럼(기본 너비 기준)을 찾는다. */
   function activeLayout() {
+    if (watching()) return { layout:document.getElementById('page-watch'), column:document.getElementById('wt-video') };
     const page = document.querySelector('#page-main-big.active, #page-main-small.active');
     if (!page) return null;
     const layout = page.querySelector('.layout-wrap');
@@ -95,7 +99,8 @@
     host.title = '클릭하여 신규 이벤트 표시 크기 조절';
     host.addEventListener('click', event => {
       event.stopPropagation();
-      openPanelFontPopup(host, { x: event.clientX, y: event.clientY });
+      if (watching()) WatchView.settings(4);
+      else openPanelFontPopup(host, { x: event.clientX, y: event.clientY });
     }, true);
     host.style.setProperty('--ev-name-base-size', `${SPOTLIGHT_FONT_SIZE}px`);
     host.style.setProperty('--ev-ui-scale', '1');
@@ -118,6 +123,17 @@
     // 패널 영역: 그 페이지의 패널(.lp)들이 차지하는 세로 범위(캠 작음은 이벤트 칼럼이 위쪽 절반뿐이라 전체 패널 기준으로 잰다).
     const panels = [...layout.querySelectorAll('.lp')].filter(node => node.offsetHeight).map(layoutRect);
     const columnRect = layoutRect(column);
+    if (watching()) {
+      const upper = mode() === 'board';
+      const scale = SPOTLIGHT_BASE_SCALE * getSetting('watchAlertScale')/100;
+      host.classList.toggle('is-board', upper);
+      host.style.width = Math.min(columnRect.width*.32,columnRect.width*.94/scale)+'px';
+      host.style.left = columnRect.width/2+'px';
+      host.style.top = upper ? layoutRect(document.getElementById('boardStageWrap')).bottom+SPOTLIGHT_BOARD_GAP+'px' : '';
+      host.style.bottom = upper ? '' : document.body.clientHeight-columnRect.bottom+'px';
+      host.style.setProperty('--ev-spotlight-scale',String(scale));
+      return;
+    }
     const viewport = typeof toDisplayLayoutPoint === 'function'
       ? toDisplayLayoutPoint(window.innerWidth, window.innerHeight)
       : { x: window.innerWidth, y: window.innerHeight };
@@ -153,7 +169,7 @@
    */
   function showNext() {
     if (!queue.length) return;
-    if (!enabled() || !document.querySelector('#page-main-big.active, #page-main-small.active')) {
+    if (!enabled() || !activeLayout()) {
       queue.length = 0;
       return;
     }
@@ -380,7 +396,22 @@
     const target = activeLayout();
     if (target) place(target);
   });
-  document.addEventListener('page:activated', () => window.evSpotlightStopPreview());
+  let lastWatch = watching();
+  document.addEventListener('page:activated', () => {
+    if (lastWatch !== watching()) reset();
+    lastWatch = watching();
+    window.evSpotlightStopPreview();
+  });
+  // 숨겨진 점수판은 다시 표시한 다음 프레임에서 테마별 높이가 결정된다.
+  function refreshWatchAlert() {
+    if (!watching()) return;
+    if (!enabled()) reset();
+    else if (host && !host.hidden) place(activeLayout());
+  }
+  new ResizeObserver(refreshWatchAlert).observe(document.getElementById('boardStageWrap'));
+  document.addEventListener('settings:change', e => {
+    if (watching() && e.detail.category?.startsWith('watch')) requestAnimationFrame(refreshWatchAlert);
+  });
   document.addEventListener('visibilitychange', () => {
     // 이미 표시한 행은 다시 재생하지 않고, 아직 표시하지 않은 행만 복귀할 때 이어서 보여 준다.
     if (document.hidden) clearDisplay();

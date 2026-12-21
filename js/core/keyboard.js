@@ -34,13 +34,20 @@ const shortcutActions = [
   ['tabs','화면 이동','탭바 표시 / 숨기기','KeyH',()=>toggleTabsAndPages()],
   ...['main-big','main-small','theme','schedule','tactics','about'].map((page,i)=>['page'+i,'화면 이동',['카메라 뷰','대시보드 뷰','테마','일정 확인','전술판','About'][i]+(i < 2 ? '' : ' 화면'),'Digit'+(i+1),()=>activatePage(page)]),
   ['fixture','화면 이동','경기 ID 입력','Digit7',()=>document.getElementById('open-fixture-overlay')?.click()],
-  ['support','화면 이동','후원 페이지 열기','Digit8',()=>window.open('https://www.buymeacoffee.com/bgh1234554','_blank')]
+  ['support','화면 이동','후원 페이지 열기','Digit8',()=>window.open('https://www.buymeacoffee.com/bgh1234554','_blank')],
+  ['watch','화면 이동','같이보기','Digit0',()=>activatePage('watch')]
 ];
 const SHORTCUT_STORAGE_KEY='obs.shortcuts.v1';
 let shortcutBindings={};
 try { const saved=JSON.parse(localStorage.getItem(SHORTCUT_STORAGE_KEY)||'{}'); if(saved && typeof saved==='object') shortcutBindings=saved; } catch {}
 /** 저장된 빈 문자열은 해제 상태로 존중하며, 사용자 설정이 없을 때만 기본 키를 사용한다. */
-function shortcutBinding(action){const value=shortcutBindings[action[0]];return typeof value==='string'?value:action[3];}
+function shortcutBinding(action){
+  const value=shortcutBindings[action[0]];
+  if(typeof value==='string')return value;
+  // 기존 사용자가 0을 다른 기능에 지정했다면 그 선택을 유지한다.
+  if(action[0]==='watch' && Object.values(shortcutBindings).includes(action[3]))return '';
+  return action[3];
+}
 /** event.code를 우선하고, 이를 제공하지 않는 OBS 환경에서는 가상 키와 key 값으로 보완한다. */
 function shortcutCode(event){
   if(event.code && event.code!=='Unidentified')return event.code;

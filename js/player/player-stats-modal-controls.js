@@ -153,6 +153,11 @@ function pmMountStatsModalControls(kind) {
   row.append(profile);
   const zoomControl = pmCreateStepControl('글씨 축소', '글씨 크기 배율 선택', '글씨 확대', PM_STATS_ZOOM_PRESETS);
   row.append(zoomControl);
+  if (document.body.classList.contains('watch-active')) {
+    const title=header.querySelector('.pm-modal-title');
+    if (title) title.textContent=kind==='match'?'경기 스탯':'시즌 스탯';
+    header.insertBefore(zoomControl,header.querySelector('.pm-modal-close'));
+  }
   const { value: zoomValue, down: zoomOut, up: zoomIn, presets: zoomPresets } = zoomControl.parts;
   const applyZoom = (zoom, save) => {
     // 내용 배율은 창 배율과 독립적이다. 버튼 자체는 확대 대상 밖에 두고 CSS 변수만 바꾸며,

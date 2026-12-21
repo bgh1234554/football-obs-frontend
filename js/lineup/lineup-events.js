@@ -580,6 +580,15 @@ function lpApplySubReflectToLineup(lineup, side, events) {
 
   const startXi = lineup.startXi.map(p => ({ ...p }));
   const substitutes = lineup.substitutes.map(p => ({ ...p }));
+  const keeper = p => /^(g|gk|goalkeeper|골키퍼)$/i.test(String(p.pos || p.position || '').trim());
+  const keeperSlot = startXi.findIndex(p => p.grid === '1:1');
+  const cards = lpAggregatePlayerEvents(events.filter(e => e?.side === side && String(e.type).toLowerCase() === 'card'));
+  const dismissed = (p,ev) => {
+    const red = cards.get(lpEventPersonKey(p.playerId,side,p.name))?.red;
+    return p.manualRed || (red && lpEventTimeKey(red.time) <= lpEventTimeKey(ev));
+  };
+  const incomingKeepers = new Set();
+  let keeperReplacedAt = null;
 
   subEvents.forEach(ev => {
     const outIdx = lpFindLineupPlayerIndex(startXi, {
@@ -630,11 +639,28 @@ function lpApplySubReflectToLineup(lineup, side, events) {
       newStarter._subSlot = (slot >= 0 && getFormationSlotLabels(lineup.formation)[slot])
         || outPlayer._subSlot || outPlayer.pos || outPlayer.position;
     }
-    const benchPlayer = { ...outPlayer, grid: null };
+    // 벤치의 grid는 비우고 교체 직전 위치는 이벤트와 교체 명단에만 사용한다.
+    const benchPlayer = { ...outPlayer, grid: null, _exitGrid: outPlayer.grid };
 
     startXi.splice(outIdx, 1, newStarter);
     substitutes.splice(inIdx, 1);
     substitutes.unshift(benchPlayer);
+    // 같은 시각의 두 교체가 어느 순서로 와도 기존 GK가 나가거나 퇴장한 뒤에만 자리를 맞춘다.
+    if (keeper(newStarter)) incomingKeepers.add(newStarter);
+    if (outIdx === keeperSlot) keeperReplacedAt = lpEventTimeKey(ev);
+    if (keeperSlot < 0 || !incomingKeepers.size) return;
+    const occupant = startXi[keeperSlot];
+    if (!dismissed(occupant,ev) && (keeper(occupant) || keeperReplacedAt !== lpEventTimeKey(ev))) return;
+    const active = startXi.filter(p => keeper(p) && !dismissed(p,ev));
+    if (active.length !== 1 || !incomingKeepers.has(active[0])) return;
+    const goalie = active[0], fieldSlot = startXi.indexOf(goalie);
+    // 퇴장 표시는 빈 필드 자리로 이동시키고 이벤트와 실제 등록 포지션은 보존한다.
+    [goalie.grid,occupant.grid] = [occupant.grid,goalie.grid];
+    if (occupant._subSlot && lineup.formation) {
+      const slot = buildManualGridValues(lineup.formation).indexOf(occupant.grid);
+      occupant._subSlot = getFormationSlotLabels(lineup.formation)[slot] || null;
+    }
+    [startXi[keeperSlot],startXi[fieldSlot]] = [goalie,occupant];
   });
 
   return { ...lineup, startXi, substitutes };

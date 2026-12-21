@@ -249,9 +249,6 @@ function buildGridRowHtml(pidStr, slotIndex) {
   const { formation, players, side } = lineupPanelState.gridState;
   const labels = getFormationSlotLabels(formation);
   const p = pidStr ? players[pidStr] : null;
-  const photoUrl = p ? getLineupPlayerPhotoUrl(p) : '';
-  const photoStyle = photoUrl ? ` style="background-image:url('${dpEscape(photoUrl)}')"` : '';
-  const photoCls = photoUrl ? '' : ' dp-grid-photo-empty';
   const num = p ? dpEscape(p.number ?? '') : '';
   const resolvedName = p ? (lineupPanelState.gridState.fullFormRows ? p.name : (pickName(p, 'lineup') || p.name || '')) : '';
   const isNamelessPlayer = !!p && !resolvedName && Number(p.playerId) > 0;
@@ -273,8 +270,7 @@ function buildGridRowHtml(pidStr, slotIndex) {
   const emptyCls = p ? '' : ' dp-grid-empty'; // "(빈 슬롯)" 텍스트 전용 — 입력창 렌더링일 땐 부여 안 함
   return `<div class="dp-grid-row${p?._manualSlot && !lineupPanelState.gridState.fixedSlots?.[pidStr] ? ' has-slot-input' : ''}" data-slot-index="${slotIndex}">
     <span class="dp-grid-handle" aria-hidden="true">⠿</span>
-    <span class="dp-grid-slot-label">${dpEscape(labels[slotIndex] || `${slotIndex + 1}`)}</span>
-    <span class="dp-grid-photo${photoCls}"${photoStyle}></span>
+    ${buildGridIdentityHtml(p, labels[slotIndex] || String(slotIndex+1))}
     <span class="dp-grid-num">${p && !p._manualSlot && !lineupPanelState.gridState.fullFormRows
       ? `<input class="dp-input dp-grid-number-input" data-roster-key="${dpEscape(pidStr)}" aria-label="${dpEscape(resolvedName || '선수')} 등번호" inputmode="numeric" maxlength="3" value="${num}" placeholder="번호" draggable="false">`
       : num}</span>
@@ -1711,3 +1707,11 @@ document.addEventListener('keydown', event => {
   if (event.target.dataset.field === 'playerId') searchGridSlotPlayer(event.target.closest('.dp-grid-row'));
   else if (event.target.dataset.field === 'number') event.target.closest('.dp-grid-row').querySelector('[data-field="name"]')?.focus();
 });
+
+// 포메이션 편집과 같이보기에서 동일한 포지션 표기와 사진 대체 처리를 사용한다.
+function buildGridIdentityHtml(player, role) {
+  const photo = player ? getLineupPlayerPhotoUrl(player) : '';
+  const style = photo ? ` style="background-image:url('${dpEscape(photo)}')"` : '';
+  return `<span class="dp-grid-slot-label">${dpEscape(role)}</span>
+    <span class="dp-grid-photo${photo ? '' : ' dp-grid-photo-empty'}"${style}></span>`;
+}

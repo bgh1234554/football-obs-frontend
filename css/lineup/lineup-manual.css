@@ -509,7 +509,7 @@
 :root[data-ui-mode="light"] :is(#manualPanelContent, [data-tn-side-panel]) { --position-accent: var(--position-light-accent); }
 /* 창과 구별되는 강조색을 평소에 사용하고 가리킨 자리에만 실제 유니폼 색을 표시한다. */
 :is(#manualPanelContent, #tacticsNamesForm) .dp-slot-label:is([data-slot-index], .tn-bench-rank),
-:is(#manualGridLayout, .tn-swap-layout) .dp-grid-slot-label {
+:is(#manualGridLayout, .tn-swap-layout, .wt-list) .dp-grid-slot-label {
   background: color-mix(in srgb, var(--position-accent) 22%, var(--ui-surface-raised, #181a20));
   color: color-mix(in srgb, var(--position-accent) 14%, var(--ui-text, #f0f0f0));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--position-accent) 50%, transparent);
