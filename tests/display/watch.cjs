@@ -110,6 +110,41 @@ const assert = require('node:assert/strict');
     });
     await settle(p);
     assert.equal(await p.locator('#wt-right .dp-item').count(),22);
+    // API에 감독이 없는 팀은 오른쪽 목록의 감독 이름을 더블클릭해 경기 정보 감독 칸과 같은 수동 입력을 쓴다.
+    await p.evaluate(() => {
+      window.watchCoachData = structuredClone(lineupPanelState.lastFixture);
+      const data = structuredClone(window.watchCoachData);
+      data.matchInfo.fixtureId = 54321;
+      data.awayLineup.coach = null;
+      applyLineupPanels(data);
+    });
+    await settle(p);
+    assert.deepEqual(await p.locator('#wt-right .wt-coach-name').evaluateAll(els=>els.map(el=>el.dataset.apiMissing||'')),['','true']);
+    await p.locator('#wt-right .wt-coach-name.wt-coach-editable').dblclick();
+    await p.locator('#wt-right .wt-coach-name input').fill('원정 감독명');
+    await p.locator('#wt-right .wt-coach-name input').press('Enter');
+    await settle(p);
+    assert.equal(await p.locator('#wt-right .wt-coach-name').nth(1).textContent(),'원정 감독명');
+    // 글자만 줄인 이름도 기준선이 원래 크기 이름과 같은 비율 자리에 있어야 한다(글꼴 높이 반올림으로 위로 뜨지 않게).
+    await p.evaluate(() => {
+      const data = structuredClone(window.watchCoachData);
+      data.awayLineup.startXi[1].name = '로마노 플로리아니 무솔리니 롱';
+      applyLineupPanels(data);
+    });
+    await settle(p);
+    const baseline = await p.locator('#wt-right .wt-list .dp-item-name').evaluateAll(names=>{
+      const offset=el=>{
+        const mark=document.createElement('span');mark.style.cssText='display:inline-block;width:0;height:0';el.prepend(mark);
+        // top으로 내린 이름표 상자 대신 행 칸(부모)의 가운데를 기준으로 잰다.
+        const box=el.parentElement.getBoundingClientRect(),y=mark.getBoundingClientRect().top-(box.top+box.bottom)/2;mark.remove();
+        return y/parseFloat(getComputedStyle(el).fontSize);
+      };
+      const tight=names.find(el=>el.matches('.wt-name-tight')&&!el.style.transform), plain=names.find(el=>!el.matches('.wt-name-tight,.wt-name-moving,.wt-name-two'));
+      return tight && plain ? Math.abs(offset(tight)-offset(plain))*parseFloat(getComputedStyle(tight).fontSize) : null;
+    });
+    assert(baseline!==null && baseline<.3,String(baseline));
+    await p.evaluate(() => { clearManualEntryFields(54321, {coachName:true}); applyLineupPanels(window.watchCoachData); });
+    await settle(p);
     const formationButton = p.locator('#wt-right [data-formation-edit]').first();
     await key('h');
     assert.equal(await box('#wt-gear'),null);

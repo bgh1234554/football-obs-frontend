@@ -336,7 +336,7 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #page-watch .wt-list .dp-item-content .dp-item-name {white-space:nowrap!important;overflow:hidden;text-overflow:clip;min-width:0}
 /* Chrome은 nowrap에서도 <wbr>에서 줄을 바꾼다. 같이보기 명단 이름은 항상 한 줄로 두고 fitName으로 맞춘다. */
 #page-watch :is(.wt-list,.bc-body) .dp-item-name :is(br,wbr) {display:none}
-#page-watch :is(.dp-item-name,.wt-coach-name).wt-name-tight {font-size:var(--wt-fit-size);text-overflow:clip}
+#page-watch :is(.dp-item-name,.wt-coach-name).wt-name-tight {font-size:var(--wt-fit-size);text-overflow:clip;position:relative}
 /* fitName 4) 두 줄 단계: 띄어쓰기 자리에서만 나누고(keep-all) 이름 안의 <wbr> 줄바꿈 후보도 다시 쓴다. */
 #page-watch :is(.wt-list,.bc-body,#wt-content) :is(.dp-item-name,.wt-coach-name).wt-name-two {
   white-space:normal!important;word-break:keep-all;overflow-wrap:normal;font-size:var(--wt-fit-size);line-height:1.05;text-overflow:clip
@@ -935,6 +935,11 @@ body.watch-active #fixture-overlay .input-group>:focus-visible {outline:2px soli
 
 
 .wt-coach-name {min-width:0;flex:1;overflow:hidden;white-space:nowrap;text-overflow:clip;line-height:1.18}
+/* API에 감독이 없어 직접 입력할 수 있는 감독 이름. 경기 정보 감독 칸과 같은 점선 밑줄과 입력창을 행 글자 크기에 맞춘다. */
+#page-watch .wt-list .wt-coach-name.wt-coach-editable {cursor:text;border-bottom:1px dotted rgba(var(--ui-ink-rgb,255,255,255),.28)}
+#page-watch .wt-list .wt-coach-name.wt-coach-editable:hover {border-bottom-color:rgba(var(--ui-ink-rgb,255,255,255),.62)}
+#page-watch .wt-list .wt-coach-name.dp-coach-editing {border-bottom-color:transparent}
+#page-watch .wt-coach-name .dp-coach-inline-input {font-size:inherit;line-height:1.18;padding:0 .3em;text-align:left;border-radius:4px}
 
 
 @media (pointer:coarse) {

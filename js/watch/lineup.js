@@ -99,12 +99,19 @@
    * 감독은 사진과 등번호가 없으므로 그 칸은 만들지 않는다.
    * 선수 메뉴가 열리지 않도록 .dp-item은 붙이지 않는다(모양은 css/watch.css가 같은 값을 준다).
    *
+   * 경기가 연동돼 있고 API에 감독이 없으면 경기 정보 감독 칸처럼 이름을 더블클릭해 직접 입력할 수 있다
+   * (data-coach-side/data-api-missing은 lineup-manual-modal.js startCoachInlineEdit가 읽는 값).
+   *
    * @param {object} [team] homeLineup/awayLineup. coach가 없으면 "미정".
+   * @param {string} side 'home' | 'away'.
    * @returns {string} .wt-coach 행 HTML.
    */
-  function coachRow(team) {
+  function coachRow(team, side) {
+    const raw = lineupPanelState.lastFixture;
+    const editable = !!raw && !v.manualRoster() && !normalizeCoachName(getCoachName(raw[side+'Lineup']));
+    const attrs = editable ? ' wt-coach-editable" data-coach-side="'+side+'" data-api-missing="true" title="더블클릭해서 감독 이름 입력' : '';
     return '<div class="wt-coach"><span class="dp-grid-slot-label">감독</span>'+
-      '<span class="wt-coach-name">'+dpEscape(getCoachName(team) || '미정')+'</span></div>';
+      '<span class="wt-coach-name'+attrs+'">'+dpEscape(getCoachName(team) || '미정')+'</span></div>';
   }
   function squad(side, pitch, data) {
     const raw = lineupPanelState.lastFixture;
@@ -127,7 +134,7 @@
     return '<section class="wt-team" style="--position-accent:'+dpEscape(colors.bg)+';--position-team:'+dpEscape(colors.bg)+
       ';--position-ink:'+dpEscape(ink)+'" data-lineup-side="'+side+'">'+heading+
       '<div class="wt-list">'+(list || buildEmptyHtml('선발 명단 없음'))+
-      coachRow(team)+'</div></section>';
+      coachRow(team,side)+'</div></section>';
   }
 
   // 팀명과 선수명 모두 아이콘을 제외한 실제 이름 칸을 기준으로 줄인다.
@@ -218,7 +225,38 @@
       originalNames.delete(label);
     }
     label.classList.remove('wt-name-tight','wt-name-moving','wt-name-two');
-    for (const prop of ['--wt-fit-size','flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
+    for (const prop of ['--wt-fit-size','flex','max-width','width','transform','transform-origin','margin-right','top']) label.style.removeProperty(prop);
+  }
+  /** 이름표 상자 가운데에서 글자 기준선까지의 거리(px). 글자 앞에 크기 0인 표식을 잠깐 넣어 잰다. */
+  function baselineFromCenter(label) {
+    const mark = document.createElement('span');
+    mark.style.cssText = 'display:inline-block;width:0;height:0';
+    label.prepend(mark);
+    const box = label.getBoundingClientRect();
+    const offset = mark.getBoundingClientRect().top - (box.top + box.bottom) / 2;
+    mark.remove();
+    return offset;
+  }
+  /**
+   * 글자를 줄인 이름의 기준선을 원래 크기의 기준선 위치에 비례하게 되돌린다.
+   *
+   * 원인: 글꼴의 위·아래 높이(ascent/descent)는 글자 크기마다 정수 px로 반올림된다. 줄인 크기에서 위쪽은 내림,
+   * 아래쪽은 올림이 되면 이름표 상자는 행 가운데에 있어도 기준선이 1px 넘게 올라가 줄인 이름만 위로 떠 보인다.
+   * 그래서 줄이기 전 기준선 위치(baseline)에 축소 비율을 곱한 자리와 실제 자리의 차이만큼 top으로 내린다
+   * (position:relative라 행 높이와 다른 칸 배치는 그대로).
+   *
+   * @param {HTMLElement} label 이미 wt-name-tight와 --wt-fit-size가 적용된 이름표.
+   * @param {{offset:number,size:number}} before 줄이기 전 baselineFromCenter 값과 글자 크기.
+   */
+  function keepShrunkBaseline(label, before) {
+    label.style.removeProperty('top');
+    const ratio = parseFloat(getComputedStyle(label).fontSize) / before.size;
+    const shift = before.offset * ratio - baselineFromCenter(label);
+    if (Math.abs(shift) >= .1) label.style.top = shift.toFixed(2) + 'px';
+  }
+  /** 줄이기 전 기준선 위치와 글자 크기. keepShrunkBaseline에 넘긴다. */
+  function baselineBefore(label) {
+    return {offset:baselineFromCenter(label),size:parseFloat(getComputedStyle(label).fontSize)};
   }
   /**
    * 1)~2) 단계. 글자를 FIT_FONT_MIN(75%)까지 줄이고, 그래도 넘치면 FIT_CONDENSE_MIN까지 가로로 좁힌다.
@@ -232,8 +270,10 @@
    * @returns {boolean} 이 단계로 다 들어갔으면 true.
    */
   function shrinkName(label) {
+    const before = baselineBefore(label);
     label.style.setProperty('--wt-fit-size',fittedSize(label,FIT_FONT_MIN,1,10,fitFloor())+'px');
     label.classList.add('wt-name-tight');
+    keepShrunkBaseline(label,before);
     if (label.scrollWidth <= label.clientWidth) return true;
     // 정수 단위 측정에서 잘리는 마지막 글자도 조판 폭에 포함한다.
     const fullWidth = label.scrollWidth + 2;
@@ -314,13 +354,15 @@
       label.replaceChildren(...(captain ? [captain] : []),short);
       label.classList.remove('wt-name-tight');
       label.style.removeProperty('--wt-fit-size');
+      label.style.removeProperty('top');
       if (label.scrollWidth <= label.clientWidth || shrinkName(label)) return;
-      for (const prop of ['flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
+      for (const prop of ['flex','max-width','width','transform','transform-origin','margin-right','top']) label.style.removeProperty(prop);
       shortHtml = label.innerHTML;
     }
     // 4) 두 줄: 원래 이름부터 시도하고, 안 되면 단축명으로 다시 시도한다.
     label.classList.remove('wt-name-tight');
     label.style.removeProperty('--wt-fit-size');
+    label.style.removeProperty('top');
     if (short) label.innerHTML = original;
     if (twoLineName(label)) { if (short) originalNames.delete(label); return; }
     if (short) {
@@ -329,8 +371,10 @@
     }
     // 움직임 줄이기 설정에서는 왕복 대신 남은 폭에 맞을 때까지 글자를 줄인다(이 경우만 최소 글자 한도 없음).
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const before = baselineBefore(label);
       label.style.setProperty('--wt-fit-size',fittedSize(label,0,1)+'px');
       label.classList.add('wt-name-tight');
+      keepShrunkBaseline(label,before);
       return;
     }
     // 5) 75% 크기에서 넘치는 만큼만 왕복한다. 양 끝에서 잠시 멈춰 처음과 끝을 읽을 수 있게 한다.
@@ -527,6 +571,12 @@
     }
   });
   document.addEventListener('lineup:updated',queueRight);
+  // 오른쪽 목록·하단 선발의 감독 이름도 경기 정보 감독 칸과 같은 인라인 입력을 쓴다. 저장하면 rerenderLineupPanels가
+  // lineup:updated를 보내 같이보기 명단과 경기 정보가 함께 다시 그려진다.
+  page.addEventListener('dblclick',e => {
+    const coach = e.target.closest('.wt-coach-name.wt-coach-editable');
+    if (coach && !coach.querySelector('input')) startCoachInlineEdit(coach);
+  });
   document.addEventListener('settings:change',e => {
     if (['watchLocation','watchPitch','watchPitchTeams','watchPitchFont','watchRightFont','watchMarks','teamName','lineup','lineupHideInitial','lineupNode'].includes(e.detail.category)) queueRight();
   });
