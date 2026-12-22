@@ -360,20 +360,21 @@
       content.style.fontSize=Math.min(preferred,Math.max(12*v.box.scale,size))+'px';
       content.style.setProperty('--bench-rows',rows);
       list.style.setProperty('--wt-bench-col',minEm+'em');
-      // 열이 3개 이상이면 한 칸이 좁아 여러 득점/도움을 아이콘 하나 + 아래첨자 횟수로 줄인다(선발 목록과 같은 표시).
       v.restoreScorerNames(list);
-      if (Math.ceil(items.length/rows) >= 3) v.compactAttackMarks(list.querySelectorAll('.dp-item-content'));
       return rows;
     };
     const rows = pick(BENCH_COL_MIN_EM);
     // 교체 시각, 카드, 득점, 평점, 포지션이 모두 붙은 행은 9em 칸에서 이름 자리가 0이 되어 이름이 사라졌다.
     // 이름을 뺀 나머지 폭을 재서, 가장 긴 행도 이름이 BENCH_NAME_MIN_EM만큼 보이도록 칸 최소 폭을 넓힌다.
     // 넓어진 만큼 한 화면에 열이 덜 들어가면 글씨를 줄이거나, 최소 글자에 닿으면 가로 이동으로 나머지를 보여 준다.
+    // 여러 득점/도움은 이름이 넘치는 행만 횟수 배지로 줄이므로(fitName), 줄였을 때의 폭으로 재고 다시 펼친다.
     const font = parseFloat(getComputedStyle(list).fontSize);
+    v.compactAttackMarks(list.querySelectorAll('.dp-item-content'));
     const need = Math.max(BENCH_COL_MIN_EM,...[...items].map(el => {
       const name = el.querySelector('.dp-item-name');
       return name ? (el.scrollWidth - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
     }));
+    v.restoreScorerNames(list);
     // 지금 칸이 이미 그만큼 넓으면(전체 화면 등) 배치를 바꾸지 않는다. 좁아서 이름이 눌린 경우(창 모드의 낮은 하단)만 다시 고른다.
     const cols = Math.ceil(items.length/rows);
     const colWidth = (width-(cols-1)*gapX)/cols;

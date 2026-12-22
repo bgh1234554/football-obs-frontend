@@ -647,17 +647,18 @@ const assert = require('node:assert/strict');
       const lists=p.locator('#wt-content,.wt-strip,#wt-content .bc-body,#wt-content .dp-side-header');
       assert(await lists.evaluateAll(nodes=>nodes.every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)),panel);
       if (panel!=='bench_away') assert(await p.locator('#wt-content :is(.wt-name-track,.wt-name-two)').count(),panel);
-      // 선발 목록은 같은 득점 아이콘을 반복하지 않고 하나 + 아래첨자 횟수로 줄인다(교체 명단은 반복 유지).
-      if (panel==='lineup_home') {
-        const goals=p.locator('#wt-content .wt-team .dp-item[data-player-id="101"] .dp-event-goal');
-        assert.equal(await goals.count(),1);
-        assert.equal(await goals.locator('.wt-mark-count').innerText(),'2');
-      }
-      // 교체 명단은 열이 3개 이상일 때만 같은 방식으로 줄이고, 그보다 적으면 아이콘을 반복한다.
+      // 여러 득점/도움은 평소 아이콘을 반복하고, 그대로는 이름이 넘치는 행만 아이콘 하나 + 횟수 배지로 줄인다.
+      // 반복 아이콘이 남은 행은 이름이 원래 크기 그대로 들어가야 하고, 횟수는 어느 쪽이든 실제 기록과 같아야 한다.
+      assert(await p.locator('#wt-content .dp-item-content').evaluateAll(rows=>rows.every(row=>{
+        const name=row.querySelector('.dp-item-name');
+        const repeated=['.dp-event-goal:not(.dp-event-own-goal)','.dp-event-assist'].some(sel=>row.querySelectorAll(':scope > '+sel).length>1);
+        return !name || !repeated || (!name.matches('.wt-name-tight,.wt-name-moving,.wt-name-two') && name.scrollWidth<=name.clientWidth+1);
+      })),panel+' repeated marks only when the name fits');
+      const markCount=async (id,sel)=>p.locator('#wt-content .dp-item[data-player-id="'+id+'"]').first().evaluate((row,sel)=>
+        [...row.querySelectorAll(sel)].reduce((n,icon)=>n+(Number(icon.querySelector('.wt-mark-count')?.textContent)||1),0),sel);
+      if (panel==='lineup_home') assert.equal(await markCount(101,'.dp-event-goal'),2);
       if (panel==='bench_home') {
-        const rows=Number(await p.locator('#wt-content').evaluate(el=>el.style.getPropertyValue('--bench-rows')));
-        const assists=p.locator('#wt-content .dp-item[data-player-id="600"] .dp-event-assist');
-        assert.equal(await assists.count(),Math.ceil(15/rows)>=3 ? 1 : 2);
+        assert.equal(await markCount(600,'.dp-event-assist'),2);
         // 표시(교체 시각/카드/아이콘/평점/포지션)가 많은 행도 이름 칸이 0으로 눌리지 않고 최소 폭을 남긴다.
         // (짧은 이름은 제 폭만 쓰므로, 잘리는 이름만 검사한다.)
         assert(await p.locator('#wt-content .bc-body .dp-item-name').evaluateAll(names=>names.every(el=>

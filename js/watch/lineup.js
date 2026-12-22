@@ -298,7 +298,11 @@
    */
   v.fitName = label => {
     resetName(label);
+    // 0) 여러 득점/도움은 평소처럼 아이콘을 반복해 두고, 그대로는 이름이 넘칠 때만 그 행을 아이콘 하나 + 횟수 배지로 줄인다.
+    const content = label.matches('.dp-item-name') && label.closest('.dp-item-content');
+    if (content) expandAttackMarks(content);
     if (!label.clientWidth || label.scrollWidth <= label.clientWidth) return;
+    if (content && v.compactAttackMarks([content]) && label.scrollWidth <= label.clientWidth) return;
     label.title = label.textContent.trim();
     if (shrinkName(label)) return;
     const short = label.matches('.dp-item-name') && shortNameFor(label);
@@ -349,15 +353,17 @@
   };
 
   /**
-   * 공간이 빡빡한 명단은 같은 득점/도움 아이콘을 반복하지 않고 아이콘 하나 + 아래첨자 횟수(예: 골 2)로 줄인다.
-   * 대상: 같이보기 선발 목록(.wt-team, 항상)과 교체 명단(열이 3개 이상일 때, panels.js arrangeBench).
+   * 같은 득점/도움 아이콘을 반복하지 않고 아이콘 하나 + 횟수 배지(예: 골 2, 피치 노드와 같은 원형 배지)로 줄인다.
+   * 평소에는 반복 아이콘을 그대로 두고, fitName()이 원래 크기로는 이름이 넘치는 행에만 이 함수를 부른다(선발 목록, 교체 명단 공통).
    * 공통 행 HTML(lpBuildRosterRowHtml)은 카메라 뷰도 쓰고 교체 명단은 카메라 패널을 빌려 오므로,
-   * expandAttackMarks()로 원래 반복 아이콘을 되돌릴 수 있게 한다(restoreScorerNames가 부른다).
-   * 자책골은 원래 2회 이상이면 횟수 배지를 붙이므로 건드리지 않는다. 이름 맞추기(fitName) 전에 불러야 줄어든 폭으로 측정한다.
+   * expandAttackMarks()로 원래 반복 아이콘을 되돌릴 수 있게 한다(fitName과 restoreScorerNames가 부른다).
+   * 자책골은 원래 2회 이상이면 횟수 배지를 붙이므로 건드리지 않는다.
    *
    * @param {Iterable<HTMLElement>} contents .dp-item-content 요소들.
+   * @returns {boolean} 하나라도 줄였으면 true.
    */
   v.compactAttackMarks = contents => {
+    let changed = false;
     for (const content of contents) {
       for (const selector of ['.dp-event-goal:not(.dp-event-own-goal)','.dp-event-assist']) {
         const icons = [...content.querySelectorAll(':scope > '+selector+':not(.wt-has-count)')];
@@ -370,8 +376,10 @@
         icons[0].title += ' '+icons.length+'회';
         icons[0].classList.add('wt-has-count');
         icons[0].append(count);
+        changed = true;
       }
     }
+    return changed;
   };
   function expandAttackMarks(root) {
     for (const icon of root.querySelectorAll('.wt-has-count')) {
@@ -446,7 +454,6 @@
       teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(section));
     }
     if (vertical) v.rightSingle = !both;
-    v.compactAttackMarks(target.querySelectorAll('.wt-team .dp-item-content'));
     for (const el of target.querySelectorAll('.dp-item-name,.wt-coach-name')) v.fitName(el);
     // 오른쪽은 팀 전환, 하단은 한 팀을 나눈 경우의 다음 페이지 버튼만 둔다. 팀 전환은 패널 선택이 맡는다.
     if (vertical ? !both : v.bottomSplit) {
