@@ -268,6 +268,17 @@ const draftRoot = path.resolve(process.argv[2] || root);
         await page.clock.runFor(5350);
       }
       assert.equal(await notice().count(), 0);
+      // 새 이벤트와 같은 응답에서 API가 기존 카드의 코멘트나 기존 골의 분을 고쳐도 다시 알리지 않는다.
+      await page.evaluate(() => {
+        const events = window.spotlightFixture.events;
+        events[5].comments = 'Tripping';
+        events[2].elapsed = 2;
+        events.push({ type: 'Card', detail: 'Yellow Card', side: 'home', elapsed: 20, playerName: '선수새' });
+      });
+      await poll('1H', 30);
+      assert((await notice().innerText()).includes('선수새'));
+      await page.clock.runFor(5350);
+      assert.equal(await notice().count(), 0, '코멘트나 분만 바뀐 기존 이벤트는 알리지 않는다.');
       await start('1H', 44);
       await poll('HT', 45); await expectNotice('하프타임');
       await poll('HT', 45); assert.equal(await notice().count(), 0, '같은 하프타임을 중복 알리지 않는다.');

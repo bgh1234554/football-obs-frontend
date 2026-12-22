@@ -1315,6 +1315,12 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext, collisions = 
   row.className = `ev-row ev-bar-${style.color}`;
   row.style.setProperty('--ev-ui-scale', String(evGetBaseFontSize() / EVENTS_PANEL_FONT_DEFAULT));
   if (renderKey) row.dataset.evKey = renderKey;
+  // 렌더 키는 코멘트/어시스트/세부 종류까지 담아 API가 나중에 고치면 바뀐다. 신규 이벤트 알림
+  // (event-spotlight.js)이 고쳐진 기존 이벤트를 새 이벤트로 착각하지 않도록 잘 안 바뀌는 값만 따로 둔다.
+  // 팀·종류·분은 코멘트/어시스트 수정, 팀·종류·선수 ID는 분 수정(예: 교체 46분 -> 45분)에 대응한다.
+  const identityBase = [ev.side || '', String(ev.type || '').toLowerCase()];
+  row.dataset.evIdentity = [...identityBase, Number(ev.elapsed ?? -1)].join('|');
+  if (Number(ev.playerId) > 0) row.dataset.evPlayerIdentity = [...identityBase, `pid:${Number(ev.playerId)}`].join('|');
   if (evTypeIs(ev, 'Goal') || (evTypeIs(ev, 'Card') &&
       (ev._isCumulativeRed || evDetailIs(ev.detail, 'Red Card') || evDetailIs(ev.detail, 'Second Yellow Card')))) {
     row.dataset.majorEvent = 'true';

@@ -32,6 +32,7 @@
   // 갱신해 두며, 다시 켰을 때 이미 지나간 이벤트를 새로운 이벤트로 취급하지 않는다.
   let seenKeys = null;     // 마지막 렌더에서 본 이벤트 키(data-ev-key)
   let previousGoals = new Map();
+  let seenIdentities = new Map(); // 마지막 렌더의 이벤트 키 -> [팀/종류/분, 팀/종류/선수 ID]
   let seenMarkerKeys = new Set(); // 같은 경기에서 이미 확인한 구간은 재조회로 다시 알리지 않는다.
   let pendingNew = false;  // fixture.js가 "새 이벤트 수신"을 알린 뒤 다음 렌더에서만 표시
   let queue = [];
@@ -349,12 +350,36 @@
     }
     const correctedKeys = new Set();
     if (sameFixture) {
+      const linkedOld = new Set();
       // 양쪽 목록에서 같은 팀·시간의 골이 하나씩일 때만 변경된 키를 이어 준다.
       for (const [moment, newKey] of goals) {
         const oldKey = previousGoals.get(moment);
         if (oldKey && newKey && oldKey !== newKey && !keys.has(oldKey) && !seenKeys.has(newKey)) {
           latestByKey.set(oldKey, latestByKey.get(newKey));
           correctedKeys.add(newKey);
+          linkedOld.add(oldKey);
+        }
+      }
+      // API가 새 이벤트와 같은 응답에서 기존 이벤트의 코멘트/어시스트/분 등을 고치면 키가 바뀐다.
+      // 사라진 키와 새 키가 팀·종류·분, 그다음 팀·종류·선수 ID로 같으면 고쳐진 기존 이벤트로 보고
+      // 알리지 않는다(패널 glow는 유지). 사라진 개수만큼만 짝지어, 실제로 늘어난 이벤트는 그대로 알린다.
+      for (const slot of [0, 1]) {
+        const removedByIdentity = new Map();
+        for (const [oldKey, identities] of seenIdentities) {
+          const identity = identities[slot];
+          if (keys.has(oldKey) || linkedOld.has(oldKey) || !identity) continue;
+          if (!removedByIdentity.has(identity)) removedByIdentity.set(identity, []);
+          removedByIdentity.get(identity).push(oldKey);
+        }
+        for (const row of rows) {
+          const newKey = row.dataset.evKey;
+          if (seenKeys.has(newKey) || correctedKeys.has(newKey)) continue;
+          const identity = slot ? row.dataset.evPlayerIdentity : row.dataset.evIdentity;
+          const oldKey = identity && removedByIdentity.get(identity)?.shift();
+          if (!oldKey) continue;
+          latestByKey.set(oldKey, row);
+          correctedKeys.add(newKey);
+          linkedOld.add(oldKey);
         }
       }
       // 대기 중인 행은 최신 렌더의 행으로 바꾸고, 숨김/삭제/필터로 최신 렌더에서 빠진 행은 버린다.
@@ -375,6 +400,8 @@
     // 표시 대상이 없거나 알림 설정이 꺼졌어도 확인 상태를 먼저 갱신한다. pendingNew는
     // 여기서 소모해 같은 응답의 다른 렌더가 신규 알림을 다시 만들지 않게 한다.
     seenKeys = keys;
+    seenIdentities = new Map(rows.map(row => [row.dataset.evKey,
+      [row.dataset.evIdentity || '', row.dataset.evPlayerIdentity || '']]));
     markers.forEach(row => seenMarkerKeys.add(row.dataset.evMarkerKey));
     pendingNew = false;
     if (fresh.length) enqueue(fresh);
