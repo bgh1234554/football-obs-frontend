@@ -252,7 +252,7 @@
   }
 
   // [이벤트 등록] 경기 ID 입력 패널 버튼 (조회/최근값 불러오기/비우기/바로 불러오기)
-  // 데이터 로딩 + 설정의 'mainPage'(big/small)에 따라 해당 페이지로 자동 이동.
+  // 데이터 로딩 + 설정의 'mainPage'(big/small/watch)에 따라 해당 페이지로 자동 이동.
   // mainShowBtn(오버레이 안 "불러오기")과 panelFixtureLoadBtn(Details 패널 "바로 불러오기")이 공유.
   //
   // 중복 클릭 가드: 조회 중(_mainShowBtnBusy)에 다시 누르면 무시.
@@ -277,7 +277,8 @@
     if (!result) return;
     // 같이보기에서 경기만 교체한 경우에는 하단 패널과 캠 배치를 유지한다. 다른 화면에서 불러온 경우에만 기본 중계 화면으로 이동한다.
     if (document.body.classList.contains('watch-active')) return;
-    const target = (typeof getSetting === 'function' && getSetting('mainPage') === 'small') ? 'main-small' : 'main-big';
+    const mainPage = typeof getSetting === 'function' ? getSetting('mainPage') : 'big';
+    const target = mainPage === 'watch' ? 'watch' : mainPage === 'small' ? 'main-small' : 'main-big';
     if (typeof window.activatePage === 'function') window.activatePage(target);
   }
   if(mainShowBtn) mainShowBtn.addEventListener('click', ()=> triggerFixtureLoad(mainInput?.value));

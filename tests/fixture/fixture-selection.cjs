@@ -123,6 +123,18 @@ const root = path.resolve(__dirname, '../..');
     await fixtureInput.press('Enter');
     assert.equal(await page.evaluate(() => activeFixtureId), null, 'empty Enter resets just like the button');
     assert.deepEqual(await page.evaluate(() => window.enterRequests), ['700']);
+    // 기본 메인 화면을 같이보기 뷰로 고르면 다른 화면에서 불러와도 같이보기로 이동한다.
+    await page.evaluate(() => {
+      setSetting('mainPage', 'watch');
+      fetchFixture = async id => ({ matchInfo: { fixtureId: id, status: 'FT', elapsed: 90, homeTeamName: 'Home', awayTeamName: 'Away' }, events: [], playerStats: [] });
+      openOverlay();
+    });
+    assert.equal(await page.locator('select[data-settings-select="mainPage"]').inputValue(), 'watch');
+    await fixtureInput.fill('701');
+    await fixtureInput.press('Enter');
+    await page.waitForFunction(() => !_mainShowBtnBusy);
+    assert.equal(await page.evaluate(() => document.body.classList.contains('watch-active')), true, 'mainPage=watch opens the watch view');
+    await page.evaluate(() => activatePage('main-big'));
     await page.evaluate(() => { clearPolling(); setSetting('mainPage', window.enterMainPage); });
     console.log('PASS: fixture input Enter shares button loading, trimming, busy guard, navigation and empty reset; composition/repeats are ignored');
 

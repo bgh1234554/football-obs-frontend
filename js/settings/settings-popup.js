@@ -187,7 +187,7 @@ const SETTINGS_DEFAULTS = {
   // 'logo' = matchInfo.homeTeamLogo (default. 클럽=팀 로고, 국대=국기)
   // 'fa'   = matchInfo.homeTeamFaUrl (협회 로고. URL 없으면 logo로 자동 폴백 — fixture.js)
   teamLogo: 'logo',
-  // '메인에 표시' 버튼 클릭 시 자동 이동할 페이지: 'big'(캠 큼) / 'small'(캠 작음 = /detail).
+  // '메인에 표시' 버튼 클릭 시 자동 이동할 페이지: 'big'(캠 큼) / 'small'(캠 작음 = /detail) / 'watch'(같이보기).
   mainPage: 'big',
   fanReaction: 'on',
   bigLineupPosition: 'left',
@@ -729,7 +729,7 @@ function isValidSetting(category, value) {
   if (category === 'bgImageData') return typeof value === 'string';    // 빈 문자열 또는 data URL
   if (category === 'lineupNode') return value === 'number' || value === 'photo';
   if (category === 'teamLogo') return value === 'logo' || value === 'fa';
-  if (category === 'mainPage') return value === 'big' || value === 'small';
+  if (category === 'mainPage') return ['big', 'small', 'watch'].includes(value);
   if (category === 'leagueLogoPos') return value === 'center' || value === 'left' || value === 'right';
   if (category === 'lineupPitchTone' || category === 'lightLineupPitchTone') return LINEUP_PITCH_TONES.includes(value);
   if (category === 'statCycleAuto') return value === 'on' || value === 'off';
@@ -2700,7 +2700,6 @@ function isSettingsOpen() {
 function getSwitchSides(category) {
   if (category === 'lineupNode') return { off: 'number', on: 'photo' };
   if (category === 'teamLogo') return { off: 'logo', on: 'fa' };
-  if (category === 'mainPage') return { off: 'big', on: 'small' };
   if (category === 'statCycleAuto') return { off: 'off', on: 'on' };
   if (category === 'statsAutoSwipe') return { off: 'off', on: 'on' };
   if (ON_OFF_TOGGLE_CATEGORIES.has(category)) {

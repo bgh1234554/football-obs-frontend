@@ -1081,11 +1081,11 @@
               <span class="sp-label-main">기본 메인 화면</span>
               <span class="sp-label-sub">불러오기 후 자동으로 열릴 메인 화면입니다.</span>
             </div>
-            <div class="sp-toggle-cluster">
-              <span class="sp-toggle-side" data-side="big">카메라 뷰</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="mainPage" /><span class="sp-switch-slider"></span></label>
-              <span class="sp-toggle-side" data-side="small">대시보드 뷰</span>
-            </div>
+            <select class="sp-select" data-settings-select="mainPage">
+              <option value="big">카메라 뷰</option>
+              <option value="small">대시보드 뷰</option>
+              <option value="watch">같이보기 뷰</option>
+            </select>
           </div>
           <div class="sp-row">
             <div class="sp-row-label">
