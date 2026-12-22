@@ -1243,7 +1243,23 @@ function evMergeWithPeriodMarkers(eventsDesc, markers, activeBoundaryElapsedSet,
     .map(({ item }) => item);
 }
 
-/** 구간 구분자 row — 가운데 정렬 라벨 + 양옆 디바이더 라인. 폰트는 일반 이벤트와 동일 크기. */
+/**
+ * 구간 구분자마다 그 시점 점수(marker.score)를 붙인다. 필터와 무관하게 전체 이벤트(숨김/수정 반영)로 세며,
+ * 목록 정렬과 같은 sortKey로 마커보다 앞선 득점만 센다. 같은 키는 목록에서 이벤트가 마커 위(나중)로 가므로 제외한다.
+ * 승부차기 성공이 있으면 penHome/penAway도 함께 남긴다(evHideGoalCredits 규칙과 동일).
+ */
+function evAttachMarkerScores(markers, events, timeContext) {
+  if (typeof evHideGoalCredits !== 'function' || !Array.isArray(markers)) return;
+  const keyed = (events || []).map(ev => ({
+    ev, key: evResolveEventTime(ev, { active: timeContext?.active, observations: timeContext?.observations }).sortKey,
+  }));
+  markers.forEach(marker => {
+    const key = Number(marker?.elapsed ?? 0) * 100 + Number(marker?.extra ?? 0);
+    marker.score = evHideGoalCredits(keyed.filter(item => item.key < key).map(item => item.ev));
+  });
+}
+
+/** 구간 구분자 row — 가운데 정렬 라벨(+그 시점 점수) + 양옆 디바이더 라인. 폰트는 일반 이벤트와 동일 크기. */
 function evCreateMarkerRow(marker) {
   const row = document.createElement('div');
   row.className = 'ev-row ev-period-marker';
@@ -1260,7 +1276,16 @@ function evCreateMarkerRow(marker) {
   const lineAfter = document.createElement('span');
   lineAfter.className = 'ev-marker-line';
 
-  row.append(lineBefore, label, lineAfter);
+  row.append(lineBefore, label);
+  const c = marker.score;
+  if (c) {
+    const score = document.createElement('span');
+    score.className = 'ev-marker-score';
+    score.textContent = `${c.home} : ${c.away}` + (c.penHome || c.penAway ? ` (PK ${c.penHome} : ${c.penAway})` : '');
+    score.style.fontSize = label.style.fontSize;
+    row.append(score);
+  }
+  row.append(lineAfter);
   return row;
 }
 
@@ -1684,6 +1709,7 @@ function applyEventsPanel(fixtureData, options = {}) {
   if (!filterOptions.length) eventsPanelFilterState.isOpen = false;
   const events = evFilterEvents(processedEvents);
   const periodMarkers = evBuildPeriodMarkers(fixtureData?.matchInfo, processedEvents);
+  evAttachMarkerScores(periodMarkers, processedEvents, timeContext);
   const renderItems = evMergeWithPeriodMarkers(events, periodMarkers, timeContext.active, timeContext.observations);
   // 같이보기에도 같은 필터와 수정 동작을 적용하기 위해 행을 새로 만든다.
   const createRow = item => item.kind === 'marker' ? evCreateMarkerRow(item.marker)

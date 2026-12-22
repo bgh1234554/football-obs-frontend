@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
       let saved;
       persist = () => { saved = { seconds: state.seconds, running: state.running }; originalPersist(); };
       const results = [];
-      const read = () => ({ seconds: state.seconds, running: state.running, lastTick: state.lastRunningTickMs, clock: el.clock.textContent, half: state.half, markers: [...document.querySelectorAll('.ev-period-marker')].map(row => row.textContent), saved });
+      const read = () => ({ seconds: state.seconds, running: state.running, lastTick: state.lastRunningTickMs, clock: el.clock.textContent, half: state.half, markers: [...document.querySelectorAll('.ev-period-marker .ev-marker-label')].map(label => label.textContent), saved });
       const running = seconds => { setClockSeconds(seconds); startClockTimer(); };
       const poll = async (data, options = { silent: true }) => {
         fetchFixture = async () => data;

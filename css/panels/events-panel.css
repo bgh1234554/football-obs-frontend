@@ -685,6 +685,18 @@
       color: var(--ui-text, #fff);
       white-space: nowrap;
     }
+    /* 구간 구분자 옆 그 시점 점수 — 라벨과 세로선으로 나누고 조금 옅게. 숫자 폭을 고정해 줄마다 흔들리지 않게 한다. */
+    .ev-marker-score {
+      flex: 0 0 auto;
+      margin-left: -4px;
+      padding-left: 8px;
+      border-left: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .3);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--ui-text, #fff);
+      opacity: .78;
+      white-space: nowrap;
+    }
     .ev-bar {
       flex: 0 0 4px;
       background: rgba(var(--ui-ink-rgb, 255, 255, 255),.6);

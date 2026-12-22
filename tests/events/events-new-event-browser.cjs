@@ -197,7 +197,10 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const notice = () => page.locator('.ev-spotlight:not([hidden])');
     let transparencyChecked = false;
     async function expectNotice(text) {
-      assert.equal((await notice().innerText()).trim(), text);
+      // 구간 구분자 알림은 그 시점 점수(.ev-marker-score)도 함께 보이므로 구간 이름만 비교한다.
+      const label = notice().locator('.ev-marker-label');
+      assert.equal(((await label.count()) ? await label.innerText() : await notice().innerText()).trim(), text);
+      if (await label.count()) assert.match(await notice().locator('.ev-marker-score').innerText(), /^\d+ : \d+/);
       if (!transparencyChecked) {
         for (const transparency of [0, 50, 100]) {
           await page.evaluate(value => setSetting('panelAlpha', value), transparency);

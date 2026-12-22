@@ -272,6 +272,9 @@
     row.classList.toggle('wt-mi-league',!!logo && !logo.hidden);
   }
   // 카메라의 세로 명단을 빌려올 때 하단 높이에 맞춰 위에서 아래로 채울 행 수를 정한다.
+  // 교체 명단 한 칸의 최소 폭(em)과, 표시(교체 시각/카드/아이콘/평점/포지션)가 많은 행에서도 남길 이름 폭(em).
+  // 4.5em은 한글 4~5자, 즉 단축명(예: 'J. 고메스')이 75% 축소 안에서 들어가는 정도다.
+  const BENCH_COL_MIN_EM = 9, BENCH_NAME_MIN_EM = 4.5;
   function arrangeBench() {
     // 카메라용 출처 버튼은 제목의 다음 형제다. 가로 명단에서는 별도 열이 되지 않도록 제목 안에 둔다.
     const badge = content.querySelector('.bc-cycle-title + .lp-previous-match');
@@ -330,32 +333,53 @@
     const items = list.querySelectorAll('.dp-item');
     const preferred = Math.min(getSetting('watchOtherFont')*v.box.scale,content.clientHeight/4.8);
     content.style.fontSize=preferred+'px';
-    // 제목과 로고를 제외한 실제 너비에 맞춰 열 수를 정한다. 9em은 CSS의 선수 한 칸 최소 폭이다.
-    // 행을 한 줄 더 쓰는 편이 글씨를 덜 줄일 때만 행 수를 늘린다.
-    const style = getComputedStyle(list);
-    const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
-    const width = list.clientWidth, height = list.offsetHeight;
-    const capacity = Math.floor((height+gapY)/(preferred*1.3+2+gapY));
-    let rows = Math.max(1,Math.min(5,capacity,items.length));
-    let size = 0;
-    for (let n=rows; n<=Math.min(5,items.length); n++) {
-      const cols = Math.ceil(items.length/n);
-      const maxWidth = (width-(cols-1)*gapX-1)/cols/9;
-      const maxHeight = ((height-(n-1)*gapY)/n-2)/1.3;
-      const fit = Math.min(preferred,maxWidth,maxHeight);
-      if (fit>size) { size=fit; rows=n; }
-      if (size===preferred) break;
-    }
-    // 읽을 수 있는 크기보다 더 좁아지면 기존 가로 이동을 허용해 마지막 선수까지 접근할 수 있게 한다.
-    content.style.fontSize=Math.min(preferred,Math.max(12*v.box.scale,size))+'px';
-    content.style.setProperty('--bench-rows',rows);
-    v.fitTeamLabels(content.querySelectorAll('.bc-cycle-title [data-team-nickname-side]'));
+    // 포지션 라벨(::after)도 칸 폭에 들어가므로 열 계산 전에 붙인다.
     const resolve=roleFor(lineupPanelState.lastEffectiveData?.[list.dataset.benchSide+'Lineup']);
     items.forEach((el,i) => {
       const pos = resolve(players[i]);
       if (pos) el.dataset.role = pos;
     });
-    // 포지션 라벨은 지우지 않는다. 이름은 공통 순서(축소 > 압축 > 단축명 > 왕복)로만 맞춘다.
+    // 제목과 로고를 제외한 실제 너비에 맞춰 열 수를 정한다. minEm은 선수 한 칸 최소 폭(em)이다.
+    // 행을 한 줄 더 쓰는 편이 글씨를 덜 줄일 때만 행 수를 늘린다.
+    const style = getComputedStyle(list);
+    const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
+    const width = list.clientWidth, height = list.offsetHeight;
+    const capacity = Math.floor((height+gapY)/(preferred*1.3+2+gapY));
+    const pick = minEm => {
+      let rows = Math.max(1,Math.min(5,capacity,items.length));
+      let size = 0;
+      for (let n=rows; n<=Math.min(5,items.length); n++) {
+        const cols = Math.ceil(items.length/n);
+        const maxWidth = (width-(cols-1)*gapX-1)/cols/minEm;
+        const maxHeight = ((height-(n-1)*gapY)/n-2)/1.3;
+        const fit = Math.min(preferred,maxWidth,maxHeight);
+        if (fit>size) { size=fit; rows=n; }
+        if (size===preferred) break;
+      }
+      // 읽을 수 있는 크기보다 더 좁아지면 기존 가로 이동을 허용해 마지막 선수까지 접근할 수 있게 한다.
+      content.style.fontSize=Math.min(preferred,Math.max(12*v.box.scale,size))+'px';
+      content.style.setProperty('--bench-rows',rows);
+      list.style.setProperty('--wt-bench-col',minEm+'em');
+      // 열이 3개 이상이면 한 칸이 좁아 여러 득점/도움을 아이콘 하나 + 아래첨자 횟수로 줄인다(선발 목록과 같은 표시).
+      v.restoreScorerNames(list);
+      if (Math.ceil(items.length/rows) >= 3) v.compactAttackMarks(list.querySelectorAll('.dp-item-content'));
+      return rows;
+    };
+    const rows = pick(BENCH_COL_MIN_EM);
+    // 교체 시각, 카드, 득점, 평점, 포지션이 모두 붙은 행은 9em 칸에서 이름 자리가 0이 되어 이름이 사라졌다.
+    // 이름을 뺀 나머지 폭을 재서, 가장 긴 행도 이름이 BENCH_NAME_MIN_EM만큼 보이도록 칸 최소 폭을 넓힌다.
+    // 넓어진 만큼 한 화면에 열이 덜 들어가면 글씨를 줄이거나, 최소 글자에 닿으면 가로 이동으로 나머지를 보여 준다.
+    const font = parseFloat(getComputedStyle(list).fontSize);
+    const need = Math.max(BENCH_COL_MIN_EM,...[...items].map(el => {
+      const name = el.querySelector('.dp-item-name');
+      return name ? (el.scrollWidth - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
+    }));
+    // 지금 칸이 이미 그만큼 넓으면(전체 화면 등) 배치를 바꾸지 않는다. 좁아서 이름이 눌린 경우(창 모드의 낮은 하단)만 다시 고른다.
+    const cols = Math.ceil(items.length/rows);
+    const colWidth = (width-(cols-1)*gapX)/cols;
+    if (need > BENCH_COL_MIN_EM + .05 && colWidth < need*font - 1) pick(Math.ceil(need*10)/10);
+    v.fitTeamLabels(content.querySelectorAll('.bc-cycle-title [data-team-nickname-side]'));
+    // 포지션 라벨은 지우지 않는다. 이름은 공통 순서(축소 > 압축 > 단축명 > 두 줄 > 왕복)로만 맞춘다.
     for (const el of items) {
       const name = el.querySelector('.dp-item-name');
       if (name) v.fitName(name);
@@ -492,18 +516,26 @@
     const first=Math.min(sectionPage.events,Math.max(0,Math.ceil(rows.length/per)-1))*per;
     const visibleRows=rows.slice(first,first+per);
     content.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
-    // 이름 중복이나 미연결 기록을 잘못 표시하지 않도록 팀과 선수 ID가 일치할 때만 보강한다.
-    const players = new Map();
+    // 이벤트 선수를 그 팀 명단에서 찾아 등번호/포지션을 붙인다. 선수 ID 자동/수동 연결(player-id-resolve.js)이
+    // 끝난 데이터를 쓰고, 그래도 ID가 0이거나 맞지 않으면 라인업 배지와 같은 lpFindLineupPlayerIndex로
+    // 이름이 그 팀에서 한 명만 가리킬 때만 연결한다. 동명이인처럼 모호하면 붙이지 않는다.
+    const rosters = {};
     for (const side of ['home','away']) {
       const team = lineupPanelState.lastEffectiveData?.[side+'Lineup'];
       if (!team) continue;
       const resolve=roleFor(team);
-      for (const player of [...(team.startXi || []),...(team.substitutes || [])]) {
-        if (!(Number(player.playerId)>0)) continue;
-        const role = resolve(player);
-        players.set(side+player.playerId,{number:player.number,role});
-      }
+      const list=[...(team.startXi || []),...(team.substitutes || [])];
+      rosters[side]={list,info:list.map(player=>({number:player.number,role:resolve(player)}))};
     }
+    const findPlayer = (event, assist) => {
+      const roster = rosters[event.side];
+      if (!roster) return null;
+      const matcher = assist
+        ? {playerId:event.assistId,playerName:event.assistName,playerNameKoLong:event.assistNameKoLong}
+        : {playerId:event.playerId,playerName:event.playerName,playerNameKoLong:event.playerNameKoLong};
+      const index = lpFindLineupPlayerIndex(roster.list,matcher);
+      return index >= 0 ? roster.info[index] : null;
+    };
     const now = performance.now();
     // 가장 최근 이벤트 강조는 구간 구분선이 아닌 첫 행에 준다.
     const latest = first ? -1 : visibleRows.findIndex(item => !item.marker);
@@ -518,7 +550,7 @@
       }
       for (const el of row.querySelectorAll('.ev-text-name,.ev-text-assist')) {
         const assist = el.matches('.ev-text-assist') || el.closest('.ev-text-in');
-        const info = players.get(event.side+(assist ? event.assistId : event.playerId));
+        const info = findPlayer(event,assist);
         if (!info) {
           if (el.matches('.ev-text-assist')) el.textContent = el.textContent.replace(/^어시스트:/,'도움:');
           continue;

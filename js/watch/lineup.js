@@ -131,9 +131,9 @@
   }
 
   // 팀명과 선수명 모두 아이콘을 제외한 실제 이름 칸을 기준으로 줄인다.
-  function fittedSize(label, minScale, reserve = 0, precision = 10) {
+  function fittedSize(label, minScale, reserve = 0, precision = 10, floor = 0) {
     const size = parseFloat(getComputedStyle(label).fontSize);
-    return Math.max(size * minScale, Math.floor(size * (label.clientWidth - reserve) / label.scrollWidth * precision) / precision);
+    return Math.max(size * minScale, Math.min(size, floor), Math.floor(size * (label.clientWidth - reserve) / label.scrollWidth * precision) / precision);
   }
 
   // 포메이션과 전환 버튼, 로고가 모두 배치된 뒤 남은 폭만큼 팀명 글자를 맞춘다.
@@ -153,13 +153,31 @@
   v.hasAttackMark = label => !!label.parentElement.querySelector('.dp-event-assist,.dp-event-goal:not(.dp-event-own-goal)');
 
   // [이름 공간이 부족할 때의 처리 순서] 오른쪽 목록과 하단 명단이 같은 순서를 쓴다.
-  // 1) 글자 크기를 원래의 85%까지 줄인다. 같은 목록 안에서 크기 차이가 눈에 띄지 않는 범위다.
-  // 2) 가로로 90%까지 좁힌다. 1)과 합쳐 원래 폭의 약 77%까지 수용한다.
+  // 1) 글자 크기를 원래의 75%까지 줄인다.
+  // 2) 가로로 90%까지 좁힌다. 1)과 합쳐 원래 폭의 약 68%까지 수용한다.
   // 3) 풀네임을 표시 중이면 그 선수만 단축명(name, 예: H. 카마라)으로 바꾼 뒤 1)~2)를 다시 시도한다.
-  // 4) 그래도 넘치면 좌우로 왕복한다. 스트리머가 전체 이름을 확인할 방법이 없으므로 말줄임은 쓰지 않는다.
-  // FIT_FONT_MIN    - 1) 단계에서 줄일 수 있는 최소 글자 크기 비율.
-  // FIT_CONDENSE_MIN - 2) 단계에서 가로로 좁힐 수 있는 최소 비율. 이보다 더 좁히면 글자가 눌려 보인다.
-  const FIT_FONT_MIN = .85, FIT_CONDENSE_MIN = .9;
+  // 4) 두 줄로 나눈다. 원래 이름(풀네임) -> 단축명 순으로, 행 높이 안에 두 줄이 들어가는 가장 큰 글자를 찾는다.
+  //    띄어쓰기 자리에서만 나누고(keep-all), 원래의 50% 아래로 내려가야 하면 쓰지 않는다.
+  //    단축명(원래 크기)보다 뒤인 이유: 두 줄은 행 높이 때문에 글자가 크게 작아져 한 줄 단축명보다 덜 읽힌다.
+  // 5) 그래도 넘치면 좌우로 왕복한다. 움직이는 글자는 시청자가 읽기 가장 어려우므로 마지막에 둔다. 말줄임은 쓰지 않는다.
+  //
+  // [한도를 정한 근거] 이 화면은 방송 송출용(1920x1080 캔버스)이라 시청자 화면에서는 플레이어 크기만큼 축소돼 보인다.
+  //   - 플레이어 폭 실측(2026-12-22, 로그아웃 상태 Chromium): 1920 모니터 유튜브 기본 1344 / 극장 1518 / 치지직 1326,
+  //     1536 노트북 유튜브 1066 / 치지직 942, 1366 노트북 유튜브 942 / 치지직 772. 휴대폰 가로 전체화면은 약 850.
+  //     즉 시청자는 대부분 캔버스의 0.5~0.7배로 본다.
+  //   - 이미 쓰고 있는 다른 뷰의 기본 이름 크기(1920 캔버스 실측): 카메라 뷰 피치 이름 12px, 교체 명단 16px,
+  //     대시보드 뷰 피치 16px, 교체/미출전 명단 14px, 이벤트 15px.
+  //   - 그래서 목록 이름은 다른 뷰 명단 글자(14px) 아래로 내려가지 않게 하고(fitFloor), 그 위에서는 비율 한도를
+  //     넉넉하게 둔다. 기본 크기(오른쪽 약 20~22px, 하단 28px)에서 75%면 15~21px로 다른 뷰 명단과 같거나 크고,
+  //     두 줄 50%는 하단 28px에서 14px로 대시보드 명단 크기와 같다(오른쪽은 fitFloor 14px가 먼저 걸린다).
+  //   - 가로 압축 90%는 크기가 아니라 글자 모양 한도라 그대로 둔다. 이보다 더 좁히면 한글이 눌려 보인다.
+  // FIT_FONT_MIN      - 1) 단계 최소 글자 비율.
+  // FIT_CONDENSE_MIN  - 2) 단계 최소 가로 비율.
+  // FIT_TWO_LINE_MIN  - 4) 단계 두 줄 글자의 최소 비율.
+  // FIT_VIEWER_MIN_PX - 모든 축소 단계의 최소 글자(1920 캔버스 기준 px, 화면 배율에 비례). 원래 글자가 이미
+  //                     더 작으면(창이 아주 낮은 경우) 원래 크기 아래로만 줄이지 않는다.
+  const FIT_FONT_MIN = .75, FIT_CONDENSE_MIN = .9, FIT_TWO_LINE_MIN = .5, FIT_VIEWER_MIN_PX = 14;
+  const fitFloor = () => FIT_VIEWER_MIN_PX * (v.box?.scale || 1);
   // 3) 단계에서 단축명으로 바꾼 이름표의 원래 HTML. 다시 맞출 때 resetName()이 되돌린다.
   // 이름표 요소가 사라지면 함께 지워지도록 WeakMap에 둔다.
   const originalNames = new WeakMap();
@@ -199,11 +217,11 @@
       label.innerHTML = originalNames.get(label);
       originalNames.delete(label);
     }
-    label.classList.remove('wt-name-tight','wt-name-moving');
+    label.classList.remove('wt-name-tight','wt-name-moving','wt-name-two');
     for (const prop of ['--wt-fit-size','flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
   }
   /**
-   * 1)~2) 단계. 글자를 FIT_FONT_MIN까지 줄이고, 그래도 넘치면 FIT_CONDENSE_MIN까지 가로로 좁힌다.
+   * 1)~2) 단계. 글자를 FIT_FONT_MIN(75%)까지 줄이고, 그래도 넘치면 FIT_CONDENSE_MIN까지 가로로 좁힌다.
    *
    * 참고:
    *   - 가로 압축은 transform이라 레이아웃 폭은 그대로다. 그래서 폭을 전체 이름 폭으로 고정하고,
@@ -214,7 +232,7 @@
    * @returns {boolean} 이 단계로 다 들어갔으면 true.
    */
   function shrinkName(label) {
-    label.style.setProperty('--wt-fit-size',fittedSize(label,FIT_FONT_MIN,1)+'px');
+    label.style.setProperty('--wt-fit-size',fittedSize(label,FIT_FONT_MIN,1,10,fitFloor())+'px');
     label.classList.add('wt-name-tight');
     if (label.scrollWidth <= label.clientWidth) return true;
     // 정수 단위 측정에서 잘리는 마지막 글자도 조판 폭에 포함한다.
@@ -227,14 +245,54 @@
     return true;
   }
   /**
-   * 이름표 하나를 칸에 맞춘다. 위의 1)~4) 순서를 차례로 시도하고, 맞는 단계에서 멈춘다.
+   * 4) 단계. 이름을 띄어쓰기 자리에서 두 줄로 나누고, 행 안에 들어가는 가장 큰 글자 크기를 찾는다.
+   *
+   * 조건:
+   *   - 띄어쓰기가 없는 이름(한 단어)은 나눌 자리가 없으므로 건너뛴다.
+   *   - 원래 글자의 50%(FIT_TWO_LINE_MIN)와 최소 글자(fitFloor, 14px) 중 큰 값에서도 안 들어가면 원래대로 되돌리고 false.
+   *   - 들어가면 그 사이에서 이분 탐색으로 가장 큰 크기를 고른다. 원래 크기에서 들어가면 그대로 둔다.
+   *   - 판정: 가로 넘침 없음 + 두 줄 이하 + 이름표가 행(.dp-item/.wt-coach)의 안쪽 상하 경계 안.
+   *
+   * @param {HTMLElement} label
+   * @returns {boolean} 두 줄로 들어갔으면 true.
+   */
+  function twoLineName(label) {
+    const row = label.closest('.dp-item,.wt-coach');
+    if (!row || !/\s/.test(label.textContent.trim())) return false;
+    const size = parseFloat(getComputedStyle(label).fontSize);
+    const rowStyle = getComputedStyle(row), rowBox = row.getBoundingClientRect();
+    const top = rowBox.top + parseFloat(rowStyle.borderTopWidth) + parseFloat(rowStyle.paddingTop) - .5;
+    const bottom = rowBox.bottom - parseFloat(rowStyle.borderBottomWidth) - parseFloat(rowStyle.paddingBottom) + .5;
+    label.classList.add('wt-name-two');
+    const fits = px => {
+      label.style.setProperty('--wt-fit-size',px+'px');
+      const box = label.getBoundingClientRect();
+      const line = parseFloat(getComputedStyle(label).lineHeight) || px*1.08;
+      return label.scrollWidth <= label.clientWidth && label.scrollHeight <= line*2 + 1 && box.top >= top && box.bottom <= bottom;
+    };
+    let lo = Math.min(size, Math.max(size*FIT_TWO_LINE_MIN, fitFloor())), hi = size;
+    if (!fits(lo)) {
+      label.classList.remove('wt-name-two');
+      label.style.removeProperty('--wt-fit-size');
+      return false;
+    }
+    if (fits(hi)) return true;
+    for (let i = 0; i < 7; i++) {
+      const mid = (lo+hi)/2;
+      if (fits(mid)) lo = mid; else hi = mid;
+    }
+    fits(Math.floor(lo*10)/10);
+    return true;
+  }
+  /**
+   * 이름표 하나를 칸에 맞춘다. 위의 1)~5) 순서를 차례로 시도하고, 맞는 단계에서 멈춘다.
    * 오른쪽 목록, 하단 선발, 하단 교체 명단, 감독 이름이 모두 이 함수를 쓴다.
    *
    * 참고:
    *   - 숨은 요소(clientWidth 0)나 이미 들어가는 이름은 건드리지 않는다.
    *   - 넘치는 이름은 title에 전체 이름을 남긴다.
    *   - 주장 표시(C)는 단축명으로 바꿀 때도 유지한다.
-   *   - 움직임 줄이기 설정이면 4) 대신 들어갈 때까지 글자를 줄인다.
+   *   - 움직임 줄이기 설정이면 5) 대신 들어갈 때까지 글자를 줄인다.
    *
    * @param {HTMLElement} label .dp-item-name 또는 .wt-coach-name.
    */
@@ -244,22 +302,34 @@
     label.title = label.textContent.trim();
     if (shrinkName(label)) return;
     const short = label.matches('.dp-item-name') && shortNameFor(label);
+    const original = label.innerHTML;
+    let shortHtml = '';
     if (short) {
-      originalNames.set(label,label.innerHTML);
+      originalNames.set(label,original);
       const captain = label.querySelector('.dp-roster-captain');
       label.replaceChildren(...(captain ? [captain] : []),short);
       label.classList.remove('wt-name-tight');
       label.style.removeProperty('--wt-fit-size');
       if (label.scrollWidth <= label.clientWidth || shrinkName(label)) return;
       for (const prop of ['flex','max-width','width','transform','transform-origin','margin-right']) label.style.removeProperty(prop);
+      shortHtml = label.innerHTML;
     }
-    // 움직임 줄이기 설정에서는 왕복 대신 남은 폭에 맞을 때까지 글자를 줄인다.
+    // 4) 두 줄: 원래 이름부터 시도하고, 안 되면 단축명으로 다시 시도한다.
+    label.classList.remove('wt-name-tight');
+    label.style.removeProperty('--wt-fit-size');
+    if (short) label.innerHTML = original;
+    if (twoLineName(label)) { if (short) originalNames.delete(label); return; }
+    if (short) {
+      label.innerHTML = shortHtml;
+      if (twoLineName(label)) return;
+    }
+    // 움직임 줄이기 설정에서는 왕복 대신 남은 폭에 맞을 때까지 글자를 줄인다(이 경우만 최소 글자 한도 없음).
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
       label.style.setProperty('--wt-fit-size',fittedSize(label,0,1)+'px');
       label.classList.add('wt-name-tight');
       return;
     }
-    // 4) 85% 크기에서 넘치는 만큼만 왕복한다. 양 끝에서 잠시 멈춰 처음과 끝을 읽을 수 있게 한다.
+    // 5) 75% 크기에서 넘치는 만큼만 왕복한다. 양 끝에서 잠시 멈춰 처음과 끝을 읽을 수 있게 한다.
     const text = document.createElement('span');
     text.className = 'wt-name-track';
     text.append(...label.childNodes);
@@ -271,11 +341,49 @@
   };
   // 교체 명단은 카메라와 공유하므로 영역을 다시 재거나 원래 화면으로 돌려주기 전에 원래 구조를 복구한다.
   v.restoreScorerNames = list => {
-    for (const label of list.querySelectorAll('.wt-name-tight,.wt-name-moving')) resetName(label);
+    expandAttackMarks(list);
+    for (const label of list.querySelectorAll('.wt-name-tight,.wt-name-moving,.wt-name-two')) resetName(label);
     for (const label of list.querySelectorAll('.dp-item-name')) {
       if (originalNames.has(label)) resetName(label);
     }
   };
+
+  /**
+   * 공간이 빡빡한 명단은 같은 득점/도움 아이콘을 반복하지 않고 아이콘 하나 + 아래첨자 횟수(예: 골 2)로 줄인다.
+   * 대상: 같이보기 선발 목록(.wt-team, 항상)과 교체 명단(열이 3개 이상일 때, panels.js arrangeBench).
+   * 공통 행 HTML(lpBuildRosterRowHtml)은 카메라 뷰도 쓰고 교체 명단은 카메라 패널을 빌려 오므로,
+   * expandAttackMarks()로 원래 반복 아이콘을 되돌릴 수 있게 한다(restoreScorerNames가 부른다).
+   * 자책골은 원래 2회 이상이면 횟수 배지를 붙이므로 건드리지 않는다. 이름 맞추기(fitName) 전에 불러야 줄어든 폭으로 측정한다.
+   *
+   * @param {Iterable<HTMLElement>} contents .dp-item-content 요소들.
+   */
+  v.compactAttackMarks = contents => {
+    for (const content of contents) {
+      for (const selector of ['.dp-event-goal:not(.dp-event-own-goal)','.dp-event-assist']) {
+        const icons = [...content.querySelectorAll(':scope > '+selector+':not(.wt-has-count)')];
+        if (icons.length < 2) continue;
+        icons.slice(1).forEach(icon => icon.remove());
+        const count = document.createElement('span');
+        count.className = 'wt-mark-count';
+        count.textContent = String(icons.length);
+        icons[0].dataset.wtTitle = icons[0].title;
+        icons[0].title += ' '+icons.length+'회';
+        icons[0].classList.add('wt-has-count');
+        icons[0].append(count);
+      }
+    }
+  };
+  function expandAttackMarks(root) {
+    for (const icon of root.querySelectorAll('.wt-has-count')) {
+      const count = icon.querySelector(':scope > .wt-mark-count');
+      const n = Number(count?.textContent) || 1;
+      count?.remove();
+      icon.classList.remove('wt-has-count');
+      icon.title = icon.dataset.wtTitle ?? icon.title;
+      delete icon.dataset.wtTitle;
+      for (let i = 1; i < n; i++) icon.after(icon.cloneNode(true));
+    }
+  }
 
   // 1. 오른쪽은 피치 사용 가능 여부와 두 팀의 최소 높이를, 하단은 한 팀당 확보할 수 있는 폭을 검사한다.
   // 2. 예상한 열 수로 먼저 그린 뒤 긴 이름이 잘리면 하단을 한 팀씩 다시 그린다.
@@ -338,6 +446,7 @@
       teamOutlineLowContrast(label,colors.bg,colors.text,teamPanelBackground(section));
     }
     if (vertical) v.rightSingle = !both;
+    v.compactAttackMarks(target.querySelectorAll('.wt-team .dp-item-content'));
     for (const el of target.querySelectorAll('.dp-item-name,.wt-coach-name')) v.fitName(el);
     // 오른쪽은 팀 전환, 하단은 한 팀을 나눈 경우의 다음 페이지 버튼만 둔다. 팀 전환은 패널 선택이 맡는다.
     if (vertical ? !both : v.bottomSplit) {
