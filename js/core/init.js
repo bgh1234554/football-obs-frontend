@@ -74,7 +74,7 @@
     const groups = [
       ['start', '시작하기'], ['broadcast', 'OBS 송출 환경'],
       ['guide', '데이터 안내'], ['keys', '단축키'],
-      ['scoreboard', '점수판 클릭 조작'],
+      ['scoreboard', '점수판 조작 메뉴'],
       ['main', '중계 화면'], ['watch', '같이보기'], ['settings', '설정'], ['theme', '테마'],
       ['schedule', '일정 확인'], ['tactics', '전술판'], ['advanced', '고급'], ['info', '문의 / 기타'],
     ];
@@ -104,7 +104,7 @@
           : ['권장-환경', '송출-방식에-따른-차이'].includes(title) ? 'broadcast'
           : ['주요-안내-사항', '데이터가-없거나-잘못-표시될-때'].includes(title) ? 'guide'
           : title === '주요-키보드-단축키' ? 'keys'
-          : title === '점수판-클릭-조작' ? 'scoreboard'
+          : title === '점수판-조작-메뉴' ? 'scoreboard'
           : title.startsWith('고급-팁') ? 'advanced' : 'info';
       } else if (featureSection && node.tagName === 'H3') {
         const title = aboutSlug(node.textContent);
