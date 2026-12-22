@@ -287,7 +287,7 @@ function pmChooseMatchStats(playerId, player, candidates) {
       </div></div></div>`;
   document.getElementById('pmStatChoiceClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
   document.querySelectorAll('[data-stat-choice]').forEach(button => {
     button.addEventListener('click', () => pmShowMatchStats(playerId, player, candidates[Number(button.dataset.statChoice)]));
@@ -330,6 +330,17 @@ function pmContainer() {
 function pmHideAll() {
   pmContainer().innerHTML = '';
   _pmActiveId = null;
+}
+
+/**
+ * 같이보기에서 스탯·목록 모달(.pm-modal-backdrop)이 열려 있는지.
+ * 같이보기는 이 모달을 화면을 덮는 창이 아니라 하단 패널 자리에 붙여 보여 주므로, 영상이나 오른쪽 패널을
+ * 누를 때마다 닫히면 사용자는 닫은 적 없이 사라진 것처럼 느끼고 하단 자동 전환도 곧바로 다시 시작된다.
+ * 이때는 바깥 클릭과 빈 배경 클릭으로 닫지 않고 닫기 버튼과 Esc로만 닫는다. 다른 선수를 누르면 그 선수 메뉴로 바뀐다.
+ */
+function pmDockedModalOpen() {
+  return document.body.classList.contains('watch-active')
+    && !!pmContainer().querySelector(':scope > .pm-modal-backdrop');
 }
 
 // ── 컨텍스트 메뉴 팝업 ────────────────────────────────────────────────────────
@@ -801,7 +812,7 @@ async function pmShowMatchStats(playerId, player, stats) {
   window.pmMountStatsModalControls?.('match');
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   const profileId = pmResolveLinkedProfileId(playerId, player);
@@ -948,7 +959,7 @@ async function pmShowSeasonStats(playerId, player) {
   window.pmMountStatsModalControls?.('season');
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   const myReqId = ++_pmSznRequestId;
@@ -1277,7 +1288,7 @@ function pmShowNicknameList() {
 
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   // 3) 삭제를 목록에 위임해 저장값·해당 행·제목의 개수를 갱신하고 경기 화면에도 반영한다.
@@ -1310,7 +1321,8 @@ function pmInit() {
     );
 
     if (!dpEl) {
-      if (c.innerHTML.trim()) pmHideAll();
+      // 같이보기의 하단 스탯·목록 모달은 바깥 클릭으로 닫지 않는다(pmDockedModalOpen).
+      if (c.innerHTML.trim() && !pmDockedModalOpen()) pmHideAll();
       return;
     }
 

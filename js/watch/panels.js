@@ -345,11 +345,11 @@
     const gapX = parseFloat(style.columnGap), gapY = parseFloat(style.rowGap);
     const width = list.clientWidth, height = list.offsetHeight;
     const capacity = Math.floor((height+gapY)/(preferred*1.3+2+gapY));
-    const pick = minEm => {
-      let rows = Math.max(1,Math.min(5,capacity,items.length));
+    const pick = (minEm,count=items.length) => {
+      let rows = Math.max(1,Math.min(5,capacity,count));
       let size = 0;
-      for (let n=rows; n<=Math.min(5,items.length); n++) {
-        const cols = Math.ceil(items.length/n);
+      for (let n=rows; n<=Math.min(5,count); n++) {
+        const cols = Math.ceil(count/n);
         const maxWidth = (width-(cols-1)*gapX-1)/cols/minEm;
         const maxHeight = ((height-(n-1)*gapY)/n-2)/1.3;
         const fit = Math.min(preferred,maxWidth,maxHeight);
@@ -363,28 +363,93 @@
       v.restoreScorerNames(list);
       return rows;
     };
-    const rows = pick(BENCH_COL_MIN_EM);
     // 교체 시각, 카드, 득점, 평점, 포지션이 모두 붙은 행은 9em 칸에서 이름 자리가 0이 되어 이름이 사라졌다.
     // 이름을 뺀 나머지 폭을 재서, 가장 긴 행도 이름이 BENCH_NAME_MIN_EM만큼 보이도록 칸 최소 폭을 넓힌다.
     // 넓어진 만큼 한 화면에 열이 덜 들어가면 글씨를 줄이거나, 최소 글자에 닿으면 가로 이동으로 나머지를 보여 준다.
     // 여러 득점/도움은 이름이 넘치는 행만 횟수 배지로 줄이므로(fitName), 줄였을 때의 폭으로 재고 다시 펼친다.
-    const font = parseFloat(getComputedStyle(list).fontSize);
-    v.compactAttackMarks(list.querySelectorAll('.dp-item-content'));
-    const need = Math.max(BENCH_COL_MIN_EM,...[...items].map(el => {
-      const name = el.querySelector('.dp-item-name');
-      return name ? (el.scrollWidth - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
-    }));
-    v.restoreScorerNames(list);
+    //
+    // 홈/원정 배치 맞추기: 자동 전환으로 두 팀 교체 명단이 번갈아 나오므로, 팀마다 열 x 줄이 달라지면 시청자가
+    // 같은 자리를 다시 찾아야 한다. 안 보이는 팀 명단도 같은 방식으로 재서(measureOtherBench) 더 넓은 칸과
+    // 더 많은 인원을 기준으로 두 팀이 같은 줄 수·칸 폭·글자 크기를 쓴다. 그 때문에 글자가 시청자 최소 크기
+    // (14px, 1920 기준 — lineup.js FIT_VIEWER_MIN_PX와 같은 값) 아래로 내려가면 그때만 팀마다 따로 정한다.
     // 지금 칸이 이미 그만큼 넓으면(전체 화면 등) 배치를 바꾸지 않는다. 좁아서 이름이 눌린 경우(창 모드의 낮은 하단)만 다시 고른다.
-    const cols = Math.ceil(items.length/rows);
-    const colWidth = (width-(cols-1)*gapX)/cols;
-    if (need > BENCH_COL_MIN_EM + .05 && colWidth < need*font - 1) pick(Math.ceil(need*10)/10);
+    const layout = (need,count) => {
+      const rows = pick(BENCH_COL_MIN_EM,count);
+      const cols = Math.ceil(count/rows);
+      const colWidth = (width-(cols-1)*gapX)/cols;
+      const font = parseFloat(getComputedStyle(list).fontSize);
+      if (need > BENCH_COL_MIN_EM + .05 && colWidth < need*font - 1) pick(need,count);
+      return parseFloat(content.style.fontSize);
+    };
+    pick(BENCH_COL_MIN_EM);
+    const ownNeed = benchNeed(list);
+    v.restoreScorerNames(list);
+    const other = measureOtherBench(list.dataset.benchSide,list);
+    const shared = other && layout(Math.max(ownNeed,other.need),Math.max(items.length,other.count));
+    if (!other || shared < 14*v.box.scale - .01) layout(ownNeed,items.length);
     v.fitTeamLabels(content.querySelectorAll('.bc-cycle-title [data-team-nickname-side]'));
     // 포지션 라벨은 지우지 않는다. 이름은 공통 순서(축소 > 압축 > 단축명 > 두 줄 > 왕복)로만 맞춘다.
     for (const el of items) {
       const name = el.querySelector('.dp-item-name');
       if (name) v.fitName(name);
     }
+  }
+  /**
+   * 교체 명단 한 칸에 필요한 최소 폭(em). 이름을 뺀 나머지(교체 시각, 카드, 득점, 평점, 포지션) 폭 + 이름 최소 폭.
+   * 여러 득점/도움은 이름이 넘치는 행만 횟수 배지로 줄이므로(fitName) 줄였을 때의 폭으로 잰다.
+   * 배지로 줄인 상태로 남기므로 호출자가 restoreScorerNames로 되돌리거나 버린다.
+   *
+   * @param {HTMLElement} rowsList .bc-body
+   * @returns {number}
+   */
+  function benchNeed(rowsList) {
+    const font = parseFloat(getComputedStyle(rowsList).fontSize);
+    v.compactAttackMarks(rowsList.querySelectorAll('.dp-item-content'));
+    // 칸이 이미 넓으면 남는 폭(평점·포지션 앞 빈 공간)까지 재지 않도록 행을 내용 폭(max-content)으로 잠시 좁혀 잰다.
+    // 그래야 보이는 팀(실제 칸)과 안 보이는 팀(임시 목록)이 같은 기준이 되어 두 팀이 같은 값을 얻는다.
+    const rows = [...rowsList.querySelectorAll('.dp-item')];
+    rows.forEach(el => { el.style.width='max-content'; });
+    const need = Math.max(BENCH_COL_MIN_EM,...rows.map(el => {
+      const name = el.querySelector('.dp-item-name');
+      return name ? (el.getBoundingClientRect().width - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
+    }));
+    rows.forEach(el => el.style.removeProperty('width'));
+    return Math.ceil(need*10)/10;
+  }
+  /**
+   * 안 보이는 팀 교체 명단의 칸 폭 필요량(em)과 인원을 잰다(arrangeBench의 홈/원정 배치 맞추기용).
+   * 카메라 뷰와 같은 buildBenchCyclePanelHtml로 그 팀 명단을 지금 목록 옆에 보이지 않게 그리고,
+   * 같은 글자 크기·포지션 라벨·횟수 배지 조건으로 잰 뒤 바로 지운다.
+   *
+   * @param {'home'|'away'} side 지금 보이는 팀.
+   * @param {HTMLElement} list 지금 보이는 .bc-body(글자 크기·칸 폭 기준).
+   * @returns {{need:number,count:number}|null} 상대 팀 명단이 없으면 null.
+   */
+  function measureOtherBench(side,list) {
+    const otherSide = side==='home' ? 'away' : 'home';
+    const data = v.manualRoster() ? v.rosterData() : lineupPanelState.lastEffectiveData;
+    const team = data?.[otherSide+'Lineup'];
+    const players = team?.substitutes || [];
+    if (!players.length || typeof buildBenchCyclePanelHtml!=='function') return null;
+    const probe = document.createElement('div');
+    probe.className = 'wt-bench-probe';
+    probe.setAttribute('aria-hidden','true');
+    probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:'+list.clientWidth+'px;height:'+list.offsetHeight+'px';
+    probe.innerHTML = buildBenchCyclePanelHtml(players,getTeamName(data,otherSide),state.colors?.[otherSide+'Bg'],otherSide,team);
+    content.append(probe);
+    const rows = probe.querySelector('.bc-body');
+    let result = null;
+    if (rows) {
+      rows.style.setProperty('--wt-bench-col',list.style.getPropertyValue('--wt-bench-col') || BENCH_COL_MIN_EM+'em');
+      const resolve = roleFor(team);
+      rows.querySelectorAll('.dp-item').forEach((el,i) => {
+        const pos = resolve(players[i]);
+        if (pos) el.dataset.role = pos;
+      });
+      result = {need:benchNeed(rows),count:players.length};
+    }
+    probe.remove();
+    return result;
   }
   const sectionPage={events:0,hth:0};
   let sectionCount=1;
@@ -569,6 +634,24 @@
       content.append(row);
     });
     paginate('events',content,rows,per);
+    // 숨긴 이벤트가 있으면 오른쪽 조작 열(교체 명단의 '홈 편집' 자리)에 관리 버튼을 둔다.
+    // 다른 뷰의 '숨김 N' 버튼(evHideCreateManageButton)을 그대로 받아 클릭 동작(관리 창 / 새 창 모드)을 공유한다.
+    strip.querySelector('.wt-hidden-events')?.remove();
+    const hidden = window.evHideCreateManageButton?.();
+    if (hidden) {
+      const count = hidden.querySelector('.ev-filter-badge')?.textContent || '';
+      hidden.className = 'wt-control wt-btn dp-side-edit-btn wt-hidden-events';
+      // 눈 가림 아이콘은 그대로 두고 글자만 바꾼다. 창이 낮으면(wt-low) 글자를 숨기고 패널 선택 줄 끝에 아이콘 + 개수로 붙인다(watch.css).
+      hidden.querySelectorAll('span').forEach(el => el.remove());
+      const label = document.createElement('span');
+      label.className = 'wt-hidden-long';
+      label.textContent = '숨긴 이벤트';
+      const num = document.createElement('span');
+      num.className = 'wt-hidden-count';
+      num.textContent = count;
+      hidden.append(label, num);
+      strip.append(hidden);
+    }
     for (const tag of content.querySelectorAll('.wt-player[data-role]')) {
       if (tag.scrollWidth > tag.clientWidth) delete tag.dataset.role;
     }
@@ -690,7 +773,7 @@
       if (visible==='hth') renderRecord();
       return arrangeBench();
     }
-    strip.querySelectorAll('.wt-pages,.dp-side-edit-btn,.wt-swap').forEach(el => el.remove());
+    strip.querySelectorAll('.wt-pages,.dp-side-edit-btn,.wt-swap,.wt-hidden-events').forEach(el => el.remove());
     release();
     content.replaceChildren();
     content.dataset.mode = visible;

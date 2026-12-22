@@ -313,6 +313,13 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #page-watch .wt-strip {grid-template-columns:minmax(0,1fr);align-content:start;padding:42px 10px 4px;gap:8px}
 #page-watch .wt-strip:has([data-manual=injury]) {grid-template-columns:1fr 1fr}
 #page-watch .wt-strip .dp-side-edit-btn {font-size:14px;white-space:nowrap;line-height:1.1;background:rgba(var(--ui-ink-rgb,255,255,255),.06)}
+/* 숨긴 이벤트 관리 버튼(panels.js events). 낮은 창에서는 세로 자리가 없어 패널 선택 줄 끝에 아이콘 + 개수만 붙인다. */
+#page-watch .wt-strip .wt-hidden-events {gap:.35em}
+#page-watch .wt-strip .wt-hidden-events svg {width:15px;height:15px}
+#page-watch.wt-low .wt-strip:has(.wt-hidden-events) {grid-template-columns:minmax(0,1fr) auto}
+#page-watch.wt-low .wt-strip:has(.wt-hidden-events) .wt-strip-head {grid-column:1;grid-row:1}
+#page-watch.wt-low .wt-strip .wt-hidden-events {grid-column:2;grid-row:1;min-width:0;padding:0 5px;gap:2px;font-size:12px}
+#page-watch.wt-low .wt-strip .wt-hidden-events .wt-hidden-long {display:none}
 #page-watch .dp-item-content .dp-sub-marker {font-size:.72em;gap:.1em;line-height:1.25;padding:0 .24em;align-self:center}
 #page-watch .dp-sub-time-text {font-size:inherit}
 /* 말줄임 대신 js/watch/lineup.js fitName의 축소 -> 단축명 -> 두 줄 -> 왕복 순서로 처리한다. */
@@ -597,7 +604,8 @@ body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-tem
 #wt-drawer.wt-tight .wt-cycle .wt-panel-mode-toggles {row-gap:3px}
 #wt-drawer .wt-field {max-height:46px}
 .watch-active #pmBackdrop .pm-modal-sizable {--profile-width:clamp(260px,25%,380px);position:relative;background:var(--ui-surface,#111b29);border-radius:0;border:0}
-.watch-active #pmBackdrop .pm-modal-sizable .pm-modal-header {position:absolute;inset:4px auto auto 6px;width:var(--profile-width);height:30px;box-sizing:border-box;display:flex;flex-direction:row;justify-content:space-between;gap:8px;border:0}
+/* 제목줄은 프로필 칸 폭과 같고 오른쪽 끝이 세로 구분선이라, 확대 버튼·닫기 버튼이 선에 붙지 않게 오른쪽 여백을 둔다. */
+.watch-active #pmBackdrop .pm-modal-sizable .pm-modal-header {position:absolute;inset:4px auto auto 6px;width:var(--profile-width);height:30px;box-sizing:border-box;display:flex;flex-direction:row;justify-content:space-between;gap:8px;padding-right:12px;border:0}
 .watch-active #pmBackdrop .pm-modal-sizable .pm-modal-title {flex:1;text-align:left;font-size:15px;white-space:nowrap}
 .watch-active #pmBackdrop .pm-modal-sizable .pm-body-split {grid-template-columns:var(--profile-width) minmax(0,1fr)}
 .watch-active #pmBackdrop .pm-modal-sizable .pm-szn-profile-row {container:wt-profile / size;padding:30px 8px 0;border-right:1px solid var(--line);align-self:stretch}
@@ -930,6 +938,17 @@ body.watch-active .ev-subst-picker-modal {
 }
 body.watch-active .ev-subst-picker-modal :is(.ev-subst-picker-header,.ev-subst-picker-actions,.ev-edit-field) {flex-shrink:0;padding-block:6px}
 body.watch-active .ev-subst-picker-modal > :is(.ev-subst-picker-list,.ev-subst-cluster-cols) {min-height:78px}
+/* 구간 설정처럼 선택지가 적은 창은 명단 높이 전체로 늘리지 않고 내용만큼만 띄운다. */
+body.watch-active .ev-period-modal {height:auto;max-height:100%;align-self:flex-start}
+/* 묶음 교체 수정: 오른쪽 명단 폭에 칸이 다 안 들어가면(is-stacked, event-hide.js) 교체 선택 줄 + 고른 칸 하나만 창 폭 전체로 보여 준다. */
+body.watch-active .ev-subst-cluster-modal.is-stacked .ev-subst-cluster-switch {display:flex;gap:6px;padding:8px 12px 0;flex-shrink:0;overflow-x:auto}
+body.watch-active .ev-subst-cluster-switch-btn {flex:1 1 0;min-width:96px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:6px 8px;border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.12);border-radius:6px;background:rgba(var(--ui-ink-rgb,255,255,255),.05);color:rgba(var(--ui-ink-rgb,255,255,255),max(var(--ui-min-text-alpha,0),.85));font:inherit;text-align:left;cursor:pointer}
+body.watch-active .ev-subst-cluster-switch-btn.is-active {border-color:rgba(var(--control-accent-rgb),.7);background:rgba(var(--control-accent-rgb),.2)}
+body.watch-active .ev-subst-cluster-switch-title {font-size:12px;font-weight:800}
+body.watch-active .ev-subst-cluster-switch-names {max-width:100%;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.watch-active .ev-subst-cluster-modal.is-stacked .ev-subst-cluster-cols {overflow:hidden}
+body.watch-active .ev-subst-cluster-modal.is-stacked .ev-subst-cluster-col {flex:1 1 auto;min-width:0}
+body.watch-active .ev-subst-cluster-modal.is-stacked :is(.ev-subst-cluster-col:not(.is-active),.ev-subst-cluster-head) {display:none}
 
 
 
@@ -1076,3 +1095,18 @@ body.watch-active #teamNickPopup .wt-team-color-edit .sp-color-format-btn {width
 @container (max-width:280px) {
   body.watch-active #teamNickPopup .wt-team-color-edit .team-color-dialog-row {grid-template-columns:minmax(0,1fr);gap:4px}
 }
+
+/* 배경 이미지 선택 창: 기본은 화면 가운데 큰 창 + 어두운 배경이라 영상·캠(방송 화면)을 덮었다.
+   같이보기에서는 이벤트 편집 창처럼 오른쪽 명단 자리에 세로로 띄우고, 영상은 어둡게 하지 않는다.
+   showModal() 창은 화면 배율(transform)이 걸린 페이지 밖 최상위 층에 그려지므로 zoom으로 같은 배율을 직접 건다(좌표와 글자 모두 페이지 단위 그대로 쓴다). */
+body.watch-active .bg-picker:not(.is-preview-fullscreen) {zoom:var(--display-scale,1);position:fixed;inset:0 0 auto var(--wt-x);width:auto;max-width:none;height:var(--wt-rh);max-height:none;margin:0;border-radius:6px;box-shadow:none;box-sizing:border-box}
+body.watch-active .bg-picker::backdrop {background:transparent}
+body.watch-active .bg-picker[open]:not(.is-preview-fullscreen) {display:flex;flex-direction:column}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) :is(.bg-picker-header,.bg-picker-footer) {padding:8px 10px;gap:6px;flex-shrink:0}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-header h2 {font-size:14px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-footer {flex-wrap:wrap}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-body {flex:1 1 auto;height:auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:8px 10px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-preview-image {margin-bottom:6px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-preview p {margin:4px 0;font-size:11px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-custom {margin-top:10px;padding-top:10px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}

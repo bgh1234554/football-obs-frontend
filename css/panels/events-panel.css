@@ -544,6 +544,8 @@
       color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .8));
     }
     .ev-subst-cluster-col .ev-subst-picker-list { padding: 0; }
+    /* 교체 선택 줄은 창이 칸을 다 담지 못할 때만 보인다(같이보기 뷰 is-stacked, watch.css). */
+    .ev-subst-cluster-switch { display: none; }
     .ev-subst-picker-item.is-taken { opacity: .35; pointer-events: none; }
     .ev-edit-field {
       display: flex;

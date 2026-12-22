@@ -174,7 +174,7 @@ function showTeamNicknameList() {
   </div>`;
   document.getElementById('teamNickListClose').onclick = pmHideAll;
   document.getElementById('teamNickBackdrop').onclick = e => {
-    if (e.target === e.currentTarget) return pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) return pmHideAll();
     const button = e.target.closest('[data-team-nick-delete]');
     if (!button) return;
     if (!setTeamNickname({ key: button.dataset.teamNickDelete }, '')) return;

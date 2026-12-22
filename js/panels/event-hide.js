@@ -1090,15 +1090,43 @@ function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
     : '교체로 나간 선수(OUT)와 들어온 선수(IN)를 수정합니다.';
   const colsWrap = document.createElement('div');
   colsWrap.className = 'ev-subst-cluster-cols';
-  modal.append(help, colsWrap);
+  // 같이보기 뷰는 편집 창을 오른쪽 명단 폭(약 380px)에 띄우므로 칸을 나란히 두면 가로 스크롤로 잘린다.
+  // 창이 모든 칸을 담지 못하면(is-stacked) 위에 교체 선택 줄을 두고 고른 교체 한 칸만 창 폭 전체로 보여 준다.
+  const colSwitch = document.createElement('div');
+  colSwitch.className = 'ev-subst-cluster-switch';
+  let activeCol = Math.max(0, cols.findIndex(col => focusSig && col.ev._hideSig === focusSig));
+  modal.append(help, colSwitch, colsWrap);
 
-  function renderColumn(col) {
+  const colTitle = col => {
+    const order = String(col.ev.detail || '').match(/(\d+)\s*$/)?.[1];
+    return `${typeof evFormatTime === 'function' ? evFormatTime(col.ev) : `${col.ev.elapsed}'`} 교체${order ? ` ${order}` : ''}`;
+  };
+  function renderSwitch() {
+    colSwitch.replaceChildren(...cols.map((col, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ev-subst-cluster-switch-btn';
+      btn.classList.toggle('is-active', i === activeCol);
+      const title = document.createElement('span');
+      title.className = 'ev-subst-cluster-switch-title';
+      title.textContent = colTitle(col);
+      const names = document.createElement('span');
+      names.className = 'ev-subst-cluster-switch-names';
+      names.textContent = `${currentName(col, 'player')} → ${currentName(col, 'assist')}`;
+      btn.title = `${title.textContent} · ${names.textContent}`;
+      btn.append(title, names);
+      btn.addEventListener('click', () => { activeCol = i; renderAll(); });
+      return btn;
+    }));
+  }
+
+  function renderColumn(col, index) {
     const box = document.createElement('div');
     box.className = 'ev-subst-cluster-col';
+    box.classList.toggle('is-active', index === activeCol);
     const head = document.createElement('div');
     head.className = 'ev-subst-cluster-head';
-    const order = String(col.ev.detail || '').match(/(\d+)\s*$/)?.[1];
-    head.textContent = `${typeof evFormatTime === 'function' ? evFormatTime(col.ev) : `${col.ev.elapsed}'`} 교체${order ? ` ${order}` : ''}`;
+    head.textContent = colTitle(col);
 
     const tabs = document.createElement('div');
     tabs.className = 'ev-edit-seg ev-edit-tabs';
@@ -1151,6 +1179,7 @@ function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
 
   function renderAll() {
     const scrollTops = [...colsWrap.querySelectorAll('.ev-subst-picker-list')].map(el => el.scrollTop);
+    renderSwitch();
     colsWrap.replaceChildren(...cols.map(renderColumn));
     colsWrap.querySelectorAll('.ev-subst-picker-list').forEach((el, i) => { el.scrollTop = scrollTops[i] || 0; });
   }
@@ -1195,6 +1224,12 @@ function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
   actions.append(resetBtn, confirmBtn, cancelBtn);
   modal.style.setProperty('--ev-cluster-cols', String(cols.length));
   mount();
+  if (cols.length > 1 && document.body.classList.contains('watch-active')) {
+    // 칸 최소 폭(230px) + 간격 8px + 좌우 여백 24px. 창 폭이 바뀌면(명단 폭 드래그) 다시 판단한다.
+    const fit = () => modal.classList.toggle('is-stacked', modal.clientWidth < cols.length * 238 + 16);
+    fit();
+    new ResizeObserver(fit).observe(modal);
+  }
 }
 window.evOpenSubstClusterEditor = evOpenSubstClusterEditor;
 

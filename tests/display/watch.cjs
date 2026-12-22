@@ -400,6 +400,60 @@ const assert = require('node:assert/strict');
     assert(editBox.x>=editPanel.x-1 && editBox.x+editBox.width<=editPanel.x+editPanel.width+1);
     assert(editBox.y+editBox.height<=editPanel.y+editPanel.height+1);
     await click('.ev-subst-picker-close');
+    // 묶음 교체 수정은 오른쪽 명단 폭에 칸이 다 안 들어가면 교체 선택 줄 + 한 칸만 보여 주고 가로로 넘치지 않는다.
+    await p.evaluate(()=>{
+      const sub=(n,sig)=>({type:'subst',detail:'Substitution '+n,side:'home',teamId:1,elapsed:88,playerId:0,playerName:'아웃 '+n,assistId:0,assistName:'인 '+n,_hideSig:sig});
+      const cluster=[sub(4,'sub-4'),sub(5,'sub-5')];
+      evOpenSubstClusterEditor(cluster,cluster[0],'player',window._eventsLastData);
+    });
+    const cluster=p.locator('.ev-subst-cluster-modal');
+    const clusterBox=await box('.ev-subst-cluster-modal');
+    assert(clusterBox.x>=editPanel.x-1 && clusterBox.x+clusterBox.width<=editPanel.x+editPanel.width+1);
+    const clusterState=()=>cluster.evaluate(el=>({
+      stacked:el.classList.contains('is-stacked'),
+      switches:el.querySelectorAll('.ev-subst-cluster-switch-btn').length,
+      visible:[...el.querySelectorAll('.ev-subst-cluster-col')].filter(col=>col.offsetWidth).map(col=>col.querySelector('.ev-subst-cluster-head').textContent),
+      fits:[el,el.querySelector('.ev-subst-cluster-cols')].every(node=>node.scrollWidth<=node.clientWidth+1),
+    }));
+    assert.deepEqual(await clusterState(),{stacked:true,switches:2,visible:["88' 교체 4"],fits:true});
+    await cluster.locator('.ev-subst-cluster-switch-btn').nth(1).click();
+    assert.deepEqual((await clusterState()).visible,["88' 교체 5"]);
+    await cluster.locator('.ev-subst-picker-close').click();
+    // 선택지가 적은 구간 설정 창은 명단 높이 전체로 늘리지 않는다.
+    await p.evaluate(()=>evPeriodOpen({...window._eventsLastData.events.find(e=>e.type==='Goal'),elapsed:45,extra:null,_hideSig:'period-45'}));
+    if (await p.locator('.ev-period-modal').count()) {
+      const period=await box('.ev-period-modal');
+      assert(period.x>=editPanel.x-1 && period.height<editPanel.height*.8);
+      await p.locator('.ev-period-modal .ev-subst-picker-close').click();
+    }
+    // 배경 이미지 선택 창은 영상·캠(방송 화면)을 덮거나 어둡게 하지 않고 오른쪽 명단 자리에 뜬다.
+    // (설정 창 안에서 여는 창이라 설정을 먼저 연다.)
+    await p.evaluate(()=>{ openSettingsPopup(); openBackgroundPicker(); });
+    const picker=await box('#backgroundPicker');
+    assert(picker.x>=editPanel.x-1 && picker.x+picker.width<=editPanel.x+editPanel.width+1 && picker.y+picker.height<=editPanel.y+editPanel.height+1);
+    assert.equal(await p.locator('#backgroundPicker').evaluate(el=>getComputedStyle(el,'::backdrop').backgroundColor),'rgba(0, 0, 0, 0)');
+    await p.evaluate(()=>{ document.getElementById('backgroundPicker').close(); closeSettingsPopup(); });
+    // 숨긴 이벤트가 있으면 오른쪽 조작 열에 관리 버튼이 생기고, 관리 창은 오른쪽 명단 자리에 뜬다. 모두 복원하면 버튼이 사라진다.
+    assert.equal(await p.locator('.wt-strip .wt-hidden-events').count(),0);
+    // (테스트 데이터는 실제 경기 응답 경로를 거치지 않으므로 경기 ID를 채우고, 숨김/복원 후 다시 그리기를 이 데이터로 대신한다.)
+    assert.equal(await p.evaluate(()=>{
+      const data=window.__wtHideData=window._eventsLastData;
+      data.matchInfo.fixtureId ||= 990001;
+      window.__wtReapply=window.fixtureReapplyEventHide;
+      window.fixtureReapplyEventHide=()=>applyEventsPanel(data);
+      evHideEvent(data.events.find(e=>e._hideSig));
+      return Object.keys(evHideGetItems(evHideCurrentFixtureId())).length;
+    }),1);
+    await settle(p);
+    const hiddenBtn=p.locator('.wt-strip .wt-hidden-events');
+    assert.match(await hiddenBtn.innerText(),/^숨긴 이벤트\s*1$/);
+    await hiddenBtn.click();
+    const manager=await box('.ev-hide-mgr-modal');
+    assert(manager.x>=editPanel.x-1 && manager.x+manager.width<=editPanel.x+editPanel.width+1);
+    await p.locator('.ev-hide-mgr-modal').getByRole('button',{name:'모두 복원'}).click();
+    await settle(p);
+    assert.equal(await p.locator('.wt-strip .wt-hidden-events').count(),0);
+    await p.evaluate(()=>{ window.fixtureReapplyEventHide=window.__wtReapply; });
     const minutes=()=>p.locator('#wt-content .ev-time').allTextContents();
     const before=await minutes();
     assert.equal(before.length,5);
@@ -641,11 +695,21 @@ const assert = require('node:assert/strict');
     });
     await p.setViewportSize({width:1920,height:980});
     await settle(p);
+    const benchLayout={};
     for (const panel of ['bench_home','bench_away','lineup_home','lineup_away']) {
       await choose(panel);
       await settle(p);
       const lists=p.locator('#wt-content,.wt-strip,#wt-content .bc-body,#wt-content .dp-side-header');
       assert(await lists.evaluateAll(nodes=>nodes.every(el=>el.scrollHeight<=el.clientHeight+1 && el.scrollWidth<=el.clientWidth+1)),panel);
+      if (panel.startsWith('bench_')) benchLayout[panel]=await p.locator('#wt-content').evaluate(el=>({
+        rows:el.style.getPropertyValue('--bench-rows'),font:el.style.fontSize,col:el.querySelector('.bc-body').style.getPropertyValue('--wt-bench-col'),
+        probe:!!el.querySelector('.wt-bench-probe'),floor:14*WatchView.box.scale}));
+      // 홈/원정 교체 명단은 표시가 더 많은 팀 기준으로 같은 줄 수·칸 폭·글자 크기를 쓴다(글자가 14px 아래로 내려가는 경우 제외).
+      if (panel==='bench_away') {
+        const {bench_home:home,bench_away:away}=benchLayout;
+        assert(!home.probe && !away.probe);
+        if (parseFloat(home.font)>=home.floor-.01) assert.deepEqual({...away,probe:0},{...home,probe:0});
+      }
       if (panel!=='bench_away') assert(await p.locator('#wt-content :is(.wt-name-track,.wt-name-two)').count(),panel);
       // 여러 득점/도움은 평소 아이콘을 반복하고, 그대로는 이름이 넘치는 행만 아이콘 하나 + 횟수 배지로 줄인다.
       // 반복 아이콘이 남은 행은 이름이 원래 크기 그대로 들어가야 하고, 횟수는 어느 쪽이든 실제 기록과 같아야 한다.
@@ -721,6 +785,15 @@ const assert = require('node:assert/strict');
       photos.push((await box('#pmSznProfile .pm-avatar-lg')).height);
     }
     assert(photos[2]>photos[0] && photos[0]===photos[3]);
+    // 하단 자리에 붙은 스탯 모달은 영상·오른쪽 패널·빈 배경을 눌러도 닫히지 않고, Esc나 닫기 버튼으로만 닫힌다.
+    await p.locator('#wt-video').click({position:{x:20,y:20}});
+    const rightBox=await box('#wt-right');
+    await p.mouse.click(rightBox.x+rightBox.width/2,rightBox.y+rightBox.height-4);
+    await p.locator('#pmBackdrop').dispatchEvent('click');
+    assert.equal(await p.locator('#pmContainer #pmBackdrop').count(),1);
+    await p.keyboard.press('Escape');
+    assert.equal(await p.locator('#pmContainer').evaluate(el=>el.children.length),0);
+    await p.evaluate(()=>pmShowMatchStats(100,{name:'후안 리켈메 앙굴로',number:50},{minutes:1}));
     await click('#pmModalClose');
     await set('watchLeft',0);
     await set('watchOtherFont',22);
