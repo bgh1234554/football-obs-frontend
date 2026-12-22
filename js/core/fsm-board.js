@@ -43,6 +43,7 @@ const LEAGUE_THEME_MAP = {
   985: { theme: 'nationalleague', logoUrl: null, type: 'club' },
   45:  { theme: 'facup', logoUrl: "https://indvel.github.io/utils/fsm/logos/Cups/emirates-fa-cup-logo-trophy.svg", type: 'club' }, // FA컵
   48:  { theme: 'carabao', logoUrl: "https://indvel.github.io/utils/fsm/logos/Cups/EFL_Carabao_Cup_without_back.svg", type: 'club' }, // EFL컵(카라바오컵)
+  46:  { theme: 'efltrophy', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/EFLTrophyScoreboard.png', type: 'club' }, // EFL 트로피(저지 마이크스 트로피) - 대회 로고에서 스폰서 부분만 자른 점수판용 이미지
   135: { theme: 'seriea',  logoUrl: 'https://indvel.github.io/utils/fsm/logos/SerieA/Serie_A_symbol_stroke.svg', type: 'club' },
   136: { theme: 'serieb', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/SerieB.svg', type: 'club' },
   137: { theme: 'coppaitalia', logoUrl: 'https://bgh1234554.github.io/football-obs-logo-cdn/leagues/CoppaItalia.svg', type: 'club' },
@@ -142,7 +143,7 @@ const FSM_FALLBACK_TYPE = 'club';
 const FSM_THEMES = Object.freeze({
   default: '기본',
   //잉글랜드
-  pl: '프리미어 리그', eflchampionship: 'EFL 챔피언십', eflleagueone: 'EFL 리그 원', eflleaguetwo: 'EFL 리그 투', nationalleague: '내셔널리그', facup: 'FA 컵', carabao: 'EFL 컵',
+  pl: '프리미어 리그', eflchampionship: 'EFL 챔피언십', eflleagueone: 'EFL 리그 원', eflleaguetwo: 'EFL 리그 투', nationalleague: '내셔널리그', facup: 'FA 컵', carabao: 'EFL 컵', efltrophy: 'EFL 트로피',
   //UEFA 계수 2,3위
   seriea: '세리에 A', serieb: '세리에 B', coppaitalia: '코파 이탈리아', supercoppaitaliana: '수페르코파 이탈리아나', laliga: '라리가', laliga2: '세군다 디비시온', cdr: '코파 델 레이',
   //UEFA 계수 4,5위
@@ -212,7 +213,7 @@ const FSM_NAME_CHIP_7PX_THEMES = Object.freeze([
 
 // 원형 로고 배경을 사용하는 테마이다.
 const FSM_ROUND_LOGO_THEMES = Object.freeze([
-  'carabao', 'fifaintercontinental'
+  'carabao', 'efltrophy', 'fifaintercontinental'
 ]);
 
 // 곡선 팀컬러 도형을 별도로 계산하는 테마이다.
@@ -930,6 +931,11 @@ function applyTheme(theme, logoUrl) {
       changeCSS('css/theme/result_style_CARABAO.css', theme);
       setFsmAttr('.epl-lion', 'src', logoUrl);
       break;
+    case 'efltrophy':
+      // EFL컵과 같은 디자인에 초록색(#008F5E)만 #16497B로 바꾼 테마
+      changeCSS('css/theme/result_style_EFL_TROPHY.css', theme);
+      setFsmAttr('.epl-lion', 'src', logoUrl);
+      break;
     case 'fifaintercontinental':
       changeCSS('css/theme/result_style_FIFA_INTERCONTINENTAL.css', theme);
       setFsmAttr('.epl-lion', 'src', logoUrl);
@@ -1627,7 +1633,7 @@ function adjustScoreboardWidth(doc = document) {
       setFsmStyle('.fsm-board .teams-right', {background: '', borderBottom: 'none', borderTop: 'none'});
       setFsmStyle('.fsm-board #homeColor', {background: 'linear-gradient(to bottom, ' + teamColors.homeBg + ' 50%, ' + teamColors.homeText + ' 50%)'});
       setFsmStyle('.fsm-board #awayColor', {background: 'linear-gradient(to bottom, ' + teamColors.awayBg + ' 50%, ' + teamColors.awayText + ' 50%)'});
-    } else if(theme == 'carabao') {
+    } else if(theme == 'carabao' || theme == 'efltrophy') {
       setFsmStyle('.fsm-board .teams-left', {background: teamColors.homeBg, color: teamColors.homeText, borderBottom: 'none', borderTop: 'none', boxShadow: 'none'});
       setFsmStyle('.fsm-board .teams-right', {background: teamColors.awayBg, color: teamColors.awayText, borderBottom: 'none', borderTop: 'none', boxShadow: 'none'});
       setFsmStyle('.fsm-board #homeName', {color: teamColors.homeText});
@@ -1857,6 +1863,7 @@ function adjustScoreboardWidth(doc = document) {
     supercoppaitaliana: ['#175897', '#ffffff'],
     facup: ['#ED1C24', '#ffffff'],
     carabao: ['#008F5E', '#ffffff'],
+    efltrophy: ['#16497B', '#ffffff'],
     fifaintercontinental: ['#2A3146', '#BD9137'],
     cwc: ['#FDD469', '#000000'],
     // 코리아컵 승부차기 띠
@@ -1903,6 +1910,7 @@ function adjustScoreboardWidth(doc = document) {
     eflleagueone: ['#7f8384', '#ffffff'],
     facup: ['#434343', '#ffffff'],
     carabao: ['#008f5e', '#ffffff'],
+    efltrophy: ['#16497b', '#ffffff'],
     laliga: ['#ff4b44', '#ffffff'],
     laliga2: ['#00d4d6', '#000000'],
     // 리그1/리그2: 가운데 리그 로고 칸 배경 + 리그 로고 색(리그1 흰 로고, 리그2 검은 로고)

@@ -302,7 +302,7 @@
 }
 .fsm-board .jleague-arc, .fsm-board .danish-triangle, .fsm-board .cnl-curve, .fsm-board .russiancup-triangle, .fsm-board .az-chevron { display: none; }
 /* 같은 팀색의 두 면을 불투명한 띠로 이어 최종 배율에서 접합선을 다시 그릴 때의 틈을 메운다. */
-.board.fsm-board[data-fsm-theme="carabao"] .team-logo::after {
+.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) .team-logo::after {
   content: '';
   position: absolute;
   inset-block: 0;
@@ -310,8 +310,8 @@
   background: var(--carabao-logo-color);
   pointer-events: none;
 }
-.board.fsm-board[data-fsm-theme="carabao"] #team-logo-left::after { right: -3px; }
-.board.fsm-board[data-fsm-theme="carabao"] #team-logo-right::after { left: -3px; }
+.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) #team-logo-left::after { right: -3px; }
+.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) #team-logo-right::after { left: -3px; }
 /* EFL은 부모 띠를 점수 칸과 같은 색으로 채워 소수 픽셀 경계에서도 배경이 이어지게 합니다. */
 .board.fsm-board:is([data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) .scoreboard-main {
   background: #E4E4E4;
