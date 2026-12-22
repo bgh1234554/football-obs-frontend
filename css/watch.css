@@ -86,10 +86,20 @@ body.controls-hidden :is(#wt-gear,.wt-grip) {display:none!important}
 .wt-coach {font-weight:600}
 .watch-active .dp-manual-backdrop,.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty),.watch-active #settingsBackdrop {position:fixed;inset:var(--wt-y) auto auto 0;width:var(--wt-bw);height:var(--wt-bh);overflow:auto;background:var(--ui-surface,#132130);padding:0;align-items:flex-start;justify-content:center;z-index:1100}
 .watch-active .dp-manual-backdrop .dp-manual-modal,.watch-active #settingsBackdrop .sp-modal {margin:0 auto;max-height:none;height:auto;max-width:100%}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty)>div:not([data-watch-anchor]) {position:relative!important;inset:auto!important;margin:auto;max-height:none;transform:none!important}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty)>div:not([data-watch-anchor],[data-watch-float]) {position:relative!important;inset:auto!important;margin:auto;max-height:none;transform:none!important}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):has(>[data-watch-anchor]) {inset:0 0 auto var(--wt-x);width:auto;height:var(--wt-rh);background:none;overflow:clip}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>[data-watch-anchor] {position:absolute;box-sizing:border-box;width:min(280px,100% - 16px);min-width:0;max-height:calc(100% - 16px);overflow:auto;left:clamp(8px,var(--wt-anchor-x) - 140px,100% - 288px)!important;top:clamp(8px,var(--wt-anchor-y),100% - var(--wt-popup-height))!important;background:var(--ui-surface,#132130)}
 .watch-active .dp-manual-backdrop .dp-manual-body {max-height:none;overflow:visible}
+/* 하단 패널의 팀 이름에서 연 팀 닉네임 창(player-menu.js pmPositionPopup의 data-watch-float).
+   같이보기 원칙대로 영상·캠 영역에는 메뉴를 띄우지 않고 하단 패널 안에만 둔다. 다만 하단 전체를 덮지 않고
+   누른 가로 위치에 폭 320px 창만 내용 높이로 세로 가운데에 두어, 나머지 카드는 계속 보인다. 컨테이너는 클릭을 통과시키고,
+   하단이 낮으면 기존 작은 높이 규칙(@container height < 165px)으로 제목을 숨기고 입력칸·버튼을 줄인다. */
+.watch-active #pmContainer:has(>[data-watch-float]) {inset:var(--wt-y) auto auto 0;width:var(--wt-bw);height:var(--wt-bh);container-type:size;background:none;overflow:clip;pointer-events:none}
+.watch-active #pmContainer>[data-watch-float] {position:absolute!important;pointer-events:auto;box-sizing:border-box;width:min(320px,100% - 8px);max-width:none;top:0!important;bottom:0;height:fit-content!important;max-height:calc(100% - 8px);overflow:auto;margin:auto 0;transform:none!important;left:clamp(4px,var(--wt-click-x) - 160px,100% - min(320px,100% - 8px) - 4px)!important;display:grid;align-content:center;background:var(--ui-surface,#132130)}
+/* 하단이 낮아 세로로 다 안 들어가는 짧은 메뉴(pmClampPopupToViewport)는 버튼을 가로로 늘어놓아 하단 안에 둔다. */
+.watch-active .wt-menu-row {flex-direction:row!important;flex-wrap:wrap;align-items:center;max-width:calc(var(--wt-bw) - 8px)}
+/* 현재 경기 팀은 팀컬러 편집이 붙어 내용이 많다. 하단을 다 덮지 않고, 이름 편집과 팀컬러 편집을 좌우로 둔 넓은 창(최대 720px)으로 둔다. */
+body.watch-active #pmContainer>#teamNickPopup[data-watch-float]:has(.wt-team-color-edit):not([data-watch-anchor]) {width:min(720px,100% - 8px);left:clamp(4px,var(--wt-click-x) - 360px,100% - min(720px,100% - 8px) - 4px)!important;gap:6px 16px;padding:6px 10px}
 
 #wt-bottom {display:flex;align-items:stretch}
 #wt-content {flex:1;min-width:0;display:flex;align-items:center;justify-content:center;overflow:auto}
@@ -501,18 +511,18 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #wt-content .mi-row input {font:inherit!important;line-height:1.2!important;text-align:left;width:100%!important;min-width:0;max-width:100%;height:1.75em!important;box-sizing:border-box;padding:0 .4em;border-radius:.3em}
 
 /* 하단에서 열린 선수 메뉴는 패널 높이를 공유하고 후보 목록만 별도로 스크롤한다. */
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):has(>.pm-popup:not([data-watch-anchor])) {container-type:size;display:flex;pointer-events:auto;background:var(--wt-bg,#0d131d)}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) {display:grid;align-items:center;align-content:center;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 20px;width:min(100%,820px);max-width:none;min-width:0;height:100%!important;box-sizing:border-box;padding:6px 42px 6px 12px;border:none;background:transparent;box-shadow:none;overflow:auto}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .pm-info {margin:0;align-items:center;padding:0}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .pm-btns {margin:0;grid-column:1}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .pm-nick-wrap {grid-column:2;grid-row:1/3;min-width:0}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .pm-nick-wrap:only-of-type {grid-column:1/-1}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]).ps-expanded {width:min(100%,1240px);grid-template-columns:1fr 1.25fr 1.35fr}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .ps-side-panel {position:static;grid-area:1/3/3/4;width:auto;height:calc(100cqh - 14px);min-width:0;align-self:center}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .ps-height-resize {display:none}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) #pmIdBack {left:auto!important;right:8px!important}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup.ps-expanded:not([data-watch-anchor]) .pm-nick-wrap {grid-column:2}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) :is(#pirFetch,#pmIdFetch) {flex:none}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):has(>.pm-popup:not([data-watch-anchor],[data-watch-float])) {container-type:size;display:flex;pointer-events:auto;background:var(--wt-bg,#0d131d)}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) {display:grid;align-items:center;align-content:center;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px 20px;width:min(100%,820px);max-width:none;min-width:0;height:100%!important;box-sizing:border-box;padding:6px 42px 6px 12px;border:none;background:transparent;box-shadow:none;overflow:auto}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .pm-info {margin:0;align-items:center;padding:0}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .pm-btns {margin:0;grid-column:1}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap {grid-column:2;grid-row:1/3;min-width:0}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap:only-of-type {grid-column:1/-1}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]).ps-expanded {width:min(100%,1240px);grid-template-columns:1fr 1.25fr 1.35fr}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .ps-side-panel {position:static;grid-area:1/3/3/4;width:auto;height:calc(100cqh - 14px);min-width:0;align-self:center}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .ps-height-resize {display:none}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) #pmIdBack {left:auto!important;right:8px!important}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup.ps-expanded:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap {grid-column:2}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) :is(#pirFetch,#pmIdFetch) {flex:none}
 @container (height < 165px) {
   .pm-popup :is(.ps-search-help,.pm-nick-title,.ps-heading) {display:none}
   .pm-popup :is(#pirPreview,#pmIdPreview) {margin:0!important;min-height:0!important;line-height:1.15}
@@ -523,10 +533,10 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
   .pm-popup .ps-result {padding:2px}
 }
 
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup:not([data-watch-anchor]) .pm-btns {grid-column:2}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup.ps-expanded:not([data-watch-anchor]) .pm-nick-wrap {grid-column:1/3}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) .pm-nick-input {margin:0}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor]) {align-content:safe center}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-btns {grid-column:2}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup.ps-expanded:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap {grid-column:1/3}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) .pm-nick-input {margin:0}
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>.pm-popup:not([data-watch-anchor],[data-watch-float]) {align-content:safe center}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))) #pmBackdrop {height:100%;padding:0;box-sizing:border-box}
 .watch-active #pmBackdrop .pm-modal {width:100%;max-width:none;height:100%;max-height:100%;min-height:0;display:flex;flex-direction:row;overflow:auto}
 .watch-active #pmBackdrop .pm-modal-header {flex:0 0 150px;flex-direction:column;justify-content:center;gap:5px;padding:4px}
@@ -597,7 +607,8 @@ body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-tem
 #page-watch:not(.wt-low) #wt-content [data-period=next] .tf-card:has(.tf-logo:empty) .tf-opponent {grid-column:1/5}
 #page-watch:not(.wt-low) #wt-content [data-period=next] .tf-date {grid-area:2/1/3/3;justify-self:start;align-self:baseline;font-size:.87em;font-weight:800;opacity:1}
 #page-watch:not(.wt-low) #wt-content [data-period=next] .tf-score {grid-area:2/3;justify-self:start;align-self:baseline;min-height:0;font-size:.8em;font-weight:500;opacity:.85}
-#page-watch:not(.wt-low) #wt-content [data-period=next] .wt-venue {grid-area:2/4;align-self:baseline}
+/* 홈/원정은 바로 앞의 시간과 같은 글자 크기·기준선을 써서 같은 줄에서 높이가 어긋나 보이지 않게 한다. */
+#page-watch:not(.wt-low) #wt-content [data-period=next] .wt-venue {grid-area:2/4;align-self:baseline;font-size:.8em;font-weight:500;line-height:inherit}
 /* 낮은 창도 같은 순서로 팀 이름 아래에 날짜와 시간을 붙여 둔다(홈/원정은 공간이 없어 숨긴 채 유지). */
 #page-watch.wt-low #wt-content [data-period=next] .tf-card {grid-template-columns:auto max-content minmax(0,1fr)}
 #page-watch.wt-low #wt-content [data-period=next] .tf-card .tf-opponent {grid-area:1/2/2/4}
@@ -783,6 +794,50 @@ body.watch-active.wt-short #tacticsNamesBackdrop:not(.wt-edit-right) #tacticsNam
 .watch-active #pmBackdrop .pm-match-stat-scroll tbody {grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));grid-auto-rows:minmax(clamp(28px,calc(20cqh - 4px),54px),auto)}
 .watch-active #pmBackdrop .pm-match-stat-scroll tr td {padding:1px 6px;width:auto}
 .watch-active #pmBackdrop .pm-match-stat-scroll .pm-st-val {flex:none;white-space:nowrap}
+/* 항목 이름은 낱말 안에서 끊지 않는다. pm-st-oneline: pmFitWatchStatLabels가 글씨를 살짝 줄여 한 줄에 맞춘 이름. */
+.watch-active #pmBackdrop .pm-match-stat-scroll .pm-st-label {min-width:0;word-break:keep-all;overflow-wrap:break-word}
+.watch-active #pmBackdrop .pm-match-stat-scroll .pm-st-label.pm-st-oneline {white-space:nowrap;overflow:hidden}
+.watch-active #pmBackdrop .pm-szn-keep-words .pm-szn-table th {word-break:keep-all}
+
+/* 같이보기 시즌 스탯(player-menu.js pmRenderSeasonWatch): 대회 탭 + 시즌 이동을 한 줄에 두고, 아래에 그룹 카드.
+   카드 글씨는 카드 영역 높이(cqh)에 맞춰 키우고, 넘치면 --pm-szn-fit으로 줄인다(pmFitWatchStatLabels). */
+.watch-active #pmBackdrop .pm-modal-szn .pm-szn-nav-fixed {overflow:visible;border:0}
+.watch-active #pmBackdrop .pm-szn-watch-bar {display:flex;align-items:center;gap:8px;width:100%;min-width:0;padding:2px 0 4px}
+.watch-active #pmBackdrop .pm-szn-tabs {display:flex;gap:4px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
+.watch-active #pmBackdrop .pm-szn-tab {display:inline-flex;align-items:center;gap:5px;flex:none;max-width:320px;padding:3px 9px;border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.16);border-radius:6px;background:rgba(var(--ui-ink-rgb,255,255,255),.06);color:var(--ui-text,#e2e8f0);font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+/* 탭 폭(최대 320px)이 모자라면 팀 이름부터 줄이고, 대회 이름은 200px까지 유지한다. */
+.watch-active #pmBackdrop .pm-szn-tab span {flex:0 0 auto;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+.watch-active #pmBackdrop .pm-szn-tab small {opacity:.8;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+.watch-active #pmBackdrop .pm-szn-tab-teambox {flex:0 1 auto;display:inline-flex;align-items:center;gap:4px;min-width:0;padding-left:6px;border-left:1px solid rgba(var(--ui-ink-rgb,255,255,255),.2);font-style:normal}
+/* 탭 줄이 넘치면(pmFitWatchStatLabels의 is-compact) 고르지 않은 탭은 대회 로고 + 팀 로고만 남긴다.
+   대회 로고가 없으면 대회 이름 앞 세 글자(.pm-szn-tab-short)를 대신 보인다. 전체 이름은 title로 남는다. */
+.watch-active #pmBackdrop .pm-szn-tab-short {display:none;font-weight:600}
+/* 로고만 남겨도 넘치면 넘길 탭이 있는 쪽 끝을 흐리게 한다(탭이 칸 끝에서 뚝 잘려 보이지 않게). */
+.watch-active #pmBackdrop .pm-szn-tabs.is-overflow.has-after {-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+.watch-active #pmBackdrop .pm-szn-tabs.is-overflow.has-before {-webkit-mask-image:linear-gradient(to right,transparent,#000 28px);mask-image:linear-gradient(to right,transparent,#000 28px)}
+.watch-active #pmBackdrop .pm-szn-tabs.is-overflow.has-before.has-after {-webkit-mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,transparent,#000 28px,#000 calc(100% - 28px),transparent)}
+.watch-active #pmBackdrop .pm-szn-tabs.is-compact .pm-szn-tab[aria-pressed=false] {gap:4px;padding:3px 6px}
+.watch-active #pmBackdrop .pm-szn-tabs.is-compact .pm-szn-tab[aria-pressed=false] :is(span,small) {display:none}
+.watch-active #pmBackdrop .pm-szn-tabs.is-compact .pm-szn-tab[aria-pressed=false] .pm-szn-tab-short {display:inline}
+.watch-active #pmBackdrop .pm-szn-tabs.is-compact .pm-szn-tab[aria-pressed=false] .pm-szn-tab-teambox {padding-left:4px}
+.watch-active #pmBackdrop .pm-szn-tab .pm-lg-logo {width:16px;height:16px;object-fit:contain}
+.watch-active #pmBackdrop .pm-szn-tab[aria-pressed=true] {background:rgba(var(--control-accent-rgb,59,130,246),.3);border-color:rgba(var(--control-accent-rgb,59,130,246),.7)}
+.watch-active #pmBackdrop .pm-szn-watch-bar .pm-szn-nav {flex:none;gap:6px;padding:0}
+.watch-active #pmBackdrop .pm-szn-watch-bar .pm-szn-key {min-width:0;font-size:13px}
+.watch-active #pmBackdrop .pm-modal-szn .pm-szn-scroll {container-type:size;padding:0 6px 0 0}
+.watch-active #pmBackdrop .pm-szn-cards {--pm-szn-font:calc(clamp(11px,12cqh,22px) * var(--pm-szn-fit,1));display:flex;flex-wrap:wrap;align-content:stretch;box-sizing:border-box;min-height:100%;gap:4px;font-size:var(--pm-szn-font);line-height:1.15}
+.watch-active #pmBackdrop .pm-szn-card {display:flex;flex-direction:column;justify-content:center;flex:var(--items) 1 calc(var(--items) * 4.6em);min-width:0;box-sizing:border-box;margin:0;padding:.25em .5em .3em;border-radius:6px;background:rgba(var(--ui-ink-rgb,255,255,255),.06)}
+.watch-active #pmBackdrop .pm-szn-card h4 {margin:0 0 .2em;font-size:.68em;font-weight:800;color:rgb(var(--control-accent-rgb,59,130,246));letter-spacing:.02em}
+.watch-active #pmBackdrop .pm-szn-card dl {display:grid;grid-template-columns:repeat(var(--items),minmax(0,1fr));gap:.4em;margin:0}
+.watch-active #pmBackdrop .pm-szn-card dl>div {min-width:0}
+.watch-active #pmBackdrop .pm-szn-card dt {font-size:.72em;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watch-active #pmBackdrop .pm-szn-card dd {margin:0;font-size:1.25em;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.watch-active #pmBackdrop .pm-szn-card dd :is(.pm-card-y,.pm-card-yr,.pm-card-r,.pm-rating-badge) {font-size:.8em;vertical-align:middle}
+/* 낮은 하단: 카드를 한 줄로 늘어놓고 가로로 스크롤한다. */
+@container (max-height:70px) {
+  .watch-active #pmBackdrop .pm-szn-cards {--pm-szn-font:calc(clamp(10px,22cqh,14px) * var(--pm-szn-fit,1));flex-wrap:nowrap}
+  .watch-active #pmBackdrop .pm-szn-card {flex:none;width:calc(var(--items) * 4.4em)}
+}
 
 
 
@@ -797,16 +852,16 @@ body.watch-active.wt-short #tacticsNamesBackdrop:not(.wt-edit-right) #tacticsNam
 
 
 /* 교체 선수의 정보와 작업을 한 묶음으로 배치한다. */
-body.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup:not([data-watch-anchor]):has(#pmBtnMatch) {
+body.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>#pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmBtnMatch) {
   height:fit-content!important;max-height:100%;grid-template-columns:minmax(0,1fr) 264px;
   gap:8px;padding:6px 38px 6px 8px;border:1px solid #ffffff24;border-radius:12px;background:var(--ui-surface,#162231)
 }
-.watch-active #pmPopup:not([data-watch-anchor]):has(#pmBtnMatch) .pm-name {font-size:16px}
-.watch-active #pmPopup:not([data-watch-anchor]):has(#pmBtnMatch) .pm-avatar {flex:0 0 42px;width:42px;height:42px}
-.watch-active #pmPopup:not([data-watch-anchor]) .pm-inline-actions {font-size:12px;gap:4px}
-.watch-active #pmPopup:not([data-watch-anchor]):has(#pmBtnMatch) .pm-btn-inline {font-size:12px;min-height:24px;padding:3px 5px}
-.watch-active #pmPopup:not([data-watch-anchor]) .pm-btns .pm-btn {min-height:32px;height:32px;font-size:14px}
-.watch-active #pmPopup:not([data-watch-anchor]) #pmClose {height:26px;width:26px;top:6px;right:6px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmBtnMatch) .pm-name {font-size:16px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmBtnMatch) .pm-avatar {flex:0 0 42px;width:42px;height:42px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-inline-actions {font-size:12px;gap:4px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmBtnMatch) .pm-btn-inline {font-size:12px;min-height:24px;padding:3px 5px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-btns .pm-btn {min-height:32px;height:32px;font-size:14px}
+.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) #pmClose {height:26px;width:26px;top:6px;right:6px}
 body.watch-active .dp-manual-backdrop.open.wt-edit-right {inset:0 0 auto var(--wt-x);width:auto;height:var(--wt-rh);overflow:hidden}
 body.watch-active .wt-edit-right.open .dp-manual-modal {display:flex;flex-direction:column;width:100%;height:100%;max-height:100%;border-radius:0}
 body.watch-active .wt-edit-right.open .dp-manual-body {flex:1;min-height:0;overflow:auto;padding:8px}
@@ -902,14 +957,14 @@ body.watch-active #fixture-overlay .input-group>:focus-visible {outline:2px soli
 
 
 /* 짧은 선수 메뉴는 선택한 행 근처에서만 포인터를 받는다. */
-body.watch-active #pmContainer:has(>#pmPopup:not([data-watch-anchor]) #pmBtnMatch) {
+body.watch-active #pmContainer:has(>#pmPopup:not([data-watch-anchor],[data-watch-float]) #pmBtnMatch) {
   pointer-events:none;background:transparent;justify-content:flex-start
 }
-body.watch-active #pmContainer>#pmPopup:not([data-watch-anchor]):has(#pmBtnMatch) {
+body.watch-active #pmContainer>#pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmBtnMatch) {
   pointer-events:auto;width:min(590px,100%);margin-inline-start:clamp(0px,calc(var(--wt-click-x,50%) - 220px),max(0px,100% - 590px));
   box-shadow:0 4px 18px #0006
 }
-body.watch-active #pmContainer>#pmPopup.ps-expanded:not([data-watch-anchor]):has(#pmIdFetch) {
+body.watch-active #pmContainer>#pmPopup.ps-expanded:not([data-watch-anchor],[data-watch-float]):has(#pmIdFetch) {
   grid-template-columns:minmax(0,min(45%,420px)) minmax(0,1fr);grid-template-rows:1fr;gap:14px
 }
 body.watch-active #pmContainer>#pmPopup.ps-expanded:has(#pmIdFetch) .pm-nick-wrap {grid-area:1/1}
@@ -918,12 +973,12 @@ body.watch-active #pmPopup:has(#pmIdFetch) .ps-results {display:grid;grid-templa
 
 
 
-body.watch-active #pmContainer>#pmPopup:not([data-watch-anchor]):has(#pmIdFetch):not(.ps-expanded) {width:min(500px,100%)}
+body.watch-active #pmContainer>#pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmIdFetch):not(.ps-expanded) {width:min(500px,100%)}
 @container (height < 125px) {
-  #pmPopup:not([data-watch-anchor]) #pmIdBack {top:2px}
-  #pmPopup:not([data-watch-anchor]) .pm-nick-wrap:has(#pmIdFetch) .pm-nick-title + div {display:none}
-  body.watch-active #pmPopup:not([data-watch-anchor]) .pm-btns .pm-btn {font-size:14px;min-height:32px;padding:2px}
-  body.watch-active #pmPopup:not([data-watch-anchor]) .pm-inline-actions {font-size:12px;gap:3px}
+  #pmPopup:not([data-watch-anchor],[data-watch-float]) #pmIdBack {top:2px}
+  #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap:has(#pmIdFetch) .pm-nick-title + div {display:none}
+  body.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-btns .pm-btn {font-size:14px;min-height:32px;padding:2px}
+  body.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-inline-actions {font-size:12px;gap:3px}
 }
 #wt-content .bc-body .dp-item {min-height:0;height:100%;box-sizing:border-box;margin:0;line-height:1.05;padding-block:0}
 

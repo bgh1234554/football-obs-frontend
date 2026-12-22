@@ -394,6 +394,8 @@ const assert = require('node:assert/strict');
     await settle(p);
     await choose('events');
     await p.locator('#wt-content .is-editable').first().click();
+    // 하단 이벤트 행에서 연 메뉴는 하단 패널 안에만 뜬다(영상 위로 올라가지 않음).
+    assert((await box('.ev-row-menu')).y>=(await box('#wt-bottom')).y-1);
     await p.locator('.ev-row-menu-btn').filter({hasText:'정보 수정'}).click();
     const editBox=await box('.ev-edit-modal');
     const editPanel=await box('#wt-right');
@@ -494,6 +496,9 @@ const assert = require('node:assert/strict');
       await click('#wt-content .bc-cycle-title [data-team-nickname-side]');
       const bottomEditor = p.locator('#pmContainer>#teamNickPopup .wt-team-color-edit');
       await bottomEditor.waitFor({state:'visible'});
+      // 팀컬러 편집이 붙은 창도 하단 안에만 있다.
+      const editorPop=await box('#teamNickPopup'), editorBottom=await box('#wt-bottom');
+      assert(editorPop.y>=editorBottom.y-1 && editorPop.y+editorPop.height<=editorBottom.y+editorBottom.height+1,JSON.stringify([editorPop,editorBottom]));
       await colorRowsStable(bottomEditor);
       await key('Escape');
     }
@@ -625,7 +630,12 @@ const assert = require('node:assert/strict');
       const logoTops=await p.locator('#wt-content .hth-row:visible .hth-logo-box').evaluateAll(boxes=>boxes.map(box=>box.getBoundingClientRect().top));
       assert(Math.max(...logoTops)-Math.min(...logoTops)<1,JSON.stringify(logoTops));
     }
+    // 상대전적 페이지 버튼으로 넘겨도 페이지 번호 옆의 페이지 일시정지 버튼이 사라지지 않는다(자동 전환 켜짐일 때만 표시).
+    await set('watchAuto','on');
+    assert.equal(await p.locator('.wt-pages .wt-page-pause').count(),1);
     await click('.wt-pages button[aria-label^="다음"]');
+    assert.equal(await p.locator('.wt-pages .wt-page-pause').count(),1);
+    await set('watchAuto','off');
     assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
     assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
     // 카드 설명의 줄 수가 달라도 승리 표시 줄은 같은 높이에 있어야 한다.
@@ -673,8 +683,24 @@ const assert = require('node:assert/strict');
     // 예정 경기는 날짜를 시간보다 앞(왼쪽)에, 같은 줄에 붙여 표시한다.
     assert(await p.locator('#wt-content .tf-body[data-period=next] .tf-card').evaluateAll(cards=>cards.length && cards.every(card=>{
       const date=card.querySelector('.tf-date').getBoundingClientRect(), time=card.querySelector('.tf-score').getBoundingClientRect();
-      return date.right<=time.left+1 && Math.abs(date.bottom-time.bottom)<4;
+      const venue=card.querySelector('.wt-venue');
+      const venueBox=venue && getComputedStyle(venue).display!=='none' ? venue.getBoundingClientRect() : null;
+      // 홈/원정이 보이면 시간과 같은 높이(같은 기준선·크기)에 있어야 한다.
+      return date.right<=time.left+1 && Math.abs(date.bottom-time.bottom)<4 &&
+        (!venueBox || Math.abs(venueBox.top-time.top)<1 && Math.abs(venueBox.bottom-time.bottom)<1);
     })));
+    // 하단 패널의 팀 이름에서 연 팀 닉네임 창은 영상 쪽으로 나가지 않고 하단 안에 머물며, 하단 전체가 아니라 일부만 덮는다.
+    await p.locator('#wt-content .tf-body[data-period=next] .tf-opponent').first().click();
+    const nickPop=await box('#teamNickPopup'), bottomBox=await box('#wt-bottom');
+    assert(nickPop.y>=bottomBox.y-1 && nickPop.y+nickPop.height<=bottomBox.y+bottomBox.height+1,JSON.stringify([nickPop,bottomBox]));
+    assert(nickPop.width<=bottomBox.width/2,JSON.stringify([nickPop,bottomBox]));
+    assert(await p.evaluate(()=>{
+      const cards=[...document.querySelectorAll('#wt-content .tf-body[data-period=next] .tf-card')].map(card=>card.getBoundingClientRect());
+      const last=cards[cards.length-1];
+      return !document.getElementById('pmContainer').contains(document.elementFromPoint(last.x+last.width/2,last.y+last.height/2));
+    }));
+    await key('Escape');
+    assert.equal(await p.locator('#teamNickPopup').count(),0);
     await checkOpponents();
     for (const height of [1080,954]) {
       await p.setViewportSize({width:1920,height});
@@ -803,6 +829,44 @@ const assert = require('node:assert/strict');
       photos.push((await box('#pmSznProfile .pm-avatar-lg')).height);
     }
     assert(photos[2]>photos[0] && photos[0]===photos[3]);
+    // 항목 이름은 조금 넘칠 때만 글씨를 줄여 한 줄로 두고, 줄인 이름도 칸 안에 다 보인다.
+    await p.evaluate(()=>pmShowMatchStats(100,{name:'후안 리켈메 앙굴로',number:50},{minutes:90,tacklesTotal:2,tacklesInterceptions:2,passesTotal:22,passesSuccessful:20}));
+    await settle(p);
+    assert(await p.locator('#pmBackdrop .pm-st-label').evaluateAll(labels=>labels.length && labels.every(label=>!label.classList.contains('pm-st-oneline') || label.scrollWidth<=label.clientWidth+1)));
+    // 시즌 스탯은 표 대신 대회 탭 + 그룹 카드로 그리고, 카드는 하단 높이 안에 다 들어간다. 탭을 누르면 그 대회 기록으로 바뀐다.
+    await p.evaluate(async()=>{
+      const original=window.fetchPlayerStats;
+      window.fetchPlayerStats=async()=>({player:{name:'시즌 선수'},statistics:{'2025':[
+        {league:{name:'리그'},team:{name:'소속팀'},games:{appearences:20,minutes:1600,rating:'7.01'},goals:{total:7}},
+        {league:{name:'컵'},team:{name:'팀'},games:{appearences:2,minutes:180},goals:{total:1}}]}});
+      try { await pmShowSeasonStats(100,{name:'시즌 선수',number:8}); } finally { window.fetchPlayerStats=original; }
+    });
+    await settle(p);
+    assert.equal(await p.locator('#pmBackdrop .pm-szn-tab').count(),2);
+    assert.equal(await p.locator('#pmBackdrop .pm-szn-table').count(),0);
+    assert.equal(await p.locator('#pmBackdrop .pm-szn-card').count(),9);
+    assert(await p.locator('#pmModalBody').evaluate(el=>el.scrollHeight<=el.clientHeight+1));
+    const goals=()=>p.locator('#pmBackdrop .pm-szn-card').nth(2).locator('dd').first().textContent();
+    assert.equal(await goals(),'7');
+    await click('#pmBackdrop .pm-szn-tab[data-comp="1"]');
+    assert.equal(await goals(),'1');
+    assert.equal(await p.locator('#pmBackdrop .pm-szn-tab[aria-pressed=true]').getAttribute('data-comp'),'1');
+    // 소속팀은 마우스를 올리지 않아도 고른 탭에 보인다.
+    await click('#pmBackdrop .pm-szn-tab[data-comp="0"]');
+    assert.match(await p.locator('#pmBackdrop .pm-szn-tab[aria-pressed=true]').innerText(),/소속팀/);
+    // 대회가 많아 탭 줄이 넘치면 고르지 않은 탭은 로고만 남기고, 고른 탭은 이름까지 탭 줄 안에 다 보인다.
+    await p.evaluate(async()=>{
+      const original=window.fetchPlayerStats;
+      window.fetchPlayerStats=async()=>({player:{name:'시즌 선수'},statistics:{'2025':Array.from({length:30},(_,i)=>({league:{name:'아주 긴 대회 이름 '+i},team:{name:'아주 긴 소속팀 이름'},games:{appearences:i}}))}});
+      try { await pmShowSeasonStats(100,{name:'시즌 선수',number:8}); } finally { window.fetchPlayerStats=original; }
+    });
+    await settle(p);
+    await click('#pmBackdrop .pm-szn-tab[data-comp="29"]');
+    assert.equal(await p.locator('#pmBackdrop .pm-szn-tabs.is-compact').count(),1);
+    assert(await p.locator('#pmBackdrop .pm-szn-tabs').evaluate(tabs=>{
+      const bar=tabs.getBoundingClientRect(), active=tabs.querySelector('[aria-pressed=true]').getBoundingClientRect();
+      return active.left>=bar.left-1 && active.right<=bar.right+1;
+    }));
     // 하단 자리에 붙은 스탯 모달은 영상·오른쪽 패널·빈 배경을 눌러도 닫히지 않고, Esc나 닫기 버튼으로만 닫힌다.
     await p.locator('#wt-video').click({position:{x:20,y:20}});
     const rightBox=await box('#wt-right');

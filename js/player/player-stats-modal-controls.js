@@ -171,6 +171,8 @@ function pmMountStatsModalControls(kind) {
     zoomPresets.forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.preset) === zoom)));
     values.zoom = zoom;
     if (save) pmStatsModalSave(kind, { zoom });
+    // 같이보기: 글씨 배율이 바뀌면 항목 이름 한 줄 맞춤을 다시 계산한다.
+    if (save) window.pmFitWatchStatLabels?.();
   };
   zoomControl.onStep = direction => applyZoom(values.zoom + direction * PM_STATS_MODAL_SIZE_STEP, true);
   zoomControl.onPreset = zoom => applyZoom(zoom, true);
@@ -186,5 +188,18 @@ function pmMountStatsModalControls(kind) {
     applySize(pmStatsModalLoad(kind).size, false);
   };
   window.addEventListener('resize', onResize);
+  // 같이보기: 하단 높이·폭이 바뀌어 칸 크기가 달라지면 항목 이름 한 줄 맞춤을 다시 계산한다(프레임당 한 번).
+  if (document.body.classList.contains('watch-active') && typeof ResizeObserver === 'function') {
+    const body = modal.querySelector('.pm-modal-body');
+    let frame = 0, lastSize = '';
+    const observer = new ResizeObserver(() => {
+      if (!backdrop.isConnected) { observer.disconnect(); return; }
+      const size = `${body.clientWidth}x${body.clientHeight}`;
+      if (size === lastSize || frame) return;
+      lastSize = size;
+      frame = requestAnimationFrame(() => { frame = 0; window.pmFitWatchStatLabels?.(); });
+    });
+    if (body) observer.observe(body);
+  }
 }
 window.pmMountStatsModalControls = pmMountStatsModalControls;

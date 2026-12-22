@@ -857,6 +857,9 @@
       const per=recordColumns();
       list.style.setProperty('--wt-per',per);
       paginate('hth',list,[...list.querySelectorAll('.hth-row')],per);
+      // paginate()가 페이지 번호 줄을 새로 만들면서 그 줄에 붙어 있던 페이지 일시정지 버튼도 함께 지운다.
+      // 페이지 버튼·더보기·상대전적 데이터 갱신(hth-panel:rendered)은 draw()를 거치지 않으므로 여기서 다시 붙인다.
+      syncPagePause();
     }
     function recordColumns() { return Math.max(1,Math.min(5,Math.floor((content.clientWidth-record.offsetWidth)/(225*v.box.scale)))); }
   }
