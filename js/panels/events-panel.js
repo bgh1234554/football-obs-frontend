@@ -47,6 +47,7 @@ const EVENTS_PANEL_FILTER_ORDER = [
   'subst',
   'var',
   'var-card-upgrade',
+  'var-red-card-cancel',
   'var-goal-cancel',
   'var-penalty-cancel',
   'var-goal-confirm',
@@ -161,6 +162,14 @@ function evVarDetailKey(detail) {
 /** 카드 판정 변경은 실제 퇴장을 뜻하지 않는다. 퇴장은 별도의 Card 이벤트로 판단한다. */
 function evIsVarCardUpgrade(ev) {
   return evTypeIs(ev, 'Var') && /^card upgrade(?: confirmed)?$/i.test(evParseVarDetail(ev.detail).displayDetail);
+}
+
+/**
+ * VAR로 퇴장(레드 카드)이 취소된 판정. VAR 골 취소처럼 전용 라벨/아이콘/필터로 구분한다.
+ * API 표기("Red card cancelled", 미국식 "canceled")를 모두 받는다.
+ */
+function evIsVarRedCardCancel(ev) {
+  return evTypeIs(ev, 'Var') && /^red card cancell?ed$/i.test(evParseVarDetail(ev.detail).displayDetail);
 }
 
 // ─── 교체 선수 수동 연동 저장소 ───────────────────────────────────────────────
@@ -774,6 +783,7 @@ function evFormatTime(ev) {
 /** detail/type 한글 라벨. 라벨은 색상 막대 옆 짧은 종류 표시용. */
 function evLabelKo(ev) {
   if (evIsVarCardUpgrade(ev)) return 'VAR 카드 변경';
+  if (evIsVarRedCardCancel(ev)) return 'VAR 퇴장 취소';
   const detail = ev._displayDetail || ev.detail || '';
   const varDetailKey = evTypeIs(ev, 'Var') ? evVarDetailKey(detail) : '';
   if (varDetailKey === 'goal-cancel') return 'VAR 골 취소';
@@ -804,6 +814,7 @@ function evLabelKo(ev) {
 /** 이벤트 종류 → { color, icon } 매핑. CSS에서 ev-bar-{color}, ev-icon-{icon} 스타일 사용. */
 function evStyle(ev) {
   if (evIsVarCardUpgrade(ev)) return { color: 'orange', icon: 'var-card-change' };
+  if (evIsVarRedCardCancel(ev)) return { color: 'orange', icon: 'var-red-cancel' };
   const detail = ev._displayDetail || ev.detail || '';
   const varDetailKey = evTypeIs(ev, 'Var') ? evVarDetailKey(detail) : '';
   if (varDetailKey === 'goal-cancel' || varDetailKey === 'penalty-cancel') {
@@ -836,6 +847,7 @@ function evStyle(ev) {
 /** 이벤트를 필터 UI에서 다룰 카테고리 키로 정규화. */
 function evFilterKey(ev) {
   if (evIsVarCardUpgrade(ev)) return 'var-card-upgrade';
+  if (evIsVarRedCardCancel(ev)) return 'var-red-card-cancel';
   const detail = ev._displayDetail || ev.detail || '';
   const varDetailKey = evTypeIs(ev, 'Var') ? evVarDetailKey(detail) : '';
 

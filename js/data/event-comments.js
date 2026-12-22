@@ -92,6 +92,7 @@ window.EVENT_VAR_DETAIL_KO = {
   'Card upheld':                '카드 판정 유지',
   'Card reviewed':              '카드 판정 검토 완료',
   'Red card cancelled':         '레드 카드 취소',
+  'Red card canceled':          '레드 카드 취소',
 };
 window.translateEventComment = raw => eventTranslateFromMap(raw, window.EVENT_COMMENT_KO || {});
 window.translateEventVarDetail = raw => eventTranslateFromMap(raw, window.EVENT_VAR_DETAIL_KO || {});

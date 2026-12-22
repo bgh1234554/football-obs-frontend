@@ -730,7 +730,7 @@ function evEditOpen(ev) {
   // player/assist: 'keep'(현재 값 유지) | 'none'(어시스트 없음) | 선수 객체
   const draft = {
     side: ev.side === 'away' ? 'away' : 'home',
-    detail: isVar ? (evIsVarCardUpgrade(ev) ? 'Card upgrade confirmed' : evVarDetailKey(ev.detail) ? evParseVarDetail(ev.detail).displayDetail : 'VAR') : isGoal
+    detail: isVar ? (evIsVarCardUpgrade(ev) ? 'Card upgrade confirmed' : evIsVarRedCardCancel(ev) ? 'Red card cancelled' : evVarDetailKey(ev.detail) ? evParseVarDetail(ev.detail).displayDetail : 'VAR') : isGoal
       ? (isMiss ? 'Missed Penalty' : isShootout ? 'Penalty' : ['Own Goal', 'Penalty'].includes(ev.detail) ? ev.detail : 'Normal Goal')
       : (ev._isCumulativeRed ? 'Second Yellow Card' : ['Red Card', 'Second Yellow Card'].includes(ev.detail) ? ev.detail : 'Yellow Card'),
     player: 'keep',
@@ -741,13 +741,13 @@ function evEditOpen(ev) {
     extra: Number(ev.extra) > 0 ? Number(ev.extra) : null,
     // 인식된 판정("Goal cancelled - Offside")은 덧붙은 사유를, 일반 VAR는 detail 자체를 사유로 쓴다.
     // 판정을 일반 VAR로 바꿔도 사유가 사라지지 않게 한다.
-    varReason: !isVar || evIsVarCardUpgrade(ev) || /^var$/i.test(ev.detail || '') ? ''
+    varReason: !isVar || evIsVarCardUpgrade(ev) || evIsVarRedCardCancel(ev) || /^var$/i.test(ev.detail || '') ? ''
       : evVarDetailKey(ev.detail) ? evParseVarDetail(ev.detail).displayComment : ev.detail,
     cardReason: ev.comments || '',
   };
 
   const typeOptions = isVar
-    ? [{ value: 'VAR', label: 'VAR' }, { value: 'Goal cancelled', label: '골 취소' }, { value: 'Goal Confirmed', label: '골 선언' }, { value: 'Penalty cancelled', label: 'PK 취소' }, { value: 'Penalty confirmed', label: 'PK 선언' }, { value: 'Card upgrade confirmed', label: '카드 변경' }]
+    ? [{ value: 'VAR', label: 'VAR' }, { value: 'Goal cancelled', label: '골 취소' }, { value: 'Goal Confirmed', label: '골 선언' }, { value: 'Penalty cancelled', label: 'PK 취소' }, { value: 'Penalty confirmed', label: 'PK 선언' }, { value: 'Card upgrade confirmed', label: '카드 변경' }, { value: 'Red card cancelled', label: '퇴장 취소' }]
     : isShootout ? [{ value: 'Penalty', label: '성공' }, { value: 'Missed Penalty', label: '실축' }]
     : isGoal
     ? [{ value: 'Normal Goal', label: '골' }, { value: 'Penalty', label: '페널티골' }, { value: 'Own Goal', label: '자책골' }, { value: 'Missed Penalty', label: 'PK 실축' }]
@@ -769,7 +769,7 @@ function evEditOpen(ev) {
   const reasonMap = (isCard ? window.EVENT_COMMENT_KO : window.EVENT_VAR_DETAIL_KO) || {};
   const translateReason = isCard ? window.translateEventComment : window.translateEventVarDetail;
   const reasonOptions = [{ value: '', label: '없음' }, ...Object.entries(reasonMap)
-    .filter(([value]) => isCard ? !/^penalty shootout$/i.test(value) : !evIsVarCardUpgrade({ type: 'Var', detail: value }))
+    .filter(([value]) => isCard ? !/^penalty shootout$/i.test(value) : !evIsVarCardUpgrade({ type: 'Var', detail: value }) && !evIsVarRedCardCancel({ type: 'Var', detail: value }))
     .map(([value, label]) => ({ value, label }))];
   if (currentReason && !reasonOptions.some(option => option.value === currentReason)) {
     reasonOptions.push({ value: currentReason, label: translateReason?.(currentReason) || currentReason });
@@ -870,7 +870,9 @@ function evEditOpen(ev) {
   if (isVar) {
     typeSegment.classList.add('ev-edit-var-types');
     // 일반 VAR 버튼은 위의 네 판정과 분리해 사유 드롭다운 바로 옆에 둔다.
+    // 카드 판정(카드 변경, 퇴장 취소)도 골·PK 네 판정 줄이 아니라 이 줄 앞쪽에 둔다: [카드 변경][퇴장 취소][VAR][사유].
     reasonRow.prepend(typeSegment.firstElementChild);
+    reasonRow.prepend(typeSegment.lastElementChild);
     reasonRow.prepend(typeSegment.lastElementChild);
     typeSegment.append(reasonRow);
   }
@@ -950,6 +952,7 @@ function evEditOpen(ev) {
       const parsed = evParseVarDetail(ev.detail);
       patch.detail = draft.detail === 'VAR' ? draft.varReason || 'VAR'
         : draft.detail === 'Card upgrade confirmed' ? (evIsVarCardUpgrade(ev) ? ev.detail : 'Card upgrade confirmed')
+        : draft.detail === 'Red card cancelled' ? (evIsVarRedCardCancel(ev) ? ev.detail : 'Red card cancelled')
         : draft.detail === parsed.displayDetail ? ev.detail : `${draft.detail}${parsed.displayComment ? ` - ${parsed.displayComment}` : ''}`;
     }
     if (isCard) patch.comments = draft.cardReason || null;
