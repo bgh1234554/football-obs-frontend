@@ -402,6 +402,17 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 #wt-content .hth-score-row {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:100%;align-items:center;gap:.25em}
 #wt-content .hth-team-side {flex-direction:column;justify-content:center;align-items:center}
 #wt-content .hth-team-away .hth-logo-box {order:-1}
+/* 로고를 이름 위에 두는 높은 하단에서는 카드 위아래 여백만큼 로고를 키운다(카메라 뷰 기본 26px에서 최대 46px).
+   하단 높이(--wt-bh)가 172px 이하면 26px 그대로, 그보다 높아지는 만큼 커진다. 이름 세 줄 + 경기 정보 세 줄이어도 카드 안에 들어가는 한도다.
+   이름은 로고 아래에 둔다. 카드 한쪽 칸이 70px 안팎이라 이름을 로고 옆(안쪽)에 두면 긴 이름이 로고보다 좁아져 오히려 로고를 줄여야 한다. */
+#page-watch:not(.wt-low) #wt-content .hth-list .hth-score-row {--wt-hth-logo:clamp(26px,calc(var(--wt-bh) - 146px),46px);align-items:start}
+#page-watch:not(.wt-low) #wt-content .hth-list .hth-logo-box {width:var(--wt-hth-logo);height:var(--wt-hth-logo);flex:0 0 var(--wt-hth-logo)}
+/* 한쪽 이름만 두 줄이면 팀 칸마다 세로 가운데 정렬이라 두 줄 쪽 로고가 위로 올라가 높이가 어긋난다.
+   두 팀 칸을 위쪽에 맞춰 로고와 이름 첫 줄 높이를 통일하고, 점수는 로고 높이 안에서 가운데에 둔다(승부차기 줄이 있으면 그만큼 늘어난다). */
+#page-watch:not(.wt-low) #wt-content .hth-list .hth-team-side {justify-content:flex-start}
+#page-watch:not(.wt-low) #wt-content .hth-list .hth-score-center {min-height:var(--wt-hth-logo)}
+/* 카드끼리도 맞춘다. 이름 줄 수가 카드마다 달라도 로고 줄은 카드 위쪽, 경기 정보는 카드 아래쪽에 붙여 옆 카드와 같은 높이에 둔다. */
+#page-watch:not(.wt-low) #wt-content .hth-list .hth-content {justify-content:space-between}
 #wt-content .hth-team-name {max-width:100%;font-size:.86em;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 #wt-content .hth-score-main {font-size:1.14em;line-height:1.1}
 #wt-content .hth-score {font-size:inherit}
@@ -542,7 +553,11 @@ body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-tem
 #wt-content .hth-list {overflow:hidden}
 .wt-record strong {white-space:nowrap;font-size:1em}
 .wt-record i {font-style:normal;border-radius:5px;padding:.08em .22em;display:inline-block}
+/* 로고는 카드 양쪽 끝에 고정한다. 가운데 정렬이면 두 줄로 넘친 이름은 칸을 꽉 채워 로고가 끝에 붙고,
+   짧은 이름은 로고가 안쪽으로 떠서 같은 카드의 홈과 원정 로고 위치가 어긋난다. */
 #page-watch.wt-low .hth-list .hth-team-side {flex-direction:row;gap:3px}
+#page-watch.wt-low #wt-content .hth-list .hth-team-home {justify-content:flex-start}
+#page-watch.wt-low #wt-content .hth-list .hth-team-away {justify-content:flex-end}
 /* 낮은 하단에서 로고와 이름을 한 줄로 둘 때도 로고는 카드 바깥쪽, 이름은 점수 쪽(안쪽)에 둔다. 원정은 이름 뒤에 로고. */
 #page-watch.wt-low .hth-list .hth-team-away .hth-logo-box {order:1}
 /* 두 줄로 줄바꿈된 이름은 상자가 칸 폭만큼 넓어져 가운데 정렬이면 로고와의 간격이 한 줄 이름보다 벌어진다.
@@ -574,6 +589,20 @@ body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-tem
 #page-watch.wt-low [data-period=next] .tf-logo {grid-row:1/3}
 #page-watch.wt-low [data-period=next] .tf-card .tf-date {display:block;grid-area:2/2;justify-self:start}
 #page-watch.wt-low [data-period=next] .tf-card .tf-score {grid-row:1/3}
+/* 예정 경기는 날짜가 가장 먼저 읽혀야 한다. 날짜(굵게)와 시간을 팀 이름 아래 왼쪽에 붙여 한 줄로 두고, 홈/원정은 그 줄 오른쪽 끝에 둔다.
+   시간만 크게 두고 날짜를 반대편 끝에 작게 두면 05:15 같은 새벽 경기가 어느 날 밤인지 바로 알 수 없다.
+   첫 열은 로고 폭으로 고정하고 날짜가 둘째 열까지 걸치게 해, 날짜가 길어도 팀 이름 시작 위치는 로고 바로 옆에 남는다. */
+#page-watch:not(.wt-low) #wt-content [data-period=next] .tf-card {grid-template-columns:1.15em max-content minmax(0,1fr) auto}
+#page-watch:not(.wt-low) #wt-content [data-period=next] .tf-opponent {grid-area:1/2/2/5}
+#page-watch:not(.wt-low) #wt-content [data-period=next] .tf-card:has(.tf-logo:empty) .tf-opponent {grid-column:1/5}
+#page-watch:not(.wt-low) #wt-content [data-period=next] .tf-date {grid-area:2/1/3/3;justify-self:start;align-self:baseline;font-size:.87em;font-weight:800;opacity:1}
+#page-watch:not(.wt-low) #wt-content [data-period=next] .tf-score {grid-area:2/3;justify-self:start;align-self:baseline;min-height:0;font-size:.8em;font-weight:500;opacity:.85}
+#page-watch:not(.wt-low) #wt-content [data-period=next] .wt-venue {grid-area:2/4;align-self:baseline}
+/* 낮은 창도 같은 순서로 팀 이름 아래에 날짜와 시간을 붙여 둔다(홈/원정은 공간이 없어 숨긴 채 유지). */
+#page-watch.wt-low #wt-content [data-period=next] .tf-card {grid-template-columns:auto max-content minmax(0,1fr)}
+#page-watch.wt-low #wt-content [data-period=next] .tf-card .tf-opponent {grid-area:1/2/2/4}
+#page-watch.wt-low #wt-content [data-period=next] .tf-card .tf-date {grid-area:2/2;font-weight:800;opacity:1;align-self:baseline}
+#page-watch.wt-low #wt-content [data-period=next] .tf-card .tf-score {grid-area:2/3;justify-self:start;align-self:baseline;min-height:0;font-size:.61em;opacity:.85}
 #page-watch .wt-head .wt-all {margin-left:8px;background:rgba(var(--control-accent-rgb),.14);color:var(--control-accent-text);font-size:.9em}
 .wt-help {cursor:help;text-decoration:underline dotted;text-underline-offset:4px}
 #wt-drawer .wt-fields {align-content:center}
@@ -633,7 +662,9 @@ body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-tem
 #wt-content .wt-match-details {display:grid;align-content:center;gap:2px;min-width:0;font-size:.64em;line-height:1.2;overflow-wrap:anywhere;text-align:center}
 #wt-content .wt-match-details span:not(:first-child) {opacity:.78}
 #wt-content .hth-list .hth-content {gap:.35em}
-#wt-content .hth-list .hth-team-name {font-size:.74em}
+/* 팀 이름은 흐리게(72%) 두지 않고 본문 글자색으로 표시한다. 같이보기는 멀리서 보는 화면이라 작은 이름이 흐리면 읽기 어렵고,
+   경기 정보 줄(76%)보다 이름이 먼저 읽혀야 한다. 승패 강조는 점수 숫자의 밝기가 그대로 맡는다. */
+#wt-content .hth-list .hth-team-name {font-size:.74em;color:var(--wt-text)}
 #wt-content .hth-list .hth-score-main {font-size:1em}
 #wt-content .wt-record {box-sizing:border-box;width:7.9em;margin:0 2px 0 8px;gap:.55em;background:rgba(var(--info-ink-rgb),.055);padding:.4em;border-radius:8px;height:calc(100% - 10px);border:1px solid rgba(var(--info-ink-rgb),.12)}
 .wt-record b {min-width:0;box-sizing:border-box;font-size:var(--wt-team-size,1em);border-radius:6px;padding:.12em .45em;justify-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

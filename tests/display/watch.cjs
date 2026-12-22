@@ -612,6 +612,19 @@ const assert = require('node:assert/strict');
     await choose('hth');
     await p.waitForSelector('#wt-content .hth-row');
     assert.equal(await p.locator('#wt-content .hth-row:visible').count(),5);
+    // 두 팀 이름 길이가 달라도 홈/원정 로고는 카드 양쪽 끝에서 같은 거리에 있어야 한다.
+    const hthLogoGap=row=>{
+      const card=row.getBoundingClientRect();
+      const home=row.querySelector('.hth-team-home .hth-logo-box').getBoundingClientRect();
+      const away=row.querySelector('.hth-team-away .hth-logo-box').getBoundingClientRect();
+      return Math.abs((home.left-card.left)-(card.right-away.right));
+    };
+    assert(await p.locator('#wt-content .hth-row:visible').evaluateAll((rows,fn)=>rows.every(row=>new Function('return '+fn)()(row)<2),hthLogoGap.toString()));
+    // 로고를 이름 위에 두는 배치에서는 이름 줄 수가 팀·카드마다 달라도 모든 로고가 같은 높이에 있어야 한다.
+    if (!await p.locator('#page-watch.wt-low').count()) {
+      const logoTops=await p.locator('#wt-content .hth-row:visible .hth-logo-box').evaluateAll(boxes=>boxes.map(box=>box.getBoundingClientRect().top));
+      assert(Math.max(...logoTops)-Math.min(...logoTops)<1,JSON.stringify(logoTops));
+    }
     await click('.wt-pages button[aria-label^="다음"]');
     assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
     assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
@@ -657,6 +670,11 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('.wt-period [aria-pressed=true]').innerText(),'예정 경기');
     await p.waitForSelector('#wt-content .tf-body[data-period=next] .tf-card');
     await p.waitForSelector('#wt-content .tf-body[data-period=next] .wt-team-logo');
+    // 예정 경기는 날짜를 시간보다 앞(왼쪽)에, 같은 줄에 붙여 표시한다.
+    assert(await p.locator('#wt-content .tf-body[data-period=next] .tf-card').evaluateAll(cards=>cards.length && cards.every(card=>{
+      const date=card.querySelector('.tf-date').getBoundingClientRect(), time=card.querySelector('.tf-score').getBoundingClientRect();
+      return date.right<=time.left+1 && Math.abs(date.bottom-time.bottom)<4;
+    })));
     await checkOpponents();
     for (const height of [1080,954]) {
       await p.setViewportSize({width:1920,height});
