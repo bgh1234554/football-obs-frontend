@@ -227,13 +227,14 @@
     label.classList.remove('wt-name-tight','wt-name-moving','wt-name-two');
     for (const prop of ['--wt-fit-size','flex','max-width','width','transform','transform-origin','margin-right','top']) label.style.removeProperty(prop);
   }
-  /** 이름표 상자 가운데에서 글자 기준선까지의 거리(px). 글자 앞에 크기 0인 표식을 잠깐 넣어 잰다. */
+  /** 이름표 상자 가운데에서 글자 기준선까지의 거리(레이아웃 px). 글자 앞에 크기 0인 표식을 잠깐 넣어 잰다. */
   function baselineFromCenter(label) {
     const mark = document.createElement('span');
     mark.style.cssText = 'display:inline-block;width:0;height:0';
     label.prepend(mark);
     const box = label.getBoundingClientRect();
-    const offset = mark.getBoundingClientRect().top - (box.top + box.bottom) / 2;
+    // DOMRect는 body 화면 배율이 곱해진 값이라 top에 넣을 수 있게 레이아웃 px로 바꾼다.
+    const offset = toDisplayLayoutPixels(mark.getBoundingClientRect().top - (box.top + box.bottom) / 2);
     mark.remove();
     return offset;
   }
@@ -556,6 +557,8 @@
     else { right.replaceChildren(); v.rightSingle=false; }
     // 피치가 그려진 뒤에야 한 팀 교대 타이머를 시작할 수 있다(panels.js syncRightTimer).
     v.syncRightTimer?.();
+    // 감독 이름 입력창이 다시 그리기로 사라졌으면 멈췄던 순환을 다시 시작한다.
+    v.editingChanged?.();
   };
   let pending;
   // 한 번의 경기 갱신에서 명단과 설정 이벤트가 연이어 올 수 있어 마지막 요청만 다음 프레임에 그린다.
@@ -575,7 +578,11 @@
   // lineup:updated를 보내 같이보기 명단과 경기 정보가 함께 다시 그려진다.
   page.addEventListener('dblclick',e => {
     const coach = e.target.closest('.wt-coach-name.wt-coach-editable');
-    if (coach && !coach.querySelector('input')) startCoachInlineEdit(coach);
+    if (!coach || coach.querySelector('input')) return;
+    startCoachInlineEdit(coach);
+    // 입력하는 동안 하단 패널 전환·오른쪽 팀 교대가 명단을 다시 그려 입력창을 지우지 않도록 순환을 멈춘다.
+    // 저장/취소 후 명단을 다시 그리면(drawRight, panels.js update) editingChanged가 순환을 다시 시작한다.
+    v.editingChanged?.();
   });
   document.addEventListener('settings:change',e => {
     if (['watchLocation','watchPitch','watchPitchTeams','watchPitchFont','watchRightFont','watchMarks','teamName','lineup','lineupHideInitial','lineupNode'].includes(e.detail.category)) queueRight();

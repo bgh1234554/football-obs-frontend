@@ -24,7 +24,7 @@
   let mode = '', paused = false, timer, rightTimer, hold = false, statPage = 0, pages = 1;
   let frame, fixture, borrowed, anchor, fixturePage=0;
   const current = () => window._eventsLastData || lineupPanelState.lastEffectiveData;
-  const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,#wt-content .mi-value input');
+  const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,#wt-content .mi-value input,#page-watch .wt-coach-name input');
   const running = () => v.active() && !paused && !editing() && getSetting('watchAuto') === 'on';
   /**
    * 하단 선발 패널 판별. 하단 선발은 교체 명단처럼 홈과 원정을 별도 패널(lineup_home, lineup_away)로 둔다.
@@ -409,9 +409,10 @@
     // 그래야 보이는 팀(실제 칸)과 안 보이는 팀(임시 목록)이 같은 기준이 되어 두 팀이 같은 값을 얻는다.
     const rows = [...rowsList.querySelectorAll('.dp-item')];
     rows.forEach(el => { el.style.width='max-content'; });
+    // DOMRect는 body 화면 배율이 곱해진 화면 px이고 글자 크기는 레이아웃 px이라, 폭 차이를 레이아웃 px로 바꾼 뒤 나눈다.
     const need = Math.max(BENCH_COL_MIN_EM,...rows.map(el => {
       const name = el.querySelector('.dp-item-name');
-      return name ? (el.getBoundingClientRect().width - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
+      return name ? toDisplayLayoutPixels(el.getBoundingClientRect().width - name.getBoundingClientRect().width)/font + BENCH_NAME_MIN_EM : 0;
     }));
     rows.forEach(el => el.style.removeProperty('width'));
     return Math.ceil(need*10)/10;
@@ -594,7 +595,9 @@
       rosters[side]={list,info:list.map(player=>({number:player.number,role:resolve(player)}))};
     }
     const findPlayer = (event, assist) => {
-      const roster = rosters[event.side];
+      // 자책골의 side는 득점이 인정된 팀이고 득점자는 상대 팀 선수다(API 자책골 이벤트 규칙). 득점자만 반대 팀 명단에서 찾는다.
+      const ownGoal = !assist && event.type === 'Goal' && event.detail === 'Own Goal';
+      const roster = rosters[ownGoal ? (event.side === 'home' ? 'away' : 'home') : event.side];
       if (!roster) return null;
       const matcher = assist
         ? {playerId:event.assistId,playerName:event.assistName,playerNameKoLong:event.assistNameKoLong}
@@ -994,6 +997,7 @@
         v.drawRight();
         restart();
       } else draw();
+      v.editingChanged();
     });
   }
   // 목록을 열어 선택한 경우에는 닫힘 이벤트가 restart를 호출한다. 버튼으로 바로 이동했을 때만 여기서 직접 호출한다.
@@ -1119,6 +1123,15 @@
     restart();
   });
   let blocked=false;
+  /**
+   * 편집 여부가 바뀌었으면 순환 타이머를 다시 예약한다(편집 중이면 멈추고, 끝나면 다시 시작).
+   * 명단 감독 이름 입력처럼 body 바깥 깊은 곳에 생기는 입력창은 아래 MutationObserver가 보지 못하므로
+   * lineup.js가 입력을 시작한 직후와 명단을 다시 그린 뒤 이 함수를 부른다.
+   */
+  v.editingChanged = () => {
+    const next=editing();
+    if (next!==blocked) { blocked=next; restart(); }
+  };
   // 공통 편집기마다 열림과 닫힘을 알리는 방식이 다르다. DOM 변경마다 순환 시간을 초기화하지 않고 편집 여부가 바뀔 때만 다시 예약한다.
   const observer = new MutationObserver(() => {
     // 점수판을 켜고 끌 때(body.watch-board) 로고의 탭 이동 가능 여부도 맞춘다.

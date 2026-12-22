@@ -394,11 +394,15 @@ const LogoTrim = (() => {
       // 별도 타이머로 1분 뒤 자동 재시도하는 방식은 아니다.
       // 경계 분석과 채우기 분석은 키가 달라 같은 URL에서 겹칠 수 있다. 겹친 작업이 먼저 성공해 기록을 남겼으면
       // 이 실패로 덮지 않고 그 기록을 쓴다(성공한 기록이 없을 때만 1분 재시도 대기를 둔다).
+      // 단, 저장된 기록이 경계뿐이고 이번 요청이 원한 마스크를 줄 수 없으면 그 기록을 그대로 돌려주면
+      // render가 곧바로 다시 마스크 분석을 시작한다. 이때는 저장된 경계를 담은 1분짜리 대기 기록을 메모리에 둔다.
+      let savedBounds = null;
       if (generation === cacheGeneration) {
         const saved = readCache(url);
-        if (saved) return saved;
+        if (saved && !(fill && needsMask(url, saved))) return saved;
+        savedBounds = saved?.bounds ?? null;
       }
-      const retry = { bounds: null, hasFill: false, expiresAt: Date.now() + 60000 };
+      const retry = { bounds: savedBounds, hasFill: false, expiresAt: Date.now() + 60000 };
       if (generation === cacheGeneration) memory.set(url, retry);
       return retry;
     }).finally(() => {

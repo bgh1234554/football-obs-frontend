@@ -322,10 +322,15 @@ function evHideCreateModal(titleText, extraClass) {
   function onEsc(e) {
     if (e.key === 'Escape') close();
   }
+  // 창을 닫을 때 함께 정리할 작업(ResizeObserver 해제 등). onClose로 등록한다.
+  const cleanups = [];
   function close() {
     overlay.remove();
     document.removeEventListener('keydown', onEsc);
+    cleanups.splice(0).forEach(fn => fn());
   }
+  // 같은 창을 새로 열 때 이전 창을 그냥 지우지 않고 이 close로 닫아 정리 작업까지 실행한다.
+  overlay.evClose = close;
   closeBtn.addEventListener('click', close);
   overlay.addEventListener('click', close);
   document.addEventListener('keydown', onEsc);
@@ -338,7 +343,7 @@ function evHideCreateModal(titleText, extraClass) {
     const fsEl = document.fullscreenElement;
     (fsEl ? (fsEl.querySelector('.tactics-viewport') || fsEl) : document.body).appendChild(overlay);
   };
-  return { overlay, modal, actions, close, mount };
+  return { overlay, modal, actions, close, mount, onClose: fn => cleanups.push(fn) };
 }
 
 /** 숨긴 이벤트 관리 팝업 — 개별 복원 / 전체 복원. */
@@ -1047,8 +1052,9 @@ function evSubstOverrideName(player) {
 function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
   const fixtureId = String(fixtureData?.matchInfo?.fixtureId ?? window._eventsLastData?.matchInfo?.fixtureId ?? '').trim();
   const side = focusEv.side;
-  document.querySelector('.ev-subst-cluster-modal-overlay')?.remove();
-  const { modal, actions, close, mount } = evHideCreateModal('교체 선수 수정', 'ev-subst-cluster-modal');
+  const previous = document.querySelector('.ev-subst-cluster-modal-overlay');
+  if (previous?.evClose) previous.evClose(); else previous?.remove();
+  const { modal, actions, close, mount, onClose } = evHideCreateModal('교체 선수 수정', 'ev-subst-cluster-modal');
 
   const cands = {
     player: evAvailablePlayers(cluster[0], side, 'onPitch'),
@@ -1231,7 +1237,10 @@ function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
     // 칸 최소 폭(230px) + 간격 8px + 좌우 여백 24px. 창 폭이 바뀌면(명단 폭 드래그) 다시 판단한다.
     const fit = () => modal.classList.toggle('is-stacked', modal.clientWidth < cols.length * 238 + 16);
     fit();
-    new ResizeObserver(fit).observe(modal);
+    // 창이 열려 있는 동안만 관찰하고, 닫거나 새 창으로 바뀌면 해제한다(닫힌 창이 관찰 대상으로 남지 않게).
+    const observer = new ResizeObserver(fit);
+    observer.observe(modal);
+    onClose(() => observer.disconnect());
   }
 }
 window.evOpenSubstClusterEditor = evOpenSubstClusterEditor;

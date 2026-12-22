@@ -398,6 +398,22 @@ const assert = require('node:assert/strict');
       return {unique,ambiguous};
     });
     assert.deepEqual(zeroIdNumbers,{unique:'4',ambiguous:null});
+    // 자책골 득점자는 득점이 인정된 팀(side)의 상대 팀 선수라 상대 팀 명단에서 등번호를 찾는다.
+    const ownGoalNumber = await p.evaluate(async ()=>{
+      const data = window._eventsLastData;
+      const player = lineupPanelState.lastEffectiveData.awayLineup.startXi[5];
+      const saved = player.number;
+      player.number = 77;
+      data.events.push({type:'Goal',detail:'Own Goal',side:'home',teamId:1,playerId:player.playerId,playerName:player.name,elapsed:2});
+      applyEventsPanel(data);
+      await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      const tag = [...document.querySelectorAll('#wt-content .ev-text-name')].find(el=>el.textContent===player.name)?.querySelector('.wt-player');
+      data.events.pop();
+      player.number = saved;
+      applyEventsPanel(data);
+      return tag?.dataset.number ?? null;
+    });
+    assert.equal(ownGoalNumber,'77');
     await p.waitForTimeout(1900);
     // 이벤트 종류 색 막대는 행 왼쪽 끝을 행 높이만큼 채운다.
     const bar = await p.locator('#wt-content>.ev-row').first().evaluate(row => {
@@ -438,11 +454,21 @@ const assert = require('node:assert/strict');
     assert(editBox.y+editBox.height<=editPanel.y+editPanel.height+1);
     await click('.ev-subst-picker-close');
     // 묶음 교체 수정은 오른쪽 명단 폭에 칸이 다 안 들어가면 교체 선택 줄 + 한 칸만 보여 주고 가로로 넘치지 않는다.
+    // 창의 ResizeObserver는 창을 닫거나 새 창으로 바꾸면 해제돼야 한다(묶음 창 관찰만 센다).
     await p.evaluate(()=>{
+      const Original=window.__wtResizeObserver=window.ResizeObserver;
+      window.__wtClusterObservers=new Set();
+      window.ResizeObserver=class extends Original{
+        observe(target,...rest){ if (target.matches?.('.ev-subst-cluster-modal')) window.__wtClusterObservers.add(this); return super.observe(target,...rest); }
+        disconnect(){ window.__wtClusterObservers.delete(this); return super.disconnect(); }
+      };
       const sub=(n,sig)=>({type:'subst',detail:'Substitution '+n,side:'home',teamId:1,elapsed:88,playerId:0,playerName:'아웃 '+n,assistId:0,assistName:'인 '+n,_hideSig:sig});
       const cluster=[sub(4,'sub-4'),sub(5,'sub-5')];
       evOpenSubstClusterEditor(cluster,cluster[0],'player',window._eventsLastData);
+      evOpenSubstClusterEditor(cluster,cluster[0],'player',window._eventsLastData);
+      window.ResizeObserver=Original;
     });
+    assert.equal(await p.evaluate(()=>window.__wtClusterObservers.size),1,'replacing the editor disconnects the previous observer');
     const cluster=p.locator('.ev-subst-cluster-modal');
     const clusterBox=await box('.ev-subst-cluster-modal');
     assert(clusterBox.x>=editPanel.x-1 && clusterBox.x+clusterBox.width<=editPanel.x+editPanel.width+1);
@@ -456,13 +482,13 @@ const assert = require('node:assert/strict');
     await cluster.locator('.ev-subst-cluster-switch-btn').nth(1).click();
     assert.deepEqual((await clusterState()).visible,["88' 교체 5"]);
     await cluster.locator('.ev-subst-picker-close').click();
+    assert.equal(await p.evaluate(()=>window.__wtClusterObservers.size),0,'closing the editor disconnects its observer');
     // 선택지가 적은 구간 설정 창은 명단 높이 전체로 늘리지 않는다.
     await p.evaluate(()=>evPeriodOpen({...window._eventsLastData.events.find(e=>e.type==='Goal'),elapsed:45,extra:null,_hideSig:'period-45'}));
-    if (await p.locator('.ev-period-modal').count()) {
-      const period=await box('.ev-period-modal');
-      assert(period.x>=editPanel.x-1 && period.height<editPanel.height*.8);
-      await p.locator('.ev-period-modal .ev-subst-picker-close').click();
-    }
+    await p.locator('.ev-period-modal').waitFor({state:'visible'});
+    const period=await box('.ev-period-modal');
+    assert(period.x>=editPanel.x-1 && period.height<editPanel.height*.8);
+    await p.locator('.ev-period-modal .ev-subst-picker-close').click();
     // 배경 이미지 선택 창은 영상·캠(방송 화면)을 덮거나 어둡게 하지 않고 오른쪽 명단 자리에 뜬다.
     // (설정 창 안에서 여는 창이라 설정을 먼저 연다.)
     await p.evaluate(()=>{ openSettingsPopup(); openBackgroundPicker(); });

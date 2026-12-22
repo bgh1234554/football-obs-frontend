@@ -1182,7 +1182,8 @@
    * 4) 로고 — 'teamLogo' 토글에 따라 기본/협회 중 선택. 협회 URL 없으면 기본으로 폴백.
    * 5) 팀 컬러 — preserveTeamColors가 false인 경우만 API 값(`#` prefix 추가)을 적용.
    * 6) 하프 — mapApiStatusToHalf로 PSO만 PK 변환, 나머지는 status 그대로.
-   * 7) 추가시간 — extraManualOverride가 false일 때만 API extra로 갱신.
+   * 7) 추가시간 — extraManualOverride가 false일 때만 API extra로 갱신. 후반·연장 전반·연장 후반이 새로 시작되면 override를 풀어
+   *    이전 구간에서 켜 둔 추가시간이 꺼지게 한다.
    * 8) 페널티 슛아웃 — events에서 PK 시퀀스 재구성. 단, 새 시퀀스가 더 짧으면 기존 값 유지.
    * 9) 득점자/레드카드 — applyScorersAndCards에서 events 가공.
    * 10) 타이머 — HT/BT는 구간 종료 시각, 승부차기·경기 종료는 elapsed 기준 90/120분으로 보정하고 정지.
@@ -1254,6 +1255,7 @@
       }
     }
     // 하프 (PSO만 PK로 변환, 그 외 그대로)
+    const previousHalf = state.half;
     if (m.status) {
       const nextHalf = mapApiStatusToHalf(m.status, m, data._rawEvents || data.events);
       if (!state.psoModeForced) {
@@ -1265,6 +1267,9 @@
     // 추가시간
     // 추가시간: 사용자가 수동으로 토글/조정한 적 있으면(extraManualOverride) API 값으로 덮지 않음.
     // 새 fixture id로 바뀌면 resetFixtureDrivenState에서 override가 풀림.
+    // 새 구간(후반·연장 전반·연장 후반)이 시작되면 이전 구간에서 켜 둔 추가시간은 끝난 것이므로
+    // override를 풀고 API 값(구간 시작에는 보통 없음)을 따른다. HT에 시계를 45:00으로 맞추는 것과 같은 자동 정리.
+    if (previousHalf !== state.half && ['2', 'ET1', 'ET2'].includes(state.half)) state.extraManualOverride = false;
     if (!state.extraManualOverride) {
       state.extra = Math.max(0, Number(m.extra) || 0);
       state.extraShown = m.extra != null && state.extra > 0;

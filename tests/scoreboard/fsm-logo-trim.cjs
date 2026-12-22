@@ -376,6 +376,29 @@ const { openPage, settle } = require('../tactics/helpers');
     assert.deepEqual(workerWarnings, [], 'worker analysis did not fall back to the main thread');
     console.log('PASS worker logo analysis matches main-thread result (png, svg)');
 
+    // 저장된 경계는 있지만 이번 세션에 채우기 마스크가 없는 로고의 분석이 실패하면,
+    // 경계는 유지하고 1분 동안 다시 분석하지 않아야 한다(실패할 때마다 곧바로 재분석 반복 금지).
+    const missingLogo = 'http://localhost/missing-fill-logo.png';
+    let missingRequests = 0;
+    page.on('request', request => { if (request.url() === missingLogo) missingRequests += 1; });
+    const retryState = await page.evaluate(async url => {
+      LogoTrim.clearCache();
+      const bounds = { left: 10, top: 10, right: 90, bottom: 90, width: 100, height: 100 };
+      localStorage.setItem('football-obs:logo-trim:v5:' + url, JSON.stringify({ bounds, hasFill: true, expiresAt: Date.now() + 86400000 }));
+      const img = document.createElement('img');
+      document.body.append(img);
+      LogoTrim.render(img, url, null, { fill: true });
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const result = { trimmed: img.classList.contains('logo-trimmed'), bounds: LogoTrim.getCachedBounds(url) };
+      LogoTrim.reset?.(img);
+      img.remove();
+      return result;
+    }, missingLogo);
+    // 분석 한 번에 표시용 img·Worker fetch·대체 경로 요청이 몇 개 생긴다. 재시도 대기가 없으면 1.5초에 수백 번 요청한다.
+    assert(missingRequests >= 1 && missingRequests <= 8, `failed mask analysis waits before retrying (requests: ${missingRequests})`);
+    assert(retryState.trimmed && retryState.bounds, 'saved bounds stay applied while the mask retry waits');
+    console.log('PASS failed mask analysis keeps saved bounds and waits before retrying');
+
     // 모든 출발/도착 조합을 실제 비동기 CSS 교체 경로로 순회한다. 가상 시계는
     // 프레임 대기만 단축하며, 테마 전환 후 render()를 대신 호출하지 않는다.
     // 가로형과 세로형 로고를 나누고 양쪽 확대 배율과 이동 좌표도 다르게 지정한다.
