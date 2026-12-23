@@ -54,7 +54,8 @@ assert.equal(await page.evaluate(()=>_currentTheme),themeBeforeTour);
 await page.locator('#settingsGearBtn').evaluate(n=>n.click());await page.locator('[data-sp-tab="general"]').click();
 await page.locator('#shortcutManageBtn').click();
 assert(await page.locator('#shortcutSettings').isVisible());
-assert.equal(await page.locator('.sc-key').count(),36);
+assert.equal(await page.locator('.sc-key').count(),await page.evaluate(()=>shortcutActions.length));
+assert.equal(await page.locator('.sc-key[aria-label^="같이보기:"]').count(),1);
 const originalAction=await page.evaluate(()=>{const a=shortcutActions[0];const original=a.slice();a[1]='Clock Group';a[2]='Timer Action';renderShortcutSettings();return original;});
 for(const query of ['  cLoCk GrOuP  ','tIMER aCTION','GROUPtimer']){
   await page.locator('#shortcutSearch').fill(query);

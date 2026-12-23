@@ -1041,6 +1041,9 @@
     return BOARD_SCALE_DEFAULTS[isBoardFullscreen() ? 'fullscreen' : 'windowed'];
   }
   function getBoardScale() {
+    // 같이보기는 영상 자리 폭에 맞춘 별도 점수판 크기(watchBoardScale)를 다른 화면의 배율처럼 그대로 쓴다.
+    // 공통 배율에 곱하지 않으므로 메뉴에 보이는 값과 실제 크기가 같다.
+    if (document.body.classList.contains('watch-active') && typeof getSetting === 'function') return getSetting('watchBoardScale');
     return (isBoardFullscreen() ? state.boardScaleFullscreen : state.boardScale) ?? getBoardScaleDefault();
   }
   function setBoardScaleValue(value) {
@@ -1193,6 +1196,9 @@
       if (board) positionNoteSides(board, board.querySelector('.scoreboard-main'));
       // 글자가 새 배율의 실제 크기로 다시 그려지므로 시계 숫자의 세로 가운데도 다시 맞춘다.
       if (board?.classList.contains('fsm-board')) window.syncFsmTimerInk?.(board);
+      // 교체 장수 점은 점수판 배율 x 화면 배율의 화면 픽셀 정수로 크기를 맞추므로 배율이 바뀌면 다시 계산한다.
+      // 그대로 두면 4.5px처럼 소수 크기가 돼 같은 기둥 안에서 점마다 4px/5px로 다르게 그려진다.
+      if (board?.classList.contains('fsm-board') && window.fsmSubsVisible?.()) window.fsmBoardRender?.();
     }
     syncBoardStageHeight();
     if(boardScaleLabel) boardScaleLabel.textContent = pct;
@@ -1322,6 +1328,18 @@
     btn.addEventListener('click', () => setBoardPosition(btn.dataset.boardPositionValue));
   });
   let noteResizeFrame = null;
+  let wasWatching = false;
+  document.addEventListener('page:activated', e => {
+    const watching = e.detail?.page ? e.detail.page === 'watch' : document.body.classList.contains('watch-active');
+    // 숨긴 보드에서 폴링한 경우 팀명 폭이 0 기준으로 계산된다. 복귀한 화면에서 보드와 득점자를 함께 복원한다.
+    if (wasWatching && !watching) requestAnimationFrame(() => {
+      if (document.body.classList.contains('watch-active')) return;
+      render();
+      if (typeof fsmBoardRender === 'function') fsmBoardRender();
+      autoLayoutNotes();
+    });
+    wasWatching = watching;
+  });
   window.addEventListener('resize', () => {
     if (noteResizeFrame !== null) return;
     noteResizeFrame = requestAnimationFrame(() => {

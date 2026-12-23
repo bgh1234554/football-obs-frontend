@@ -199,6 +199,7 @@
        lpFitBenchCycleTitle()이 실제로 떠 있는 버튼들의 위치를 매번 측정해서 폰트 크기만 줄인다.
        색상은 .st-title-bar 공유 규칙에서 흰색으로 통일(아래 참조) — 여기선 따로 안 건드림. */
     .lp-stat .bc-cycle-title {
+      column-gap:.3em;
       border-bottom: 2px solid color-mix(in srgb, var(--dp-team-accent, rgba(var(--ui-ink-rgb, 255, 255, 255),.28)) 60%, transparent);
       margin-bottom: 0;
       overflow: hidden;
@@ -524,24 +525,7 @@
       background: rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
       color: var(--ui-text, #fff);
     }
-    .st-dots {
-      display: flex;
-      gap: 5px;
-    }
-    .st-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: rgba(var(--ui-ink-rgb, 255, 255, 255),.25);
-      cursor: pointer;
-      transition: background .15s, transform .15s;
-    }
-    .st-dot:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.55); }
-    .st-dot.is-active {
-      background: rgba(var(--ui-ink-rgb, 255, 255, 255),.85);
-      transform: scale(1.2);
-    }
-    /* 일시정지 버튼 — 자동 스와이프 ON일 때만 노출. 오른쪽 구석 absolute 배치 (좌우 화살표 사이 X). */
+    .st-count { min-width:50px; text-align:center; font-variant-numeric:tabular-nums; }
     .st-pause {
       position: absolute;
       right: 4px;
@@ -730,3 +714,11 @@
     @media (prefers-reduced-motion: reduce) {
       .lp-stat-mode-choices.is-open { animation: none; }
     }
+
+.st-controls {gap:6px;font-size:13px;font-weight:700}
+.st-controls :is(.st-arrow,.st-pause) {
+  width:32px;height:26px;border-radius:6px;padding:0;line-height:1;
+  color:inherit;border:1px solid var(--line);background:rgba(var(--ui-ink-rgb,255,255,255),.07);
+}
+.st-controls .st-arrow {font-size:20px}
+.st-controls .st-pause {font-size:12px;top:calc(50% + 2px)}

@@ -141,6 +141,7 @@ function bindTacticsNamesSide(panel) {
     fillCurrentRoster({ side, fixtureId: getActiveFixtureId(), separate: true,
       backdrop: panel.closest('#tacticsNamesBackdrop') }, panel, 'saved');
   }
+  panel.insertAdjacentHTML('afterbegin', coachField(side));
   panel.querySelectorAll('.tn-swap-layout').forEach(bindTacticsSwap);
   panel.querySelectorAll('.tn-start-layout').forEach(bindTacticsNamesPitch);
 }
@@ -251,13 +252,29 @@ function fitTacticsNamesPanel(backdrop, keepHeight = false) {
   form.style.setProperty('--tn-natural-height', bodyHeight + 'px');
 }
 
+/**
+ * 편집창 위쪽의 홈/원정 팀 탭을 현재 경기 기준으로 다시 그린다.
+ *
+ * 처리 순서:
+ *   1) 편집할 수 없는 팀의 탭은 비활성화한다.
+ *   2) 팀 컬러를 탭 색 막대에 반영하고 팀 로고, 홈/원정 표시, 팀 이름을 넣는다.
+ *   3) 선발 명단이 있으면 그 출처(오늘 경기/지난 경기/공식 명단)를 덧붙인다.
+ *
+ * 참고:
+ *   - 로고(.tn-tab-logo)는 같이보기 하단 편집창에서만 보인다(css/watch.css). 다른 화면은 기존처럼 숨긴다.
+ *   - 로고 주소가 없으면(수동 모드 등) 로고 없이 이름만 넣는다.
+ *
+ * @param {HTMLElement} backdrop 탭이 들어 있는 편집창.
+ * @param {Array<'home'|'away'>} sides 편집할 수 있는 팀.
+ */
 function syncTacticsNamesTabs(backdrop, sides) {
   backdrop.querySelectorAll('.tn-tab').forEach(tab => {
     const side = tab.dataset.side;
     tab.disabled = !sides.includes(side);
     const team = lineupPanelState.lastFixture ? getTeamName(lineupPanelState.lastFixture, side) : state[side + 'Name'];
     syncPositionLabelColors(side);
-    tab.innerHTML = `<span>${side === 'home' ? '홈' : '원정'}</span><strong>${dpEscape(team || side.toUpperCase())}</strong>`;
+    const logo = state[side + 'Logo'] ? `<img class="tn-tab-logo" src="${dpEscape(state[side + 'Logo'])}" alt="">` : '';
+    tab.innerHTML = `${logo}<span>${side === 'home' ? '홈' : '원정'}</span><strong>${dpEscape(team || side.toUpperCase())}</strong>`;
     const roster = lineupPanelState.lastEffectiveData?.[side + 'Lineup'];
     if (roster?.startXi?.length) {
       const label = roster._currentLineup ? '오늘 경기' : roster.previousFixture ? '지난 경기' : '공식 명단';
@@ -297,6 +314,8 @@ function openTacticsNamesPanel(preferredSide, page = 'start') {
     ? '각 팀에 표시 중인 명단을 편집합니다. 공식 명단이 발표되면 자동으로 전환됩니다.'
     : '경기 ID가 연동되면 입력한 이름은 사라집니다.';
   renderTacticsNamesPanel();
+  // 같이보기에서 연 경우 전술판이 아니라 방송 명단을 고치는 창이므로 제목을 바꾼다.
+  if (document.body.classList.contains('watch-active')) backdrop.querySelector('#tacticsNamesTitle').textContent = '명단 편집';
   syncTacticsNamesTabs(backdrop, sides);
   setTacticsNamesTab(sides.includes(preferredSide) ? preferredSide : sides[0]);
   if (page === 'bench') showTacticsRosterPage(backdrop.querySelector(`[data-tn-side-panel="${preferredSide}"]`), page);
@@ -894,6 +913,12 @@ function savePreviousNames(reset = false) {
   const store = readManualStore();
   for (const side of sides) {
     const panel = document.querySelector('[data-tn-side-panel="' + side + '"]');
+    // 이 창에도 감독 칸(coachField)이 있으므로 초기화하면 감독 수동값도 함께 지운다.
+    updateManualSideInStore(store, fixtureId, side, data => {
+      if (reset) { delete data.coachName; delete data.coachApiBaseline; }
+      else stageCoachField(data, side, panel.querySelector('.dp-manual-coach-input'));
+      return data;
+    });
     if (panel.currentEditor) {
       if (reset) {
         updateManualSideInStore(store, fixtureId, side, data => {
@@ -962,10 +987,13 @@ function saveTacticsNamesPanel() {
 
   for (const side of ['home', 'away']) {
     const panel = form.querySelector(`[data-tn-side-panel="${side}"]`);
+    lineup[side].coach = {name:normalizeCoachName(panel.querySelector('.dp-manual-coach-input').value)};
     if (panel.namesGrid.changed) document.getElementById('tactics-' + side + '-fm').value = 'auto';
   }
   tacticsApplyLineup(lineup, { preservePositions: true });
   closeTacticsNamesPanel();
+  // 같이보기는 전술판 명단을 읽어 그리므로 저장 직후 다시 그린다. 새 이벤트가 아니므로 false.
+  window.watchFixtureUpdated?.(false);
 }
 
 /** 모달 "초기화" — 전술판을 포지션 약어 기본 상태로 되돌리고 모달을 닫는다. */

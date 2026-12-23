@@ -249,9 +249,6 @@ function buildGridRowHtml(pidStr, slotIndex) {
   const { formation, players, side } = lineupPanelState.gridState;
   const labels = getFormationSlotLabels(formation);
   const p = pidStr ? players[pidStr] : null;
-  const photoUrl = p ? getLineupPlayerPhotoUrl(p) : '';
-  const photoStyle = photoUrl ? ` style="background-image:url('${dpEscape(photoUrl)}')"` : '';
-  const photoCls = photoUrl ? '' : ' dp-grid-photo-empty';
   const num = p ? dpEscape(p.number ?? '') : '';
   const resolvedName = p ? (lineupPanelState.gridState.fullFormRows ? p.name : (pickName(p, 'lineup') || p.name || '')) : '';
   const isNamelessPlayer = !!p && !resolvedName && Number(p.playerId) > 0;
@@ -273,8 +270,7 @@ function buildGridRowHtml(pidStr, slotIndex) {
   const emptyCls = p ? '' : ' dp-grid-empty'; // "(빈 슬롯)" 텍스트 전용 — 입력창 렌더링일 땐 부여 안 함
   return `<div class="dp-grid-row${p?._manualSlot && !lineupPanelState.gridState.fixedSlots?.[pidStr] ? ' has-slot-input' : ''}" data-slot-index="${slotIndex}">
     <span class="dp-grid-handle" aria-hidden="true">⠿</span>
-    <span class="dp-grid-slot-label">${dpEscape(labels[slotIndex] || `${slotIndex + 1}`)}</span>
-    <span class="dp-grid-photo${photoCls}"${photoStyle}></span>
+    ${buildGridIdentityHtml(p, labels[slotIndex] || String(slotIndex+1))}
     <span class="dp-grid-num">${p && !p._manualSlot && !lineupPanelState.gridState.fullFormRows
       ? `<input class="dp-input dp-grid-number-input" data-roster-key="${dpEscape(pidStr)}" aria-label="${dpEscape(resolvedName || '선수')} 등번호" inputmode="numeric" maxlength="3" value="${num}" placeholder="번호" draggable="false">`
       : num}</span>
@@ -762,7 +758,58 @@ function buildBenchRowHtml(index) {
   </div>`;
 }
 
-/** 교체 명단 모달 본문 — 감독 입력 및 고정 선수/빈 슬롯 목록. */
+/**
+ * 명단 편집기에 넣을 감독 입력칸 HTML.
+ * 교체 명단 편집기, 오늘/지난 경기 명단 편집기, 전술판 선수 이름 입력이 같은 칸을 쓴다.
+ *
+ * 채우는 값:
+ *   - 경기가 연동돼 있으면 수동 입력까지 합친 현재 경기 데이터의 감독.
+ *   - 연동 전이면 전술판에 입력해 둔 감독.
+ * 저장할 때 바뀌었는지 판단하도록 value를 defaultValue로도 남긴다(stageCoachField 참고).
+ *
+ * @param {'home'|'away'} side
+ * @returns {string} label HTML.
+ */
+function coachField(side) {
+  const coach = lineupPanelState.lastFixture ? getManualModalEffectiveData()?.[side+'Lineup']?.coach
+    : tacticsState.lineup?.[side]?.coach;
+  return '<label class="tn-coach">감독<input class="dp-input dp-manual-coach-input" name="bench-coach" placeholder="감독 이름" value="'+dpEscape(normalizeCoachName(getPrefillName(coach)))+'"></label>';
+}
+
+/**
+ * 감독 입력칸의 값을 그 팀의 수동 입력 데이터에 반영한다.
+ * 감독은 경기별로 한 번만 저장한다. 선수를 수정할 때 표시용 단축명이 수동값으로 굳지 않게 한다.
+ *
+ * 규칙:
+ *   - 입력값이 처음과 같으면 아무것도 바꾸지 않는다(다른 항목만 수정한 경우).
+ *   - 비우거나 API 감독 이름과 같으면 수동값을 지워 API 값을 쓴다.
+ *   - 다르면 수동값과 함께 지금 API 감독 키를 저장한다. 이후 API 감독이 바뀌면
+ *     buildEffectiveFixtureData()가 새 정보로 보고 수동값을 무시한다.
+ *
+ * @param {object} sideData 저장소의 그 팀 수동 입력 객체. 이 객체를 직접 고친다.
+ * @param {'home'|'away'} side
+ * @param {HTMLInputElement|null} input coachField()가 만든 입력칸.
+ */
+function stageCoachField(sideData, side, input) {
+  if (!input || input.value === input.defaultValue) return;
+  // 감독 — 비우거나 API 값과 같게 두면 수동값 삭제(API 값 사용). 다르면 지금 API 감독 키를
+  // 함께 저장해, 이후 API 감독이 바뀌면(새 정보) buildEffectiveFixtureData가 수동값을 무시한다.
+  const rawLineup = lineupPanelState.lastFixture?.[`${side}Lineup`];
+  const coachInput = normalizeCoachName(input.value);
+  const rawCoach = rawLineup?.coach;
+  const matchesApi = !coachInput
+    || coachInput === normalizeCoachName(rawCoach?.name)
+    || coachInput === normalizeCoachName(rawCoach?.nameKoLong);
+  if (matchesApi) {
+    delete sideData.coachName;
+    delete sideData.coachApiBaseline;
+  } else {
+    sideData.coachName = coachInput;
+    sideData.coachApiBaseline = getCoachApiBaselineKey(rawLineup);
+  }
+}
+
+/** 교체 명단 편집기에 감독 입력과 선수 슬롯 목록을 표시한다. */
 function buildBenchManualFormHtml(players, coachName) {
   return `<div class="dp-manual-help">빈 슬롯의 연필을 눌러 번호와 이름을 입력하세요. ID는 선택 사항이며 ID 또는 영문 이름으로 검색할 수 있습니다. ✓로 입력을 완료하고 빨간 ×로 선수를 삭제합니다. 저장하면 명단에 반영되고 취소하면 되돌립니다. 감독은 이후 API가 다른 감독 정보를 주면 자동 갱신됩니다.</div>
     <div class="dp-form-stack">
@@ -848,7 +895,8 @@ function getManualKindLabel(kind) {
 function hasManualOverrideForKind(fixtureId, side, kind) {
   const sideData = getManualSideData(fixtureId, side);
   if (!sideData) return false;
-  if (kind === 'lineup') return !!sideData.lineup;
+  // 선발 편집기에도 감독 칸(coachField)이 있으므로 감독만 고친 경우에도 초기화할 수 있게 한다.
+  if (kind === 'lineup') return !!sideData.lineup || !!sideData.coachName;
   if (kind === 'bench') return Array.isArray(sideData.bench) || !!sideData.coachName;
   if (kind === 'injury') return !!(sideData.injuries && sideData.injuries.length);
   if (kind === 'coach') return !!sideData.coachName;
@@ -910,6 +958,7 @@ function renderManualPanelForm(kind, side, resume = null) {
       content.innerHTML = `<div id="manualLineupFullForm">${buildLineupManualFormHtml(effectiveData?.[`${side}Lineup`])}</div>`;
       if (gridToggle) gridToggle.hidden = false;
     }
+    content.insertAdjacentHTML('afterbegin',coachField(side));
   } else if (kind === 'bench') {
     lineupPanelState.gridState = null;
     // 2) 교체 명단은 번호/이름 full form.
@@ -1198,22 +1247,9 @@ function stageManualPanel(store) {
         delete sideData.benchApiBaseline;
       }
 
-      // 감독 — 비우거나 API 값과 같게 두면 수동값 삭제(API 값 사용). 다르면 지금 API 감독 키를
-      // 함께 저장해, 이후 API 감독이 바뀌면(새 정보) buildEffectiveFixtureData가 수동값을 무시한다.
-      const rawLineup = lineupPanelState.lastFixture?.[`${side}Lineup`];
-      const coachInput = normalizeCoachName(form.elements['bench-coach']?.value);
-      const rawCoach = rawLineup?.coach;
-      const matchesApi = !coachInput
-        || coachInput === normalizeCoachName(rawCoach?.name)
-        || coachInput === normalizeCoachName(rawCoach?.nameKoLong);
-      if (matchesApi) {
-        delete sideData.coachName;
-        delete sideData.coachApiBaseline;
-      } else {
-        sideData.coachName = coachInput;
-        sideData.coachApiBaseline = getCoachApiBaselineKey(rawLineup);
-      }
+
     }
+    stageCoachField(sideData, side, form.elements['bench-coach']);
     if (kind === 'injury') {
       const injuries = extractInjuryOverrideFromForm(form, side);
       if (injuries.length) sideData.injuries = injuries;
@@ -1231,8 +1267,8 @@ function resetManualPanelKind() {
   if (!modalState) return;
   const keepOther = modalState.other && rosterTeamChanged(modalState.other);
   deleteManualKind(modalState.fixtureId, modalState.side, modalState.kind);
-  // 교체 명단 모달엔 감독 칸도 있으므로 초기화 시 감독 수동값도 같이 지운다.
-  if (modalState.kind === 'bench') deleteManualKind(modalState.fixtureId, modalState.side, 'coach');
+  // 교체 명단과 선발 편집기엔 감독 칸도 있으므로 초기화 시 감독 수동값도 같이 지운다.
+  if (modalState.kind === 'bench' || modalState.kind === 'lineup') deleteManualKind(modalState.fixtureId, modalState.side, 'coach');
   if (keepOther) {
     switchRosterTeam(modalState.other.side);
     const remaining = lineupPanelState.currentEditor || lineupPanelState.manualModal;
@@ -1711,3 +1747,11 @@ document.addEventListener('keydown', event => {
   if (event.target.dataset.field === 'playerId') searchGridSlotPlayer(event.target.closest('.dp-grid-row'));
   else if (event.target.dataset.field === 'number') event.target.closest('.dp-grid-row').querySelector('[data-field="name"]')?.focus();
 });
+
+// 포메이션 편집과 같이보기에서 동일한 포지션 표기와 사진 대체 처리를 사용한다.
+function buildGridIdentityHtml(player, role) {
+  const photo = player ? getLineupPlayerPhotoUrl(player) : '';
+  const style = photo ? ` style="background-image:url('${dpEscape(photo)}')"` : '';
+  return `<span class="dp-grid-slot-label">${dpEscape(role)}</span>
+    <span class="dp-grid-photo${photo ? '' : ' dp-grid-photo-empty'}"${style}></span>`;
+}

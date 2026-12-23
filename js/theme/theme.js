@@ -204,7 +204,11 @@
         format.hidden = !hasFixtureLogoFormats(logoMenu.dataset.logoSide);
         format.querySelector('input').disabled = format.hidden;
       }
-      const bounds = getDisplayLayoutRect(document.getElementById(logoMenu.dataset.logoAnchor));
+      // 하단 패널 로고에 붙인 메뉴는 그 로고를 따른다. 패널이 다시 그려져 로고가 사라지면 마지막 위치에 둔다.
+      const external = logoMenu._logoAnchor;
+      if (external && !external.isConnected) return;
+      // 메뉴 좌표는 배율이 적용된 body 안의 레이아웃 좌표이므로 하단 로고도 점수판 로고와 같이 레이아웃 좌표로 바꾼다.
+      const bounds = getDisplayLayoutRect(external || document.getElementById(logoMenu.dataset.logoAnchor));
       logoMenu.style.left = (bounds.left + (bounds.width - logoMenu.offsetWidth) / 2) + 'px';
       logoMenu.style.top = (bounds.bottom + 2) + 'px';
       pmClampPopupToViewport(logoMenu);
@@ -219,6 +223,87 @@
   teamColorDialog.addEventListener('toggle', event => {
     if (event.newState === 'closed' && !teamColorDialog.matches(':popover-open')) restoreColorEditors();
   });
+  /**
+   * 팀컬러 편집 행(배경 색 / 글자 색)을 container 끝에 붙인다.
+   * 각 행은 색상 선택기(팔레트) + HEX 입력 + RGB 입력 전환 버튼으로 이루어지며, bindColorWithHex()가
+   * 점수판 테마 입력과 같은 저장 경로(commitThemeColors)로 연결한다.
+   *
+   * 참고:
+   *   - 점수판 팀컬러 팝업과 같이보기 팀 이름 편집 창이 함께 쓴다.
+   *   - bindColorWithHex()는 id로 입력기를 찾으므로 container가 문서에 붙어 있어야 한다.
+   *   - signal을 abort하면 색상 변경 알림(theme:colors-changed) 구독이 해제된다. 창을 닫을 때 abort한다.
+   *
+   * @param {HTMLElement} container 행을 붙일 요소(문서에 연결된 상태).
+   * @param {'home'|'away'} side 편집할 팀.
+   * @param {AbortSignal} signal 창이 닫힐 때 구독을 해제할 신호.
+   */
+  function appendTeamColorRows(container, side, signal) {
+    ['Bg', 'Text'].forEach((suffix, index) => {
+      const input = document.createElement('input');
+      input.type = 'color';
+      input.id = 'quickTeam' + side + suffix;
+      input.value = state.colors[side + suffix];
+      const row = document.createElement('div');
+      row.className = 'team-color-dialog-row';
+      const label = document.createElement('span');
+      label.textContent = index === 0 ? '배경 색' : '글자 색';
+      row.append(label, input);
+      container.append(row);
+      bindColorWithHex(input.id, side + suffix, '--' + side + (suffix === 'Bg' ? '-bg' : '-text'), signal);
+      row.querySelector('input[type=text]').classList.add('pm-nick-input');
+    });
+  }
+  /**
+   * 팀컬러 편집 창 아래쪽의 '색상 맞바꾸기'와 '초기화' 버튼을 만든다.
+   * 초기화는 API 색상이 있을 때만 누를 수 있다(canResetFixtureTeamColors).
+   *
+   * @param {'home'|'away'} side 편집할 팀.
+   * @returns {HTMLButtonElement[]} [맞바꾸기, 초기화] 버튼.
+   */
+  function teamColorActionButtons(side) {
+    const swap = document.createElement('button');
+    swap.type = 'button';
+    swap.className = 'pm-btn';
+    swap.textContent = '색상 맞바꾸기';
+    swap.title = '배경색과 글자색 바꾸기';
+    swap.addEventListener('click', () => swapTeamColors(side));
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'pm-btn pm-btn-danger';
+    reset.textContent = '초기화';
+    reset.title = side === 'home' ? '홈 팀컬러를 API 색상으로 초기화' : '원정 팀컬러를 API 색상으로 초기화';
+    reset.disabled = !window.canResetFixtureTeamColors?.();
+    reset.addEventListener('click', () => window.resetFixtureTeamColors?.(side));
+    return [swap, reset];
+  }
+  let embeddedColorAbort;
+  /**
+   * 같이보기 팀 이름 편집 창 안에 팀컬러 편집 영역을 붙인다(점수판 팀컬러 팝업과 같은 행·버튼 구성).
+   *
+   * 처리 순서:
+   *  1. 이전에 붙였던 편집 영역의 구독을 해제한다(창은 한 번에 하나만 열린다).
+   *  2. 제목(홈/원정 팀컬러) + 배경 색/글자 색 행 + 맞바꾸기/초기화 버튼을 section으로 묶어
+   *     이름 편집(.pm-nick-wrap) 아래에 붙인다. 점수판 메뉴의 '팀이름 수정 -> 팀컬러 수정' 순서와 같다.
+   *
+   * @param {HTMLElement} popup 팀 이름 편집 창(#teamNickPopup).
+   * @param {'home'|'away'} side 편집할 팀.
+   */
+  window.appendTeamColorEditor = (popup, side) => {
+    embeddedColorAbort?.abort();
+    embeddedColorAbort = new AbortController();
+    const section = document.createElement('div');
+    section.className = 'pm-nick-wrap wt-team-color-edit';
+    const heading = document.createElement('div');
+    heading.className = 'pm-nick-title';
+    heading.textContent = side === 'home' ? '홈 팀컬러' : '원정 팀컬러';
+    section.append(heading);
+    popup.append(section);
+    appendTeamColorRows(section, side, embeddedColorAbort.signal);
+    const actions = document.createElement('div');
+    actions.className = 'pm-nick-btns';
+    actions.append(...teamColorActionButtons(side));
+    section.append(actions);
+  };
   ['home', 'away'].forEach(side => {
     const chip = document.getElementById(side + 'Color');
     if (!chip) return;
@@ -235,20 +320,7 @@
       heading.className = 'pm-nick-title';
       heading.textContent = side === 'home' ? '홈 팀컬러' : '원정 팀컬러';
       teamColorDialog.append(heading);
-      ['Bg', 'Text'].forEach((suffix, index) => {
-        const input = document.createElement('input');
-        input.type = 'color';
-        input.id = 'quickTeam' + side + suffix;
-        input.value = state.colors[side + suffix];
-        const row = document.createElement('div');
-        row.className = 'team-color-dialog-row';
-        const label = document.createElement('span');
-        label.textContent = index === 0 ? '배경 색' : '글자 색';
-        row.append(label, input);
-        teamColorDialog.append(row);
-        bindColorWithHex(input.id, side + suffix, '--' + side + (suffix === 'Bg' ? '-bg' : '-text'), quickColorAbort.signal);
-        row.querySelector('input[type=text]').classList.add('pm-nick-input');
-      });
+      appendTeamColorRows(teamColorDialog, side, quickColorAbort.signal);
       const close = document.createElement('button');
       close.type = 'button';
       close.className = 'pm-btn';
@@ -256,20 +328,7 @@
       close.addEventListener('click', () => teamColorDialog.hidePopover());
       const actions = document.createElement('div');
       actions.className = 'pm-nick-btns';
-      const swap = document.createElement('button');
-      swap.type = 'button';
-      swap.className = 'pm-btn';
-      swap.textContent = '색상 맞바꾸기';
-      swap.title = '배경색과 글자색 바꾸기';
-      swap.addEventListener('click', () => swapTeamColors(side));
-      const reset = document.createElement('button');
-      reset.type = 'button';
-      reset.className = 'pm-btn pm-btn-danger';
-      reset.textContent = '초기화';
-      reset.title = side === 'home' ? '홈 팀컬러를 API 색상으로 초기화' : '원정 팀컬러를 API 색상으로 초기화';
-      reset.disabled = !window.canResetFixtureTeamColors?.();
-      reset.addEventListener('click', () => window.resetFixtureTeamColors?.(side));
-      actions.append(close, swap, reset);
+      actions.append(close, ...teamColorActionButtons(side));
       teamColorDialog.append(actions);
       teamColorDialog.showPopover();
       delete teamColorDialog.dataset.boardMenuSide;
@@ -355,6 +414,9 @@
     // 점수·로고 메뉴와 같이 조작 버튼 아래에 구분선을 두고 설정 토글을 맨 아래에 둔다.
     menu.append(createQuickSettingRow('teamName', true));
     syncSwitchUi('teamName');
+    // 팀 이름 풀네임 바로 아래에 교체 장수 점 표시 토글을 둔다.
+    menu.append(createQuickSettingRow('scoreboardSubs', true));
+    syncSwitchUi('scoreboardSubs');
     if (boardAnchor) {
       menu.dataset.boardMenuSide = side;
       positionTeamMenu(menu, side);
@@ -564,6 +626,14 @@
     r.readAsDataURL(file);
   }
   // [이벤트 등록] 자동 경기의 교체 로고는 경기별로 보관하여 수동 로고와 섞이지 않게 한다.
+  const logoMenuOpeners = {};
+  /**
+   * 점수판 로고 교체 메뉴를 다른 화면에서 연다. 같이보기에서 점수판을 꺼 로고 칸을 누를 수 없을 때
+   * 하단 패널의 팀 로고가 이 함수로 같은 메뉴(같은 저장 규칙)를 연다.
+   * @param {'home'|'away'} side 바꿀 팀.
+   * @param {HTMLElement} anchor 메뉴를 바로 아래에 붙일 요소.
+   */
+  window.openScoreboardLogoMenu = (side, anchor) => logoMenuOpeners[side]?.(anchor);
   for (const [side, id] of [['home', 'team-logo-left'], ['away', 'team-logo-right']]) {
     const box = document.getElementById(id);
     if (!box) continue;
@@ -647,7 +717,12 @@
         render(); persist();
       }
     };
-    const open = () => {
+    /**
+     * 로고 교체 메뉴(업로드 / 링크 입력 / 원래 로고)를 연다.
+     * @param {HTMLElement} [anchor] 메뉴를 붙일 요소. 생략하면 점수판 로고 칸.
+     *   같이보기에서 점수판을 끈 경우 하단 패널의 팀 로고(js/watch/panels.js)를 넘겨 그 아래에 연다.
+     */
+    const open = (anchor = box) => {
       // 네이션스리그의 로고 칸은 기존 팀컬러 편집 기능을 유지한다.
       if (document.getElementById('board')?.dataset.fsmTheme === 'unl') return;
       pmHideAll();
@@ -658,6 +733,9 @@
       </div>`;
       const menu = document.getElementById('scoreboardLogoMenu');
       menu.dataset.logoAnchor = box.id;
+      // 점수판 밖의 요소에 붙일 때만 기록한다. 위치 계산(syncScoreboardMenuPosition)이 이 요소를 기준으로 삼는다.
+      // data-external-anchor는 점수판 팔레트 대신 주변 화면(같이보기 하단) 디자인을 쓰도록 CSS가 구분하는 표시다.
+      if (anchor !== box) { menu._logoAnchor = anchor; menu.dataset.externalAnchor = ''; }
       menu.dataset.logoSide = side;
       const format = createQuickSettingRow('teamLogo', true);
       format.classList.add('logo-format-row');
@@ -669,6 +747,7 @@
       menu.querySelector('[data-logo-action="restore"]').onclick = () => { pmHideAll(); restore(); };
       menu.querySelector('button').focus();
     };
+    logoMenuOpeners[side] = open;
     box.addEventListener('click', e => { e.stopPropagation(); open(); });
     box.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); }

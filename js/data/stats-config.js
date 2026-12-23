@@ -21,7 +21,11 @@
 // - autoSwipeBaselineItemsPerPage: 설정에 표시되는 "패널 슬라이딩 시간"이 기준으로 삼는
 //   페이지당 항목 수. 패널이 작아져 동적 itemsPerPage가 이보다 적으면, 실제 페이지 전환
 //   간격을 (동적 itemsPerPage / 이 값) 비율만큼 줄인다 — 항목 하나당 노출 시간을 일정하게
-//   유지하기 위함. 더 많이 들어갈 때는 설정값을 그대로 사용(줄어들 때만 비례 적용).
+//   유지하기 위함. 더 많이 들어가면 같은 비율로 늘리되 autoSwipeMaxStretch배를 넘기지 않는다.
+// - autoSwipeListBaselineItemsPerPage: 이벤트·상대전적 페이지가 같은 방식으로 기준 삼는 항목 수.
+//   카메라 뷰와 같이보기가 함께 읽는다.
+// - autoSwipeMaxStretch: 항목이 많은 페이지에 설정 간격보다 길게 머무를 수 있는 최대 배율.
+// - newEventHoldMs: 새 이벤트를 맨 위에 먼저 보여 주는 고정 시간. 카메라 뷰와 같이보기가 함께 읽는다.
 
 window.STATS_CONFIG = {
   labels: {
@@ -58,4 +62,7 @@ window.STATS_CONFIG = {
   itemsPerPage: 9,
   autoSwipeIntervalMs: 10000,
   autoSwipeBaselineItemsPerPage: 9,
+  autoSwipeListBaselineItemsPerPage: 5,
+  autoSwipeMaxStretch: 1.5,
+  newEventHoldMs: 5000,
 };

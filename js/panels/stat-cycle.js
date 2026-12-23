@@ -17,7 +17,7 @@
 // lp-stat 안에서 스탯/이벤트/상대전적/홈교체/원정교체를 하나의 버튼으로 순환.
 // 자동 사이클: statCycleAuto 설정 ON일 때 statsAutoSwipeSec 간격으로 자동 전환.
 //   - 스탯 패널: 모든 페이지가 다 보인 뒤(statspanel:cycle-done) 다음 패널로 이동.
-//   - 이벤트 패널: 맨 아래 10% 유지 → 65% 동안 위로 스크롤 → 25% 동안 맨 위 유지.
+//   - 이벤트와 상대전적은 최신 페이지부터 표시한다. 신규 이벤트를 알릴 때만 과거부터 다시 읽는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const _lpStatCycle = { mode: 'stats', paused: false, fixturesPage: 0 };
@@ -31,17 +31,13 @@ const _lpAuto = {
   fallback: null,       // stats 다중페이지 fallback timeout
   listening: false,     // statspanel:cycle-done 대기 중 여부
   scrollEl: null,
-  scrollRaf: null,      // 이벤트 패널 스크롤 rAF
-  scrollTimer: null,    // 이벤트 패널 스크롤 end timer
+  scrollRaf: null,      // 목록 패널 스크롤 rAF
+  scrollTimer: null,    // 목록 패널 스크롤 end timer
   scrollProgrammatic: false,
   scrollProgrammaticTimer: null,
   scrollExpectedTop: null,
   scrollListeners: [],
-  // 새 이벤트가 들어와 이벤트 패널로 강제 전환될 때(lpStatPrepareForNewEvent), 다음
-  // _lpAutoStart()가 이벤트 모드를 시작할 때 한 번만 소비할 "고정 하단 유지 시간(ms)".
-  // 평소 자동 순환(맨 아래 10% 유지)과 달리 항상 5초 고정 — FLIP 삽입 애니메이션이 보일
-  // 시간을 확보한 뒤에 스크롤을 시작하기 위함.
-  pendingNewEventHoldMs: null,
+  pendingNewEventHoldMs: null, // 새 이벤트를 먼저 보여 주는 동안만 유지한다.
 };
 
 const _LP_SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -60,14 +56,25 @@ const _STAT_CYCLE_LABELS = {
   injuries: '미출전 선수 명단',
 };
 
+/**
+ * 패널 종류별 아이콘. 카메라 뷰 사이클 버튼/패널 선택 목록, 같이보기 하단 패널(js/watch/panels.js),
+ * 대시보드 뷰 이벤트/순위표/상대전적/최근 경기 토글 버튼(scoreaxis-standings-panel.js)이 함께 쓴다.
+ * 이 파일보다 먼저 로드되는 파일도 렌더 시점에만 참조하므로 순서 문제가 없다.
+ *
+ * 참고:
+ *   - 두 화면의 아이콘이 서로 달라 패널마다 더 잘 읽히는 쪽으로 통일했다. 스탯(막대)·부상(십자)·일정·경기 정보는
+ *     카메라 뷰 것을, 이벤트(경기 흐름 파형)·상대전적(맞선 화살표)·교체(주고받는 화살표, 홈/원정 방향 구분)·
+ *     순위표(시상대)는 같이보기 것을 쓴다. 순위표를 가로줄로 두면 목록형 이벤트 아이콘과 헷갈렸다.
+ *   - 크기는 각 화면의 CSS가 정한다(width/height 속성은 CSS가 없을 때의 기본값).
+ */
 const _STAT_CYCLE_ICONS = {
   fixtures: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="11" height="9.5" rx="1"/><path d="M4 1v4M10 1v4M2 6h10M4 8h2M8 8h2"/></svg>',
   stats:      `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="8" width="3" height="5"/><rect x="5.5" y="4" width="3" height="9"/><rect x="10" y="1" width="3" height="12"/></svg>`,
-  events:     `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="3" r="1.5"/><rect x="6" y="2" width="7" height="2" rx="1"/><circle cx="3" cy="7" r="1.5"/><rect x="6" y="6" width="7" height="2" rx="1"/><circle cx="3" cy="11" r="1.5"/><rect x="6" y="10" width="7" height="2" rx="1"/></svg>`,
-  hth:        `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4h10M9 2l2 2-2 2"/><path d="M13 10H3M5 8l-2 2 2 2"/></svg>`,
-  bench_home: `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM1 14h4V8.5L3 7 1 8.5V14zm8 0h4V8.5L11 7 9 8.5V14z"/><path d="M5 10h4v1H5z" opacity=".45"/></svg>`,
-  bench_away: `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 4a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm8 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM1 14h4V8.5L3 7 1 8.5V14zm8 0h4V8.5L11 7 9 8.5V14z"/><path d="M5 10h4v1H5z" opacity=".45"/></svg>`,
-  standings:  `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="2" width="12" height="2" rx="1"/><rect x="1" y="6" width="12" height="2" rx="1"/><rect x="1" y="10" width="12" height="2" rx="1"/></svg>`,
+  events: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l3-9 4 18 2-9h4"/></svg>`,
+  hth: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l16 14M20 5 4 19M4 10V5h5M15 5h5v5"/></svg>`,
+  bench_home: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>`,
+  bench_away: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8H4l4-4M3 16h17l-4 4"/></svg>`,
+  standings: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20v-9h6V4h6v10h6v6z"/></svg>`,
   match_info: `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="6.25" y="6" width="1.5" height="4.5" rx=".6"/><circle cx="7" cy="3.75" r=".9"/></svg>`,
   injuries: `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 1h4v4h4v4H9v4H5V9H1V5h4z"/></svg>`,
 };
@@ -92,6 +99,18 @@ function _lpIsStatsAutoSwipeOn() {
   return (typeof getSetting === 'function') && getSetting('statsAutoSwipe') === 'on';
 }
 
+/**
+ * 목록형 패널이 끝까지 간 뒤 다음 패널로 넘기지 않고 지금 패널을 처음부터 다시 돌지.
+ * 패널 일시정지, 패널 자동 전환 OFF(페이지 넘김만 켜진 경우), 순환 패널이 하나뿐인 경우가 해당한다.
+ * 패널 자동 전환이 꺼져 있으면 lpStatAutoAdvance()가 아무것도 하지 않으므로 여기서 반복을 맡아야 한다.
+ *
+ * @param {number} [minModes=2] 이 수보다 순환 패널이 적으면 반복한다.
+ * @returns {boolean}
+ */
+function _lpLoopCurrentMode(minModes = 2) {
+  return _lpStatCycle.paused || !_lpIsCycleAutoOn() || _lpAutoCycleModes().length < minModes;
+}
+
 /** 자동 전환 간격(ms). 사용자 설정(statsAutoSwipeSec) 우선, 없으면 STATS_CONFIG 기본값. */
 function _lpGetIntervalMs() {
   const cfgMs = window.STATS_CONFIG?.autoSwipeIntervalMs || 10000;
@@ -100,12 +119,11 @@ function _lpGetIntervalMs() {
   return Number.isFinite(userSec) && userSec >= minSec ? Math.round(userSec * 1000) : cfgMs;
 }
 
-/** lp-stat 안의 stat 패널 점 개수(= 총 페이지 수). 렌더 직후 DOM에서 읽음. */
+/** lp-stat 안의 stat 패널 총 페이지 수. 렌더 직후 DOM에서 읽음. */
 function _lpStatPageCount() {
   const panel = document.querySelector('.lp-stat [data-stat-panel]');
   if (!panel) return 1;
-  const dots = panel.querySelectorAll('.st-dot');
-  return Math.max(1, dots.length);
+  return Number(panel.querySelector('.st-controls')?.dataset.pages) || 1;
 }
 
 /** lp-stat 안의 이벤트/상대전적 패널 스크롤 컨테이너 */
@@ -129,7 +147,7 @@ function _lpEventsScrollEl(mode = 'events') {
  *
  * 여기서는 패널의 종류만 판정한다. 특히 교체명단의 2열 배치와 스크롤 여부는 패널을
  * 표시한 다음 프레임에 확정되므로 data-bench-scroll 같은 이전 측정값으로 시작을 막지 않는다.
- * 실제 이동할 길이가 없으면 _lpStartEventsScroll()이 대기 후 전환하는 경로로 처리한다.
+ * 실제 이동할 길이가 없으면 _lpStartListScroll()이 대기 후 전환하는 경로로 처리한다.
  *
  * @param {string} mode 현재 패널 모드.
  * @returns {boolean} 공통 목록 자동스크롤을 사용하는 모드인지 여부.
@@ -137,15 +155,11 @@ function _lpEventsScrollEl(mode = 'events') {
 function _lpModeUsesPanelAutoScroll(mode) {
   // 교체 명단은 표시 후 다음 프레임에 overflow가 확정된다. 시작 전에 속성으로 거르면
   // 숨겨져 있던 패널에 처음 진입할 때 자동 스크롤이 빠진다.
-  if (['events', 'hth', 'fixtures', 'bench_home', 'bench_away'].includes(mode)) return true;
-  // match_info는 교체명단과 달리 2열 폴백 개념이 없고 .mi-body가 항상 overflow-y:auto라
-  // 내용이 짧아 안 넘칠 때도 그냥 무해하게 대기 후 다음 모드로 넘어간다(_lpStartEventsScroll의
-  // maxScroll<=0 분기) — 별도 overflow 게이트 없이 이벤트/HTH와 동일하게 항상 true.
-  if (mode === 'match_info' || mode === 'injuries') return true;
-  return false;
+  if (['fixtures', 'bench_home', 'bench_away'].includes(mode)) return true;
+  return mode === 'match_info' || mode === 'injuries';
 }
 
-// ─── 이벤트 패널 자동 스크롤 ─────────────────────────────────────────────────
+// ─── 목록 패널 자동 스크롤 ─────────────────────────────────────────────────
 
 /** 이벤트 리스너 등록 + 추후 일괄 해제를 위해 _lpAuto.scrollListeners에 기록. */
 function _lpAddEventsScrollListener(el, type, handler, options) {
@@ -209,16 +223,25 @@ function _lpCancelEventsScrollByUser() {
   }
 }
 
-/** 최근→다음 5경기를 모두 보여 준 뒤 다음 패널로 이동한다. */
+/** 미출전 명단은 양 팀을, 경기 목록은 최근 경기와 예정 경기를 모두 보여 준 뒤 다음 패널로 이동한다. */
 function _lpAdvanceAfterPanelScroll() {
+  if (_lpStatCycle.mode === 'injuries') {
+    const next = _lpInjuries.split && !_lpInjuries.index;
+    _lpInjuries.index = next ? 1 : 0;
+    if (next || _lpLoopCurrentMode()) {
+      _lpLayoutInjuries();
+      _lpAutoStart();
+      return;
+    }
+  }
   if (_lpStatCycle.mode === 'fixtures') {
     if (_lpStatCycle.fixturesPage === 0) { window.lpStatShowTeamFixturesPage(1); return; }
-    if (_lpAutoCycleModes().length < 2) { window.lpStatShowTeamFixturesPage(0); return; }
+    if (_lpLoopCurrentMode()) { window.lpStatShowTeamFixturesPage(0); return; }
   }
   lpStatAutoAdvance();
 }
 
-/** 이벤트 패널에 wheel/touch/스크롤바드래그/키보드/scroll 리스너를 걸어 사용자 개입 시 _lpCancelEventsScrollByUser 호출. */
+/** 스크롤 목록에 wheel/touch/스크롤바드래그/키보드/scroll 리스너를 걸어 사용자 개입 시 _lpCancelEventsScrollByUser 호출. */
 function _lpBindEventsScrollInterruption(el) {
   _lpClearEventsScrollListeners();
   const cancel = () => _lpCancelEventsScrollByUser();
@@ -250,21 +273,30 @@ function _lpBindEventsScrollInterruption(el) {
 }
 
 /**
- * 이벤트 패널에 스크롤이 있으면 맨 아래에서 시작해
- * intervalMs의 10% 동안 맨 아래를 보여주고, 65% 동안 등속도로 맨 위까지 스크롤한다.
- * 이후 나머지 25% 동안 맨 위를 보여준 뒤 다음 패널로 자동 전환한다.
+ * 페이지로 나누지 않는 목록 패널(교체 명단, 미출전 선수 명단, 최근/예정 경기, 경기 정보)을
+ * 위에서 아래로 한 번 스크롤한 뒤 다음 패널로 넘긴다.
  *
- * options.fixedHoldBottomMs가 주어지면(새 이벤트로 강제 전환된 경우, lpStatResumeAfterNewEventRendered)
- * "맨 아래 유지" 구간을 intervalMs의 10%가 아니라 이 고정값으로 쓴다 — FLIP 삽입 애니메이션이
- * 다 보일 시간(항상 5초)을 먼저 확보한 뒤, 슬라이드 시간(intervalMs)은 스크롤+마지막 유지에만
- * 그대로 적용한다(둘을 합친 총 시간 = fixedHoldBottomMs + intervalMs).
+ * 처리 순서:
+ *  1. 시작 대기(startHoldMs) 동안 맨 위를 보여 준다. 기본값은 간격 x LP_PANEL_SCROLL_START_HOLD_RATIO.
+ *  2. 이동 시간(scrollDurationMs) 동안 경과 비율로 scrollTop을 옮긴다.
+ *  3. 끝에 도달하면 남은 시간(endHoldMs)만큼 기다린 뒤 _lpAdvanceAfterPanelScroll()을 부른다.
+ *
+ * 참고:
+ *   - 이동할 길이가 0이면 비동기로 그려지는 패널일 수 있어 한 번만 다시 측정한다(_retryCount).
+ *   - 사용자가 직접 스크롤하면 _lpBindEventsScrollInterruption()이 자동 이동만 멈춘다.
+ *   - 이벤트·상대전적은 이 함수가 아니라 _lpSchedulePage()로 페이지를 넘긴다.
+ *
+ * @param {number} intervalMs 패널 전환 간격(ms). 세 구간의 기본 길이를 이 값에서 나눈다.
+ * @param {string} mode 스크롤할 패널 모드.
+ * @param {number} [_retryCount] 내부 재측정 횟수. 호출자는 넘기지 않는다.
+ * @param {{startHoldMs?:number, scrollDurationMs?:number, endHoldMs?:number}} [options]
+ *   미출전 명단처럼 인원에 따라 이동 시간만 늘릴 때 각 구간을 직접 지정한다.
  */
-function _lpStartEventsScroll(intervalMs, mode = 'events', _retryCount = 0, options = {}) {
+function _lpStartListScroll(intervalMs, mode, _retryCount = 0, options = {}) {
   // 1) 이전 스크롤을 정리하고 대상 요소·이동 방향을 결정한 뒤 사용자 조작 시 중단 처리를 연결한다.
   _lpStopEventsScroll();
   let el = _lpEventsScrollEl(mode);
   const syncElement = () => { el = _lpAuto.scrollEl || el; };
-  const scrollDown = mode === 'fixtures' || mode === 'standings' || mode === 'bench_home' || mode === 'bench_away' || mode === 'match_info' || mode === 'injuries';
   if (!el) {
     _lpAuto.scrollTimer = setTimeout(() => _lpAdvanceAfterPanelScroll(), intervalMs);
     return;
@@ -272,55 +304,37 @@ function _lpStartEventsScroll(intervalMs, mode = 'events', _retryCount = 0, opti
   _lpAuto.scrollEl = el;
   _lpBindEventsScrollInterruption(el);
 
-  // 2) 시작 대기·이동·끝 대기 시간을 정한다. 새 이벤트의 고정 대기나 HTH의 긴 이동 시간은 옵션으로 반영한다.
-  const hasCustomStartHold = Number.isFinite(options.startHoldMs);
+  // 미출전 명단이 길면 이동 시간만 늘리고 양 끝의 대기 시간은 유지한다.
   const hasCustomScrollDuration = Number.isFinite(options.scrollDurationMs);
   const hasCustomEndHold = Number.isFinite(options.endHoldMs);
-  const hasFixedHold = Number.isFinite(options.fixedHoldBottomMs);
-  const holdBottom = hasFixedHold
-    ? Math.max(0, options.fixedHoldBottomMs)
-    : hasCustomStartHold
-      ? Math.max(0, options.startHoldMs)
-    : Math.max(0, intervalMs * LP_PANEL_SCROLL_START_HOLD_RATIO);
+  const holdStart = options.startHoldMs ?? intervalMs * LP_PANEL_SCROLL_START_HOLD_RATIO;
   const scrollDuration = hasCustomScrollDuration
     ? Math.max(0, options.scrollDurationMs)
     : Math.max(0, intervalMs * LP_PANEL_SCROLL_DURATION_RATIO);
   const waitAfter = hasCustomEndHold
     ? Math.max(0, options.endHoldMs)
-    : hasFixedHold
-    ? Math.max(0, intervalMs - scrollDuration)
-    : Math.max(0, intervalMs - holdBottom - scrollDuration);
-  const totalDwellMs = holdBottom + scrollDuration + waitAfter;
+    : Math.max(0, intervalMs - holdStart - scrollDuration);
+  const totalDwellMs = holdStart + scrollDuration + waitAfter;
 
   // 3) 렌더 후 실제 스크롤 길이를 측정한다. 아직 길이가 없으면 한 번 더 기다린 후 대기만 할지 결정한다.
   const startAfterLayout = () => {
     syncElement();
     const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-    const startTop = scrollDown ? 0 : maxScroll;
-    const endTop = scrollDown ? maxScroll : 0;
-    // 맨 위에서 새 이벤트를 보여준 뒤 아래부터 전체 목록을 훑는다.
-    if (options.showNewestFirstMs > 0) {
-      _lpSetEventsScrollTop(el, 0);
-      _lpAuto.scrollTimer = setTimeout(() => {
-        _lpStartEventsScroll(intervalMs, mode, _retryCount, { ...options, showNewestFirstMs: 0 });
-      }, options.showNewestFirstMs);
-      return;
-    }
-    _lpSetEventsScrollTop(el, startTop);
+    _lpSetEventsScrollTop(el, 0);
 
     if (maxScroll <= 0 || scrollDuration <= 0) {
-      // maxScroll=0: HTH 등 비동기 렌더링 패널이 아직 안 그려졌을 수 있음. 1회 재시도.
+      // maxScroll=0: 비동기 렌더링 패널이 아직 안 그려졌을 수 있음. 1회 재시도.
       if (maxScroll <= 0 && _retryCount < 1) {
         _lpClearEventsScrollListeners();
         _lpAuto.scrollTimer = setTimeout(() => {
           _lpAuto.scrollTimer = null;
           if (_lpStatCycle.mode === mode) {
-            _lpStartEventsScroll(intervalMs, mode, _retryCount + 1, options);
+            _lpStartListScroll(intervalMs, mode, _retryCount + 1, options);
           }
         }, 100);
         return;
       }
-      _lpSetEventsScrollTop(el, endTop);
+      _lpSetEventsScrollTop(el, maxScroll);
       _lpClearEventsScrollListeners();
       // 스크롤할 내용 자체가 없는 경우 — 고정 유지 시간이 있으면(새 이벤트 강조 표시) 그만큼은
       // 최소한 보장하고 그 위에 슬라이드 시간을 더한다.
@@ -330,7 +344,7 @@ function _lpStartEventsScroll(intervalMs, mode = 'events', _retryCount = 0, opti
 
     const finishAtEnd = () => {
       syncElement();
-      _lpSetEventsScrollTop(el, endTop);
+      _lpSetEventsScrollTop(el, maxScroll);
       _lpAuto.scrollTimer = setTimeout(() => _lpAdvanceAfterPanelScroll(), waitAfter);
     };
 
@@ -341,7 +355,7 @@ function _lpStartEventsScroll(intervalMs, mode = 'events', _retryCount = 0, opti
       const tick = now => {
         syncElement();
         const progress = Math.min((now - startTime) / scrollDuration, 1);
-        _lpSetEventsScrollTop(el, scrollDown ? maxScroll * progress : maxScroll * (1 - progress));
+        _lpSetEventsScrollTop(el, maxScroll * progress);
 
         if (progress < 1) {
           _lpAuto.scrollRaf = requestAnimationFrame(tick);
@@ -356,80 +370,310 @@ function _lpStartEventsScroll(intervalMs, mode = 'events', _retryCount = 0, opti
     if (scrollDuration <= 0) {
       _lpAuto.scrollTimer = setTimeout(() => {
         _lpAuto.scrollTimer = null;
-        _lpSetEventsScrollTop(el, endTop);
+        _lpSetEventsScrollTop(el, maxScroll);
         finishAtEnd();
-      }, holdBottom);
+      }, holdStart);
       return;
     }
 
-    _lpAuto.scrollTimer = setTimeout(startScroll, holdBottom);
+    _lpAuto.scrollTimer = setTimeout(startScroll, holdStart);
   };
 
   _lpAuto.scrollRaf = requestAnimationFrame(() => {
     _lpAuto.scrollRaf = requestAnimationFrame(startAfterLayout);
   });
 }
-/** 표시 중인 이벤트만 센다. 숨김/필터링된 이벤트와 전후반 구분선은 제외한다.
- * 10초 설정이면 15개부터 스크롤 이동 시간을 늘리고, 시작/끝 대기는 유지한다. */
-function _lpEventScrollOptions(baseIntervalMs) {
-  const list = _lpEventsScrollEl('events');
-  const count = list?.querySelectorAll('.ev-row[data-ev-key]').length || 0;
-  if (!Number.isFinite(baseIntervalMs) || baseIntervalMs <= 0) return {};
-  const threshold = (baseIntervalMs / 1000) * 1.5;
-  if (count < threshold) return {};
-  return {
-    startHoldMs: baseIntervalMs * LP_PANEL_SCROLL_START_HOLD_RATIO,
-    scrollDurationMs: Math.round(baseIntervalMs * count / threshold),
-    endHoldMs: baseIntervalMs * (1 - LP_PANEL_SCROLL_START_HOLD_RATIO - LP_PANEL_SCROLL_DURATION_RATIO),
-  };
-}
-
-/** 상대전적 경기 수가 많으면 실제 스크롤 이동 시간을 비례해서 늘린다(HTH 패널 전용). */
-const HTH_ROWS_PER_SLIDE_SECOND = 1.5;
+// ─── 목록 패널 페이지 전환 ─────────────────────────────────────────────────
+// 큰 카메라 뷰는 같은 경기의 폴링으로 목록이 교체되어도 페이지와 남은 타이머를 유지한다.
+// 행 높이가 서로 다르므로 고정 행 수로 자르면 교체나 긴 경기 정보가 다음 화면에 걸칠 수 있다.
+// 위쪽 버튼은 패널 종류만 고정한다. 아래쪽 버튼은 해당 목록의 페이지 이동만 멈춘다.
 
 /**
- * 상대전적의 최초 표시 대기와 경기 수에 따른 스크롤 이동 시간을 계산한다.
- *
- * 맨 위의 최신 경기들을 3초 보여주는 동작은 행 수와 무관하게 항상 반환한다.
- * 이 대기가 끝나면 _lpStartEventsScroll()이 맨 아래로 이동해 기존 아래에서 위 방향의
- * 전체 스크롤을 시작한다. 최초 3초는 기존 시작 대기와 이동 시간에 추가되는 시간이다.
- *
- * 이동 시간 확장은 화면에 실제 표시되는 과거 경기 수를 기준으로 한다. 예를 들어
- * 기본 간격이 10초면 15경기 미만은 기존 6.5초 이동을 사용하고, 15경기부터는
- * (경기 수 / 1.5)초로 이동 시간을 늘린다. 시작과 종료의 대기 비율은 그대로 유지한다.
- *
- * @param {number} baseIntervalMs 사용자가 설정한 기본 패널 전환 간격(ms).
- * @returns {object} 최초 맨 위 대기와, 필요한 경우 확장한 이동 시간 및 양끝 대기 옵션.
+ * 페이지 전환을 멈춘 패널 모드 목록.
+ * 패널 전환 일시정지(_lpStatCycle.paused)와 별개로 저장한다. 패널을 바꿔도 모드별로 유지되며,
+ * 다시 그 패널로 돌아왔을 때 버튼이 멈춤 상태로 그려진다.
  */
-function _lpHthScrollOptions(baseIntervalMs) {
-  const options = { showNewestFirstMs: 3000 };
-  // displayMatches는 오늘 포함 이후 예정 경기를 뺀, 실제로 화면에 그려지는 행 수와 일치하는 배열
-  // (hth-panel.js applyHthPanel). 필터 전 hthData.matches를 쓰면 화면엔 안 보이는 예정 경기 때문에
-  // 스크롤 시간이 실제 콘텐츠 길이보다 과하게 늘어난다.
-  const count = Array.isArray(window._hthState?.displayMatches)
-    ? window._hthState.displayMatches.length : 0;
-  if (!count || !Number.isFinite(baseIntervalMs) || baseIntervalMs <= 0) return options;
+const _lpPausedPages = new Set();
+/**
+ * 카메라 뷰 순환 패널용 페이지 조작부를 만든다. 스탯 패널과 같은 stPageControls()를 쓰고,
+ * 일시정지 버튼만 _lpPausedPages에 연결한다.
+ *
+ * 참고:
+ *   - 일시정지를 바꾸면 지금 보이는 패널일 때만 _lpAutoStart()로 남은 타이머를 다시 잡는다.
+ *   - 이전/다음 버튼의 동작은 호출자가 onclick을 덮어써서 정한다.
+ *
+ * @param {string} mode 조작부가 속한 패널 모드(events, hth, fixtures, injuries).
+ * @param {number} index 현재 페이지(0부터).
+ * @param {number} count 전체 페이지 수.
+ * @param {(index:number)=>void} select 페이지를 고를 때 부를 함수.
+ * @returns {HTMLElement} .st-controls 요소.
+ */
+function lpCycleControls(mode,index,count,select) {
+  return stPageControls(index,count,select,paused=>{
+    if (paused) _lpPausedPages.add(mode);
+    else _lpPausedPages.delete(mode);
+    if (_lpStatCycle.mode===mode) _lpAutoStart();
+  },_lpPausedPages.has(mode));
+}
 
-  const baseSec = baseIntervalMs / 1000;
-  const countThreshold = baseSec * HTH_ROWS_PER_SLIDE_SECOND;
-  if (count < countThreshold) return options;
+/**
+ * 이벤트·상대전적의 페이지 상태.
+ *   index   - 지금 보여 주는 페이지(0이 최신).
+ *   reverse - 신규 이벤트 직후 오래된 페이지에서 최신 페이지로 거꾸로 읽는 중인지.
+ * _lpRenderPages()가 list, nav, rows, pages, observer를 채운다. 목록 요소가 바뀌면 다시 만든다.
+ */
+const _lpPages = {
+  events: { index: 0, reverse: false },
+  hth: { index: 0 }
+};
 
-  const scrollGrowthRatio = count / countThreshold;
-  return {
-    ...options,
-    startHoldMs: baseIntervalMs * LP_PANEL_SCROLL_START_HOLD_RATIO,
-    scrollDurationMs: Math.round(baseIntervalMs * scrollGrowthRatio),
-    endHoldMs: Math.max(
-      0,
-      baseIntervalMs * (1 - LP_PANEL_SCROLL_START_HOLD_RATIO - LP_PANEL_SCROLL_DURATION_RATIO)
-    ),
-  };
+/**
+ * 행 목록을 목록 높이에 맞춰 페이지로 나눈다.
+ *
+ * 나누는 방식:
+ *   - 기본: 위에서부터 행 높이와 간격을 더해, 다음 행이 잘릴 때 새 페이지를 시작한다.
+ *     행 높이가 다른 이벤트(골 2줄, 교체 2줄)도 온전히 보이는 행만 한 페이지에 넣는다.
+ *   - uniform: 가장 긴 행이 들어가는 수로 모든 페이지의 행 수를 똑같이 맞춘다(상대전적).
+ *     경기 정보가 줄바꿈된 카드 하나 때문에 페이지마다 경기 수가 달라지지 않게 한다.
+ *
+ * @param {Element[]} rows 나눌 행. 화면 순서대로.
+ * @param {number} height 목록의 화면 높이(getBoundingClientRect 기준).
+ * @param {number} gap 행 사이 간격. height와 같은 좌표 단위로 환산해서 넘긴다.
+ * @param {boolean} [uniform] 모든 페이지의 행 수를 같게 할지.
+ * @returns {Element[][]} 페이지별 행 배열.
+ */
+function _lpMeasurePages(rows, height, gap, uniform = false) {
+  // 상대전적은 가장 긴 경기 기준으로 모든 페이지의 행 수를 같게 유지한다.
+  if (uniform && rows.length) {
+    const tallest = Math.max(...rows.map(row => row.getBoundingClientRect().height));
+    const per = Math.max(1, Math.floor((height + gap) / (tallest + gap)));
+    return Array.from({length: Math.ceil(rows.length / per)}, (_, i) => rows.slice(i * per, (i + 1) * per));
+  }
+  const pages = [];
+  let used = 0;
+  for (const row of rows) {
+    const size = row.getBoundingClientRect().height;
+    if (!pages.length || used + gap + size > height) {
+      pages.push([]);
+      used = 0;
+    }
+    const page = pages[pages.length - 1];
+    used += (page.length ? gap : 0) + size;
+    page.push(row);
+  }
+  return pages;
+}
+
+/**
+ * 사용자가 이전/다음 버튼이나 더보기로 페이지를 고른 경우.
+ * 거꾸로 읽기와 신규 이벤트 대기를 끝내고, 고른 페이지부터 전환 타이머를 처음부터 다시 잡는다.
+ *
+ * @param {string} mode events 또는 hth.
+ * @param {number} index 보여 줄 페이지. 범위 밖이면 _lpRenderPages()가 보정한다.
+ */
+function _lpSelectPage(mode, index) {
+  const state = _lpPages[mode];
+  state.index = index;
+  state.reverse = false;
+  _lpAuto.pendingNewEventHoldMs = null;
+  _lpRenderPages(mode);
+  _lpAutoStart();
+}
+
+/**
+ * 현재 목록을 페이지로 나누고 지금 페이지의 행만 보이게 한다.
+ *
+ * 처리 순서:
+ *  1. 목록 요소가 바뀌었으면 행을 다시 모으고 조작부(페이지 번호, 더보기, 일시정지)를 새로 붙인다.
+ *     ResizeObserver를 걸어 글자 크기·패널 크기·줄바꿈이 바뀔 때 다시 나눈다.
+ *  2. _lpMeasurePages()로 페이지를 나누고 index를 범위 안으로 보정한다.
+ *  3. 행 간격을 정한다.
+ *     - 상대전적: 꽉 찬 페이지 기준 간격 하나를 모든 페이지에 쓰고 위에서부터 놓는다.
+ *     - 이벤트: 남는 공간이 한 줄 미만이면 행 사이로 고르게 나눈다(space-evenly).
+ *  4. 다른 페이지의 행은 lp-off-page로 숨기고 버튼 사용 가능 여부와 번호를 맞춘다.
+ *
+ * 참고:
+ *   - 숨은 패널(clientHeight 0)은 측정하지 않는다. 패널이 보이면 다시 불린다.
+ *   - 이 함수는 타이머를 만들지 않는다. 전환 예약은 _lpSchedulePage()가 맡는다.
+ *
+ * @param {string} mode events 또는 hth.
+ */
+function _lpRenderPages(mode) {
+  const state = _lpPages[mode];
+  const list = _lpEventsScrollEl(mode);
+  if (!state) return;
+  if (!list?.matches('.ev-list')) {
+    state.observer?.disconnect();
+    state.list = state.nav = state.rows = state.pages = null;
+    return;
+  }
+  if (!list.clientHeight) return;
+  const panel = list.parentElement;
+  if (state.list !== list || !state.nav?.isConnected) {
+    state.observer?.disconnect();
+    state.list = list;
+    // 경기 갱신으로 목록이 새로 그려져도 같은 페이지면 읽던 위치를 이어 가도록 사용자 스크롤 위치를 기억한다.
+    list.addEventListener('scroll', () => { state.top = list.scrollTop; }, { passive: true });
+    state.rows = [...list.querySelectorAll(':scope > .ev-row, :scope > .hth-row')];
+    const nav = lpCycleControls(mode,0,2,()=>{});
+    nav.classList.add('lp-page-nav');
+    const more = list.querySelector('.hth-more');
+    if (more) nav.append(more);
+    panel.append(nav);
+    state.nav = nav;
+    nav.firstElementChild.onclick = () => _lpSelectPage(mode,state.index - 1);
+    nav.children[2].onclick = () => _lpSelectPage(mode,state.index + 1);
+    // 글자 크기, 표시 영역과 경기 정보 줄바꿈이 바뀔 때만 다시 나눈다.
+    state.observer = new ResizeObserver(() => {
+      if (list.isConnected && list.closest('.lp-stat') && list.clientHeight) _lpRenderPages(mode);
+    });
+    state.observer.observe(list);
+    state.rows.forEach(row => state.observer.observe(row));
+  }
+  const {rows,nav} = state;
+  // 상대전적은 아래에서 행 간격을 직접 정한다. 이전 계산값이 다음 측정의 기준이 되지 않게 지운다.
+  if (mode === 'hth') list.style.removeProperty('row-gap');
+  const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+  // 행의 화면 좌표와 같은 단위로 간격도 환산해야 OBS 배율을 줄여도 마지막 행이 잘리지 않는다.
+  const height = list.getBoundingClientRect().height;
+  const pages = _lpMeasurePages(rows,height,gap * height / list.clientHeight,mode === 'hth');
+  state.pages = pages;
+  state.index = Math.min(Math.max(0,state.index),Math.max(0,pages.length - 1));
+  const visible = new Set(pages[state.index]);
+  // 짧은 마지막 페이지는 그대로 두고, 한 줄 미만으로 남는 여백만 행 사이로 나눈다.
+  if (mode === 'hth') {
+    // 페이지마다 남는 여백을 따로 나누면 간격이 매번 달라진다. 가장 긴 경기로 꽉 찬 한 페이지를
+    // 기준으로 간격을 한 번만 정하고, 경기 수가 적은 마지막 페이지도 같은 간격으로 위에서부터 놓는다.
+    const per = pages[0]?.length || 1;
+    const tallest = Math.max(0,...rows.map(row => row.getBoundingClientRect().height));
+    const fill = pages.length > 1 && per > 1 ? (height - per*tallest)/(per-1) * list.clientHeight/height : gap;
+    list.style.rowGap = Math.max(gap,Math.floor(fill))+'px';
+    list.style.justifyContent = 'flex-start';
+  } else {
+    const used = [...visible].reduce((sum,row)=>sum+row.getBoundingClientRect().height,0);
+    const slack = (height-used)*list.clientHeight/height - gap*(visible.size-1);
+    list.style.justifyContent = visible.size>1 && slack<height*.25 ? 'space-evenly' : 'flex-start';
+  }
+  for (const row of rows) row.classList.toggle('lp-off-page',!visible.has(row));
+  // 패널을 아주 낮게 줄이면 줄바꿈된 행 하나가 목록보다 높을 수 있다. 그 페이지만 세로 스크롤을 허용해
+  // 아래쪽 내용에 닿을 수 있게 한다. 평소 페이지는 넘치지 않으므로 그대로 페이지로 넘긴다.
+  const oversized = [...visible].some(row => row.getBoundingClientRect().height > height + 1);
+  list.classList.toggle('lp-page-oversized',oversized);
+  nav.firstElementChild.disabled = state.index === 0;
+  nav.children[2].disabled = state.index >= pages.length - 1;
+  nav.children[1].textContent = (state.index+1)+' / '+Math.max(1,pages.length);
+  // 선택한 페이지가 바뀔 때만 맨 위로 보낸다. 같은 페이지의 갱신은 위치를 유지하되, 내용이 짧아졌으면 끝으로 맞춘다.
+  const samePage = state.renderedIndex === state.index;
+  state.renderedIndex = state.index;
+  list.scrollTop = samePage ? Math.min(state.top || 0, Math.max(0, list.scrollHeight - list.clientHeight)) : 0;
+  state.top = list.scrollTop;
+}
+
+/**
+ * 지금 페이지를 보여 줄 시간을 정하고 다음 페이지(또는 다음 패널)로 넘기는 타이머를 잡는다.
+ *
+ * 순서:
+ *   - 평소: 최신 페이지(0)부터 오래된 페이지 쪽으로 넘기고, 마지막 페이지 뒤에 다음 패널로 간다.
+ *   - 신규 이벤트: 맨 위 새 행을 newEventHoldMs 동안 먼저 보여 준 뒤 가장 오래된 페이지로 가서
+ *     최신 페이지까지 거꾸로 읽고, 중단했던 패널(_lpNewEventReturn)로 돌아간다.
+ *   - 패널 전환 일시정지 또는 순환 패널이 하나뿐이면 다음 패널 대신 첫 페이지부터 다시 돈다.
+ *
+ * 표시 시간:
+ *   stPageIntervalMs()로 그 페이지의 항목 수에 비례해 정한다. 구간 구분 행(하프타임 등)은
+ *   읽을 내용이 없으므로 개수에서 뺀다.
+ *
+ * @param {string} mode events 또는 hth.
+ * @param {number} intervalMs 설정한 전환 간격(ms).
+ */
+function _lpSchedulePage(mode, intervalMs) {
+  const state = _lpPages[mode];
+  _lpRenderPages(mode);
+  const hold = mode === 'events' && _lpAuto.pendingNewEventHoldMs;
+  const count = state.pages?.[state.index]?.filter(row => !row.classList.contains('ev-period-marker')).length;
+  const delay = hold || stPageIntervalMs(intervalMs,count,stListBaselineItems());
+  _lpAuto.timer = setTimeout(() => {
+    _lpAuto.timer = null;
+    const last = (state.pages?.length || 1) - 1;
+    const next = hold ? last : state.index + (state.reverse ? -1 : 1);
+    _lpAuto.pendingNewEventHoldMs = null;
+    // 이벤트 페이지 넘김을 일시정지한 상태면 새 이벤트를 보여 준 뒤 거꾸로 읽기를 시작하지 않는다.
+    // _lpAutoStart()가 일시정지 분기(현재 페이지 유지, 순환 패널이 있으면 다음 패널 예약)로 다시 잡는다.
+    if (hold && _lpPausedPages.has(mode)) {
+      state.reverse = false;
+      _lpAutoStart();
+      return;
+    }
+    if (next >= 0 && next <= last && !(hold && !last)) {
+      state.index = next;
+      _lpSchedulePage(mode,intervalMs);
+      return;
+    }
+    state.index = 0;
+    state.reverse = false;
+    if (_lpStatCycle.paused || !_lpIsCycleAutoOn() || (!_lpNewEventReturn && _lpAutoCycleModes().length === 1)) {
+      window.evClearBigHeldGlow?.();
+      _lpSchedulePage(mode,intervalMs);
+    } else lpStatAutoAdvance();
+  },delay);
+}
+
+/**
+ * 미출전 선수 명단의 팀 나누기 상태.
+ *   index - 나눈 경우 지금 보여 주는 팀(0 홈, 1 원정).
+ *   split - 양 팀이 한 화면에 들어가지 않아 팀별로 나눴는지.
+ */
+const _lpInjuries = { index:0, split:false };
+/**
+ * 미출전 선수 명단을 양 팀 함께, 또는 팀별 두 페이지로 배치한다.
+ *
+ * 처리 순서:
+ *  1. 목록 요소가 바뀌었으면 1 / 2 조작부를 새로 붙이고 패널 크기 변화를 감시한다.
+ *  2. 양 팀을 모두 펼친 상태로 넘침 여부를 측정한다.
+ *  3. 넘치면 지금 팀만 남기고 다른 팀은 lp-inactive-team으로 숨긴다. 그래도 길면
+ *     _lpStartListScroll()이 그 팀 안에서만 스크롤한다.
+ *
+ * 참고: 양 팀이 함께 들어가면 넘길 페이지가 없으므로 조작부를 숨긴다.
+ */
+function _lpLayoutInjuries() {
+  const list = _lpEventsScrollEl('injuries');
+  if (!list?.clientHeight) return;
+  const state = _lpInjuries;
+  if (state.list !== list) {
+    state.observer?.disconnect();
+    state.list = list;
+    const nav = lpCycleControls('injuries',0,2,()=>{});
+    nav.classList.add('lp-page-nav');
+    list.after(nav);
+    state.nav = nav;
+    nav.querySelectorAll('.st-arrow').forEach((button,index) => button.onclick = () => {
+      state.index = index;
+      list.scrollTop = 0;
+      _lpLayoutInjuries();
+      _lpAutoStart();
+    });
+    state.observer = new ResizeObserver(()=> {
+      if (list.closest('.lp-stat') && list.clientHeight) _lpLayoutInjuries();
+    });
+    state.observer.observe(list.parentElement);
+  }
+  const teams = [...list.querySelectorAll('.ic-team')];
+  const oldTop = list.scrollTop;
+  state.nav.hidden = true;
+  for (const team of teams) team.classList.remove('lp-inactive-team');
+  state.split = teams.length === 2 && list.scrollHeight > list.clientHeight;
+  if (!state.split) state.index = 0;
+  state.nav.hidden = !state.split;
+  teams.forEach((team,i)=>team.classList.toggle('lp-inactive-team',state.split && i!==state.index));
+  state.nav.children[1].textContent = (state.index+1)+' / 2';
+  state.nav.firstChild.disabled = !state.index;
+  state.nav.children[2].disabled = !!state.index;
+  list.scrollTop = oldTop;
 }
 
 /** 합계 INJURY_SINGLE_PAGE명이 넘을 경우 시작·종료 대기를 유지하고 이동 시간을 인원수 비율로 늘린다. */
 const INJURY_SINGLE_PAGE = 12;
 function _lpInjuryScrollOptions(baseIntervalMs) {
-  const count = window._lpStatInjuryCount || 0;
+  const count = _lpInjuries.split ? _lpInjuries.list.querySelectorAll('.ic-team:not(.lp-inactive-team) .dp-item').length : window._lpStatInjuryCount || 0;
   if (count < INJURY_SINGLE_PAGE || !Number.isFinite(baseIntervalMs) || baseIntervalMs <= 0) return {};
   return {
     startHoldMs: baseIntervalMs * LP_PANEL_SCROLL_START_HOLD_RATIO,
@@ -439,10 +683,10 @@ function _lpInjuryScrollOptions(baseIntervalMs) {
 }
 
 /**
- * 현재 경기의 상대전적 데이터를 준비하고, 준비된 목록의 행 수에 맞춰 스크롤을 시작한다.
+ * 현재 경기의 상대전적 데이터를 준비하고, 준비된 목록의 페이지 전환을 시작한다.
  *
  * 유효한 데이터가 있으면 즉시 시작하고, 새 조회가 필요하면 로딩 중 다음 패널로 넘어갈
- * 대체 타이머를 둔다. 응답이 먼저 완료되면 이 타이머를 지우고 실제 스크롤을 예약한다.
+ * 대체 타이머를 둔다. 응답이 먼저 완료되면 이 타이머를 지우고 페이지 전환을 예약한다.
  *
  * 모드 이름만 비교하면 조회 중 다른 패널로 갔다가 다시 hth로 돌아온 경우를 구분할 수
  * 없다. 시작 당시 generation도 함께 비교해 이전 진입의 응답이 현재 진입의 타이머나
@@ -451,22 +695,24 @@ function _lpInjuryScrollOptions(baseIntervalMs) {
  * @param {number} intervalMs 기본 패널 전환 간격(ms).
  * @returns {void}
  */
-function _lpStartHthScrollWhenReady(intervalMs) {
+function _lpStartHthPagesWhenReady(intervalMs) {
   const generation = _lpAuto.generation;
   const needsLoading = !(typeof window.hthCurrentDataIsFresh === 'function'
     && window.hthCurrentDataIsFresh(window._eventsLastData));
   const ready = lpStatEnsureModeReady('hth');
 
   if (!needsLoading) {
-    _lpStartEventsScroll(intervalMs, 'hth', 0, _lpHthScrollOptions(intervalMs));
+    _lpSchedulePage('hth', intervalMs);
     return;
   }
 
   _lpAuto.timer = setTimeout(() => lpStatAutoAdvance(), intervalMs);
   Promise.resolve(ready).then(() => {
-    if (generation !== _lpAuto.generation || _lpStatCycle.mode !== 'hth' || !_lpIsCycleAutoOn() || _lpStatCycle.paused) return;
+    // 패널 자동 전환이 꺼져 있어도 페이지 넘김(statsAutoSwipe)만 켜져 있으면 _lpAutoStart()와 같이 페이지를 넘긴다.
+    if (generation !== _lpAuto.generation || _lpStatCycle.mode !== 'hth') return;
+    if (!_lpIsCycleAutoOn() && !_lpIsStatsAutoSwipeOn()) return;
     if (_lpAuto.timer) { clearTimeout(_lpAuto.timer); _lpAuto.timer = null; }
-    _lpStartEventsScroll(intervalMs, 'hth', 0, _lpHthScrollOptions(intervalMs));
+    _lpSchedulePage('hth', intervalMs);
   });
 }
 
@@ -492,8 +738,12 @@ function _lpAutoIsActive() {
 function _lpAutoStart() {
   // 1) 이전 예약을 정리하고 자동 전환 설정·일시정지·가용 모드를 검사한다.
   _lpAutoClear();
-  if (!_lpIsCycleAutoOn() || _lpStatCycle.paused) return;
-  const modes = _lpAutoCycleModes();
+  const pinned = _lpStatCycle.paused;
+  const mode = _lpStatCycle.mode;
+  const paged = ['events','hth','fixtures','injuries'].includes(mode);
+  if (!_lpIsCycleAutoOn() && !(paged && _lpIsStatsAutoSwipeOn())) return;
+  if (pinned && !paged) return;
+  const modes = pinned || !_lpIsCycleAutoOn() ? [mode] : _lpAutoCycleModes();
   if (!modes.length) return;
   // 현재 모드가 (체크 해제 등으로) 자동 전환 대상에서 빠져 있으면, 빈/제외된 패널을 잠깐이라도
   // 보여주지 않도록 즉시 첫 허용 모드로 전환한다. lpStatUpdateVisibility()가 화면 갱신 후
@@ -503,10 +753,14 @@ function _lpAutoStart() {
     lpStatUpdateVisibility();
     return;
   }
-  if (modes.length < 2 && !['injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
+  if (modes.length < 2 && !['events','hth','injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
 
   const intervalMs = _lpGetIntervalMs();
-  const mode = _lpStatCycle.mode;
+  if (_lpPausedPages.has(mode) && !_lpAuto.pendingNewEventHoldMs) {
+    lpStatEnsureModeReady(mode);
+    if (modes.length>1) _lpAuto.timer = setTimeout(lpStatAutoAdvance,intervalMs);
+    return;
+  }
 
   // 2) 스탯은 페이지 순환 완료를 기다리고, 목록형 패널은 스크롤 또는 일반 대기로 전환을 예약한다.
   if (mode === 'stats') {
@@ -519,35 +773,26 @@ function _lpAutoStart() {
       _lpAuto.listening = true;
       _lpAuto.fallback = setTimeout(() => {
         if (_lpAuto.listening) lpStatAutoAdvance();
-      }, (intervalMs * pages) + 500);
+      }, (intervalMs * stPageMaxStretch() * pages) + 500);
     }
   } else if (mode === 'events') {
-    // lpStatResumeAfterNewEventRendered가 예약해둔 "고정 5초 유지"를 1회 소비 — 새 이벤트 삽입
-    // 애니메이션이 다 보인 뒤에 스크롤을 시작하기 위함. 평소 자동 순환 진입 시엔 null이라
-    // 기존 방식(intervalMs의 10%)대로 동작.
-    const fixedHoldBottomMs = _lpAuto.pendingNewEventHoldMs;
-    _lpAuto.pendingNewEventHoldMs = null;
-    const options = _lpEventScrollOptions(intervalMs);
-    if (fixedHoldBottomMs != null) {
-      options.showNewestFirstMs = fixedHoldBottomMs;
-    }
-    _lpStartEventsScroll(intervalMs, mode, 0, options);
+    _lpSchedulePage(mode, intervalMs);
   } else if (mode === 'hth') {
-    _lpStartHthScrollWhenReady(intervalMs);
+    _lpStartHthPagesWhenReady(intervalMs);
   } else if (mode === 'fixtures') {
     // 이전 진입의 비동기 조회가 새 모드·간격의 타이머를 덮어쓰지 않게 한다.
     const generation = _lpAuto.generation;
     lpStatEnsureModeReady(mode).then(() => {
-      if (generation === _lpAuto.generation && _lpStatCycle.mode === mode && _lpIsCycleAutoOn() && !_lpStatCycle.paused && !_lpAuto.timer) {
-        _lpStartEventsScroll(intervalMs, mode);
+      if (generation === _lpAuto.generation && _lpStatCycle.mode === mode && !_lpAuto.timer) {
+        _lpStartListScroll(intervalMs, mode);
       }
     });
   } else if (mode === 'injuries') {
-    _lpStartEventsScroll(intervalMs, mode, 0, _lpInjuryScrollOptions(intervalMs));
+    _lpStartListScroll(intervalMs, mode, 0, _lpInjuryScrollOptions(intervalMs));
   } else {
     // bench_home / bench_away(2열도 overflow인 경우) / match_info — 위→아래 자동 스크롤
     if (_lpModeUsesPanelAutoScroll(mode)) {
-      _lpStartEventsScroll(intervalMs, mode);
+      _lpStartListScroll(intervalMs, mode);
     } else {
       _lpAuto.timer = setTimeout(() => lpStatAutoAdvance(), intervalMs);
     }
@@ -556,10 +801,12 @@ function _lpAutoStart() {
 
 /** 다음 모드로 전환하고 자동 사이클 재시작 */
 function lpStatAutoAdvance() {
+  if (_lpStatCycle.paused || !_lpIsCycleAutoOn()) return;
   window.evClearBigHeldGlow?.();
   _lpAutoClear();
   // 새 이벤트 표시가 끝나면 중단했던 패널로 복귀한다.
   const previous = _lpNewEventReturn;
+  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   if (previous && _lpAutoCycleModes().includes(previous.mode)) {
     _lpStatCycle.mode = previous.mode;
@@ -584,8 +831,11 @@ function lpStatAutoAdvance() {
 
 // ─── 가용 모드 / 가시성 / 버튼 ───────────────────────────────────────────────
 
-/** 현재 데이터로 표시하거나 조회할 수 있는 패널을 수동 전환 순서대로 반환한다. 자동 전환 설정은 별도 적용한다. */
-function lpStatAvailableModes() {
+/**
+ * 현재 데이터로 표시하거나 조회할 수 있는 패널을 수동 전환 순서대로 반환한다.
+ * @param {boolean} independent 같이보기에서는 카메라의 미출전 패널 숨김 설정을 적용하지 않는다. 자동 순환 여부는 호출자가 결정한다.
+ */
+function lpStatAvailableModes(independent = false) {
   // stats도 다른 모드와 동일하게 "실제로 보여줄 데이터가 있을 때만" 포함시킨다.
   // 리그에 따라 API가 팀 스탯을 전혀 안 주는 경우(양 팀 전 항목 null) "데이터가 없다"만
   // 뜨는 빈 패널이 자동/수동 전환 목록에 남지 않도록 함. stHasStatsRows 로드 전(스크립트
@@ -608,7 +858,7 @@ function lpStatAvailableModes() {
   if (hasEvents) modes.push('events');
   if (hasBenchHome) modes.push('bench_home');
   if (hasBenchAway) modes.push('bench_away');
-  if (window._lpStatInjuryCount > 0 && (typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
+  if (window._lpStatInjuryCount > 0 && (independent || typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
   if (hasHth) modes.push('hth');
   if (window.hthCanLoadForFixture?.(window._eventsLastData)) modes.push('fixtures');
   if (hasMatchInfo) modes.push('match_info');
@@ -640,14 +890,14 @@ function _lpAutoCycleModes() {
 }
 /**
  * lpStatEnsureModeReady(mode)를 호출하되, 자동 전환이 켜져 있을 때는 건너뛴다.
- * 자동 전환 ON이면 _lpAutoStart() -> _lpStartHthScrollWhenReady()가 이미 hth 데이터를
+ * 자동 전환 ON이면 _lpAutoStart() -> _lpStartHthPagesWhenReady()가 이미 hth 데이터를
  * ensure하므로, 여기서 또 호출하면 applyHthPanel이 두 번 실행돼 hth-list DOM이
  * 스크롤 애니메이션 시작 직후 통째로 교체되어(스크롤 대상이 detach) "스크롤이 2번
  * 일어나는 것처럼" 보이는 버그가 있었다. 자동 전환 OFF일 때(수동 클릭)는
  * _lpAutoStart가 아무 것도 하지 않으므로 계속 직접 호출해야 한다.
  */
 function _lpEnsureModeReadyUnlessAutoHandled(mode) {
-  if (_lpIsCycleAutoOn() && !_lpStatCycle.paused) return;
+  if (_lpIsCycleAutoOn()) return;
   lpStatEnsureModeReady(mode);
 }
 
@@ -710,7 +960,7 @@ function lpStatUpdateVisibility() {
   });
   document.querySelectorAll('.lp-stat [data-injury-cycle-panel]').forEach(el => {
     el.style.display = mode === 'injuries' ? '' : 'none';
-    if (mode === 'injuries') queueFitInjuryReasons(el);
+    if (mode === 'injuries') { _lpLayoutInjuries(); queueFitInjuryReasons(el); }
   });
   document.querySelectorAll('.lp-stat [data-scoreaxis-standings-panel]').forEach(el => {
     el.style.display = 'none';
@@ -720,6 +970,7 @@ function lpStatUpdateVisibility() {
   window.scoreaxisStandingsUpdatePopupButton?.();
 
   // 3) 버튼 표시를 맞춘 뒤 실행 중인 작업이 없을 때만 자동 전환을 시작한다.
+  if (_lpPages[mode]) _lpRenderPages(mode);
   lpStatUpdateBtn();
   lpStatUpdatePauseBtn();
   lpStatUpdateBenchEditBtn();
@@ -785,6 +1036,7 @@ function lpStatShowModeChoices(anchor) {
     button.addEventListener('click', () => {
       menu.remove();
       window.evClearBigHeldGlow?.();
+      _lpPages.events.reverse = false;
       _lpNewEventReturn = null;
       _lpAuto.pendingNewEventHoldMs = null;
       _lpStatCycle.fixturesPage = 0;
@@ -832,7 +1084,7 @@ function lpStatUpdatePauseBtn() {
     btn.closest('.lp-stat')?.classList.toggle('has-pause-btn', show);
     if (!show) return;
     btn.innerHTML = _lpStatCycle.paused ? _STAT_PAUSE_ICONS.play : _STAT_PAUSE_ICONS.pause;
-    btn.title = _lpStatCycle.paused ? '자동 전환 다시 시작' : '자동 전환 일시정지';
+    btn.title = _lpStatCycle.paused ? '패널 전환 재개' : '패널 전환 일시정지';
     btn.classList.toggle('is-paused', _lpStatCycle.paused);
   });
 }
@@ -871,11 +1123,11 @@ function lpStatOpenBenchEdit(event) {
 /** 일시정지 버튼 클릭 — paused 토글 후 타이머 정리/재시작. */
 function lpStatTogglePause() {
   window.evClearBigHeldGlow?.();
+  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
   _lpStatCycle.paused = !_lpStatCycle.paused;
-  if (_lpStatCycle.paused) _lpAutoClear();
-  else _lpAutoStart();
+  _lpAutoStart();
   lpStatUpdatePauseBtn();
 }
 
@@ -885,6 +1137,7 @@ function lpStatTogglePause() {
 function lpStatCycleNext() {
   document.querySelector('.lp-stat-mode-choices')?.remove();
   window.evClearBigHeldGlow?.();
+  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
   _lpStatCycle.fixturesPage = 0;
@@ -901,7 +1154,12 @@ function lpStatCycleNext() {
 
 /** 경기 전환 시 자동 작업·일시정지·벤치 데이터를 초기화하고 스탯을 우선으로 가용 패널을 표시한다. */
 function lpStatReset() {
+  _lpPausedPages.clear();
+  _lpInjuries.index = _lpPages.events.index = _lpPages.hth.index = 0;
+  // 경기가 바뀌면 이전 경기의 스크롤 위치를 이어 가지 않는다.
+  _lpPages.events.renderedIndex = _lpPages.hth.renderedIndex = null;
   window.evClearBigHeldGlow?.();
+  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
   _lpStatCycle.fixturesPage = 0;
@@ -919,26 +1177,29 @@ function lpStatReset() {
  * 있는 요소에서만 재생되므로, 컨테이너가 display:none인 채로 렌더되면 애니메이션이 스킵된
  * 것처럼(순간 이동) 보인다 — 그래서 렌더 전에 미리 보이게 만들어야 한다.
  * 호출자는 반환값이 true일 때만 이어서 lpStatResumeAfterNewEventRendered()를 호출해야 한다
- * (이미 이벤트 패널을 보고 있던 경우 등은 아무 것도 하지 않고 false를 반환).
+ * 이미 이벤트를 읽는 중에도 새 행으로 돌아가지만, 기존 복귀 대상은 유지한다.
  */
 function lpStatPrepareForNewEvent() {
   if (!_lpIsCycleAutoOn() || _lpStatCycle.paused) return false;
-  if (_lpStatCycle.mode === 'events') return false; // 이미 보고 있으면 진행 중인 스크롤 그대로 둠
-  const modes = lpStatAvailableModes();
-  if (!modes.includes('events')) return false;
-  _lpNewEventReturn = { mode: _lpStatCycle.mode, fixturesPage: _lpStatCycle.fixturesPage };
+  if (!_lpAutoCycleModes().includes('events')) return false;
+  _lpPages.events.index = 0;
+  // 새 이벤트를 보여 주려고 돌아오는 것이므로 맨 위(최신 행)부터 보여 준다.
+  _lpPages.events.renderedIndex = null;
+  if (_lpStatCycle.mode !== 'events') _lpNewEventReturn = { mode: _lpStatCycle.mode, fixturesPage: _lpStatCycle.fixturesPage };
   _lpAutoClear();
   _lpStatCycle.mode = 'events';
   lpStatUpdateVisibility();
   return true;
 }
 
-/** 새 행을 맨 위에서 5초간 보여준 뒤 전체 스크롤과 패널 순환을 재개한다. */
+/** 새 행을 맨 위에서 5초간 보여준 뒤 과거 페이지부터 순환을 재개한다. */
 function lpStatResumeAfterNewEventRendered() {
   if (!_lpIsCycleAutoOn() || _lpStatCycle.paused) return;
   if (_lpStatCycle.mode !== 'events') return;
   _lpAutoClear();
-  _lpAuto.pendingNewEventHoldMs = 5000;
+  _lpPages.events.index = 0;
+  _lpPages.events.reverse = true;
+  _lpAuto.pendingNewEventHoldMs = window.STATS_CONFIG?.newEventHoldMs || 5000;
   _lpAutoStart();
 }
 
@@ -968,8 +1229,11 @@ function _lpRebindPanelScroll(event, mode) {
   _lpSetEventsScrollTop(next, top);
   _lpBindEventsScrollInterruption(next);
 }
-document.addEventListener('events-panel:rendered', event => _lpRebindPanelScroll(event, 'events'));
-document.addEventListener('hth-panel:rendered', event => _lpRebindPanelScroll(event, 'hth'));
+for (const mode of ['events','hth']) {
+  document.addEventListener(mode+'-panel:rendered', event => {
+    if (event.target.closest('.lp-stat') && _lpStatCycle.mode === mode) _lpRenderPages(mode);
+  });
+}
 document.addEventListener('bench-panel:rendered', event => {
   const mode = event.target?.hasAttribute?.('data-bench-home-panel') ? 'bench_home' : 'bench_away';
   _lpRebindPanelScroll(event, mode);
@@ -991,6 +1255,7 @@ document.addEventListener('settings:change', e => {
   const isModeToggle = !!cat && Object.values(_STAT_CYCLE_AUTO_SETTING_KEY).includes(cat);
   if (cat === 'statCycleAuto' || cat === 'statsAutoSwipe' || cat === 'statsAutoSwipeSec' || isModeToggle) {
     window.evClearBigHeldGlow?.();
+    _lpPages.events.reverse = false;
     _lpNewEventReturn = null;
     _lpAuto.pendingNewEventHoldMs = null;
     if (cat === 'statCycleAuto') _lpStatCycle.paused = false;

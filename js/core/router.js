@@ -97,6 +97,8 @@
   function toggleTabsAndPages(){
     tabsHidden = !tabsHidden;
     tabsEl.style.display = tabsHidden ? 'none' : '';
+    document.body.classList.toggle('controls-hidden', tabsHidden);
+    document.dispatchEvent(new CustomEvent('controls:visibility', { detail: { hidden: tabsHidden } }));
     const btn = document.getElementById('btn-toggle-tabs');
     if (btn) btn.textContent = tabsHidden ? '탭 보이기 (H)' : '탭 숨기기 (H)';
   }
@@ -107,6 +109,7 @@
   const PAGE_TO_ROUTE = Object.freeze({
     'main-big': '/',
     'main-small': '/detail',
+    watch: '/watch',
     'theme': '/theme',
     'schedule': '/schedule',
     'tactics': '/tactics',
@@ -215,6 +218,7 @@
     const el2=document.getElementById(`page-${nextPage}`);
     if(el2) el2.classList.add('active');
     document.body.classList.toggle('tactics-active', nextPage === 'tactics');
+    document.body.classList.toggle('watch-active', nextPage === 'watch');
     // 테마 탭일 때만 수동 모드 토글 표시
     if(manualToggleTabbar) manualToggleTabbar.style.display = nextPage==='theme' ? 'flex' : 'none';
     if(syncRoute) syncRouteForPage(nextPage, historyMode);

@@ -82,19 +82,19 @@
     return button;
   }
 
-  /** 이벤트 패널 모드 버튼에 사용할 아이콘 SVG 문자열을 반환한다. */
+  /** 이벤트 패널 모드 버튼에 사용할 아이콘 SVG 문자열을 반환한다. 카메라 뷰/같이보기와 같은 아이콘(stat-cycle.js _STAT_CYCLE_ICONS)을 쓴다. */
   function eventsIcon() {
-    return '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><circle cx="3" cy="3" r="1.5"/><rect x="6" y="2" width="7" height="2" rx="1"/><circle cx="3" cy="7" r="1.5"/><rect x="6" y="6" width="7" height="2" rx="1"/><circle cx="3" cy="11" r="1.5"/><rect x="6" y="10" width="7" height="2" rx="1"/></svg>';
+    return _STAT_CYCLE_ICONS.events;
   }
 
-  /** 순위표 패널 모드 버튼에 사용할 아이콘 SVG 문자열을 반환한다. */
+  /** 순위표 패널 모드 버튼과 카메라 뷰 순위표 팝업 버튼에 사용할 아이콘 SVG 문자열을 반환한다. 카메라 뷰/같이보기와 같은 아이콘(stat-cycle.js _STAT_CYCLE_ICONS)을 쓴다. */
   function standingsIcon() {
-    return '<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="2" width="12" height="2" rx="1"/><rect x="1" y="6" width="12" height="2" rx="1"/><rect x="1" y="10" width="12" height="2" rx="1"/></svg>';
+    return _STAT_CYCLE_ICONS.standings;
   }
 
-  /** 상대 전적(HTH) 패널 모드 버튼에 사용할 아이콘 SVG 문자열을 반환한다. */
+  /** 상대 전적(HTH) 패널 모드 버튼에 사용할 아이콘 SVG 문자열을 반환한다. 카메라 뷰/같이보기와 같은 아이콘(stat-cycle.js _STAT_CYCLE_ICONS)을 쓴다. */
   function hthIcon() {
-    return '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 4h10M9 2l2 2-2 2"/><path d="M13 10H3M5 8l-2 2 2 2"/></svg>';
+    return _STAT_CYCLE_ICONS.hth;
   }
 
   /** 순위표 팝업 열기 버튼에 사용할 아이콘 SVG 문자열을 반환한다. */
@@ -165,7 +165,7 @@
     }));
     group.appendChild(createSmallPanelModeButton({
       mode: 'fixtures', activeMode, title: '최근·예정 경기 보기',
-      iconHtml: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="11" height="9.5" rx="1"/><path d="M4 1v4M10 1v4M2 6h10M4 8h2M8 8h2M4 10h2"/></svg>',
+      iconHtml: _STAT_CYCLE_ICONS.fixtures,
       disabled: !window.hthCanLoadForFixture?.(data),
       onClick: () => window.teamFixturesShow?.(data),
     }));
@@ -769,6 +769,7 @@
   window.createSmallPanelModeButtons = createSmallPanelModeButtons;
   window.applyScoreaxisStandingsPanel = applyScoreaxisStandingsPanel;
   window.scoreaxisStandingsHasEmbeds = hasEmbeds;
+  window.renderWatchStandings = (el, data) => renderPanel(el, data, getEmbeds(data), 0);
   window.scoreaxisStandingsShowForFixture = scoreaxisStandingsShowForFixture;
   window.scoreaxisStandingsShowEvents = scoreaxisStandingsShowEvents;
   window.scoreaxisStandingsOpenPopup = openStandingsPopup;

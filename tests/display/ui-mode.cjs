@@ -295,7 +295,7 @@ async function verifyEventPalette(page, fixture) {
     ['subst', 'Substitution', { playerId: 0, assistId: 0, playerName: null, assistName: null }],
     ['subst', 'Substitution', { playerId: 0, assistId: 0, assistName: '직접 연결 선수' }],
     ['Var', 'Goal cancelled - Offside'], ['Var', 'Penalty cancelled'],
-    ['Var', 'Goal Confirmed'], ['Var', 'Penalty confirmed'], ['Var', 'Card upgrade confirmed'],
+    ['Var', 'Goal Confirmed'], ['Var', 'Penalty confirmed'], ['Var', 'Card upgrade confirmed'], ['Var', 'Red card cancelled'],
     ['Var', 'Review'], ['Other', 'Other event'],
     ['Goal', 'Penalty', { elapsed: 90, comments: 'Penalty Shootout' }],
     ['Goal', 'Missed Penalty', { elapsed: 90, comments: 'Penalty Shootout' }]

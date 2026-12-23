@@ -270,7 +270,7 @@ const fixture = {
     assert.equal(await page.evaluate(() => translateEventVarDetail('CARD UPGRADE')), '카드 변경');
     await openEvent(85);
     assert.equal(await modal.locator('.ev-edit-var-reason-row .is-active').textContent(), '카드 변경');
-    assert.deepEqual(await modal.locator('.ev-edit-var-reason-row > button').allTextContents(), ['카드 변경', 'VAR']);
+    assert.deepEqual(await modal.locator('.ev-edit-var-reason-row > button').allTextContents(), ['카드 변경', '퇴장 취소', 'VAR']);
     assert.equal(await modal.locator('.ev-edit-reason').getAttribute('data-value'), '');
     assert(await modal.locator('.ev-edit-types button').evaluateAll(buttons => buttons.every(button => button.scrollWidth <= button.clientWidth)), 'decision labels must fit without clipping');
     await modal.getByRole('button', { name: '확인', exact: true }).click();
@@ -290,20 +290,23 @@ const fixture = {
     assert.equal(await modal.locator('.ev-edit-reason').getAttribute('data-value'), 'Unknown review');
     await modal.getByRole('button', { name: '확인', exact: true }).click();
     assert.equal(await page.evaluate(() => window._eventsLastData.events.find(ev => ev.type === 'Var').detail), 'Unknown review');
-    for (const [detail, label] of [['Card upheld', '카드 판정 유지'], ['Card upgrade', '카드 변경'], ['Card upgrade confirmed', '카드 변경'], ['Card reviewed', '카드 판정 검토 완료']]) {
+    for (const [detail, label] of [['Card upheld', '카드 판정 유지'], ['Card upgrade', '카드 변경'], ['Card upgrade confirmed', '카드 변경'], ['Card reviewed', '카드 판정 검토 완료'], ['Red card cancelled', '레드 카드 취소'], ['Red card canceled', '레드 카드 취소']]) {
       const varEvent = editableFixture.events.find(ev => ev.type === 'Var');
       varEvent.detail = detail;
       varEvent.comments = 'Violent conduct';
       await poll(editableFixture);
       const row = page.locator('[data-events-panel]:visible .ev-row').filter({ has: page.locator('.ev-time', { hasText: "85'" }) }).first();
       const upgrade = /^Card upgrade/.test(detail);
-      assert.equal(await row.locator('.ev-label').textContent(), upgrade ? 'VAR 카드 변경' : 'VAR');
+      // 퇴장 취소도 VAR 골 취소처럼 전용 라벨·아이콘·주황 막대로 구분한다.
+      const redCancel = /^Red card cancel/.test(detail);
+      assert.equal(await row.locator('.ev-label').textContent(), upgrade ? 'VAR 카드 변경' : redCancel ? 'VAR 퇴장 취소' : 'VAR');
+      assert.equal(await row.locator('.football-icon-var-red-cancel').count(), redCancel ? 1 : 0);
       assert.equal(await row.locator('.ev-icon-var-red').count(), 0);
-      assert.equal(await row.evaluate(row => row.classList.contains('ev-bar-orange')), upgrade);
+      assert.equal(await row.evaluate(row => row.classList.contains('ev-bar-orange')), upgrade || redCancel);
       assert.equal(await row.locator('.ev-comment').textContent(), `${label} · 폭력 행위`);
       await openEvent(85);
-      assert.equal(await modal.locator('.ev-edit-var-reason-row .is-active').textContent(), upgrade ? '카드 변경' : 'VAR');
-      assert.equal(await modal.locator('.ev-edit-reason').getAttribute('data-value'), upgrade ? '' : detail);
+      assert.equal(await modal.locator('.ev-edit-var-reason-row .is-active').textContent(), upgrade ? '카드 변경' : redCancel ? '퇴장 취소' : 'VAR');
+      assert.equal(await modal.locator('.ev-edit-reason').getAttribute('data-value'), upgrade || redCancel ? '' : detail);
       await modal.getByRole('button', { name: '취소', exact: true }).click();
     }
     // VAR detail과 카드 comments를 별개로 수정하고 폴링에도 유지한다.

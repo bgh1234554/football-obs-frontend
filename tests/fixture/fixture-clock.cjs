@@ -31,7 +31,7 @@ const { chromium } = require('playwright');
       let saved;
       persist = () => { saved = { seconds: state.seconds, running: state.running }; originalPersist(); };
       const results = [];
-      const read = () => ({ seconds: state.seconds, running: state.running, lastTick: state.lastRunningTickMs, clock: el.clock.textContent, half: state.half, markers: [...document.querySelectorAll('.ev-period-marker')].map(row => row.textContent), saved });
+      const read = () => ({ seconds: state.seconds, running: state.running, lastTick: state.lastRunningTickMs, clock: el.clock.textContent, half: state.half, markers: [...document.querySelectorAll('.ev-period-marker .ev-marker-label')].map(label => label.textContent), saved });
       const running = seconds => { setClockSeconds(seconds); startClockTimer(); };
       const poll = async (data, options = { silent: true }) => {
         fetchFixture = async () => data;
@@ -139,6 +139,22 @@ const { chromium } = require('playwright');
         results.push({ name: 'switch fixture without timer helper', expected: 0, ...read() });
         window.setClockSeconds = originalSetClock;
 
+        // 새 구간(후반, 연장 전반, 연장 후반)이 시작되면 이전 구간에서 수동으로 켠 추가시간이 꺼진다.
+        // 같은 구간의 반복 폴링에서는 수동 추가시간을 그대로 둔다.
+        const extraCases = [];
+        const manualExtra = () => { state.extra = 3; state.extraShown = true; state.extraManualOverride = true; };
+        for (const [name, before, after] of [['HT to 2H', fixture('HT', 45, 555001), fixture('2H', 46, 555001)],
+          ['90 break to ET1', fixture('BT', 90, 555002), fixture('ET1', 91, 555002)],
+          ['105 break to ET2', fixture('BT', 105, 555003), fixture('ET2', 106, 555003)]]) {
+          await poll(before);
+          manualExtra();
+          await poll(after);
+          extraCases.push({ name, shown: state.extraShown, override: state.extraManualOverride });
+          manualExtra();
+          await poll(after);
+          extraCases.push({ name: name + ' repeated', shown: state.extraShown, override: state.extraManualOverride, keep: true });
+        }
+
         // 늦게 도착한 이전 응답이 더 최신인 하프타임 응답을 덮어쓰면 안 됩니다.
         let resolveOld;
         fetchFixture = () => new Promise(resolve => { resolveOld = resolve; });
@@ -149,7 +165,7 @@ const { chromium } = require('playwright');
         results.push({ name: 'stale response ignored', expected: 2700, ...read() });
         syncRunningClockToNow(Date.now() + 10000);
         results.push({ name: 'stopped clock stays fixed', expected: 2700, ...read() });
-        return { results, settingsPreserved, livePreserved, manualPreserved, sameFixtureRefreshPreserved };
+        return { results, settingsPreserved, livePreserved, manualPreserved, sameFixtureRefreshPreserved, extraCases };
       } finally {
         fetchFixture = originalFetch;
         persist = originalPersist;
@@ -174,6 +190,9 @@ const { chromium } = require('playwright');
     assert(results.livePreserved.every(Boolean), 'live polling must preserve running clocks');
     assert(results.manualPreserved, 'manual mode must skip fixture updates');
     assert(results.sameFixtureRefreshPreserved, 'manual refresh of the same live fixture must preserve the clock');
+    for (const item of results.extraCases) {
+      assert.deepEqual([item.shown, item.override], item.keep ? [true, true] : [false, false], item.name);
+    }
     assert.deepEqual(errors, []);
     console.log(`PASS: ${results.results.length} fixture clock cases, rendered/persisted values, live polling, manual refresh, manual mode, settings reapply and stale response handling.`);
   } finally { await browser.close(); }

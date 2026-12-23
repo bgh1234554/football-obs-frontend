@@ -456,6 +456,8 @@
 .tn-tab strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .tn-tab small { margin-left: auto; }
 .tn-tab:disabled { cursor: default; opacity: .65; }
+/* 팀 로고는 같이보기 하단 편집창에서만 보인다(css/watch.css). */
+.tn-tab-logo { display: none; }
 .tn-tab.active {
   background: rgba(var(--control-accent-rgb),.12);
   border-color: rgba(var(--control-accent-rgb),.65);
@@ -509,7 +511,7 @@
 :root[data-ui-mode="light"] :is(#manualPanelContent, [data-tn-side-panel]) { --position-accent: var(--position-light-accent); }
 /* 창과 구별되는 강조색을 평소에 사용하고 가리킨 자리에만 실제 유니폼 색을 표시한다. */
 :is(#manualPanelContent, #tacticsNamesForm) .dp-slot-label:is([data-slot-index], .tn-bench-rank),
-:is(#manualGridLayout, .tn-swap-layout) .dp-grid-slot-label {
+:is(#manualGridLayout, .tn-swap-layout, .wt-list) .dp-grid-slot-label {
   background: color-mix(in srgb, var(--position-accent) 22%, var(--ui-surface-raised, #181a20));
   color: color-mix(in srgb, var(--position-accent) 14%, var(--ui-text, #f0f0f0));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--position-accent) 50%, transparent);
@@ -1049,3 +1051,6 @@ body[data-big-lineup-position="both"] .lp-lineup .dp-lineup-side-pitch {
   display: flex;
   flex-direction: column;
 }
+
+.tn-coach {display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;min-width:0;margin-block:3px}
+.tn-coach .dp-input {width:155px;max-width:100%;height:30px;padding:4px 8px}

@@ -23,6 +23,7 @@ const FOOTBALL_ICON_ASSETS = Object.freeze({
   'var-confirm': [88, 281, 1079, 720],
   'var-cancel': [88, 280, 1079, 721],
   'var-card-change': [88, 281, 1079, 720],
+  'var-red-cancel': [88, 281, 1079, 720],
 });
 
 /** 등록된 내부 키를 받아 장식용 아이콘 HTML을 반환한다. 외부 입력을 검증하는 함수는 아니다. */
@@ -37,7 +38,13 @@ function footballIconHtml(key) {
   // VAR 확정은 원본 그림과 CSS 색상 변경용 체크 레이어를 함께 두고 표시 조건을 CSS에 맡긴다.
   // 판정 변경은 카드 두 장과 양방향 화살표를 합성해 단순 VAR 확정/취소와 구분한다.
   // 노랑·빨강 카드와 양방향 화살표를 함께 보여 판정 변경과 퇴장 확정을 구분한다.
-  const contents = key === 'var-card-change'
+  // 퇴장 취소는 레드 카드 한 장 위에 흰 X(어두운 외곽선)를 겹쳐 골 취소(빨간 X)·카드 변경(카드 두 장)과 구분한다.
+  const contents = key === 'var-red-cancel'
+    ? raster('var-monitor')
+      + '<rect x="520" y="405" width="215" height="335" rx="24" fill="#ef4444"/>'
+      + '<path d="M480 450L775 695M775 450L480 695" fill="none" stroke="#111" stroke-width="96" stroke-linecap="round"/>'
+      + '<path d="M480 450L775 695M775 450L480 695" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round"/>'
+    : key === 'var-card-change'
     ? raster('var-monitor')
       + '<rect x="250" y="405" width="215" height="335" rx="24" fill="#facc15"/>'
       + '<rect x="790" y="405" width="215" height="335" rx="24" fill="#ef4444"/>'

@@ -164,9 +164,10 @@
     home: Object.freeze({ bg: '#1d4ed8', text: '#ffffff' }),
     away: Object.freeze({ bg: '#ef4444', text: '#ffffff' }),
   });
-  // CIELAB Delta E 기준. 20 미만은 팀 배경끼리 비슷하다고 보고,
+  // CIELAB Delta E 기준. 30 미만은 팀 배경끼리 비슷하다고 보고(2026-12-23 20 -> 30: 빨강끼리인
+  // 브렌트포드-포레스트(22), 아스널-리버풀(29) 같은 조합도 원정 색을 뒤집도록),
   // 같은 팀의 primary-number는 45 이상 벌려 swap 이후에도 구분 여유를 남긴다.
-  const TEAM_COLOR_SIMILAR_DELTA_E = 20;
+  const TEAM_COLOR_SIMILAR_DELTA_E = 30;
   const TEAM_COLOR_DISTINCT_DELTA_E = 45;
   const TEAM_COLOR_MIN_TEXT_CONTRAST = 3;
   const LOGO_PALETTE_CACHE = new Map();

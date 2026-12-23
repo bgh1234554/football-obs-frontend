@@ -806,8 +806,11 @@ function fitLineupNameWithinPitchBounds(nameEl) {
 
 /** 두 라벨(또는 wrap)의 bounding rect가 실제로 겹치는지 (1px 여유). */
 function wrapsOverlap(leftWrap, rightWrap) {
-  const leftRect = getDisplayLayoutRect(leftWrap);
-  const rightRect = getDisplayLayoutRect(rightWrap);
+  return lineupRectsOverlap(getDisplayLayoutRect(leftWrap), getDisplayLayoutRect(rightWrap));
+}
+
+// 한 번 측정한 사각형을 여러 상대와 비교할 수 있도록 DOM 조회를 분리한다. 두 사각형은 같은 레이아웃 좌표계여야 한다.
+function lineupRectsOverlap(leftRect, rightRect) {
   return leftRect.left < rightRect.right - 1
     && leftRect.right > rightRect.left + 1
     && leftRect.top < rightRect.bottom - 1
@@ -2402,13 +2405,14 @@ function fitLineupNamePills(root, wingbackPass = 0) {
   let pass = 0;
   while (pass < 24) {
     let changed = false;
+    // 한 쌍이라도 조정하면 이 반복을 끝내므로 같은 패스에서는 선수별 위치를 한 번만 읽는다.
+    const bounds = labels.map(el => canMeasureTextElement(el) ? getDisplayLayoutRect(el) : null);
 
     for (let i = 0; i < labels.length; i += 1) {
       for (let j = i + 1; j < labels.length; j += 1) {
         const leftEl = labels[i];
         const rightEl = labels[j];
-        if (!canMeasureTextElement(leftEl) || !canMeasureTextElement(rightEl)) continue;
-        if (!wrapsOverlap(leftEl, rightEl)) continue;
+        if (!bounds[i] || !bounds[j] || !lineupRectsOverlap(bounds[i], bounds[j])) continue;
 
         const primaryEl = chooseWrapToShrink(leftEl, rightEl);
         const secondaryEl = primaryEl === leftEl ? rightEl : leftEl;
@@ -2527,7 +2531,9 @@ function getLineupNameFitSignature(panel) {
     return [r.left - panelRect.left, r.top - panelRect.top, r.width, r.height].map(n => n.toFixed(3)).join(',');
   };
   const pitches = Array.from(panel.querySelectorAll('.dp-lineup-vertical-pitch'), rectKey).join('|');
-  return { first: labels[0] || null, count: labels.length, size: `${rectKey(panel)}|${pitches}`, font: getLineupNameLoadedFontCount(labels[0]) };
+  // 같이보기의 피치 이름 크기는 패널 크기를 바꾸지 않고도 달라진다. 기준 글씨 크기가 바뀌면 이전 측정 결과를 재사용하지 않는다.
+  const base = getComputedStyle(panel).getPropertyValue('--lp-name-base-size');
+  return { first: labels[0] || null, count: labels.length, size: `${rectKey(panel)}|${pitches}|${base}`, font: getLineupNameLoadedFontCount(labels[0]) };
 }
 
 /**
@@ -2606,8 +2612,10 @@ function scheduleLineupViewportFit(options) {
     const activePage = document.querySelector('.page.active');
     const scope = activePage || document;
     // 렌더 직후 이미 같은 크기로 맞춘 패널은 다시 맞추지 않는다(폭 고정으로 크기가 바뀐 패널만).
-    scope.querySelectorAll('[data-dp-role="lineup"]').forEach(panel => fitLineupNamePillsIfChanged(panel));
-    fitBigLineupTeamChips(scope);
+    scope.querySelectorAll('[data-dp-role="lineup"]').forEach(panel => {
+      // 이름을 다시 맞추면 팀명과 포메이션도 함께 측정한다. 이전 이름을 재사용한 패널만 별도로 보정한다.
+      if (!fitLineupNamePillsIfChanged(panel) && canMeasureTextElement(panel)) fitBigLineupTeamChips(panel);
+    });
     fitBenchFooterNames(scope.querySelector('#benchPanel') || document.getElementById('benchPanel'));
     balanceBenchInjuryPanelHeights();
   };

@@ -205,7 +205,7 @@
     // 실제 클릭 시점에 OBS와 팝오버 지원 여부를 확인한다. 원본 입력기를 교체하지 않아
     // 나중에 생성된 설정 팝업의 color 입력에도 같은 위임 리스너가 동작한다.
     const input = event.target.closest('input[type="color"]');
-    if (!window.obsstudio || typeof HTMLElement.prototype.showPopover !== 'function' || !input || input.disabled) return;
+    if ((!window.obsstudio && input?.dataset.watchKey !== 'watchColor') || typeof HTMLElement.prototype.showPopover !== 'function' || !input || input.disabled) return;
     event.preventDefault();
     if (!picker) create();
     finishDrag();

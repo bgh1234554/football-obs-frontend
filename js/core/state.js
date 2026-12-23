@@ -97,6 +97,12 @@
     half: '1', running: false, seconds: 0, secPerTick: 1,
     extraShown: false, extra: 0,
     redHome: 0, redAway: 0,
+    // 점수판 교체 장수 점(fsm-board.js syncFsmSubsColumns). 경기 ID 응답의 subst 이벤트 수와 교체 명단 인원,
+    // 연장 진행 여부(연장이면 기본 6칸)를 보관한다. 수동 모드에서는 표시하지 않는다.
+    subsUsed: { home: 0, away: 0 },
+    subsBench: { home: 0, away: 0 },
+    subsExtraTime: false,
+    subsLinked: false,
     rcSize: 14,
     pk: { home: [], away: [] },
     pkScore: { home: null, away: null },

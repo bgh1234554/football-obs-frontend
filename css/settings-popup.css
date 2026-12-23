@@ -8,8 +8,9 @@
 /* ===== 사이드바 헤더 톱니 버튼 ===== */
 .sp-bg-preset-control { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sp-bg-preset-current { display: flex; align-items: center; gap: 7px; min-width: 112px; max-width: 190px; min-height: 32px; padding: 5px 9px; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .18); border-radius: 8px; background: rgba(0,0,0,.18); font-size: 12px; font-weight: 700; }
-#settingsBgPresetName { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#settingsBgPresetThumb { width: 30px; height: 19px; flex: 0 0 30px; border-radius: 3px; background: center / cover; }
+/* 같이보기 영상 자리 설정의 배경 이미지 행은 같은 마크업을 클래스로 만든다(js/watch/settings.js). */
+#settingsBgPresetName, .sp-bg-preset-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#settingsBgPresetThumb, .sp-bg-preset-thumb { width: 30px; height: 19px; flex: 0 0 30px; border-radius: 3px; background: center / cover; }
 .sp-bg-preset-control > button { flex-shrink: 0; }
 .sp-bg-preset-clear { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 6px !important; }
 .sp-bg-preset-clear svg { width: 16px; height: 16px; }
@@ -31,7 +32,7 @@
 .bg-picker-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 22px; padding: 20px; min-height: 0; height: min(650px, calc(90vh - 140px)); box-sizing: border-box; }
 .bg-picker-preview { min-height: 0; overflow: auto; }
 .bg-picker-preview-image { aspect-ratio: 16 / 9; display: grid; place-items: center; background: var(--chip) center / cover; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
-.bg-picker-preview p { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 8px 0; }
+.bg-picker-preview p, .bg-picker-custom p { font-size: 12px; color: var(--muted); line-height: 1.6; margin: 8px 0; }
 .bg-picker-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-content: start; height: 100%; max-height: none; overflow: auto; padding: 3px; box-sizing: border-box; overscroll-behavior: contain; }
 .bg-picker-list h3 { grid-column: 1 / -1; font-size: 13px; margin: 12px 0 2px; color: var(--muted); }
 .bg-picker-choice { min-width: 0; padding: 4px; background: transparent; color: inherit; border: 2px solid transparent; border-radius: 9px; cursor: pointer; text-align: left; }
@@ -59,12 +60,18 @@
 @media (max-width: 700px) {
   .bg-picker-body { grid-template-columns: 1fr; gap: 12px; padding: 14px; }
   .bg-picker-preview-image { max-height: 22vh; margin-bottom: 6px; }
-  .bg-picker-preview p { margin: 4px 0; }
+  .bg-picker-preview p, .bg-picker-custom p { margin: 4px 0; }
   .bg-picker-body { height: auto; max-height: calc(90vh - 140px); overflow: auto; }
   .bg-picker-sources { height: auto; }
   .bg-picker-preview { overflow: visible; }
   .bg-picker-list { height: 38vh; }
+  .bg-picker.is-stacked .bg-picker-body { overflow: hidden; }
+  .bg-picker.is-stacked .bg-picker-sources { height: 45vh; }
 }
+/* 위아래로 쌓인 배치: 위는 미리보기만, 아래는 내 사진·이미지 URL과 기본 배경 목록을 한 스크롤로 둔다(placeBackgroundCustomInputs). */
+.bg-picker.is-stacked .bg-picker-sources { overflow: auto; overscroll-behavior: contain; }
+.bg-picker.is-stacked .bg-picker-list { height: auto; overflow: visible; }
+.bg-picker.is-stacked .bg-picker-custom { margin: 0 3px 12px; padding: 0 0 12px; border-top: 0; border-bottom: 1px solid var(--line); }
 
 .sp-gear-btn {
   width: 30px;
@@ -372,15 +379,15 @@
   max-width: none;
 }
 html.is-popout .sp-row-panel-modes .sp-row-label { max-width: none !important; }
-.sp-panel-mode-toggles {
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
   gap: 10px 14px;
   width: 100%;
 }
-.sp-panel-mode-toggles .sp-mini-toggle-item { min-width: 0; }
-.sp-panel-mode-toggles .sp-switch { flex-shrink: 0; }
-.sp-panel-mode-toggles .sp-mini-toggle-label { white-space: normal; overflow-wrap: anywhere; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-mini-toggle-item { min-width: 0; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-switch { flex-shrink: 0; }
+:is(.sp-panel-mode-toggles,.wt-panel-mode-toggles) .sp-mini-toggle-label { white-space: normal; overflow-wrap: anywhere; }
 .sp-manual-reset-toggles-nowrap {
   flex-wrap: nowrap;
   gap: 10px;
@@ -895,7 +902,7 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
    sp-body 최상단에 가로로 배치. 클릭 시 data-sp-tab과 일치하는 data-sp-tab-section 만 표시. */
 .sp-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 32px;
+  grid-template-columns: 1.4fr .95fr 1.2fr 1fr 1.15fr .8fr 32px;
   gap: 6px;
   padding: 0 0 6px;
   margin: 0 0 12px;
@@ -922,7 +929,7 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .sp-tab {
   min-width: 0;
   width: 100%;
-  padding: 8px 10px;
+  padding: 8px 4px;
   border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.14);
   border-radius: 999px;
   background: rgba(var(--ui-ink-rgb, 255, 255, 255),.04);

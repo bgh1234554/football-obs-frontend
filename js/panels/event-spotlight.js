@@ -32,6 +32,7 @@
   // 갱신해 두며, 다시 켰을 때 이미 지나간 이벤트를 새로운 이벤트로 취급하지 않는다.
   let seenKeys = null;     // 마지막 렌더에서 본 이벤트 키(data-ev-key)
   let previousGoals = new Map();
+  let seenIdentities = new Map(); // 마지막 렌더의 이벤트 키 -> [팀/종류/분, 팀/종류/선수 ID]
   let seenMarkerKeys = new Set(); // 같은 경기에서 이미 확인한 구간은 재조회로 다시 알리지 않는다.
   let pendingNew = false;  // fixture.js가 "새 이벤트 수신"을 알린 뒤 다음 렌더에서만 표시
   let queue = [];
@@ -66,11 +67,15 @@
     queue.length = 0;
   }
 
-  const mode = () => (typeof getSetting === 'function' ? getSetting('eventSpotlight') : 'off');
+  const watching = () => document.body.classList.contains('watch-active');
+  const mode = () => watching()
+    ? (document.body.classList.contains('watch-board') ? getSetting('watchAlert') : 'off')
+    : (typeof getSetting === 'function' ? getSetting('eventSpotlight') : 'off');
   const enabled = () => ['board', 'bottom'].includes(mode());
 
   /** 지금 보이는 메인 페이지와 그 페이지의 이벤트 패널 칼럼(기본 너비 기준)을 찾는다. */
   function activeLayout() {
+    if (watching()) return { layout:document.getElementById('page-watch'), column:document.getElementById('wt-video') };
     const page = document.querySelector('#page-main-big.active, #page-main-small.active');
     if (!page) return null;
     const layout = page.querySelector('.layout-wrap');
@@ -95,7 +100,8 @@
     host.title = '클릭하여 신규 이벤트 표시 크기 조절';
     host.addEventListener('click', event => {
       event.stopPropagation();
-      openPanelFontPopup(host, { x: event.clientX, y: event.clientY });
+      if (watching()) WatchView.settings(4);
+      else openPanelFontPopup(host, { x: event.clientX, y: event.clientY });
     }, true);
     host.style.setProperty('--ev-name-base-size', `${SPOTLIGHT_FONT_SIZE}px`);
     host.style.setProperty('--ev-ui-scale', '1');
@@ -118,6 +124,17 @@
     // 패널 영역: 그 페이지의 패널(.lp)들이 차지하는 세로 범위(캠 작음은 이벤트 칼럼이 위쪽 절반뿐이라 전체 패널 기준으로 잰다).
     const panels = [...layout.querySelectorAll('.lp')].filter(node => node.offsetHeight).map(layoutRect);
     const columnRect = layoutRect(column);
+    if (watching()) {
+      const upper = mode() === 'board';
+      const scale = SPOTLIGHT_BASE_SCALE * getSetting('watchAlertScale')/100;
+      host.classList.toggle('is-board', upper);
+      host.style.width = Math.min(columnRect.width*.32,columnRect.width*.94/scale)+'px';
+      host.style.left = columnRect.width/2+'px';
+      host.style.top = upper ? layoutRect(document.getElementById('boardStageWrap')).bottom+SPOTLIGHT_BOARD_GAP+'px' : '';
+      host.style.bottom = upper ? '' : document.body.clientHeight-columnRect.bottom+'px';
+      host.style.setProperty('--ev-spotlight-scale',String(scale));
+      return;
+    }
     const viewport = typeof toDisplayLayoutPoint === 'function'
       ? toDisplayLayoutPoint(window.innerWidth, window.innerHeight)
       : { x: window.innerWidth, y: window.innerHeight };
@@ -153,7 +170,7 @@
    */
   function showNext() {
     if (!queue.length) return;
-    if (!enabled() || !document.querySelector('#page-main-big.active, #page-main-small.active')) {
+    if (!enabled() || !activeLayout()) {
       queue.length = 0;
       return;
     }
@@ -333,12 +350,44 @@
     }
     const correctedKeys = new Set();
     if (sameFixture) {
+      const linkedOld = new Set();
       // 양쪽 목록에서 같은 팀·시간의 골이 하나씩일 때만 변경된 키를 이어 준다.
       for (const [moment, newKey] of goals) {
         const oldKey = previousGoals.get(moment);
         if (oldKey && newKey && oldKey !== newKey && !keys.has(oldKey) && !seenKeys.has(newKey)) {
           latestByKey.set(oldKey, latestByKey.get(newKey));
           correctedKeys.add(newKey);
+          linkedOld.add(oldKey);
+        }
+      }
+      // API가 새 이벤트와 같은 응답에서 기존 이벤트의 코멘트/어시스트/분 등을 고치면 키가 바뀐다.
+      // 사라진 키와 새 키가 팀·종류·분, 그다음 팀·종류·선수 ID로 같으면 고쳐진 기존 이벤트로 보고
+      // 알리지 않는다(패널 glow는 유지). 사라진 개수만큼만 짝지어, 실제로 늘어난 이벤트는 그대로 알린다.
+      for (const slot of [0, 1]) {
+        const removedByIdentity = new Map();
+        for (const [oldKey, identities] of seenIdentities) {
+          const identity = identities[slot];
+          if (keys.has(oldKey) || linkedOld.has(oldKey) || !identity) continue;
+          if (!removedByIdentity.has(identity)) removedByIdentity.set(identity, []);
+          removedByIdentity.get(identity).push(oldKey);
+        }
+        // 같은 정체성의 사라진 키나 새 행이 둘 이상이면 어느 것끼리 짝인지 알 수 없다.
+        // 이때는 옛 키를 소모하지 않고 새 행을 그대로 알린다(오매칭으로 새 이벤트를 놓치는 것보다 낫다).
+        const pending = rows.filter(row => !seenKeys.has(row.dataset.evKey) && !correctedKeys.has(row.dataset.evKey));
+        const addedByIdentity = new Map();
+        for (const row of pending) {
+          const identity = slot ? row.dataset.evPlayerIdentity : row.dataset.evIdentity;
+          if (identity) addedByIdentity.set(identity, (addedByIdentity.get(identity) || 0) + 1);
+        }
+        for (const row of pending) {
+          const newKey = row.dataset.evKey;
+          const identity = slot ? row.dataset.evPlayerIdentity : row.dataset.evIdentity;
+          const removed = identity && removedByIdentity.get(identity);
+          if (!removed || removed.length !== 1 || addedByIdentity.get(identity) !== 1) continue;
+          const oldKey = removed.shift();
+          latestByKey.set(oldKey, row);
+          correctedKeys.add(newKey);
+          linkedOld.add(oldKey);
         }
       }
       // 대기 중인 행은 최신 렌더의 행으로 바꾸고, 숨김/삭제/필터로 최신 렌더에서 빠진 행은 버린다.
@@ -359,6 +408,8 @@
     // 표시 대상이 없거나 알림 설정이 꺼졌어도 확인 상태를 먼저 갱신한다. pendingNew는
     // 여기서 소모해 같은 응답의 다른 렌더가 신규 알림을 다시 만들지 않게 한다.
     seenKeys = keys;
+    seenIdentities = new Map(rows.map(row => [row.dataset.evKey,
+      [row.dataset.evIdentity || '', row.dataset.evPlayerIdentity || '']]));
     markers.forEach(row => seenMarkerKeys.add(row.dataset.evMarkerKey));
     pendingNew = false;
     if (fresh.length) enqueue(fresh);
@@ -380,7 +431,23 @@
     const target = activeLayout();
     if (target) place(target);
   });
-  document.addEventListener('page:activated', () => window.evSpotlightStopPreview());
+  let lastWatch = watching();
+  document.addEventListener('page:activated', () => {
+    if (lastWatch !== watching()) reset();
+    lastWatch = watching();
+    window.evSpotlightStopPreview();
+  });
+  // 숨겨진 점수판은 다시 표시한 다음 프레임에서 테마별 높이가 결정된다.
+  // 설정 변경이나 점수판 크기 변경은 새 경기 이벤트가 아니다. 알림을 다시 재생하지 않고 현재 표시 중인 알림만 옮기거나 종료한다.
+  function refreshWatchAlert() {
+    if (!watching()) return;
+    if (!enabled()) reset();
+    else if (host && !host.hidden) place(activeLayout());
+  }
+  new ResizeObserver(refreshWatchAlert).observe(document.getElementById('boardStageWrap'));
+  document.addEventListener('settings:change', e => {
+    if (watching() && e.detail.category?.startsWith('watch')) requestAnimationFrame(refreshWatchAlert);
+  });
   document.addEventListener('visibilitychange', () => {
     // 이미 표시한 행은 다시 재생하지 않고, 아직 표시하지 않은 행만 복귀할 때 이어서 보여 준다.
     if (document.hidden) clearDisplay();

@@ -41,6 +41,9 @@
       // 전환 애니메이션 중에는 위치만 따라가고 끝난 뒤 한 번 피팅한다(render.js autoLayoutNotesOnResize).
       const noteLayoutObserver = new ResizeObserver(() => autoLayoutNotesOnResize());
       noteLayoutObserver.observe(board);
+      // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
+      const wrap = $('boardStageWrap');
+      if (wrap) noteLayoutObserver.observe(wrap);
       board.querySelectorAll('.scoreboard-main, .scoreboard-timer, .time, .extra-time')
         .forEach(node => noteLayoutObserver.observe(node));
     }
@@ -71,8 +74,8 @@
     const groups = [
       ['start', '시작하기'], ['broadcast', 'OBS 송출 환경'],
       ['guide', '데이터 안내'], ['keys', '단축키'],
-      ['scoreboard', '점수판 클릭 조작'],
-      ['main', '중계 화면'], ['settings', '설정'], ['theme', '테마'],
+      ['scoreboard', '점수판 조작 메뉴'],
+      ['main', '중계 화면'], ['watch', '같이보기'], ['settings', '설정'], ['theme', '테마'],
       ['schedule', '일정 확인'], ['tactics', '전술판'], ['advanced', '고급'], ['info', '문의 / 기타'],
     ];
     const sections = new Map(groups.map(([key, label]) => {
@@ -101,11 +104,13 @@
           : ['권장-환경', '송출-방식에-따른-차이'].includes(title) ? 'broadcast'
           : ['주요-안내-사항', '데이터가-없거나-잘못-표시될-때'].includes(title) ? 'guide'
           : title === '주요-키보드-단축키' ? 'keys'
-          : title === '점수판-클릭-조작' ? 'scoreboard'
+          : title === '점수판-조작-메뉴' ? 'scoreboard'
           : title.startsWith('고급-팁') ? 'advanced' : 'info';
       } else if (featureSection && node.tagName === 'H3') {
         const title = aboutSlug(node.textContent);
         group = title.startsWith('중계-화면') ? 'main'
+          // 같이보기는 카메라 뷰·대시보드 뷰와 화면 구성과 설정이 달라 별도 탭으로 나눈다.
+          : title.startsWith('같이보기') ? 'watch'
           : title.startsWith('설정-팝업') ? 'settings'
           : title.startsWith('테마-탭') ? 'theme'
           : title.startsWith('일정-확인') ? 'schedule' : 'tactics';

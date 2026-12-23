@@ -22,20 +22,46 @@
 
   /** 사이드바를 화면에 노출하고 접근성 상태를 열린 값으로 바꾼다. */
   function openSidebar() {
+    if (document.body.classList.contains('watch-active')) {
+      if (document.body.classList.contains('controls-hidden')) return;
+      WatchView.close();
+      nav.scrollTop = 0;
+      nav.querySelector('.sidebar-body').scrollTop = 0;
+    }
     document.body.classList.add('sidebar-open');
     nav.setAttribute('aria-hidden', 'false');
+    toggleBtn.setAttribute('aria-expanded','true');
+    if (document.body.classList.contains('watch-active')) closeBtn.focus({preventScroll:true});
   }
 
   /** 사이드바를 닫고 접근성 상태를 숨김으로 되돌린다. */
   function closeSidebar() {
     document.body.classList.remove('sidebar-open');
     nav.setAttribute('aria-hidden', 'true');
+    toggleBtn.setAttribute('aria-expanded','false');
   }
 
   // 기본 열기/닫기 트리거 연결.
   toggleBtn.addEventListener('click', openSidebar);
+  document.getElementById('open-fixture-overlay')?.addEventListener('click', () => {
+    if (document.body.classList.contains('watch-active')) closeSidebar();
+  });
   closeBtn.addEventListener('click', closeSidebar);
   backdrop.addEventListener('click', closeSidebar);
+  document.addEventListener('controls:visibility', e => { if (e.detail.hidden) closeSidebar(); });
+  let wasWatching = document.body.classList.contains('watch-active');
+  document.addEventListener('page:activated', () => {
+    closeSidebar();
+    const watching = document.body.classList.contains('watch-active');
+    if (watching === wasWatching) return;
+    wasWatching = watching;
+    // 일반 화면은 좌우로, 같이보기는 아래로 메뉴를 숨긴다. 닫힌 위치끼리 보간하면
+    // 메뉴가 화면을 가로지르므로 방향이 바뀐 순간에만 진행 중인 전환을 끝낸다.
+    // 이후 사용자가 직접 여닫을 때는 각 화면의 CSS 전환 시간을 그대로 사용한다.
+    for (const animation of nav.getAnimations()) {
+      if (['transform','visibility'].includes(animation.transitionProperty)) animation.cancel();
+    }
+  });
 
   // 탭 클릭 시 사이드바 닫기
   document.querySelectorAll('.tab[data-page]').forEach(function(btn) {

@@ -372,7 +372,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  assert.equal(s.stored().eventSpotlightScale,200);
  console.log('PASS settings default migration: legacy, successive/skipped updates, custom values, resets, modes and save failure');
 }
-// 목차 링크와 실제 중계 화면 제목은 같은 slug로 연결되어야 한다.
+// About 탭 분류와 README의 안내 링크는 about.md의 실제 제목 slug와 맞아야 한다.
 {
  const context={};vm.runInNewContext(extract('js/core/init.js','aboutSlug','function buildAboutTabs('),context);
  const markdown=read('guide/about.md');
@@ -381,10 +381,18 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
  for(const [,image] of markdown.matchAll(/(?:\]\(|src=")(images\/[^)" ]+)/g)) {
   assert(fs.existsSync(path.join(guideRoot,image)), `missing guide image: ${image}`);
  }
- const heading=markdown.match(/^### (.*중계 화면.*)$/m)[1];
- const target=markdown.match(/\[.*중계 화면.*\]\(#([^\)]+)\)/)[1];
- assert.equal(context.aboutSlug(heading),target);
- assert.equal(heading.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/ /g,'-'),target, 'GitHub에서도 같은 목차 앵커를 사용합니다.');
+ // 제목 이름을 바꾸면 init.js의 탭 분류도 같이 바꿔야 한다. 분류에 없는 H2는 '문의 / 기타' 탭으로 들어간다.
+ const initSource=read('js/core/init.js');
+ const otherTabHeadings=new Set(['데이터-및-미디어-출처','문의-및-제안','개발-이야기','월-평균-유지-비용']);
+ for(const [,h2] of markdown.matchAll(/^## (.+)$/gm)) {
+  const slug=context.aboutSlug(h2.trim());
+  if(otherTabHeadings.has(slug)||slug.startsWith('고급-팁')) continue;
+  assert(initSource.includes(`'${slug}'`), `About 탭 분류에 없는 제목: ${h2}`);
+ }
+ const slugs=new Set([...markdown.matchAll(/^#{2,4} (.+)$/gm)].map(([,h])=>h.trim().toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu,'').replace(/ /g,'-')));
+ for(const [,anchor] of read('README.md').matchAll(/guide\/about\.md#([^)\s]+)/g)) {
+  assert(slugs.has(decodeURIComponent(anchor)), `README의 about.md 링크 대상 제목이 없습니다: ${anchor}`);
+ }
 }
 // 저장 용량 초과 시 직렬화 크기가 큰 로고부터 제외하고, 양쪽 제외는 마지막에 시도합니다.
 const persist=extract('js/core/state.js','persist','  /**');

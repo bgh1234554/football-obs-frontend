@@ -31,6 +31,17 @@ const { openPage } = require('../tactics/helpers');
   assert.equal((await colors()).homeBg,'#224466');assert.equal((await colors()).awayBg,'#aa5533');
   await page.reload();await load(a);
   assert.equal((await colors()).homeBg,'#224466');
-  console.log('PASS fixture-scoped team colors: polling, A/B/A, reload, one-side and full reset');
+  // 둘 다 빨강(브렌트포드/포레스트, Delta E 약 22)이면 원정 대표색/등번호 색을 뒤집는다.
+  fixture.matchInfo.homePrimaryColor='#e30613'; fixture.matchInfo.homeNumberColor='#ffffff';
+  fixture.matchInfo.awayPrimaryColor='#c8102e'; fixture.matchInfo.awayNumberColor='#ffffff';
+  await load(String(Number(a)+2));
+  assert.deepEqual(await colors(),{homeBg:'#e30613',homeText:'#ffffff',awayBg:'#ffffff',awayText:'#c8102e'});
+  // 프리미어리그 팀명은 등번호 색을 쓰더라도 팀 칸 위에서 읽힌다.
+  await page.evaluate(()=>applyTheme('pl',LEAGUE_THEME_MAP[39].logoUrl));
+  await page.waitForFunction(()=>!pendingThemeLink);
+  const nameContrast=await page.evaluate(()=>['left','right'].map(side=>{const cell=document.querySelector(`.fsm-board .teams-${side}`);
+   return teamColorContrastRatio(cell.style.background||getComputedStyle(cell).backgroundColor,getComputedStyle(cell.querySelector('.team-name')).color);}));
+  nameContrast.forEach(ratio=>assert(ratio>=3,`pl team name contrast ${ratio}`));
+  console.log('PASS fixture-scoped team colors: polling, A/B/A, reload, one-side and full reset, similar-color swap, readable pl names');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

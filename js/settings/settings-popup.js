@@ -117,9 +117,55 @@ const BACKGROUND_PRESET_IMAGES = {
   "black-mesh": "resources/backgrounds/dark/black-mesh.webp"
 };
 
+// 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
+const WATCH_PANELS = {
+  stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
+  injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근/예정 경기', match_info:'경기 정보'
+};
+const WATCH_SETTINGS = {
+  watchSize: [0,'영상 크기 조절',80,70,82,.1,'%'],
+  // 최소값이 음수인 것은 자동 높이가 음수(명단을 캠 아래까지 늘림)인 창에서 그 위치를 저장할 수 있게 하기 위해서다.
+  // 실제 하한은 창 크기마다 js/watch/layout.js가 정한다(box.limits.Up).
+  // 하한은 세로로 긴 창의 자동 높이(명단을 화면 아래 끝까지 늘린 위치)까지 받을 수 있게 넉넉히 둔다.
+  // 실제 슬라이더 범위는 창마다 js/watch/layout.js의 limits.Up이 정한다.
+  watchUp: [0,'캠 높이 늘리기','auto',-300,45,.05,'%'],
+  watchLeft: [0,'캠 너비 늘리기',0,0,20,.1,'%'],
+  watchLocation: [1,'선발 라인업 표시 위치','right',{right:'오른쪽 고정',bottom:'하단 순환',both:'양쪽 모두',off:'표시 안 함'}],
+  watchPitch: [1,'오른쪽 공간 라인업 형식','auto',{auto:'자동',pitch:'피치 고정',list:'목록 고정'}],
+  watchPitchTeams: [1,'피치에 표시할 팀','both',{both:'양 팀 함께',single:'한 팀씩 자동 전환'}],
+  watchMarks: [1,'선수명 옆 아이콘 크기','normal',{sub:'작게',normal:'기본'}],
+  watchPitchAlpha: [1,'피치 투명도',25,0,100,1,'%'],
+  watchAuto: [2,'자동 전환','on',{on:'ON',off:'OFF'}],
+  watchSeconds: [2,'전환 간격',10,2.5,60,.5,'초'],
+  watchEventCount: [2,'페이지당 이벤트','5',Object.fromEntries([3,4,5,6,8,10,12].map(n=>[n,n+'개']))],
+  watchShare: [2,'패널 배경','on',{on:'카메라 뷰와 동일',off:'직접 설정'}],
+  watchColor: [2,'배경색','#0b1220','color'],
+  watchAlpha: [2,'패널 투명도',25,0,100,1,'%'],
+  ...Object.fromEntries(Object.entries(WATCH_PANELS).map(([id,label]) =>
+    ['watchShow_'+id, [2,label,'on',{on:'포함',off:'제외'}]])),
+  watchRightFont: [3,'오른쪽 선수 이름',22,16,32,1,'px'],
+  watchPitchFont: [3,'피치 이름','auto',10,22,1,'px'],
+  watchBottomFont: [3,'하단 선발',28,16,36,1,'px'],
+  watchStatsFont: [3,'경기 스탯',28,16,36,1,'px'],
+  watchEventsFont: [3,'이벤트',22,16,36,1,'px'],
+  watchOtherFont: [3,'그 외 경기 정보',22,14,32,1,'px'],
+  watchBoard: [4,'점수판 표시','off',{on:'ON',off:'OFF'}],
+  // 같이보기는 영상 자리 폭이 화면보다 좁아 점수판을 기본 85%로 줄여 둔다.
+  watchBoardScale: [4,'점수판 크기',85,50,180,1,'%'],
+  watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
+  watchAlertScale: [4,'알림 크기',100,75,250,5,'%'],
+  // 영상 자리 배경: 경기 영상이 들어갈 자리임을 보여 주고, 점수판을 켜 캠·광고를 넣을 때도 바탕이 된다.
+  // 이미지·팀 컬러·배경 색은 설정 팝업 '배경' 탭 값을 그대로 쓰고(body::before와 같은 CSS 변수),
+  // 표시 여부와 투명도만 따로 둔다. OBS에서 중계 영상 위에 브라우저 소스를 올리면 이 자리만 비워야 하기 때문.
+  watchVideoBg: [5,'영상 자리 배경','on',{on:'ON',off:'OFF'}],
+  watchVideoAlpha: [5,'배경 투명도',0,0,100,5,'%']
+};
 const SETTINGS_DEFAULTS = {
+  ...Object.fromEntries(Object.entries(WATCH_SETTINGS).map(([k,spec]) => [k,spec[2]])),
   uiMode: 'dark',
   teamName: 'long',   // 라인업 chip + 벤치/부상 컬럼 헤더의 팀명 표시 (default 풀네임)
+  // 점수판 팀 칸 바깥쪽에 사용한 교체 장수를 세로 점 기둥으로 덧붙여 표시(경기 ID 연동 + 자동 모드에서만).
+  scoreboardSubs: 'on',
   lineup: 'short',
   scorer: 'long',
   roster: 'long',
@@ -151,7 +197,7 @@ const SETTINGS_DEFAULTS = {
   // 'logo' = matchInfo.homeTeamLogo (default. 클럽=팀 로고, 국대=국기)
   // 'fa'   = matchInfo.homeTeamFaUrl (협회 로고. URL 없으면 logo로 자동 폴백 — fixture.js)
   teamLogo: 'logo',
-  // '메인에 표시' 버튼 클릭 시 자동 이동할 페이지: 'big'(캠 큼) / 'small'(캠 작음 = /detail).
+  // '메인에 표시' 버튼 클릭 시 자동 이동할 페이지: 'big'(캠 큼) / 'small'(캠 작음 = /detail) / 'watch'(같이보기).
   mainPage: 'big',
   fanReaction: 'on',
   bigLineupPosition: 'left',
@@ -426,6 +472,7 @@ const SCREEN_FULLSCREEN_DEFAULTS = { eventSpotlightScale: 125 };
 const FULLSCREEN_SETTING_DEFAULTS = { ...DASHBOARD_FULLSCREEN_DEFAULTS, ...SCREEN_FULLSCREEN_DEFAULTS };
 // 기본값 이력을 저장하기 전 버전의 기준표. 앞으로 기본값을 변경해도 이 표는 유지한다.
 const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
+  watchUp: 0,
   "uiMode": "dark",
   "teamName": "long",
   "lineup": "short",
@@ -661,7 +708,7 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'bigLineupVisible', 'bigInfoVisible', 'bigLineupAuto',
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
-  'noteShowRedCards', 'greenscreen', 'bigPanelLinked',
+  'noteShowRedCards', 'scoreboardSubs', 'greenscreen', 'bigPanelLinked',
   'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeHth', 'statCycleModeTeamFixtures',
   'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeMatchInfo', 'statCycleModeInjuries',
   'popoutModals',
@@ -669,6 +716,13 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
 
 /** 설정 종류별 허용 값·범위를 검사하며, 알 수 없는 값은 저장·복원 대상에서 제외한다. */
 function isValidSetting(category, value) {
+  if (Object.hasOwn(WATCH_SETTINGS, category)) {
+    if ((category === 'watchPitchFont' || category === 'watchUp') && value === 'auto') return true;
+    const [,,, min, max] = WATCH_SETTINGS[category];
+    if (min === 'color') return typeof value === 'string' && HEX_COLOR_RE.test(value);
+    if (typeof min === 'object') return typeof value === 'string' && Object.hasOwn(min, value);
+    return Number.isFinite(value) && value >= min && value <= max;
+  }
   if (category === 'notificationSoundSet') return typeof value === 'string' && /^(?:[1-9]|10)$/.test(value);
   if (category === 'notificationSoundSetRevision') return value === 4;
   if (category === 'notificationSoundVolume') return Number.isFinite(value) && value >= 0 && value <= 100;
@@ -685,7 +739,7 @@ function isValidSetting(category, value) {
   if (category === 'bgImageData') return typeof value === 'string';    // 빈 문자열 또는 data URL
   if (category === 'lineupNode') return value === 'number' || value === 'photo';
   if (category === 'teamLogo') return value === 'logo' || value === 'fa';
-  if (category === 'mainPage') return value === 'big' || value === 'small';
+  if (category === 'mainPage') return ['big', 'small', 'watch'].includes(value);
   if (category === 'leagueLogoPos') return value === 'center' || value === 'left' || value === 'right';
   if (category === 'lineupPitchTone' || category === 'lightLineupPitchTone') return LINEUP_PITCH_TONES.includes(value);
   if (category === 'statCycleAuto') return value === 'on' || value === 'off';
@@ -782,6 +836,13 @@ function loadSettings() {
     const shouldMigrateAlphaTransparency =
       parsed.alphaTransparencyMode !== SETTINGS_DEFAULTS.alphaTransparencyMode;
     let normalizedSettings = false;
+    // 이전 버전에서 마지막으로 사용한 화면의 점수판 표시 상태를 유지한다.
+    if ('watchSource' in parsed || 'watchCamBoard' in parsed) {
+      if (parsed.watchSource === 'cam') parsed.watchBoard = parsed.watchCamBoard === 'off' ? 'off' : 'on';
+      delete parsed.watchSource;
+      delete parsed.watchCamBoard;
+      normalizedSettings = true;
+    }
     // 기존 가운데 한 팀 설정을 위치와 표시 팀으로 분리한다.
     if (['center-home', 'center-away'].includes(parsed.bigLineupPosition)) {
       parsed.bigLineupDisplay = parsed.bigLineupPosition.slice('center-'.length);
@@ -930,6 +991,13 @@ function isCameraLineupSplit() {
     || (settingsState.bigLineupDisplay === 'all' && settingsState.splitLineup === 'on');
 }
 
+// 이름 표기 방식과 얼굴 표시 방식에 맞는 기본 크기 배열을 반환한다. 같이보기는 이 중 통합 피치와 한 팀 피치의 값을 실제 영역에 맞춰 환산한다.
+function lineupDefaultNameSizes() {
+  const names = settingsState.lineup === 'long' ? 'long'
+    : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
+  return LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
+}
+
 function getLineupNameSize() {
   const dashboard = !!document.querySelector('#page-main-small.active');
   const fullscreen = isScreenFullscreen();
@@ -937,9 +1005,7 @@ function getLineupNameSize() {
     ? settingsState.lineupNameSizeFullscreen ?? settingsState.lineupNameSize
     : settingsState.lineupNameSize;
   if (Number.isFinite(size)) return size;
-  const names = settingsState.lineup === 'long' ? 'long'
-    : settingsState.lineupHideInitial === 'on' ? 'shortNoInitial' : 'short';
-  const sizes = LINEUP_DEFAULT_NAME_SIZES[names][settingsState.lineupNode];
+  const sizes = lineupDefaultNameSizes();
   if (dashboard) return sizes[fullscreen ? 4 : 3];
   if (settingsState.bigLineupDisplay !== 'all' && ['left', 'right'].includes(settingsState.bigLineupPosition)) return sizes[2];
   return sizes[isCameraLineupSplit() ? 0 : 1];
@@ -1651,7 +1717,7 @@ function createQuickSettingRow(category, compact = false) {
     input.closest('.sp-switch').classList.add('sp-switch-mini');
     row.querySelector('.sp-label-main').textContent = {
       lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', splitLineup: '라인업 분할', roster: '이름 풀네임 표기',
-      event: '이름 풀네임 표기', eventHideInitial: '이니셜 제거', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임',
+      event: '이름 풀네임 표기', eventHideInitial: '이니셜 제거', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임', scoreboardSubs: '사용한 교체 장수',
     }[category] || row.querySelector('.sp-label-main').textContent;
   }
   input.checked = getSetting(category) === getSwitchSides(category).on;
@@ -1821,14 +1887,10 @@ document.addEventListener('page:activated', closePanelFontPopup);
 document.addEventListener('fullscreenchange', closePanelFontPopup);
 window.addEventListener('resize', closePanelFontPopup);
 // 화면 모드가 바뀌면 저장값은 유지하고 현재 화면의 기본값과 입력 UI만 다시 적용한다.
-let lastDashboardFontContext = null;
 function syncDashboardFontContext() {
   const categories = Object.keys(FULLSCREEN_SETTING_DEFAULTS);
-  // 적용 값이 그대로면 화면 전환/리사이즈마다 이름 전체 피팅을 다시 돌리지 않고, 피팅 입력(패널 크기 등)이 바뀐 라인업만 맞춘다.
-  const context = JSON.stringify(categories.map(category => getSetting(category)));
-  const changed = context !== lastDashboardFontContext;
-  lastDashboardFontContext = context;
-  applyLayoutSettings({ refitLineups: changed });
+  // 뷰별 기본 글자 크기가 달라도 돌아온 패널의 크기와 글꼴이 같으면 기존 배치를 재사용한다.
+  applyLayoutSettings({ refitLineups: false });
   categories.forEach(category => {
     syncSettingUi(category);
     emitSettingsChange(category);
@@ -1915,10 +1977,22 @@ function notifyRejectedChromaKey(category, value) {
     + '회색·검정·흰색에 가까운 색은 같은 색의 점수판·득점자 색을 보호할 수 없습니다. 초록·파랑처럼 선명한 색을 선택하세요.');
 }
 
-function initSettingsColorEditors() {
-  document.querySelectorAll('input[data-settings-color]').forEach(swatch => {
+/**
+ * 색상 선택기(input[data-settings-color]) 옆에 HEX/RGB 직접 입력 편집기를 붙인다.
+ *
+ * 참고:
+ *   - root를 받아 설정 팝업 전체뿐 아니라, 나중에 만들어지는 같이보기 빠른 설정·전체 설정의
+ *     색상 입력에도 같은 편집기를 붙일 수 있다.
+ *   - 이미 편집기가 붙은 입력은 건너뛰므로 같은 범위에 여러 번 불러도 된다.
+ *   - 배경색(bgColor)은 별도 배경 설정 UI가 있어 제외한다.
+ *
+ * @param {ParentNode} [root] 색상 입력을 찾을 범위. 기본은 문서 전체.
+ */
+function initSettingsColorEditors(root = document) {
+  root.querySelectorAll('input[data-settings-color]').forEach(swatch => {
     const category = swatch.dataset.settingsColor;
-    if (category === 'bgColor' || swatch.closest('[data-color-editor]')) return;
+    // 배경 탭의 배경 색은 전용 편집기가 있다. 같이보기 영상 자리 설정의 배경 색(같은 bgColor)만 공용 편집기를 붙인다.
+    if (category === 'bgColor' && !swatch.closest('[data-watch-key]') || swatch.closest('[data-color-editor]')) return;
     const label = swatch.closest('label');
     const title = swatch.getAttribute('aria-label') || label.textContent.trim();
     swatch.setAttribute('aria-label', title);
@@ -2204,6 +2278,20 @@ function loadBackgroundDraft(dialog, src) {
  * 열 때마다 현재 배경으로 임시 선택을 초기화하고, 적용 전까지 실제 설정은 유지한다.
  * 파일 압축·전체화면 미리보기·취소 동작을 연결하며 재사용 시 이벤트를 중복 등록하지 않는다.
  */
+/**
+ * 미리보기와 목록이 위아래로 쌓이는 좁은 창(모바일, 같이보기)에서는 내 사진·이미지 URL 입력을
+ * 아래쪽 목록 맨 위로 옮겨, 위쪽에는 미리보기만 두고 입력과 기본 배경을 한 스크롤로 탐색하게 한다.
+ * 넓은 창에서는 기존처럼 미리보기 열 아래에 둔다.
+ */
+function placeBackgroundCustomInputs(dialog) {
+  const body = dialog.querySelector('.bg-picker-body');
+  const stacked = getComputedStyle(body).gridTemplateColumns.trim().split(/\s+/).length === 1;
+  dialog.classList.toggle('is-stacked', stacked);
+  const inputs = dialog.querySelector('.bg-picker-custom');
+  const host = stacked ? dialog.querySelector('.bg-picker-sources') : dialog.querySelector('.bg-picker-preview');
+  if (inputs.parentElement !== host) stacked ? host.prepend(inputs) : host.append(inputs);
+}
+
 function openBackgroundPicker() {
   let dialog = document.getElementById('backgroundPicker');
   const source = document.querySelector('[data-settings-select="bgPreset"]');
@@ -2289,6 +2377,7 @@ function openBackgroundPicker() {
     inputs.className = 'bg-picker-custom';
     inputs.innerHTML = BACKGROUND_CUSTOM_INPUTS;
     dialog.querySelector('.bg-picker-preview').append(inputs);
+    window.addEventListener('resize', () => { if (dialog.open) placeBackgroundCustomInputs(dialog); });
     dialog.querySelector('#backgroundPickerUrl').addEventListener('input', event => loadBackgroundDraft(dialog, normalizeBackgroundImageUrl(event.target.value)));
     dialog.querySelector('#settingsBgImageFile').addEventListener('change', async event => {
       const file = event.target.files?.[0];
@@ -2312,9 +2401,14 @@ function openBackgroundPicker() {
   dialog._request = (dialog._request || 0) + 1;
   dialog._draft = currentBackgroundImage();
   dialog.querySelector('#backgroundPickerUrl').value = getSetting('bgImageUrl') || '';
+  // 같이보기 빠른 설정처럼 설정 팝업이 닫힌 채 열면 팝업 안의 대화상자가 보이지 않으므로 body로 옮긴다.
+  const host = document.getElementById('settingsBackdrop');
+  const parent = host && getComputedStyle(host).display !== 'none' ? host : document.body;
+  if (dialog.parentElement !== parent) parent.append(dialog);
   dialog.querySelector('#settingsBgImageFile').value = '';
   renderBackgroundDraft(dialog);
   dialog.showModal();
+  placeBackgroundCustomInputs(dialog);
   dialog.querySelector('.bg-picker-list').scrollTop = 0;
 }
 
@@ -2637,7 +2731,6 @@ function isSettingsOpen() {
 function getSwitchSides(category) {
   if (category === 'lineupNode') return { off: 'number', on: 'photo' };
   if (category === 'teamLogo') return { off: 'logo', on: 'fa' };
-  if (category === 'mainPage') return { off: 'big', on: 'small' };
   if (category === 'statCycleAuto') return { off: 'off', on: 'on' };
   if (category === 'statsAutoSwipe') return { off: 'off', on: 'on' };
   if (ON_OFF_TOGGLE_CATEGORIES.has(category)) {
@@ -2808,8 +2901,10 @@ function renderSettingsLiveExample(container, category) {
     if (board) {
       const fit = () => {
         const stage = board.parentElement;
+        if (!stage.clientWidth || !board.isConnected) return;
         // 로고·카드·추가시간처럼 본체 밖으로 나온 자식까지 실제 표시 경계에 포함한다.
         board.style.transform = 'none';
+        if (board.dataset.fsmTheme === _currentTheme) adjustScoreboardWidth(doc);
         const rects = [...board.querySelectorAll('.scoreboard-main, .scoreboard-main *, .scoreboard-timer, .scoreboard-timer *, .pso-status, .pso-status *')]
           .filter(el => {
             const css = getComputedStyle(el);
@@ -3009,6 +3104,11 @@ function syncSettingsTabSectionHeights() {
   const body = document.querySelector('.sp-body');
   const sections = Array.from(document.querySelectorAll('[data-sp-tab-section]'));
   if (!modal || !body || !sections.length) return;
+  // 같이보기에서는 하단 영역 높이가 고정되므로 다른 탭의 최소 높이를 물려받지 않는다.
+  if (document.body.classList.contains('watch-active')) {
+    sections.forEach(section => section.style.removeProperty('min-height'));
+    return;
+  }
 
   // 1) 측정용 width — sp-body의 content area 폭 (padding 제외).
   const bodyRect = body.getBoundingClientRect();
@@ -3140,6 +3240,7 @@ function filterSettings(query) {
   const terms = settingsSearchTerms(query);
   const searching = terms.length > 0;
   backdrop.classList.toggle('sp-search-active', searching);
+  if (document.body.classList.contains('watch-active')) backdrop.querySelector('.sp-body').scrollTop = 0;
   const matches = text => {
     const normalized = text.toLowerCase().replace(/\s+/g, '');
     return terms.every(alternatives => alternatives.some(term => normalized.includes(term)));
@@ -3221,6 +3322,7 @@ function applySettingsTab(tabName) {
     if (section.dataset.spTabSection === tabName) section.removeAttribute('hidden');
     else section.setAttribute('hidden', '');
   });
+  if (document.body.classList.contains('watch-active')) document.querySelector('#settingsBackdrop .sp-body').scrollTop = 0;
   syncSettingsTabSectionHeights();
   try { localStorage.setItem(SETTINGS_TAB_KEY, tabName); } catch {}
 }

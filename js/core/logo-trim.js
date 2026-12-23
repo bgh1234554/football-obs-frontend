@@ -53,7 +53,7 @@ const LogoTrim = (() => {
   const memory = new Map();
   // URL별 내부 채우기 마스크 blob URL(채울 영역이 없으면 null). 세션 한정이라 메모리에만 둔다.
   const fills = new Map();
-  // 예외 목록은 logo-fill-exceptions.js에서 관리한다. 바깥 여백 trim과 중심/크기 보정은 유지한다.
+  // 예외 목록은 js/data/logo-fill-exceptions.js에서 관리한다. 바깥 여백 trim과 중심/크기 보정은 유지한다.
   const FILL_EXCLUDED_URLS = new Set(LOGO_FILL_EXCLUDED_URLS);
   function isFillExcluded(url) {
     // 같은 파일의 쿼리/프래그먼트 변형에도 적용하되, 다른 출처의 동명 파일은 제외하지 않는다.
@@ -392,7 +392,17 @@ const LogoTrim = (() => {
       // CORS·네트워크 등의 일시적 실패를 30일 동안 고정하지 않는다.
       // 실패 결과는 메모리에 1분만 두어 반복 요청을 막고, 이후 render 호출 시 재시도한다.
       // 별도 타이머로 1분 뒤 자동 재시도하는 방식은 아니다.
-      const retry = { bounds: null, hasFill: false, expiresAt: Date.now() + 60000 };
+      // 경계 분석과 채우기 분석은 키가 달라 같은 URL에서 겹칠 수 있다. 겹친 작업이 먼저 성공해 기록을 남겼으면
+      // 이 실패로 덮지 않고 그 기록을 쓴다(성공한 기록이 없을 때만 1분 재시도 대기를 둔다).
+      // 단, 저장된 기록이 경계뿐이고 이번 요청이 원한 마스크를 줄 수 없으면 그 기록을 그대로 돌려주면
+      // render가 곧바로 다시 마스크 분석을 시작한다. 이때는 저장된 경계를 담은 1분짜리 대기 기록을 메모리에 둔다.
+      let savedBounds = null;
+      if (generation === cacheGeneration) {
+        const saved = readCache(url);
+        if (saved && !(fill && needsMask(url, saved))) return saved;
+        savedBounds = saved?.bounds ?? null;
+      }
+      const retry = { bounds: savedBounds, hasFill: false, expiresAt: Date.now() + 60000 };
       if (generation === cacheGeneration) memory.set(url, retry);
       return retry;
     }).finally(() => {

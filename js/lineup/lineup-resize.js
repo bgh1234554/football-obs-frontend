@@ -826,6 +826,7 @@ function _applyLinkedMode(col) {
     // 3) 양쪽 최소 높이를 확보하고 남은 공간을 스탯에 배분한다.
     chatH = Math.max(BIG_PANEL_MIN_H, Math.min(usable - BIG_PANEL_MIN_H, chatH));
     const statH = usable - chatH;
+    col.style.setProperty('--lp-stat-height',statH+'px');
     chatPanel.style.flex = `0 0 ${chatH}px`;
     chatPanel.style.height = `${chatH}px`;
     statPanel.style.flex = `0 0 ${statH}px`;
@@ -1027,6 +1028,9 @@ function _bigSetH(panel, px, linked) {
   if (linked) panel.style.flex = `0 0 ${v}`;
   else panel.style.removeProperty('flex');
   panel.style.height = v;
+  // 팬 반응을 숨긴 경우 왼쪽 너비 조절선은 스탯 높이(--lp-stat-height)만큼만 그린다.
+  // 높이 드래그·모서리 드래그로 스탯 크기가 바뀔 때도 조절선이 스탯 가장자리 전체를 덮게 같이 맞춘다.
+  if (panel.matches('.lp-stat')) panel.closest('.lp-col')?.style.setProperty('--lp-stat-height', v);
 }
 
 // ── 드래그: 패널 높이 (수직 엣지) origin: 'chatBottom' | 'statTop' ──

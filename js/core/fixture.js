@@ -117,7 +117,11 @@
     renderLastFixturePoll();
     if (currentFixtureId) lastSeenFixtureId = currentFixtureId;
     selectedEls.forEach(selectedEl => { selectedEl.textContent = currentFixtureId ?? '-'; });
-    fixtureInlineWraps.forEach(fixtureInlineWrap => { fixtureInlineWrap.style.display = currentFixtureId ? '' : 'none'; });
+    fixtureInlineWraps.forEach(wrap => {
+      wrap.style.display = currentFixtureId ? '' : 'none';
+      // 인라인 스타일 속성을 CSS에서 검색하면 선수 이름 폭을 바꿀 때마다 스타일을 재계산한다.
+      wrap.classList.toggle('is-empty', !currentFixtureId);
+    });
     if (panelFixtureLoadBtn && !_mainShowBtnBusy) {
       panelFixtureLoadBtn.disabled = !currentFixtureId;
     }
@@ -248,7 +252,7 @@
   }
 
   // [이벤트 등록] 경기 ID 입력 패널 버튼 (조회/최근값 불러오기/비우기/바로 불러오기)
-  // 데이터 로딩 + 설정의 'mainPage'(big/small)에 따라 해당 페이지로 자동 이동.
+  // 데이터 로딩 + 설정의 'mainPage'(big/small/watch)에 따라 해당 페이지로 자동 이동.
   // mainShowBtn(오버레이 안 "불러오기")과 panelFixtureLoadBtn(Details 패널 "바로 불러오기")이 공유.
   //
   // 중복 클릭 가드: 조회 중(_mainShowBtnBusy)에 다시 누르면 무시.
@@ -271,7 +275,10 @@
     }
     closeOverlay();
     if (!result) return;
-    const target = (typeof getSetting === 'function' && getSetting('mainPage') === 'small') ? 'main-small' : 'main-big';
+    // 같이보기에서 경기만 교체한 경우에는 하단 패널과 캠 배치를 유지한다. 다른 화면에서 불러온 경우에만 기본 중계 화면으로 이동한다.
+    if (document.body.classList.contains('watch-active')) return;
+    const mainPage = typeof getSetting === 'function' ? getSetting('mainPage') : 'big';
+    const target = mainPage === 'watch' ? 'watch' : mainPage === 'small' ? 'main-small' : 'main-big';
     if (typeof window.activatePage === 'function') window.activatePage(target);
   }
   if(mainShowBtn) mainShowBtn.addEventListener('click', ()=> triggerFixtureLoad(mainInput?.value));
@@ -657,8 +664,8 @@
   }
 
   // 홈/원정 fallback primary가 서로 비슷하면 원정 쪽만 뒤집는다.
-  // 팀 내부 primary-number는 Delta E 45 이상으로 골라 두었고, 팀 간 similar는 Delta E 20 미만으로 보므로
-  // CIE76 거리 기준으로 swap 이후 원정 배경은 홈 배경에서 최소 약 25 이상 떨어지는 여유가 생긴다.
+  // 팀 내부 primary-number는 Delta E 45 이상으로 골라 두었고, 팀 간 similar는 Delta E 30 미만으로 보므로
+  // CIE76 거리 기준으로 swap 이후 원정 배경은 홈 배경에서 최소 약 15 이상 떨어지는 여유가 생긴다.
   function resolveFixtureFallbackPrimaryConflict(results) {
     const bySide = new Map(results.map(result => [result.side, result.colors]));
     const awayColors = bySide.get('away');
@@ -919,6 +926,10 @@
     state.extraManualOverride = false; // 새 fixture로 넘어가면 override 풀림
     state.redHome = 0;
     state.redAway = 0;
+    state.subsUsed = { home: 0, away: 0 };
+    state.subsBench = { home: 0, away: 0 };
+    state.subsExtraTime = false;
+    state.subsLinked = false;
     state.notes = { home: '', away: '' };
     if (typeof window.pauseClockTimer === 'function') window.pauseClockTimer();
     else state.running = false;
@@ -1090,6 +1101,8 @@
       // 자동 표시된 상대전적만 이벤트 발생 시 전환하고 직접 선택한 화면은 유지한다.
       if (typeof window.hthAutoSwitch === 'function') window.hthAutoSwitch(data.events);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(data);
+      // 같은 경기의 새 이벤트만 하단 순환을 잠시 중단한다. 첫 조회에서 받은 과거 기록은 일반 갱신으로 전달한다.
+      window.watchFixtureUpdated?.(isNewEventForSameFixture);
       if (typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
       // HTH는 lazy-load. 새 fixture에서 이벤트가 없을 때만 대체 메인 패널용으로 자동 조회한다.
       const hasEvents = Array.isArray(data.events) && data.events.length > 0;
@@ -1173,7 +1186,8 @@
    * 4) 로고 — 'teamLogo' 토글에 따라 기본/협회 중 선택. 협회 URL 없으면 기본으로 폴백.
    * 5) 팀 컬러 — preserveTeamColors가 false인 경우만 API 값(`#` prefix 추가)을 적용.
    * 6) 하프 — mapApiStatusToHalf로 PSO만 PK 변환, 나머지는 status 그대로.
-   * 7) 추가시간 — extraManualOverride가 false일 때만 API extra로 갱신.
+   * 7) 추가시간 — extraManualOverride가 false일 때만 API extra로 갱신. 후반·연장 전반·연장 후반이 새로 시작되면 override를 풀어
+   *    이전 구간에서 켜 둔 추가시간이 꺼지게 한다.
    * 8) 페널티 슛아웃 — events에서 PK 시퀀스 재구성. 단, 새 시퀀스가 더 짧으면 기존 값 유지.
    * 9) 득점자/레드카드 — applyScorersAndCards에서 events 가공.
    * 10) 타이머 — HT/BT는 구간 종료 시각, 승부차기·경기 종료는 elapsed 기준 90/120분으로 보정하고 정지.
@@ -1245,6 +1259,7 @@
       }
     }
     // 하프 (PSO만 PK로 변환, 그 외 그대로)
+    const previousHalf = state.half;
     if (m.status) {
       const nextHalf = mapApiStatusToHalf(m.status, m, data._rawEvents || data.events);
       if (!state.psoModeForced) {
@@ -1256,6 +1271,9 @@
     // 추가시간
     // 추가시간: 사용자가 수동으로 토글/조정한 적 있으면(extraManualOverride) API 값으로 덮지 않음.
     // 새 fixture id로 바뀌면 resetFixtureDrivenState에서 override가 풀림.
+    // 새 구간(후반·연장 전반·연장 후반)이 시작되면 이전 구간에서 켜 둔 추가시간은 끝난 것이므로
+    // override를 풀고 API 값(구간 시작에는 보통 없음)을 따른다. HT에 시계를 45:00으로 맞추는 것과 같은 자동 정리.
+    if (previousHalf !== state.half && ['2', 'ET1', 'ET2'].includes(state.half)) state.extraManualOverride = false;
     if (!state.extraManualOverride) {
       state.extra = Math.max(0, Number(m.extra) || 0);
       state.extraShown = m.extra != null && state.extra > 0;
@@ -1330,6 +1348,16 @@
     state.notes.away = buildScorers(events, 'away');
     state.redHome = countRedCards(events, 'home');
     state.redAway = countRedCards(events, 'away');
+    // 점수판 교체 장수 점: 숨김/수정이 반영된 subst 이벤트 수, 교체 명단 인원(최대 칸 수), 연장 진행 여부.
+    // subsLinked는 경기 ID 응답으로 채운 값이라는 표시(경기 ID를 지우면 resetFixtureDrivenState가 false로 되돌림).
+    state.subsLinked = !!data?.matchInfo;
+    state.subsUsed = { home: countSubstitutions(events, 'home'), away: countSubstitutions(events, 'away') };
+    state.subsBench = {
+      home: Array.isArray(data?.homeLineup?.substitutes) ? data.homeLineup.substitutes.length : 0,
+      away: Array.isArray(data?.awayLineup?.substitutes) ? data.awayLineup.substitutes.length : 0,
+    };
+    state.subsExtraTime = typeof evComputePeriodFlags === 'function'
+      && !!evComputePeriodFlags(data?.matchInfo, data?._rawEvents || events).extraTimePlayed;
   }
 
   // ── 득점자 텍스트 빌드 헬퍼 ──────────────────────────────────────────
@@ -1495,6 +1523,11 @@
   window.buildScorerPreviewText = (events, side = 'home') => buildScorers(events, side);
 
   /** Red Card + Second Yellow Card 합산 */
+  /** 한 팀의 교체(subst) 이벤트 수 — 점수판 교체 장수 점에 사용 */
+  function countSubstitutions(events, side){
+    return events.filter(e => e.side === side && isFixtureEventType(e, 'subst')).length;
+  }
+
   function countRedCards(events, side){
     return events.filter(e =>
       e.side === side &&

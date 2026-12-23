@@ -544,6 +544,8 @@
       color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .8));
     }
     .ev-subst-cluster-col .ev-subst-picker-list { padding: 0; }
+    /* 교체 선택 줄은 창이 칸을 다 담지 못할 때만 보인다(같이보기 뷰 is-stacked, watch.css). */
+    .ev-subst-cluster-switch { display: none; }
     .ev-subst-picker-item.is-taken { opacity: .35; pointer-events: none; }
     .ev-edit-field {
       display: flex;
@@ -683,6 +685,18 @@
       font-weight: 800;
       letter-spacing: .04em;
       color: var(--ui-text, #fff);
+      white-space: nowrap;
+    }
+    /* 구간 구분자 옆 그 시점 점수 — 라벨과 세로선으로 나누고 조금 옅게. 숫자 폭을 고정해 줄마다 흔들리지 않게 한다. */
+    .ev-marker-score {
+      flex: 0 0 auto;
+      margin-left: -4px;
+      padding-left: 8px;
+      border-left: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .3);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--ui-text, #fff);
+      opacity: .78;
       white-space: nowrap;
     }
     .ev-bar {
@@ -917,3 +931,38 @@
   content: ''; position: absolute; inset: 0 0 0 4px; pointer-events: none; /* 왼쪽 4px은 색 막대(.ev-bar) */
   border: 1px solid #A9A9A9; border-left: none; border-radius: 0 6px 6px 0;
 }
+
+/* 페이지 밖의 행도 같은 폭으로 조판해 폰트와 줄바꿈이 바뀌면 높이를 다시 측정한다. */
+.lp-stat .ev-list:has(+ .lp-page-nav) { position:relative; padding-right:0; overflow:hidden; }
+.lp-stat .ev-list > .lp-off-page { position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none; }
+/* 지금 페이지의 행 하나가 목록보다 높을 때만 스크롤한다(js/panels/stat-cycle.js _lpRenderPages). */
+.lp-stat .ev-list.lp-page-oversized:has(+ .lp-page-nav) { overflow-y:auto; scrollbar-width:thin; }
+.st-controls.lp-page-nav, .lp-hth-record { display:none; }
+.lp-stat .lp-page-nav, .lp-stat .lp-hth-record:not([hidden]) {
+  display:flex; align-items:center; justify-content:center; gap:6px; flex:none;
+  font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;
+}
+.lp-stat .lp-page-nav { padding-top:4px; }
+.lp-page-nav button:not(.st-pause,.hth-more) {
+  min-width:32px; height:26px; padding:0 8px; color:inherit; cursor:pointer;
+  background:rgba(var(--ui-ink-rgb,255,255,255),.07); border:1px solid var(--line);
+  border-radius:6px; font-size:20px; line-height:1;
+}
+.lp-page-nav button:hover:not(:disabled) { background:rgba(var(--control-accent-rgb),.22); }
+.lp-page-nav button:disabled { opacity:.38; cursor:default; }
+.lp-page-nav span { min-width:50px; text-align:center; }
+/* 더보기는 페이지 번호와 같은 글자 크기와 버튼 높이로 맞춘다. */
+.lp-page-nav .hth-more { margin:0; height:26px; min-height:0; padding:0 8px; gap:.4em; border-radius:6px; font-size:13px; line-height:1; }
+/* 팀 라벨과 승무패의 폭이 달라도 경기 수는 패널 가운데에 둔다. */
+.lp-stat .lp-hth-record:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); margin-bottom:6px; white-space:nowrap; }
+.lp-stat .lp-hth-record b { justify-self:start; max-width:100%; }
+.lp-stat .lp-hth-record strong { justify-self:end; }
+.lp-hth-record b { overflow:hidden; text-overflow:ellipsis; }
+.lp-hth-record strong { display:flex; gap:3px; }
+.lp-hth-record :is(b,i) { padding:3px 5px; border-radius:5px; font-style:normal; }
+.lp-stat .lp-page-nav[hidden], .lp-stat .lp-inactive-team {display:none}
+.lp-stat .ic-team:not(.lp-inactive-team) + .ic-team {border-top-width:1px}
+.lp-stat .lp-inactive-team + .ic-team {border-top:0}
+/* 로고와 대회, 경기장 정보 두 줄을 그대로 두고 기본 높이에 네 경기를 배치한다. */
+.lp-stat .hth-list .hth-content {padding-block:calc(2px * var(--hth-ui-scale,1));gap:calc(1px * var(--hth-ui-scale,1))}
+.lp-stat .ev-list:has(+ .lp-page-nav) > .ev-row:not(.ev-period-marker) {min-height:calc(34px * var(--ev-ui-scale,1))}

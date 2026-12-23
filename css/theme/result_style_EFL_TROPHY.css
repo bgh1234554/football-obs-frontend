@@ -1,0 +1,6 @@
+@import url('./result_style_CARABAO.css');
+
+/* EFL컵과 같은 디자인에서 초록색(#008F5E)과 추가시간 빨간색을 EFL 트로피 색으로 바꿉니다. */
+.fsm-board .score-div { background: #16497B; }
+.fsm-board .time { background: #16497B; }
+.fsm-board .extra-time { background: #EE2A24; }

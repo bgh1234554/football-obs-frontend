@@ -84,3 +84,19 @@ console.log('Substitution ID reconciliation before synthesis: passed');
   assert.equal(JSON.stringify(stats), before);
   console.log('Zero-ID match stats: team/name matching, fuzzy ambiguity and additional evidence passed');
 }
+
+
+// 퇴장 후 GK 투입과 같은 시각의 교차 교체는 입력 순서가 달라도 같은 그리드를 만든다.
+{
+  const source = {startXi:[{playerId:1,grid:'1:1',pos:'G'},{playerId:2,grid:'2:1',pos:'D'}],
+    substitutes:[{playerId:3,position:'Goalkeeper'},{playerId:4,pos:'M'}]};
+  const sub = {type:'subst',side:'home',elapsed:65,playerId:2,assistId:3};
+  const other = {...sub,playerId:1,assistId:4};
+  const red = {...other,type:'Card',detail:'Red Card',elapsed:64};
+  for (const [events,ids] of [[[red,sub],[3,1]],[[sub,other],[3,4]],[[other,sub],[3,4]],[[sub],[1,3]]]) {
+    const result = context.lpApplySubReflectToLineup(source,'home',events);
+    assert.deepEqual(result.startXi.map(p=>p.playerId),ids);
+    assert.deepEqual(result.startXi.map(p=>p.grid),['1:1','2:1']);
+    assert.deepEqual(source.startXi.map(p=>p.playerId),[1,2]);
+  }
+}

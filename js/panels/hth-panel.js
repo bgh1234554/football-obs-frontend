@@ -191,6 +191,38 @@ function hthGetColorSide(match, fixtureData) {
   return 'unknown';
 }
 
+/**
+ * 상대전적 패널 위쪽의 기록 줄("팀 배지 / 최근 N경기 / 승 무 패")을 채운다.
+ *
+ * 계산:
+ *   - 지금 화면에 표시하는 경기(_hthState.displayMatches)만 센다. 더보기로 늘리면 함께 늘어난다.
+ *   - 과거 경기의 홈/원정이 오늘과 뒤바뀌어도 hthGetColorSide()로 현재 홈팀 기준 승패를 구한다.
+ *   - 점수가 없는 경기(연기·취소)는 세지 않는다. 센 경기가 없으면 줄 전체를 숨긴다.
+ *
+ * 참고: 배지는 현재 홈팀의 팀 컬러를 쓴다. 세 칸은 CSS 그리드로 "최근 N경기"를 패널 가운데에 둔다.
+ *
+ * @param {HTMLElement} record .lp-hth-record 요소.
+ * @param {object} data 현재 경기 데이터.
+ */
+function hthFillRecord(record,data) {
+  const totals={home:0,draw:0,away:0};
+  for (const match of _hthState.displayMatches || []) {
+    if (match.homeScore==null || match.awayScore==null) continue;
+    const result=hthGetColorSide(match,data);
+    if (result in totals) totals[result]++;
+  }
+  const count=totals.home+totals.draw+totals.away;
+  record.hidden=!count;
+  record.innerHTML='<span>최근 '+count+'경기</span><strong><i class="tf-win">'+totals.home+'승</i> <i class="tf-draw">'+totals.draw+'무</i> <i class="tf-loss">'+totals.away+'패</i></strong>';
+  const team=document.createElement('b');
+  team.textContent=getTeamName(data,'home') || '홈팀';
+  team.title=team.textContent+' (홈팀) 기준';
+  const colors=getLineupSideColors(data,'home');
+  team.style.background=colors.bg;
+  team.style.color=colors.text;
+  record.prepend(team);
+}
+
 /** ISO-8601 날짜 → 한국 형식 (2024. 10. 6.) */
 function hthFormatDate(isoDate) {
   if (!isoDate) return '';
@@ -227,8 +259,8 @@ function hthFormatRound(round) {
 function hthResolveLogoUrl(teamId, fallbackLogo, fixtureData) {
   const m = fixtureData?.matchInfo;
   if (!m) return fallbackLogo;
-  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && state.homeLogo) || fallbackLogo;
-  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && state.awayLogo) || fallbackLogo;
+  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && state.homeLogo) || fallbackLogo || m.homeTeamLogo;
+  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && state.awayLogo) || fallbackLogo || m.awayTeamLogo;
   return fallbackLogo;
 }
 
@@ -373,9 +405,19 @@ function hthCreateRow(match, fixtureData, panelBackground) {
   metaRight.className = 'hth-meta hth-meta-right';
   const venue = [match.venueName, match.venueCity].filter(Boolean).join(', ');
   metaRight.textContent = [venue, hthFormatDate(match.date)].filter(Boolean).join(' · ');
+  const details=document.createElement('span');
+  details.className='wt-match-details';
+  for (const text of [metaLeft.textContent,venue,hthFormatDate(match.date)]) {
+    if (!text) continue;
+    const line=document.createElement('span');
+    line.textContent=text;
+    details.append(line);
+  }
+  details.title=Array.from(details.children,el=>el.textContent).join('\n');
 
   metaRow.append(metaLeft, metaRight);
   content.appendChild(metaRow);
+  content.appendChild(details);
 
   row.appendChild(content);
   return row;
@@ -533,7 +575,8 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       ? container.querySelector('.hth-list')?.scrollTop || 0 : 0;
     container._hthScrollFixtureKey = fixtureKey;
     const titleBar = hthCreateTitleBar(container);
-    const matches = container.closest('.lp-stat') ? _hthState.displayMatches : pastMatches;
+    // 카메라와 같이보기는 더보기로 펼친 범위를 공유한다. 다른 화면은 이 선택에 관계없이 기존 과거 경기 목록을 유지한다.
+    const matches = container.closest('.lp-stat,#wt-content') ? _hthState.displayMatches : pastMatches;
     if (!matches.length) {
       const empty = document.createElement('div');
       empty.className = 'ev-empty';
@@ -548,6 +591,12 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
     matches.forEach(m => list.appendChild(hthCreateRow(m, fixtureData, panelBackground)));
     if (titleBar) container.replaceChildren(titleBar, list);
     else container.replaceChildren(list);
+    if (container.closest('.lp-stat')) {
+      const record = document.createElement('div');
+      record.className = 'lp-hth-record';
+      hthFillRecord(record,fixtureData);
+      list.before(record);
+    }
     if (matches.length < pastMatches.length) {
       const nextCount = Math.min(10, pastMatches.length - matches.length);
       const more = document.createElement('button');
@@ -559,9 +608,24 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
         // 더보기는 사용자 조작이다. 펼치기 전 길이로 계산된 캠 큰 패널 자동 스크롤이
         // 늘어난 목록 위치를 덮어쓰지 않도록, 직접 스크롤할 때와 같이 자동 스크롤을 멈춘다.
         window.lpStatCancelPanelScrollByUser?.(container);
+        // 캠 큰 패널은 더보기를 눌러도 보던 페이지에 머문다. 목록이 다시 그려지고 페이지가
+        // 다시 나뉘어도, 지금 페이지의 첫 경기가 들어 있는 페이지를 찾아 그대로 보여 준다.
+        //  1. 다시 그리기 전에 지금 페이지 첫 행의 순번(anchorIndex)을 기억한다. 행 요소는 새로 만들어지므로
+        //     요소 대신 순번을 쓴다. 더보기는 목록 뒤에만 경기를 붙여 앞쪽 순번이 바뀌지 않는다.
+        //  2. 다시 그린 뒤 새 행으로 페이지를 바로 나누고(_lpRenderPages), 같은 순번의 행이 든 페이지를 고른다.
+        //  3. 페이지 고르기는 사용자 조작과 같게 처리해 전환 타이머도 그 페이지부터 다시 잡는다.
+        const paged = !!container.closest('.lp-stat');
+        const anchor = paged ? (_lpPages.hth.pages?.[_lpPages.hth.index]?.[0] || null) : null;
+        const anchorIndex = anchor ? [...list.querySelectorAll('.hth-row')].indexOf(anchor) : -1;
         _hthState.extraMatchCount += nextCount;
         hthRerenderCurrent();
-        const firstOlderRow = container.querySelectorAll('.hth-row')[matches.length];
+        const newRows = container.querySelectorAll('.hth-row');
+        const firstOlderRow = newRows[matches.length];
+        if (paged && anchorIndex >= 0 && newRows[anchorIndex]) {
+          _lpRenderPages('hth');
+          const index = _lpPages.hth.pages?.findIndex(page => page.includes(newRows[anchorIndex]));
+          if (index >= 0) _lpSelectPage('hth',index);
+        }
         if (firstOlderRow) {
           firstOlderRow.tabIndex = -1;
           firstOlderRow.focus({ preventScroll: true });

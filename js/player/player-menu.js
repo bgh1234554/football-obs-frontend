@@ -287,7 +287,7 @@ function pmChooseMatchStats(playerId, player, candidates) {
       </div></div></div>`;
   document.getElementById('pmStatChoiceClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
   document.querySelectorAll('[data-stat-choice]').forEach(button => {
     button.addEventListener('click', () => pmShowMatchStats(playerId, player, candidates[Number(button.dataset.statChoice)]));
@@ -331,6 +331,85 @@ function pmHideAll() {
   pmContainer().innerHTML = '';
   _pmActiveId = null;
 }
+
+/**
+ * 같이보기에서 스탯·목록 모달(.pm-modal-backdrop)이 열려 있는지.
+ * 같이보기는 이 모달을 화면을 덮는 창이 아니라 하단 패널 자리에 붙여 보여 주므로, 영상이나 오른쪽 패널을
+ * 누를 때마다 닫히면 사용자는 닫은 적 없이 사라진 것처럼 느끼고 하단 자동 전환도 곧바로 다시 시작된다.
+ * 이때는 바깥 클릭과 빈 배경 클릭으로 닫지 않고 닫기 버튼과 Esc로만 닫는다. 다른 선수를 누르면 그 선수 메뉴로 바뀐다.
+ */
+function pmDockedModalOpen() {
+  return document.body.classList.contains('watch-active')
+    && !!pmContainer().querySelector(':scope > .pm-modal-backdrop');
+}
+
+/**
+ * 같이보기 스탯 창(경기/시즌)의 항목 이름이 한두 글자 때문에 줄이 바뀌지 않게 한다.
+ * - 경기 스탯: 한 줄로 폈을 때 칸보다 조금(20% 이내) 넘치는 이름만 그만큼 글씨를 줄여 한 줄에 둔다.
+ *   더 많이 넘치면 원래 크기로 두고 띄어쓰기 자리에서 두 줄로 나눈다(CSS keep-all).
+ * - 시즌 스탯: 표 머리글은 낱말 안에서 끊지 않는다(keep-all). 그 때문에 표가 칸보다 넓어지면
+ *   머리글 글씨를 5%씩 최대 20%까지 줄이고, 그래도 넘치면 예전처럼 낱말 안에서 줄을 바꾼다.
+ * 크기를 모두 지운 뒤 한꺼번에 재고, 결과를 한꺼번에 쓴다. 글씨 배율 버튼과 창 크기 변경 뒤에도 다시 부른다.
+ */
+const PM_WATCH_LABEL_MIN_RATIO = 0.8;
+function pmFitWatchStatLabels() {
+  const backdrop = document.getElementById('pmBackdrop');
+  if (!backdrop || !document.body.classList.contains('watch-active')) return;
+  // 1) 경기 스탯 항목 이름
+  const labels = [...backdrop.querySelectorAll('.pm-match-stat-scroll .pm-st-label')];
+  labels.forEach(label => { label.style.fontSize = ''; label.classList.add('pm-st-oneline'); });
+  const fits = labels.map(label => {
+    const cs = getComputedStyle(label);
+    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const ratio = (label.clientWidth - pad) / Math.max(1, label.scrollWidth - pad);
+    return { label, base: parseFloat(cs.fontSize), ratio };
+  });
+  fits.forEach(({ label, base, ratio }) => {
+    if (ratio >= 1) return;
+    if (ratio < PM_WATCH_LABEL_MIN_RATIO) { label.classList.remove('pm-st-oneline'); return; }
+    label.style.fontSize = `${Math.floor(base * ratio * 0.98 * 10) / 10}px`;
+  });
+  // 2) 시즌 스탯 대회 탭: 한 줄에 다 안 들어가면 고르지 않은 탭은 로고만 남기고(is-compact),
+  //    그래도 넘치면 고른 탭(이름이 붙어 넓음)이 보이게 탭 줄만 옮긴다.
+  const tabsEl = backdrop.querySelector('.pm-szn-tabs');
+  if (tabsEl) {
+    tabsEl.classList.remove('is-compact');
+    if (tabsEl.scrollWidth > tabsEl.clientWidth + 1) tabsEl.classList.add('is-compact');
+    // 좁혀도 넘치면 잘린 탭 대신 끝을 흐리게 해 뒤에 탭이 더 있음을 보인다(스크롤 위치는 pmSyncSeasonTabEdges).
+    tabsEl.classList.toggle('is-overflow', tabsEl.scrollWidth > tabsEl.clientWidth + 1);
+    const activeTab = tabsEl.querySelector('[aria-pressed="true"]');
+    if (activeTab && tabsEl.scrollWidth > tabsEl.clientWidth + 1) {
+      const left = activeTab.offsetLeft - tabsEl.offsetLeft;
+      if (left < tabsEl.scrollLeft || left + activeTab.offsetWidth > tabsEl.scrollLeft + tabsEl.clientWidth) tabsEl.scrollLeft = left - 8;
+    }
+    pmSyncSeasonTabEdges(tabsEl);
+  }
+  // 3) 시즌 스탯 카드: 하단 높이에 맞춘 글씨가 넘치면 5%씩 최대 30%까지 줄인다.
+  const cards = backdrop.querySelector('.pm-szn-cards');
+  if (cards) {
+    const box = cards.parentElement;
+    cards.style.removeProperty('--pm-szn-fit');
+    for (let ratio = 0.95; box.scrollHeight > box.clientHeight + 1 && ratio >= 0.7 - 0.001; ratio -= 0.05) {
+      cards.style.setProperty('--pm-szn-fit', ratio.toFixed(2));
+    }
+  }
+  // 4) 시즌 스탯 표 머리글
+  const scroll = backdrop.querySelector('#pmModalBody');
+  const heads = [...backdrop.querySelectorAll('.pm-szn-table thead th')];
+  if (!scroll || !heads.length) return;
+  heads.forEach(th => { th.style.fontSize = ''; });
+  scroll.classList.add('pm-szn-keep-words');
+  const bases = heads.map(th => parseFloat(getComputedStyle(th).fontSize));
+  const overflows = () => scroll.scrollWidth > scroll.clientWidth + 1;
+  for (let ratio = 0.95; overflows() && ratio >= PM_WATCH_LABEL_MIN_RATIO - 0.001; ratio -= 0.05) {
+    heads.forEach((th, i) => { th.style.fontSize = `${Math.floor(bases[i] * ratio * 10) / 10}px`; });
+  }
+  if (overflows()) {
+    heads.forEach(th => { th.style.fontSize = ''; });
+    scroll.classList.remove('pm-szn-keep-words');
+  }
+}
+window.pmFitWatchStatLabels = pmFitWatchStatLabels;
 
 // ── 컨텍스트 메뉴 팝업 ────────────────────────────────────────────────────────
 
@@ -471,6 +550,21 @@ function pmShowMenu(playerId, clientX, clientY) {
 /** 클릭한 화면 좌표를 레이아웃 좌표로 변환해 팝업을 옆에 배치하고 화면 경계 안으로 보정한다. */
 function pmPositionPopup(el, cx, cy) {
   const point = toDisplayLayoutPoint(cx, cy);
+  if (document.body.classList.contains('watch-active')) {
+    // 하단 메뉴는 클릭한 가로 위치만 따라간다. 오른쪽 명단은 패널 안의 상대 좌표도 저장하되 넓은 검색창이 필요한 미연결 선수는 제외한다.
+    const right = getDisplayLayoutRect(document.getElementById('wt-right'));
+    el.style.setProperty('--wt-click-x', point.x+'px');
+    if (el.id !== 'pirPopup' && point.x >= right.left && point.x <= right.right && point.y >= right.top && point.y < right.bottom) {
+      el.dataset.watchAnchor = String(point.y-right.top);
+      el.style.setProperty('--wt-anchor-x',(point.x-right.left)+'px');
+    }
+    // 하단 패널(최근/예정 경기, 상대전적, 교체 명단 등)의 팀 이름에서 연 팀 닉네임 창은 하단 전체를 덮지 않고
+    // 하단 안에서 누른 위치에 좁은 창으로만 띄운다. 나머지 하단 카드가 그대로 보인다(css/watch.css [data-watch-float]).
+    const bottom = getDisplayLayoutRect(document.getElementById('wt-bottom'));
+    if (el.id === 'teamNickPopup' && point.x >= bottom.left && point.x <= bottom.right && point.y >= bottom.top && point.y < bottom.bottom) {
+      el.dataset.watchFloat = '';
+    }
+  }
   el.style.left = (point.x + 12) + 'px';
   el.style.top  = (point.y + 12) + 'px';
   pmClampPopupToViewport(el);
@@ -488,15 +582,50 @@ function pmPositionPopup(el, cx, cy) {
 function pmClampPopupToViewport(el, margin = 8) {
   if (!el) el = document.getElementById('pmPopup');
   if (!el) return;
-  const rect = getDisplayLayoutRect(el);
-  const W = document.body.clientWidth, H = document.body.clientHeight;
+  // 검색 결과는 넓은 하단에서 보여 주고 뒤로 가면 원래 위치에 메뉴를 다시 연다.
+  if (el.querySelector('#pmIdFetch')) delete el.dataset.watchAnchor;
+  // 하단 위에 띄운 팀 닉네임 창은 CSS가 위치와 최대 높이를 정한다.
+  if (el.dataset.watchFloat !== undefined && document.body.classList.contains('watch-active')) return;
+  // 오른쪽에서 연 짧은 메뉴는 내용이 바뀌어도 같은 영역 안에서 위아래로만 이동한다.
+  if (el.dataset.watchAnchor && document.body.classList.contains('watch-active')) {
+    const height = document.getElementById('wt-right').clientHeight;
+    const y = Number(el.dataset.watchAnchor);
+    const top = y+16+el.offsetHeight <= height ? y+12 : y-el.offsetHeight-12;
+    el.style.setProperty('--wt-popup-height',(el.offsetHeight+8)+'px');
+    el.style.setProperty('--wt-anchor-y',Math.max(margin,top)+'px');
+    return;
+  }
+  let rect = getDisplayLayoutRect(el);
+  let minX = margin, minY = margin, maxX = document.body.clientWidth - margin, maxY = document.body.clientHeight - margin;
+  // 같이보기: 하단 패널이나 오른쪽 패널에서 연 메뉴(이벤트 행 메뉴, 하단 로고 메뉴 등)는 그 패널 안에서만 움직여
+  // 영상 위로 올라가지 않는다. 하단이 낮아 세로로 다 안 들어가면 버튼을 가로로 늘어놓는다(wt-menu-row).
+  const area = pmWatchMenuArea(rect);
+  if (area) {
+    minX = Math.max(minX, area.left + 4); maxX = Math.min(maxX, area.right - 4);
+    minY = area.top + 4; maxY = area.bottom - 4;
+    if (area.isBottom && rect.height > maxY - minY && !el.classList.contains('wt-menu-row')) {
+      el.classList.add('wt-menu-row');
+      rect = getDisplayLayoutRect(el);
+    }
+  }
   let dx = 0, dy = 0;
-  if (rect.right > W - margin) dx = (W - margin) - rect.right;
-  if (rect.left + dx < margin) dx = margin - rect.left;
-  if (rect.bottom > H - margin) dy = (H - margin) - rect.bottom;
-  if (rect.top + dy < margin) dy = margin - rect.top;
+  if (rect.right > maxX) dx = maxX - rect.right;
+  if (rect.left + dx < minX) dx = minX - rect.left;
+  if (rect.bottom > maxY) dy = maxY - rect.bottom;
+  if (rect.top + dy < minY) dy = minY - rect.top;
   if (dx) el.style.left = (rect.left + dx) + 'px';
   if (dy) el.style.top = (rect.top + dy) + 'px';
+}
+
+/** 같이보기에서 메뉴가 열린 자리가 하단 패널이면 그 영역, 오른쪽 패널이면 그 영역(레이아웃 좌표)을 돌려준다. 영상 위에서 연 메뉴(점수판 등)는 null. */
+function pmWatchMenuArea(rect) {
+  if (!document.body.classList.contains('watch-active')) return null;
+  const bottomEl = document.getElementById('wt-bottom'), rightEl = document.getElementById('wt-right');
+  const bottom = bottomEl?.offsetHeight ? getDisplayLayoutRect(bottomEl) : null;
+  if (bottom && rect.top >= bottom.top - 1 && rect.left < bottom.right) return { left: bottom.left, right: bottom.right, top: bottom.top, bottom: bottom.bottom, isBottom: true };
+  const right = rightEl?.offsetWidth ? getDisplayLayoutRect(rightEl) : null;
+  if (right && rect.left >= right.left - 1) return { left: right.left, right: right.right, top: right.top, bottom: right.bottom, isBottom: false };
+  return null;
 }
 
 // ── 선수 ID 인라인 입력 뷰 (pm-popup 내부에서 전환, 뒤로가기 지원) ─────────────
@@ -779,9 +908,10 @@ async function pmShowMatchStats(playerId, player, stats) {
   pmRenderMatchProfile(player, playerId);
   // 창 크기 슬라이더와 내용 확대 버튼(player-stats-modal-controls.js)
   window.pmMountStatsModalControls?.('match');
+  pmFitWatchStatLabels();
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   const profileId = pmResolveLinkedProfileId(playerId, player);
@@ -801,7 +931,7 @@ async function pmShowMatchStats(playerId, player, stats) {
       const nick = getPlayerNickname(playerId);
       const fullName = nick || pmFormatPlayerName(data.player.fullName || data.player.name || displayName);
       const titleEl = document.querySelector('#pmBackdrop .pm-modal-title');
-      if (titleEl) titleEl.textContent = `경기 스탯 — ${fullName}`;
+      if (titleEl && !document.body.classList.contains('watch-active')) titleEl.textContent = `경기 스탯 — ${fullName}`;
     }
   } catch (_) {
     // fetchPlayerStats 실패 시 기본 프로필 유지
@@ -928,7 +1058,7 @@ async function pmShowSeasonStats(playerId, player) {
   window.pmMountStatsModalControls?.('season');
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   const myReqId = ++_pmSznRequestId;
@@ -1051,6 +1181,12 @@ function pmRenderSeasonPage() {
 
   const v = (x, sfx = '') => displayText(x) ? `${pmEsc(x)}${sfx}` : '-';
 
+  // 같이보기: 24열 표 대신 대회 탭 + 그룹 카드로 그린다(pmRenderSeasonWatch).
+  if (document.body.classList.contains('watch-active')) {
+    pmRenderSeasonWatch(body, list, key, sl, v, { canOlder, canNewer, olderLabel, atOldest });
+    return;
+  }
+
   // 2) 대회·팀별 기록을 한 행씩 만든다. 누락 기록은 '-'로, 카드와 평점은 별도 표시 형식으로 변환한다.
   const tableRows = list.map(rawStat => {
     const stat = normalizeMissingValues(rawStat);
@@ -1148,6 +1284,7 @@ function pmRenderSeasonPage() {
 </div>`;
 
   // 4) 이미 받은 시즌은 인덱스만 바꿔 재렌더하고, 가장 오래된 시즌에서는 한 해 전 시즌만 새로 조회한다.
+  pmFitWatchStatLabels();
   document.getElementById('pmNavOlder')?.addEventListener('click', () => {
     if (_pmSznIdx < _pmSznKeys.length - 1) { _pmSznIdx++; pmRenderSeasonPage(); }
     else pmLoadOlderSeason();
@@ -1155,6 +1292,107 @@ function pmRenderSeasonPage() {
   document.getElementById('pmNavNewer')?.addEventListener('click', () => {
     if (_pmSznIdx > 0) { _pmSznIdx--; pmRenderSeasonPage(); }
   });
+}
+
+/**
+ * 같이보기 시즌 스탯. 하단 높이가 낮고 폭이 넓어 24열 표는 글씨가 11~12px까지 작아지므로,
+ * 대회·팀을 탭으로 고르고 한 대회의 기록을 그룹 카드(기본/슈팅/공격/패스/수비/드리블/경합/파울/카드)로 보여 준다.
+ * - 탭 줄 오른쪽에 시즌 이동(◀ 시즌 ▶)을 둬서 한 줄로 끝낸다. 시즌을 바꾸면 첫 대회로 돌아간다.
+ * - 탭마다 소속팀 로고를, 고른 탭에는 소속팀 이름도 붙인다(대표팀 경기와 클럽 경기를 바로 구분).
+ * - 카드 글씨는 하단 높이에 맞춰 키우고(CSS cqh), 넘치면 pmFitWatchStatLabels가 줄인다.
+ * - 낮은 하단에서는 카드를 한 줄로 늘어놓고 가로로 스크롤한다(CSS 컨테이너 높이 조건).
+ */
+let _pmSznCompIdx = 0;
+let _pmSznCompSeason = '';
+function pmRenderSeasonWatch(body, list, key, sl, v, navState) {
+  if (_pmSznCompSeason !== key) { _pmSznCompSeason = key; _pmSznCompIdx = 0; }
+  _pmSznCompIdx = Math.min(_pmSznCompIdx, Math.max(0, list.length - 1));
+  const stats = list.map(raw => normalizeMissingValues(raw));
+  // 같은 대회에 팀이 둘 이상이면(시즌 중 이적) 탭에 팀 이름을 같이 적는다.
+  const leagueCount = stats.reduce((map, st) => map.set(st.league?.name, (map.get(st.league?.name) || 0) + 1), new Map());
+  const tabs = stats.map((st, i) => {
+    const lg = st.league || {}, tm = st.team || {};
+    const logo = lg.logo ? `<img class="pm-lg-logo" src="${pmEsc(lg.logo)}" alt="" loading="lazy">` : '';
+    // 소속팀은 마우스 없이도 보이게 한다: 모든 탭에 팀 로고, 고른 탭(또는 같은 대회에 팀이 둘 이상인 탭)에는 팀 이름까지.
+    const active = i === _pmSznCompIdx;
+    const teamLogo = tm.logo ? `<img class="pm-lg-logo pm-szn-tab-team" src="${pmEsc(tm.logo)}" alt="" loading="lazy">` : '';
+    const teamName = (active || leagueCount.get(lg.name) > 1) && tm.name ? `<small>${pmEsc(tm.name)}</small>` : '';
+    const team = teamLogo || teamName ? `<em class="pm-szn-tab-teambox">${teamLogo}${teamName}</em>` : '';
+    // 탭 줄이 넘쳐 좁혀질 때(is-compact) 대회 로고가 없는 탭은 대회 이름 앞 세 글자만 남긴다.
+    const short = logo ? '' : `<b class="pm-szn-tab-short">${pmEsc(Array.from(String(lg.name || '-')).slice(0, 3).join(''))}</b>`;
+    return `<button type="button" class="pm-szn-tab" data-comp="${i}" aria-pressed="${active}" title="${pmEsc([lg.name, tm.name].filter(Boolean).join(' · '))}">${logo}<span>${pmEsc(lg.name || '-')}</span>${short}${team}</button>`;
+  }).join('');
+  // 시즌 이동: 평소에는 화살표만, 불러오는 중/기록 없음 상태는 글자로 보여 준다.
+  const olderText = navState.atOldest && _pmSznOlderState !== 'idle' ? navState.olderLabel : '&#9664;';
+  const nav = document.getElementById('pmSznNav');
+  if (nav) nav.innerHTML = `
+<div class="pm-szn-watch-bar">
+  <div class="pm-szn-tabs" role="toolbar" aria-label="대회">${tabs}</div>
+  <div class="pm-szn-nav">
+    <button class="pm-nav-btn" id="pmNavOlder" ${navState.canOlder ? '' : 'disabled'} title="이전 시즌">${olderText}</button>
+    <span class="pm-szn-key">${pmEsc(key)}</span>
+    <button class="pm-nav-btn" id="pmNavNewer" ${navState.canNewer ? '' : 'disabled'} title="다음 시즌">&#9654;</button>
+  </div>
+</div>`;
+
+  const st = stats[_pmSznCompIdx];
+  if (!st) {
+    body.innerHTML = `<div class="pm-empty">${sl('emptyData','데이터 없음')}</div>`;
+  } else {
+    const gm = st.games || {}, sh = st.shots || {}, gl = st.goals || {}, ps = st.passes || {}, tk = st.tackles || {};
+    const dr = st.dribbles || {}, du = st.duels || {}, fo = st.fouls || {}, cd = st.cards || {};
+    const yellow = (cd.yellow > 0 ? `<span class="pm-card-y">${cd.yellow}</span>` : '') + (cd.yellowred > 0 ? `<span class="pm-card-yr">${cd.yellowred}</span>` : '');
+    const groups = [
+      ['groupBasic','기본', [['appearances','출전',v(gm.appearences)],['lineups','선발',v(gm.lineups)],['minutes','출전 시간',gm.minutes != null ? `${pmEsc(gm.minutes)}'` : '-'],['rating','평점',_pmRatingHtml(gm.rating)]]],
+      ['groupShots','슈팅', [['shotsTotal','전체 슈팅',v(sh.total)],['shotsOn','유효 슈팅',v(sh.on)]]],
+      ['groupAttack','공격', [['goalsTotal','득점',v(gl.total)],['assists','도움',v(gl.assists)],['saves','선방',v(gl.saves)]]],
+      ['groupPasses','패스', [['passesTotal','전체 패스',v(ps.total)],['passesKey','키패스',v(ps.key)],['passesAccuracy','패스 성공률',ps.accuracy != null ? `${pmEsc(ps.accuracy)}%` : '-']]],
+      ['groupDefense','수비', [['tacklesTotal','태클',v(tk.total)],['tacklesBlocks','블록',v(tk.blocks)],['interceptions','인터셉트',v(tk.interceptions)]]],
+      ['groupDribbles','드리블', [['dribblesAttempts','시도',v(dr.attempts)],['dribblesSuccess','성공',v(dr.success)]]],
+      ['groupDuels','경합', [['duelsTotal','전체',v(du.total)],['duelsWon','승리',v(du.won)]]],
+      ['groupFouls','파울', [['foulsDrawn','피파울',v(fo.drawn)],['foulsCommitted','파울',v(fo.committed)]]],
+      ['groupCards','카드', [['yellowCards','옐로카드',yellow || '-'],['redCards','레드카드',cd.red > 0 ? `<span class="pm-card-r">${cd.red}</span>` : '-']]],
+    ];
+    // 그룹 이름이 항목 이름 앞뒤에 붙어 있으면(드리블 시도 -> 시도, 전체 슈팅 -> 전체) 카드 안에서는 뗀다.
+    const itemLabel = (group, k, fb) => {
+      const label = sl(k, fb);
+      if (label.startsWith(group + ' ')) return label.slice(group.length + 1);
+      return label.endsWith(' ' + group) ? label.slice(0, -group.length - 1) : label;
+    };
+    body.innerHTML = `<div class="pm-szn-cards">${groups.map(([gk, gfb, items]) => {
+      const group = sl(gk, gfb);
+      return `<section class="pm-szn-card" style="--items:${items.length}"><h4>${pmEsc(group)}</h4><dl>${items.map(([k, fb, val]) =>
+        `<div><dt>${pmEsc(itemLabel(group, k, fb))}</dt><dd>${val}</dd></div>`).join('')}</dl></section>`;
+    }).join('')}</div>`;
+  }
+
+  pmFitWatchStatLabels();
+  nav?.querySelector('.pm-szn-tabs')?.addEventListener('scroll', e => pmSyncSeasonTabEdges(e.currentTarget), { passive: true });
+  // 좁혀도 넘치는 탭 줄은 세로 휠로도 가로로 넘긴다(스크롤바는 숨겨 둔다).
+  nav?.querySelector('.pm-szn-tabs')?.addEventListener('wheel', e => {
+    const tabsEl = e.currentTarget;
+    if (tabsEl.scrollWidth <= tabsEl.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    tabsEl.scrollLeft += e.deltaY;
+  }, { passive: false });
+  nav?.querySelectorAll('.pm-szn-tab').forEach(tab => tab.addEventListener('click', () => {
+    _pmSznCompIdx = Number(tab.dataset.comp);
+    pmRenderSeasonPage();
+  }));
+  document.getElementById('pmNavOlder')?.addEventListener('click', () => {
+    if (_pmSznIdx < _pmSznKeys.length - 1) { _pmSznIdx++; pmRenderSeasonPage(); }
+    else pmLoadOlderSeason();
+  });
+  document.getElementById('pmNavNewer')?.addEventListener('click', () => {
+    if (_pmSznIdx > 0) { _pmSznIdx--; pmRenderSeasonPage(); }
+  });
+}
+
+/** 넘치는 시즌 대회 탭 줄의 양 끝 중 더 넘길 탭이 있는 쪽만 흐리게 한다(CSS mask). */
+function pmSyncSeasonTabEdges(tabsEl) {
+  const max = tabsEl.scrollWidth - tabsEl.clientWidth;
+  tabsEl.classList.toggle('has-before', tabsEl.scrollLeft > 1);
+  tabsEl.classList.toggle('has-after', tabsEl.scrollLeft < max - 1);
 }
 
 /**
@@ -1257,7 +1495,7 @@ function pmShowNicknameList() {
 
   document.getElementById('pmModalClose').addEventListener('click', pmHideAll);
   document.getElementById('pmBackdrop').addEventListener('click', e => {
-    if (e.target === e.currentTarget) pmHideAll();
+    if (e.target === e.currentTarget && !pmDockedModalOpen()) pmHideAll();
   });
 
   // 3) 삭제를 목록에 위임해 저장값·해당 행·제목의 개수를 갱신하고 경기 화면에도 반영한다.
@@ -1290,7 +1528,8 @@ function pmInit() {
     );
 
     if (!dpEl) {
-      if (c.innerHTML.trim()) pmHideAll();
+      // 같이보기의 하단 스탯·목록 모달은 바깥 클릭으로 닫지 않는다(pmDockedModalOpen).
+      if (c.innerHTML.trim() && !pmDockedModalOpen()) pmHideAll();
       return;
     }
 
