@@ -156,6 +156,8 @@ const SETTINGS_DEFAULTS = {
   ...Object.fromEntries(Object.entries(WATCH_SETTINGS).map(([k,spec]) => [k,spec[2]])),
   uiMode: 'dark',
   teamName: 'long',   // 라인업 chip + 벤치/부상 컬럼 헤더의 팀명 표시 (default 풀네임)
+  // 점수판 팀 칸 바깥쪽에 사용한 교체 장수를 세로 점 기둥으로 덧붙여 표시(경기 ID 연동 + 자동 모드에서만).
+  scoreboardSubs: 'on',
   lineup: 'short',
   scorer: 'long',
   roster: 'long',
@@ -698,7 +700,7 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'bigLineupVisible', 'bigInfoVisible', 'bigLineupAuto',
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
-  'noteShowRedCards', 'greenscreen', 'bigPanelLinked',
+  'noteShowRedCards', 'scoreboardSubs', 'greenscreen', 'bigPanelLinked',
   'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeHth', 'statCycleModeTeamFixtures',
   'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeMatchInfo', 'statCycleModeInjuries',
   'popoutModals',
@@ -1707,7 +1709,7 @@ function createQuickSettingRow(category, compact = false) {
     input.closest('.sp-switch').classList.add('sp-switch-mini');
     row.querySelector('.sp-label-main').textContent = {
       lineup: '이름 풀네임 표기', lineupHideInitial: '이니셜 제거', splitLineup: '라인업 분할', roster: '이름 풀네임 표기',
-      event: '이름 풀네임 표기', eventHideInitial: '이니셜 제거', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임',
+      event: '이름 풀네임 표기', eventHideInitial: '이니셜 제거', scorer: '득점자 풀네임', teamName: '팀 이름 풀네임', scoreboardSubs: '사용한 교체 장수',
     }[category] || row.querySelector('.sp-label-main').textContent;
   }
   input.checked = getSetting(category) === getSwitchSides(category).on;

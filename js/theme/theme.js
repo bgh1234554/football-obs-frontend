@@ -414,6 +414,9 @@
     // 점수·로고 메뉴와 같이 조작 버튼 아래에 구분선을 두고 설정 토글을 맨 아래에 둔다.
     menu.append(createQuickSettingRow('teamName', true));
     syncSwitchUi('teamName');
+    // 팀 이름 풀네임 바로 아래에 교체 장수 점 표시 토글을 둔다.
+    menu.append(createQuickSettingRow('scoreboardSubs', true));
+    syncSwitchUi('scoreboardSubs');
     if (boardAnchor) {
       menu.dataset.boardMenuSide = side;
       positionTeamMenu(menu, side);

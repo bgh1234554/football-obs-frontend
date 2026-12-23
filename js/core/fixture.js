@@ -926,6 +926,10 @@
     state.extraManualOverride = false; // 새 fixture로 넘어가면 override 풀림
     state.redHome = 0;
     state.redAway = 0;
+    state.subsUsed = { home: 0, away: 0 };
+    state.subsBench = { home: 0, away: 0 };
+    state.subsExtraTime = false;
+    state.subsLinked = false;
     state.notes = { home: '', away: '' };
     if (typeof window.pauseClockTimer === 'function') window.pauseClockTimer();
     else state.running = false;
@@ -1344,6 +1348,16 @@
     state.notes.away = buildScorers(events, 'away');
     state.redHome = countRedCards(events, 'home');
     state.redAway = countRedCards(events, 'away');
+    // 점수판 교체 장수 점: 숨김/수정이 반영된 subst 이벤트 수, 교체 명단 인원(최대 칸 수), 연장 진행 여부.
+    // subsLinked는 경기 ID 응답으로 채운 값이라는 표시(경기 ID를 지우면 resetFixtureDrivenState가 false로 되돌림).
+    state.subsLinked = !!data?.matchInfo;
+    state.subsUsed = { home: countSubstitutions(events, 'home'), away: countSubstitutions(events, 'away') };
+    state.subsBench = {
+      home: Array.isArray(data?.homeLineup?.substitutes) ? data.homeLineup.substitutes.length : 0,
+      away: Array.isArray(data?.awayLineup?.substitutes) ? data.awayLineup.substitutes.length : 0,
+    };
+    state.subsExtraTime = typeof evComputePeriodFlags === 'function'
+      && !!evComputePeriodFlags(data?.matchInfo, data?._rawEvents || events).extraTimePlayed;
   }
 
   // ── 득점자 텍스트 빌드 헬퍼 ──────────────────────────────────────────
@@ -1509,6 +1523,11 @@
   window.buildScorerPreviewText = (events, side = 'home') => buildScorers(events, side);
 
   /** Red Card + Second Yellow Card 합산 */
+  /** 한 팀의 교체(subst) 이벤트 수 — 점수판 교체 장수 점에 사용 */
+  function countSubstitutions(events, side){
+    return events.filter(e => e.side === side && isFixtureEventType(e, 'subst')).length;
+  }
+
   function countRedCards(events, side){
     return events.filter(e =>
       e.side === side &&

@@ -701,3 +701,23 @@
 #boardAggControls .manual-score-quick-hint { border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent); padding-left: 14px; }
 #boardAggControls .manual-score-pso-toggle input { appearance: auto; width: 14px; height: 14px; margin: 0; padding: 0; accent-color: currentColor; }
 #boardAggControls .manual-score-pso-notice { text-align: center; font-size: 13px; line-height: 1.6; }
+
+/* 교체 장수 점 기둥 - 팀명 칸 바로 바깥쪽 여백 자리에 세로로 배치(fsm-board.js syncFsmSubsColumns). 위에서부터 채우고 기둥이 늘면 팀명 쪽으로 붙인다. */
+#board.fsm-board .team-name:has(> .fsm-subs) { position: relative; }
+#board.fsm-board .fsm-subs {
+  position: absolute;
+  top: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(var(--fsm-subs-rows, 5), var(--fsm-subs-size, 4px));
+  grid-auto-columns: var(--fsm-subs-size, 4px);
+  gap: var(--fsm-subs-gap, 2px);
+  pointer-events: none;
+  z-index: 3;
+}
+#board.fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) - var(--fsm-subs-shift, 0px)); }
+#board.fsm-board .fsm-subs.away { left: calc(100% + var(--fsm-subs-inset, 8px) - var(--fsm-subs-shift, 0px)); direction: rtl; }
+#board.fsm-board .fsm-subs[hidden] { display: none; }
+/* 팀 칸 색 전환(팀 색 맞바꾸기 등)과 같은 시간으로 점 색도 바꾼다. */
+#board.fsm-board .fsm-subs-dot { background: var(--fsm-subs-unused, rgba(255, 255, 255, .3)); transition: background-color var(--fsm-transition-duration, .9s) ease-in-out; }
+#board.fsm-board .fsm-subs-dot.used { background: var(--fsm-subs-used, #ffffff); }

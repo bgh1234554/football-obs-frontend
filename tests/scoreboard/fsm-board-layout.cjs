@@ -22,11 +22,40 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
   assert(errors.every(error=>Math.abs(error)<.2),JSON.stringify({theme,names,agg,errors}));
  }
  }
- console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores:',theme);
+ // 교체 장수 점: 팀명 바로 바깥쪽에 덧붙이므로 켜도 팀명 칸 폭·글꼴은 그대로이고, 점은 팀 칸 안에서 팀명·로고와 겹치지 않는다.
+ const manualBefore=await page.evaluate(()=>state.manualMode);
+ await page.addStyleTag({content:'*{transition:none!important;animation:none!important}'});
+ for(const [names,used,bench] of [[['A','B'],[3,1],[0,0]],[['A Very Long Football Club Name','Another Long Football Club Name'],[12,7],[15,0]]]){
+  const measure=async on=>page.evaluate(async({names,used,bench,on})=>{state.homeName=names[0];state.awayName=names[1];state.aggEnabled=false;state.manualMode=false;state.subsLinked=true;state.subsUsed={home:used[0],away:used[1]};state.subsBench={home:bench[0],away:bench[1]};state.subsExtraTime=false;settingsState.scoreboardSubs=on?'on':'off';render();fsmBoardRender();
+   const r=e=>e.getBoundingClientRect();
+   return ['home','away'].map(side=>{const card=document.getElementById(side+'Card'),name=card.querySelector('.team-name'),text=name.querySelector('.text'),col=name.querySelector('.fsm-subs'),logo=document.getElementById(side==='home'?'team-logo-left':'team-logo-right');
+    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.children.length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON()};});},{names,used,bench,on});
+  const off=await measure(false),on=await measure(true);
+  on.forEach((s,i)=>{const label=JSON.stringify({theme,names,side:i,off:off[i],on:s});
+   assert(Math.abs(s.nameWidth-off[i].nameWidth)<=1&&s.font===off[i].font,label);
+   assert(s.col&&s.col.left>=s.card.left-.5&&s.col.right<=s.card.right+.5,label);
+   assert(s.col.right<=s.text.left||s.col.left>=s.text.right,label);
+   assert(!(s.col.right>s.logo.left+1&&s.col.left<s.logo.right-1&&s.col.bottom>s.logo.top&&s.col.top<s.logo.bottom),label);
+   assert.equal(s.usedDots,Math.min(used[i],s.dots),label);});
+ }
+ await page.evaluate(manual=>{document.querySelectorAll('style').forEach(s=>{if(s.textContent.startsWith('*{transition:none!important'))s.remove();});settingsState.scoreboardSubs='on';state.subsLinked=false;state.manualMode=manual;render();fsmBoardRender();},manualBefore);
+ console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores, substitution dots:',theme);
 }
+// 교체 장수 칸 수: 정규 5칸, 연장 6칸, 넘게 쓰면 쓴 만큼, 교체 명단 인원이 상한. 7칸까지 한 기둥, 8칸부터 고르게 나눈다.
+const manualModeBefore=await page.evaluate(()=>state.manualMode);
+const subsCounts=await page.evaluate(()=>{const run=(used,bench,et)=>{state.subsUsed={home:used,away:0};state.subsBench={home:bench,away:0};state.subsExtraTime=et;return fsmSubsCounts('home');};return [run(2,15,false),run(2,15,true),run(7,15,false),run(9,7,false)];});
+assert.deepEqual(subsCounts,[{total:5,used:2},{total:6,used:2},{total:7,used:7},{total:7,used:7}]);
+const subsRows=await page.evaluate(async()=>{settingsState.scoreboardSubs='on';state.manualMode=false;state.subsLinked=true;state.subsBench={home:0,away:0};state.subsExtraTime=false;const rows=[];for(const used of [7,8,12]){state.subsUsed={home:used,away:0};render();fsmBoardRender();rows.push(getComputedStyle(document.getElementById('subsHome')).getPropertyValue('--fsm-subs-rows').trim());}
+ state.manualMode=true;render();fsmBoardRender();const manualHidden=document.getElementById('subsHome').hidden;state.manualMode=false;state.subsLinked=false;render();fsmBoardRender();return {rows,manualHidden,unlinkedHidden:document.getElementById('subsHome').hidden};});
+assert.deepEqual(subsRows,{rows:['7','4','6'],manualHidden:true,unlinkedHidden:true});
+await page.evaluate(manual=>{state.manualMode=manual;state.subsUsed={home:0,away:0};render();fsmBoardRender();},manualModeBefore);
+console.log('PASS substitution dot counts, column split, hidden in manual mode and without fixture');
 await page.evaluate(()=>{state.half='PK';state.pk.home=['G','M','G','G','M','G','G'];state.pk.away=['M','G'];state.redHome=2;state.redAway=1;render();fsmBoardRender();});
 assert.equal(await page.locator('#pso-left .pso-circle').count(),7);assert.equal(await page.locator('#pso-right .pso-circle').count(),5);assert.equal(await page.locator('#rcHome').count(),1);assert.equal(await page.locator('#rcHome .rc-card').count(),2);
-await page.evaluate(()=>{state.pk.home=['M'];state.pk.away=[];render();fsmBoardRender();});assert.equal(await page.locator('#pso-left .pso-circle').count(),5);assert.equal(await page.locator('#pso-right .pso-circle').first().evaluate(e=>e.style.background),'');
+await page.evaluate(()=>{state.pk.home=['G','M'];state.pk.away=[];render();fsmBoardRender();});assert.equal(await page.locator('#pso-left .pso-circle').count(),5);
+// 미시도 공은 테마에 따라 빈 배경이거나 테두리 색으로 채워지므로, 성공/실축 색과 다른지만 확인한다.
+const psoBackgrounds=await page.evaluate(()=>{const bg=selector=>document.querySelector(selector).style.background;return {goal:bg('#pso-left .pso-circle:nth-child(1)'),miss:bg('#pso-left .pso-circle:nth-child(2)'),pending:bg('#pso-right .pso-circle')};});
+assert.notEqual(psoBackgrounds.pending,psoBackgrounds.goal);assert.notEqual(psoBackgrounds.pending,psoBackgrounds.miss);
 console.log('PASS asymmetric PSO attempts, sudden death, reset, red cards and unique IDs');
 await page.evaluate(()=>{activatePage('schedule');document.querySelector('#games-list').innerHTML='<div style="height:3000px">matches</div>';});await page.locator('#games-list').hover();await page.mouse.wheel(0,500);await page.waitForTimeout(200);assert(await page.locator('#games-list').evaluate(e=>e.scrollTop>0));assert.deepEqual(errors,[]);console.log('PASS schedule wheel scrolling and no page errors');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1});
