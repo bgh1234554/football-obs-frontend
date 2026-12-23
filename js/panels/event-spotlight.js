@@ -371,12 +371,20 @@
           if (!removedByIdentity.has(identity)) removedByIdentity.set(identity, []);
           removedByIdentity.get(identity).push(oldKey);
         }
-        for (const row of rows) {
-          const newKey = row.dataset.evKey;
-          if (seenKeys.has(newKey) || correctedKeys.has(newKey)) continue;
+        // 같은 정체성의 사라진 키나 새 행이 둘 이상이면 어느 것끼리 짝인지 알 수 없다.
+        // 이때는 옛 키를 소모하지 않고 새 행을 그대로 알린다(오매칭으로 새 이벤트를 놓치는 것보다 낫다).
+        const pending = rows.filter(row => !seenKeys.has(row.dataset.evKey) && !correctedKeys.has(row.dataset.evKey));
+        const addedByIdentity = new Map();
+        for (const row of pending) {
           const identity = slot ? row.dataset.evPlayerIdentity : row.dataset.evIdentity;
-          const oldKey = identity && removedByIdentity.get(identity)?.shift();
-          if (!oldKey) continue;
+          if (identity) addedByIdentity.set(identity, (addedByIdentity.get(identity) || 0) + 1);
+        }
+        for (const row of pending) {
+          const newKey = row.dataset.evKey;
+          const identity = slot ? row.dataset.evPlayerIdentity : row.dataset.evIdentity;
+          const removed = identity && removedByIdentity.get(identity);
+          if (!removed || removed.length !== 1 || addedByIdentity.get(identity) !== 1) continue;
+          const oldKey = removed.shift();
           latestByKey.set(oldKey, row);
           correctedKeys.add(newKey);
           linkedOld.add(oldKey);

@@ -2037,6 +2037,9 @@ function lpPreviousMarkers(source, lineup, side, stats) {
       lpPreviousMinutes.set(id,entry);
       fetchFixture(id,{silent:true,timeoutMs:10000}).then(data=>{
         if (lpPreviousMinutes.get(id)!==entry) return;
+        // evInferSubOut은 경기 시계(matchInfo.elapsed)가 교체 시각보다 충분히 지났을 때만 OUT을 추정한다.
+        // 지난 경기 응답(previousFixture)에는 시계가 없으므로 출전 시간과 함께 받은 경기 정보를 보관한다.
+        entry.matchInfo = {elapsed:data?.matchInfo?.elapsed, status:data?.matchInfo?.status};
         for (const p of data?.playerStats || []) {
           if (p.playerId>0 && p.minutes>0) entry.set(Number(p.playerId),p.minutes);
         }
@@ -2045,7 +2048,7 @@ function lpPreviousMarkers(source, lineup, side, stats) {
     }
     for (const p of stats) p.minutes ??= lpPreviousMinutes.get(id).get(Number(p.playerId));
   }
-  const data = {matchInfo:{fixtureId:id},[side+'Lineup']:lineup,playerStats:stats,events};
+  const data = {matchInfo:{...lpPreviousMinutes.get(id)?.matchInfo,fixtureId:id},[side+'Lineup']:lineup,playerStats:stats,events};
   data.events = evPatchSubstEvents(events,id,data);
   return lpResolveSubstEventIdsForAggregation(data);
 }

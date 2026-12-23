@@ -895,7 +895,8 @@ function getManualKindLabel(kind) {
 function hasManualOverrideForKind(fixtureId, side, kind) {
   const sideData = getManualSideData(fixtureId, side);
   if (!sideData) return false;
-  if (kind === 'lineup') return !!sideData.lineup;
+  // 선발 편집기에도 감독 칸(coachField)이 있으므로 감독만 고친 경우에도 초기화할 수 있게 한다.
+  if (kind === 'lineup') return !!sideData.lineup || !!sideData.coachName;
   if (kind === 'bench') return Array.isArray(sideData.bench) || !!sideData.coachName;
   if (kind === 'injury') return !!(sideData.injuries && sideData.injuries.length);
   if (kind === 'coach') return !!sideData.coachName;
@@ -1266,8 +1267,8 @@ function resetManualPanelKind() {
   if (!modalState) return;
   const keepOther = modalState.other && rosterTeamChanged(modalState.other);
   deleteManualKind(modalState.fixtureId, modalState.side, modalState.kind);
-  // 교체 명단 모달엔 감독 칸도 있으므로 초기화 시 감독 수동값도 같이 지운다.
-  if (modalState.kind === 'bench') deleteManualKind(modalState.fixtureId, modalState.side, 'coach');
+  // 교체 명단과 선발 편집기엔 감독 칸도 있으므로 초기화 시 감독 수동값도 같이 지운다.
+  if (modalState.kind === 'bench' || modalState.kind === 'lineup') deleteManualKind(modalState.fixtureId, modalState.side, 'coach');
   if (keepOther) {
     switchRosterTeam(modalState.other.side);
     const remaining = lineupPanelState.currentEditor || lineupPanelState.manualModal;

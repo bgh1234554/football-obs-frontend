@@ -484,6 +484,10 @@ function evInferSubOut(events, data, overrides) {
       if (!(id>0) || subs.some(e=>Number(overrides[evSubstEventKey(e)]?.player?.playerId ?? e.playerId)===id)) return false;
       const incoming = subs.find(e=>Number(overrides[evSubstEventKey(e)]?.assist?.playerId ?? e.assistId)===id);
       if (!incoming || incoming.elapsed>=ev.elapsed) return false;
+      // 그 시각까지 퇴장(레드, 경고 누적)당한 선수도 출전 시간이 같게 끝난다. 교체로 나갔다고 단정할 수 없어 후보에서 뺀다.
+      const cards = events.filter(e=>e?.side===side && evTypeIs(e,'Card') && Number(e.playerId)===id && e.elapsed<=ev.elapsed);
+      if (cards.some(e=>e._isCumulativeRed || evDetailIs(e.detail,'Red Card') || evDetailIs(e.detail,'Second Yellow Card'))
+        || cards.filter(e=>evDetailIs(e.detail,'Yellow Card')).length>=2) return false;
       const stats = (data.playerStats || []).filter(p=>p.side===side && Number(p.playerId)===id);
       return stats.length===1 && Number(stats[0].minutes)===ev.elapsed-incoming.elapsed;
     });
@@ -622,7 +626,9 @@ function evOpenSubstPicker(ev, field, fixtureData) {
     ].filter(Boolean);
   if (field === 'assist') allPlayers = evSortSubstInCandidates(allPlayers, ev.side, fixtureData);
 
-  document.querySelector('.ev-subst-picker-overlay')?.remove();
+  // 묶음 편집 창(event-hide.js)이 열려 있으면 evClose로 닫아 키보드 리스너와 ResizeObserver까지 정리한다.
+  const previous = document.querySelector('.ev-subst-picker-overlay');
+  if (previous?.evClose) previous.evClose(); else previous?.remove();
 
   const overlay = document.createElement('div');
   overlay.className = 'ev-subst-picker-overlay';
@@ -1318,7 +1324,10 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext, collisions = 
   // 렌더 키는 코멘트/어시스트/세부 종류까지 담아 API가 나중에 고치면 바뀐다. 신규 이벤트 알림
   // (event-spotlight.js)이 고쳐진 기존 이벤트를 새 이벤트로 착각하지 않도록 잘 안 바뀌는 값만 따로 둔다.
   // 팀·종류·분은 코멘트/어시스트 수정, 팀·종류·선수 ID는 분 수정(예: 교체 46분 -> 45분)에 대응한다.
-  const identityBase = [ev.side || '', String(ev.type || '').toLowerCase()];
+  // 카드는 경고/퇴장 판정까지 넣는다. 같은 선수의 경고가 퇴장으로 바뀐 것은 고쳐진 기존 이벤트가 아니라 새 소식이다.
+  const cardRuling = !evTypeIs(ev, 'Card') ? []
+    : [ev._isCumulativeRed || evDetailIs(ev.detail, 'Red Card') || evDetailIs(ev.detail, 'Second Yellow Card') ? 'red' : 'yellow'];
+  const identityBase = [ev.side || '', String(ev.type || '').toLowerCase(), ...cardRuling];
   row.dataset.evIdentity = [...identityBase, Number(ev.elapsed ?? -1)].join('|');
   if (Number(ev.playerId) > 0) row.dataset.evPlayerIdentity = [...identityBase, `pid:${Number(ev.playerId)}`].join('|');
   if (evTypeIs(ev, 'Goal') || (evTypeIs(ev, 'Card') &&

@@ -54,7 +54,9 @@ const WatchView = (() => {
       Size: [Math.min(70, maxSize), maxSize],
       Left: [0, Math.min(20, Math.max(0, size - 47))],
       // 자동 높이가 음수(명단을 아래로 늘린 상태)여도 드래그와 저장값이 그 위치에서 이어지도록 하한을 거기까지 넓힌다.
-      Up: [Math.max(-45, Math.min(0, Math.floor(squareUp * 10000 / w) / 100)), Math.min(45, Math.max(0, (y - 356 * scale) * 100 / w))]
+      // 세로로 긴 창에서는 자동 높이가 -45%보다 낮을 수 있어 고정 하한을 두지 않는다. squareUp은 y-h(명단이 화면 끝까지)
+      // 아래로 내려가지 않고, 저장 검증 하한(WATCH_SETTINGS.watchUp, -300%)과도 맞춘다.
+      Up: [Math.max(WATCH_SETTINGS.watchUp[3], Math.min(0, Math.floor(squareUp * 10000 / w) / 100)), Math.min(45, Math.max(0, (y - 356 * scale) * 100 / w))]
     };
     const left = Math.min(value('Left'), limits.Left[1]) * w / 100;
     const up = value('Up') === 'auto' ? Math.min(squareUp, limits.Up[1]*w/100)

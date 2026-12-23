@@ -76,7 +76,8 @@ function tacticsBenchApplyFixture(data) {
     const sourceLineup = raw._currentLineup ? lineupPanelState.beforeSubstitutions[side + 'Lineup'] : timeline?.fixture?.[`${side}Lineup`];
     const roster = [...(sourceLineup?.startXi || []), ...(sourceLineup?.substitutes || [])];
     // 지난 경기 편집에서 선발 A와 벤치 B를 맞바꾼 뒤 벤치로 내려간 A를 삭제하면, 삭제 기록은 A의 선발 키로 남는다.
-    // lineup-data.js는 원래 벤치 선수만 삭제 기록으로 거르므로, 교체를 재생할 때 삭제된 선수는 벤치에 다시 넣지 않는다.
+    // lineup-data.js는 원래 벤치 선수만 삭제 기록으로 거르므로 삭제된 선수는 재생이 끝난 뒤 벤치에서 뺀다.
+    // 재생 중에 빼면 뒤 기록이 A를 다시 투입할 때 벤치에서 찾지 못해 그 교체가 건너뛰어진다.
     const saved = raw.previousFixture && typeof readManualStore === 'function'
       ? readManualStore()?.[String(canonical?.matchInfo?.fixtureId ?? '')]?.[side]?.previousNames : null;
     const removedKeys = new Set(saved?.fixtureId === raw.previousFixture?.fixtureId ? (saved?.removed || []).map(item => item.key) : []);
@@ -107,9 +108,10 @@ function tacticsBenchApplyFixture(data) {
       if (outIndex < 0 || inIndex < 0) continue;
       const outgoing = starters[outIndex];
       starters[outIndex] = { ...bench[inIndex], grid: outgoing.grid || null };
-      bench.splice(inIndex, 1, ...(removedKeys.has(change.outgoing) ? [] : [{ ...outgoing, grid: null }]));
+      bench.splice(inIndex, 1, { ...outgoing, grid: null });
     }
-    result[`${side}Lineup`] = { ...raw, startXi: starters, substitutes: bench };
+    const finalBench = removedKeys.size ? bench.filter(player => !removedKeys.has(tacticsBenchPlayerKey(player))) : bench;
+    result[`${side}Lineup`] = { ...raw, startXi: starters, substitutes: finalBench };
   }
   return result;
 }

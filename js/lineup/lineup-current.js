@@ -213,13 +213,16 @@ function openCurrentRoster(side, page = 'start', source = 'current', resume = nu
   const actions = document.createElement('div');
   actions.className = 'tn-draft-actions';
   backdrop.querySelector('.tn-tabs').after(actions);
-  const addAction = (label, run) => {
+  // leaves: 이 창을 닫고 상세 편집기로 가는 버튼. 감독 칸은 창과 함께 사라지므로 감독만 고쳐도 확인한다.
+  // (불러오기/빈 명단은 감독 칸을 그대로 두고 선수 행만 다시 만든다.)
+  const addAction = (label, run, leaves = false) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'dp-manual-secondary';
     button.textContent = label;
     button.onclick = () => {
-      const discard = editor.dirty || (!editor.separate && editor.other && rosterTeamChanged(editor.other));
+      const coachChanged = leaves && editor.coach && editor.coach.value !== editor.coach.defaultValue;
+      const discard = editor.dirty || coachChanged || (!editor.separate && editor.other && rosterTeamChanged(editor.other));
       if (discard && !confirm('저장하지 않은 입력 내용을 지우고 계속할까요?')) return;
       run();
     };
@@ -248,7 +251,7 @@ function openCurrentRoster(side, page = 'start', source = 'current', resume = nu
       addAction(label, () => {
         closeTacticsNamesPanel();
         openManualPanel(kind, side);
-      });
+      }, true);
     }
   }
   // 지난 경기와 오늘 경기 탭 사이에서 감독 입력은 공유하고 홈과 원정은 따로 유지한다.

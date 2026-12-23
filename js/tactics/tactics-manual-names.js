@@ -913,8 +913,10 @@ function savePreviousNames(reset = false) {
   const store = readManualStore();
   for (const side of sides) {
     const panel = document.querySelector('[data-tn-side-panel="' + side + '"]');
-    if (!reset) updateManualSideInStore(store, fixtureId, side, data => {
-      stageCoachField(data, side, panel.querySelector('.dp-manual-coach-input'));
+    // 이 창에도 감독 칸(coachField)이 있으므로 초기화하면 감독 수동값도 함께 지운다.
+    updateManualSideInStore(store, fixtureId, side, data => {
+      if (reset) { delete data.coachName; delete data.coachApiBaseline; }
+      else stageCoachField(data, side, panel.querySelector('.dp-manual-coach-input'));
       return data;
     });
     if (panel.currentEditor) {

@@ -512,6 +512,8 @@ function _lpRenderPages(mode) {
   if (state.list !== list || !state.nav?.isConnected) {
     state.observer?.disconnect();
     state.list = list;
+    // 경기 갱신으로 목록이 새로 그려져도 같은 페이지면 읽던 위치를 이어 가도록 사용자 스크롤 위치를 기억한다.
+    list.addEventListener('scroll', () => { state.top = list.scrollTop; }, { passive: true });
     state.rows = [...list.querySelectorAll(':scope > .ev-row, :scope > .hth-row')];
     const nav = lpCycleControls(mode,0,2,()=>{});
     nav.classList.add('lp-page-nav');
@@ -560,7 +562,11 @@ function _lpRenderPages(mode) {
   nav.firstElementChild.disabled = state.index === 0;
   nav.children[2].disabled = state.index >= pages.length - 1;
   nav.children[1].textContent = (state.index+1)+' / '+Math.max(1,pages.length);
-  list.scrollTop = 0;
+  // 선택한 페이지가 바뀔 때만 맨 위로 보낸다. 같은 페이지의 갱신은 위치를 유지하되, 내용이 짧아졌으면 끝으로 맞춘다.
+  const samePage = state.renderedIndex === state.index;
+  state.renderedIndex = state.index;
+  list.scrollTop = samePage ? Math.min(state.top || 0, Math.max(0, list.scrollHeight - list.clientHeight)) : 0;
+  state.top = list.scrollTop;
 }
 
 /**
@@ -1150,6 +1156,8 @@ function lpStatCycleNext() {
 function lpStatReset() {
   _lpPausedPages.clear();
   _lpInjuries.index = _lpPages.events.index = _lpPages.hth.index = 0;
+  // 경기가 바뀌면 이전 경기의 스크롤 위치를 이어 가지 않는다.
+  _lpPages.events.renderedIndex = _lpPages.hth.renderedIndex = null;
   window.evClearBigHeldGlow?.();
   _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
@@ -1175,6 +1183,8 @@ function lpStatPrepareForNewEvent() {
   if (!_lpIsCycleAutoOn() || _lpStatCycle.paused) return false;
   if (!_lpAutoCycleModes().includes('events')) return false;
   _lpPages.events.index = 0;
+  // 새 이벤트를 보여 주려고 돌아오는 것이므로 맨 위(최신 행)부터 보여 준다.
+  _lpPages.events.renderedIndex = null;
   if (_lpStatCycle.mode !== 'events') _lpNewEventReturn = { mode: _lpStatCycle.mode, fixturesPage: _lpStatCycle.fixturesPage };
   _lpAutoClear();
   _lpStatCycle.mode = 'events';

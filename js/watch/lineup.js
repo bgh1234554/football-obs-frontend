@@ -562,9 +562,15 @@
   };
   let pending;
   // 한 번의 경기 갱신에서 명단과 설정 이벤트가 연이어 올 수 있어 마지막 요청만 다음 프레임에 그린다.
+  // 오른쪽 명단의 감독 이름을 입력하는 중에는 다시 그리지 않는다(입력창과 입력값이 사라진다).
+  // 입력을 마치면(저장/취소) finishCoachInlineEdit가 dp-coach-editing을 지운 뒤 rerenderLineupPanels로
+  // lineup:updated를 보내므로, 미룬 다시 그리기는 그때 이 함수가 다시 불려 적용된다.
   function queueRight() {
     cancelAnimationFrame(pending);
-    if (v.active()) pending=requestAnimationFrame(v.drawRight);
+    if (!v.active()) return;
+    pending=requestAnimationFrame(() => {
+      if (!right.querySelector('.wt-coach-name.dp-coach-editing')) v.drawRight();
+    });
   }
   page.addEventListener('watch:layout',queueRight);
   document.addEventListener('page:activated',() => {

@@ -1128,16 +1128,23 @@
    * 명단 감독 이름 입력처럼 body 바깥 깊은 곳에 생기는 입력창은 아래 MutationObserver가 보지 못하므로
    * lineup.js가 입력을 시작한 직후와 명단을 다시 그린 뒤 이 함수를 부른다.
    */
-  v.editingChanged = () => {
-    const next=editing();
-    if (next!==blocked) { blocked=next; restart(); }
-  };
+  // 편집을 시작할 때는 타이머만 멈춘다. restart()는 draw()로 하단을 다시 그려 방금 연 입력창을 지운다.
+  // 편집이 끝나면 restart()로 다시 그리고 순환을 예약한다.
+  function setBlocked(next) {
+    if (next===blocked) return;
+    blocked=next;
+    if (!blocked) return restart();
+    clearTimeout(timer);
+    clearTimeout(rightTimer);
+    rightTimer=null;
+    stopScroll();
+  }
+  v.editingChanged = () => setBlocked(editing());
   // 공통 편집기마다 열림과 닫힘을 알리는 방식이 다르다. DOM 변경마다 순환 시간을 초기화하지 않고 편집 여부가 바뀔 때만 다시 예약한다.
   const observer = new MutationObserver(() => {
     // 점수판을 켜고 끌 때(body.watch-board) 로고의 탭 이동 가능 여부도 맞춘다.
     content.querySelectorAll('.wt-team-logo[data-side]').forEach(syncLogoAction);
-    const next=editing();
-    if (next!==blocked) { blocked=next; restart(); }
+    setBlocked(editing());
   });
   for (const el of [document.body,...document.querySelectorAll('.dp-manual-backdrop'),document.getElementById('settingsBackdrop'),document.getElementById('fixture-overlay')])
     observer.observe(el,{attributes:true,attributeFilter:['class'],childList:true});

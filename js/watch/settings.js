@@ -40,6 +40,7 @@
     b.onclick = action;
     return b;
   };
+  // 스위치는 저장이 거절되면(setSetting false) sync()로 저장된 값을 다시 보여 준다.
   function switches(keys) {
     const list = document.createElement('div');
     list.className='sp-manual-reset-toggles wt-panel-mode-toggles';
@@ -50,7 +51,7 @@
       label.lastChild.textContent=WATCH_SETTINGS[key][1];
       const input = label.querySelector('input');
       input.dataset.watchKey=key;
-      input.onchange=()=>setSetting(key,input.checked?'on':'off');
+      input.onchange=()=>{ if (!setSetting(key,input.checked?'on':'off')) sync(); };
       list.append(label);
     }
     return list;
@@ -137,7 +138,7 @@
       const input=cluster.querySelector('input');
       input.dataset.watchKey=key;
       input.setAttribute('aria-label',label);
-      input.onchange=()=>setSetting(key,input.checked?'on':'off');
+      input.onchange=()=>{ if (!setSetting(key,input.checked?'on':'off')) sync(); };
       row.append(cluster);
       return row;
     }
