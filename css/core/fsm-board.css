@@ -418,11 +418,15 @@
   transition-property: background-color, color, border-color, border-radius, box-shadow;
 }
 .board.fsm-board[data-fsm-theme="pl"] .div-background {
+  /* 실제 중계 그래픽처럼 지그재그 바깥 경계는 강조색, 가운데로 갈수록 팀 대표색이 되는 가로 그라데이션.
+     요소 폭(680px) 기준 37%/63%가 지그재그 양 끝 근처다. 강조색은 fsm-board.js applyTeamColors(pl)가 정한다. */
   background-image: linear-gradient(to right,
-    var(--fsm-pl-home-overlay, #ffffff) 50%,
-    var(--fsm-pl-away-overlay, #ffffff) 50%);
-  /* 원래 지그재그 가장자리와 투명도는 유지하고 색상만 바꿉니다. */
-  mask-image: url('/resources/imgs/background_pl2.png');
+    var(--fsm-pl-home-accent, #ffffff) 37%,
+    var(--fsm-home-primary-color, #ffffff) 50%,
+    var(--fsm-away-primary-color, #ffffff) 50%,
+    var(--fsm-pl-away-accent, #ffffff) 63%);
+  /* 예전 PNG는 반투명 띠라 그라데이션이 흐려져서, 같은 지그재그 모양의 불투명 마스크를 쓴다. */
+  mask-image: url('/resources/imgs/background_pl_zigzag.svg');
   mask-repeat: no-repeat;
   mask-position: center;
   mask-size: 656px 48px;

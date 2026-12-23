@@ -1538,16 +1538,18 @@ function adjustScoreboardWidth(doc = document) {
     if (theme === 'aleague') {
       setFsmStyle('.fsm-board .teams-left, .fsm-board .teams-right', {background: '', color: '', borderBottom: '5px solid transparent', borderTop: 'none'});
     } else if(theme == 'pl') {
-      setFsmStyle('.fsm-board .teams-left', {background: teamColors.homeBg, color: getColorContract(teamColors.homeBg), borderBottom: 'none', borderTop: 'none'});
-      setFsmStyle('.fsm-board .teams-right', {background: teamColors.awayBg, color: getColorContract(teamColors.awayBg), borderBottom: 'none', borderTop: 'none'});
+      // 팀명 글자: 등번호 색이 팀 칸 위에서 충분히 읽히면(WCAG 3:1) 등번호 색, 아니면 흰색/검은색.
+      const plInk = side => {
+        const bg = teamColors[`${side}Bg`], num = teamColors[`${side}Text`];
+        return num && teamColorContrastRatio(bg, num) >= TEAM_COLOR_MIN_TEXT_CONTRAST ? num : getColorContract(bg);
+      };
+      setFsmStyle('.fsm-board .teams-left', {background: teamColors.homeBg, color: plInk('home'), borderBottom: 'none', borderTop: 'none'});
+      setFsmStyle('.fsm-board .teams-right', {background: teamColors.awayBg, color: plInk('away'), borderBottom: 'none', borderTop: 'none'});
       const board = document.querySelector('.fsm-board');
       ['home', 'away'].forEach(side => {
         // CSS transitions expose the previous/interpolated background here.
-        // Contrast must follow the requested color immediately.
-        const rgb = parseAnyColor(teamColors[`${side}Bg`]);
-        const nearWhite = rgb && Math.min(rgb.r, rgb.g, rgb.b) >= 235;
-        board.style.setProperty(`--fsm-pl-${side}-overlay`,
-          nearWhite ? '#000000' : '#ffffff');
+        // The accent must follow the requested color immediately.
+        board.style.setProperty(`--fsm-pl-${side}-accent`, plZigzagAccentColor(teamColors[`${side}Bg`], teamColors[`${side}Text`]));
       });
     } else if(theme == 'bundes' || theme == 'bundes2') {
       // 팀명 칸은 팀 컬러(FNL처럼), 글자는 프리미어리그처럼 칸마다 흰색/검은색 중 더 잘 보이는 쪽.
@@ -2275,6 +2277,24 @@ function adjustScoreboardWidth(doc = document) {
    * @param {string} color 파싱할 배경 색상이다.
    * @returns {string} 밝은 배경에는 #000000, 어둡거나 유효하지 않은 배경에는 #ffffff이다.
    */
+  // 프리미어리그 지그재그 바깥 경계색. 등번호 색이 유채색이면 그 색(맨유 노랑, 토트넘 남색 등),
+  // 흰색/검은색 같은 무채색이면 대표색을 어둡게 섞고(40%: 중계 화면 아스널 지그재그 안쪽이 팀 칸 빨강의
+  // 밝기 38~41%로 측정됨), 대표색이 거의 검정이면 밝게 섞는다.
+  function plZigzagAccentColor(bg, num) {
+    const hsl = color => {
+      const rgb = parseAnyColor(color);
+      if (!rgb) return null;
+      const [r, g, b] = [rgb.r / 255, rgb.g / 255, rgb.b / 255];
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+      return { s: d ? d / (1 - Math.abs(2 * l - 1)) : 0, l };
+    };
+    const n = hsl(num);
+    if (n && n.s >= 0.25 && n.l > 0.08 && n.l < 0.92) return num;
+    const base = hsl(bg);
+    if (!base) return '#ffffff';
+    return base.l < 0.12 ? `color-mix(in srgb, ${bg} 30%, #fff)` : `color-mix(in srgb, ${bg} 40%, #000)`;
+  }
+
   function getColorContract(color) {
     const rgb = parseAnyColor(color);
     if (!rgb || ![rgb.r, rgb.g, rgb.b].every(Number.isFinite)) return '#ffffff';

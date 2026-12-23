@@ -53,8 +53,8 @@ const ScoreboardLogoContrast = (() => {
   // 무관하게 항상 이 해상도로 분석해 MIN_SIMILAR_SHARE 판정이 화면 크기에 따라 흔들리지 않게 한다.
   const ANALYSIS_SIZE = 96;
   // "이미 흰 배경이라 검사를 생략해도 되는지" 판정용 — 팀 컬러 간 유사 판정 기준인
-  // TEAM_COLOR_SIMILAR_DELTA_E(20)를 그대로 쓰면 크림/베이지처럼 흰색과는 뚜렷이 다른 색까지
-  // "거의 흰색"으로 오판한다(예: #ead6be는 흰색과 ΔE 19.85로 20 미만). 실측 사례(Arsenal
+  // TEAM_COLOR_SIMILAR_DELTA_E(30)를 그대로 쓰면 크림/베이지처럼 흰색과는 뚜렷이 다른 색까지
+  // "거의 흰색"으로 오판한다(예: #ead6be는 흰색과 ΔE 19.85로 30 미만). 실측 사례(Arsenal
   // Dzerzhinsk의 크림색 primary)로 발견 — "육안으로 거의 순백"인 경우만 걸러내도록 훨씬 좁은
   // 값을 쓴다.
   const NEAR_WHITE_DELTA_E = 8;

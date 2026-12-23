@@ -664,8 +664,8 @@
   }
 
   // 홈/원정 fallback primary가 서로 비슷하면 원정 쪽만 뒤집는다.
-  // 팀 내부 primary-number는 Delta E 45 이상으로 골라 두었고, 팀 간 similar는 Delta E 20 미만으로 보므로
-  // CIE76 거리 기준으로 swap 이후 원정 배경은 홈 배경에서 최소 약 25 이상 떨어지는 여유가 생긴다.
+  // 팀 내부 primary-number는 Delta E 45 이상으로 골라 두었고, 팀 간 similar는 Delta E 30 미만으로 보므로
+  // CIE76 거리 기준으로 swap 이후 원정 배경은 홈 배경에서 최소 약 15 이상 떨어지는 여유가 생긴다.
   function resolveFixtureFallbackPrimaryConflict(results) {
     const bySide = new Map(results.map(result => [result.side, result.colors]));
     const awayColors = bySide.get('away');
