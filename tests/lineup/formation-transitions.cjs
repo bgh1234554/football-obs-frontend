@@ -20,6 +20,8 @@ assert.equal(context.applyInferredFormation(supplied424), supplied424);
 // API 라인 순서와 좌우를 보존하고 실제 포메이션으로 인식해야 한다.
 assert(context.hasValidFormation({formation:'3-2-4-1'}));
 assert.deepEqual(Array.from(context.buildManualGridValues('3-2-4-1')),['1:1','2:3','2:2','2:1','3:2','3:1','4:4','4:3','4:2','4:1','5:1']);
+assert(context.hasValidFormation({formation:'3-3-3-1'}));
+assert.deepEqual(Array.from(context.buildManualGridValues('3-3-3-1')),['1:1','2:3','2:2','2:1','3:3','3:2','3:1','4:3','4:2','4:1','5:1']);
 const source=Array.from({length:11},(_,i)=>`p${i}`);
 let cases=0;
 for(const from of formations)for(const to of formations){
@@ -76,6 +78,9 @@ for(const [from,to,expected] of [
  ['4-3-3','4-4-2',[0,1,2,3,4,8,6,7,10,5,9]],
  ['4-3-3','4-2-3-1',[0,1,2,3,4,6,7,8,5,10,9]],
  ['3-4-3','3-3-1-3',[0,1,2,3,4,6,7,5,8,9,10]],
+ ['3-3-1-3','3-3-3-1',[0,1,2,3,4,5,6,8,7,10,9]],
+ ['4-2-3-1','3-3-3-1',[0,2,5,3,1,6,4,7,8,9,10]],
+ ['3-4-2-1','3-3-3-1',[0,1,2,3,4,6,7,8,5,9,10]],
  ['4-2-2-2','3-4-1-2',[0,2,5,3,1,7,6,4,8,9,10]],
  ['4-2-3-1','4-2-2-2',[0,1,2,3,4,5,6,7,9,8,10]],
  ['4-2-2-2','4-2-3-1',[0,1,2,3,4,5,6,7,9,8,10]],
@@ -99,6 +104,7 @@ for(const [from,to,path,expected] of [
  ['4-4-2','5-4-1',['4-4-2','4-3-3','3-4-3','5-4-1'],[0,1,2,6,3,4,5,9,7,8,10]],
  ['3-4-1-2','5-3-2',['3-4-1-2','3-5-2','5-3-2'],[0,4,1,2,3,7,5,6,8,9,10]],
  ['3-3-1-3','5-2-3',['3-3-1-3','3-4-3','5-2-3'],[0,4,1,2,3,6,7,5,8,9,10]],
+ ['3-4-3','3-3-3-1',['3-4-3','3-3-1-3','3-3-3-1'],[0,1,2,3,4,6,7,8,5,10,9]],
 ]) {
   assert.deepEqual(Array.from(context.getLineupFormationTransitionPath(from,to).path),path);
   assert.deepEqual(Array.from(context.getLineupFormationSlotMapping(from,to)),expected,`${from} -> ${to}`);
@@ -114,6 +120,8 @@ for(const [from,to,kept] of [
  ['4-1-2-3','3-4-3',['GK','RCB','LCB','RCM','LCM','RW','ST','LW']],
  ['4-2-1-3','3-3-1-3',['GK','RCB','LCB','CAM','RW','ST','LW']],
  ['3-4-3','3-3-1-3',['GK','RCB','CB','LCB','RWB','LWB','RW','ST','LW']],
+ ['4-2-3-1','3-3-3-1',['GK','RCB','LCB','RW','CAM','LW','ST']],
+ ['3-4-2-1','3-3-3-1',['GK','RCB','CB','LCB','RWB','LWB','ST']],
  ['3-5-2','3-4-1-2',['GK','RCB','CB','LCB','RWB','LWB','RS','LS']],
  ['3-4-1-2','3-4-2-1',['GK','RCB','CB','LCB','RWB','LWB','RCM','LCM']],
  ['3-5-2','3-5-1-1',['GK','RCB','CB','LCB','RWB','LWB','RCM','CDM','LCM']],
