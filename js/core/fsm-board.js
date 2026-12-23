@@ -1296,6 +1296,38 @@ function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
  *  7칸 한 줄은 한눈에 세기 어려워 6칸까지만 한 줄로 둔다. */
 const FSM_SUBS_COLUMN_MAX = 6;
 
+/**
+ * 팀명이 팀 칸 전체의 가운데에 보여야 하는 테마. J리그는 팀 칸 양 끝이 같은 원호라 팀명이 칸 한가운데에 있는 디자인인데,
+ * 기둥 자리만큼 바깥으로 늘리면 팀명이 안쪽으로 치우쳐 보이므로 늘린 폭의 절반만큼 팀명을 바깥쪽으로 옮긴다(기둥과는 띄운다).
+ */
+const FSM_SUBS_CENTER_TEXT_THEMES = ['jleague'];
+/** 이번 배치에서 팀 칸 바깥에 더한 폭(syncFsmSubsColumns 반환값). */
+let fsmSubsAddedWidth = 0;
+
+/** 팀 칸 장식(SVG 원호 등)을 피하려고 기둥 자리에 더한 폭. 테마·칸 크기가 바뀌면 다시 잰다. */
+const fsmSubsDecor = { key: '', extra: 0 };
+
+/**
+ * 기둥이 팀 칸 안 SVG 장식(J리그 원호 채움 등)의 칠해진 영역과 겹치는지 점마다 네 귀퉁이로 검사하고,
+ * 겹치면 기둥을 팀명 쪽으로 몇 px 옮겨야 벗어나는지 돌려준다(장식은 팀 칸 바깥 끝에 붙어 있어 칸을 그만큼 늘리면 된다).
+ */
+function fsmSubsDecorClearance(card, column, inward) {
+  const shapes = [...card.querySelectorAll('svg path, svg polygon, svg rect, svg circle, svg ellipse')]
+    .filter(shape => typeof shape.isPointInFill === 'function' && getComputedStyle(shape).fill !== 'none'
+      && shape.closest('svg').getBoundingClientRect().width > 0);
+  if (!shapes.length) return 0;
+  const dots = [...column.querySelectorAll('.fsm-subs-dot')].map(dot => dot.getBoundingClientRect());
+  const hits = offset => dots.some(rect => [[rect.left, rect.top], [rect.right, rect.top], [rect.left, rect.bottom], [rect.right, rect.bottom]]
+    .some(([x, y]) => shapes.some(shape => {
+      const matrix = shape.getScreenCTM?.();
+      if (!matrix) return false;
+      const point = new DOMPoint(x + offset * inward, y).matrixTransform(matrix.inverse());
+      return shape.isPointInFill(point);
+    })));
+  for (let offset = 0; offset <= 64; offset++) if (!hits(offset)) return offset;
+  return 0;
+}
+
 /** 교체 장수 점을 표시할 상황인지 — 설정 ON + 경기 ID 응답 반영됨 + 자동 모드. */
 function fsmSubsVisible() {
   return typeof getSetting === 'function' && getSetting('scoreboardSubs') === 'on'
@@ -1327,6 +1359,8 @@ function syncFsmSubsColumns(cards, names) {
     if (!name) return;
     name.style[index ? 'marginRight' : 'marginLeft'] = '';
     name.style.width = '';
+    const text = name.querySelector('.text');
+    if (text) text.style.translate = '';
   });
   if (!fsmSubsVisible() || columns.some(column => !column) || !cards[0]?.clientHeight) {
     columns.forEach(column => { if (column) column.hidden = true; });
@@ -1360,7 +1394,11 @@ function syncFsmSubsColumns(cards, names) {
   const size = sizePx / pixel, gap = gapPx / pixel;
   layouts.forEach(layout => { layout.width = layout.cols * size + (layout.cols - 1) * gap; });
   const maxWidth = Math.max(...layouts.map(layout => layout.width));
-  const width = Math.ceil(inset * 2 + maxWidth);
+  // J리그 원호처럼 팀 칸 바깥 끝 장식이 기둥 자리까지 들어오면 그만큼 더 늘려 장식을 바깥으로 민다(syncFsmSubsDecorClearance).
+  const decorKey = `${_currentTheme}|${height}|${sizePx}|${gapPx}|${maxRows}`;
+  if (fsmSubsDecor.key !== decorKey) Object.assign(fsmSubsDecor, { key: decorKey, extra: 0 });
+  const width = Math.ceil(inset * 2 + maxWidth) + fsmSubsDecor.extra;
+  fsmSubsAddedWidth = width;
   // 3. 칸 생성(장수가 바뀔 때만) + 크기. 칸은 기둥마다 고르게 나누고 남는 칸은 바깥쪽 기둥부터 하나씩 더 준다.
   //    짧은 기둥은 CSS에서 긴 기둥 높이의 가운데에 놓인다. 사용한 칸은 바깥쪽 기둥 위에서부터 채운다.
   columns.forEach((column, index) => {
@@ -1426,21 +1464,94 @@ function fsmSubsTargetStyle(node, property) {
 
 /** 팀명 글자의 도착 색 — 글자색은 팀 칸에서 상속되므로 글자부터 팀 칸까지 전환 중인 color를 찾는다. */
 function fsmSubsInk(text, card) {
+  const current = getComputedStyle(text).color;
   for (let node = text; node; node = node.parentElement) {
+    // 팀명이 자기 색을 따로 가지면(J리그 흰 팀명 + 팀 칸은 등번호 색) 위쪽 요소의 색 전환은 팀명 색과 무관하다.
+    if (getComputedStyle(node).color !== current) break;
     if (node.getAnimations?.().some(animation => animation.transitionProperty === 'color')) return fsmSubsTargetStyle(node, 'color');
     if (node === card) break;
   }
   return getComputedStyle(text).color;
 }
 
-/** 기둥 뒤 팀 칸 배경색 — 팀 칸부터 점수판까지 올라가며 처음 만나는 불투명 배경색. 그라데이션이면 바깥쪽 끝 색. */
-function fsmSubsBackground(card, side) {
+/**
+ * 선형 그라데이션에서 화면 위 한 점의 색. 방향(to left, to left bottom, 각도)과 색 위치(%)를 반영한다.
+ * 계산할 수 없는 형식(방사형, 길이 단위 위치 등)이면 null.
+ */
+function fsmSubsGradientColorAt(image, rect, x, y) {
+  const body = image.match(/^linear-gradient\((.*)\)$/)?.[1];
+  if (!body) return null;
+  // 색 안의 쉼표(rgb(...))를 건너뛰고 최상위 쉼표로만 나눈다.
+  const parts = [];
+  let depth = 0, start = 0;
+  for (let i = 0; i < body.length; i++) {
+    if (body[i] === '(') depth++;
+    else if (body[i] === ')') depth--;
+    else if (body[i] === ',' && !depth) { parts.push(body.slice(start, i).trim()); start = i + 1; }
+  }
+  parts.push(body.slice(start).trim());
+  const w = rect.width, h = rect.height;
+  let dx = 0, dy = 1;
+  const head = parts[0];
+  if (/^to\s/.test(head)) {
+    parts.shift();
+    const sx = /left/.test(head) ? -1 : /right/.test(head) ? 1 : 0;
+    const sy = /top/.test(head) ? -1 : /bottom/.test(head) ? 1 : 0;
+    // 모서리 방향은 이웃한 두 모서리를 잇는 대각선에 수직인 방향이다(CSS 명세).
+    if (sx && sy) [dx, dy] = [sx * h, sy * w]; else [dx, dy] = [sx, sy];
+  } else if (/^-?[\d.]+(deg|turn|rad)$/.test(head)) {
+    parts.shift();
+    const value = parseFloat(head);
+    const rad = head.endsWith('turn') ? value * 2 * Math.PI : head.endsWith('rad') ? value : value * Math.PI / 180;
+    [dx, dy] = [Math.sin(rad), -Math.cos(rad)];
+  }
+  const length = Math.hypot(dx, dy) || 1;
+  [dx, dy] = [dx / length, dy / length];
+  const span = Math.abs(w * dx) + Math.abs(h * dy) || 1;
+  const t = ((x - (rect.left + w / 2)) * dx + (y - (rect.top + h / 2)) * dy) / span + .5;
+  const stops = parts.map(part => {
+    const position = part.match(/\s(-?[\d.]+)%$/);
+    if (/\d(px|em|rem)$/.test(part)) return null;
+    return { color: parseAnyColor(position ? part.slice(0, position.index) : part), at: position ? parseFloat(position[1]) / 100 : null };
+  });
+  if (stops.length < 2 || stops.some(stop => !stop?.color)) return null;
+  // 위치가 없는 색은 앞뒤 위치 사이에 고르게 둔다.
+  stops[0].at ??= 0;
+  stops[stops.length - 1].at ??= 1;
+  for (let i = 1; i < stops.length - 1; i++) {
+    if (stops[i].at !== null) continue;
+    let j = i;
+    while (stops[j].at === null) j++;
+    for (let k = i; k < j; k++) stops[k].at = stops[i - 1].at + (stops[j].at - stops[i - 1].at) * (k - i + 1) / (j - i + 1);
+  }
+  if (t <= stops[0].at) return stops[0].color;
+  for (let i = 1; i < stops.length; i++) {
+    if (t > stops[i].at) continue;
+    const a = stops[i - 1], b = stops[i], ratio = b.at > a.at ? (t - a.at) / (b.at - a.at) : 1;
+    const mix = key => Math.round(a.color[key] + (b.color[key] - a.color[key]) * ratio);
+    return { r: mix('r'), g: mix('g'), b: mix('b'), a: Math.min(a.color.a ?? 1, b.color.a ?? 1) };
+  }
+  return stops[stops.length - 1].color;
+}
+
+/**
+ * 기둥 뒤 팀 칸 배경색 — 팀 칸부터 점수판까지 올라가며 처음 만나는 불투명 배경색.
+ * 그라데이션이면 기둥 가운데 자리의 색(에레디비시 to left, 엘리테세리엔 대각선처럼 방향이 테마마다 다르다).
+ * 계산할 수 없는 그라데이션이면 바깥쪽 끝 색.
+ */
+function fsmSubsBackground(card, side, column) {
   const board = card.closest('.fsm-board');
+  const dots = column?.getBoundingClientRect();
   for (let node = card; node && board?.contains(node); node = node.parentElement) {
     const style = getComputedStyle(node);
     const color = parseAnyColor(fsmSubsTargetStyle(node, 'background-color'));
     if (color && color.a >= .99) return color;
-    const stops = style.backgroundImage.match(/rgba?\([^)]+\)/g);
+    const image = style.backgroundImage;
+    const layer = image.startsWith('linear-gradient(') ? image.slice(0, fsmSubsLayerEnd(image)) : '';
+    const local = layer && dots?.width
+      ? fsmSubsGradientColorAt(layer, node.getBoundingClientRect(), dots.left + dots.width / 2, dots.top + dots.height / 2) : null;
+    if (local && (local.a ?? 1) >= .99) return local;
+    const stops = image.match(/rgba?\([^)]+\)/g);
     if (stops?.length) {
       const edge = parseAnyColor(side === 'home' ? stops[0] : stops[stops.length - 1]);
       if (edge && edge.a >= .99) return edge;
@@ -1450,11 +1561,75 @@ function fsmSubsBackground(card, side) {
   return null;
 }
 
+/** 여러 겹 background-image에서 첫 겹이 끝나는 위치(괄호 짝 기준). */
+function fsmSubsLayerEnd(image) {
+  let depth = 0;
+  for (let i = 0; i < image.length; i++) {
+    if (image[i] === '(') depth++;
+    else if (image[i] === ')' && !--depth) return i + 1;
+  }
+  return image.length;
+}
+
 /**
- * 기둥 색: 사용한 칸은 팀명 글자색, 남은 칸은 팀 칸 배경을 같은 색조로 한 단계 어둡게(아주 어두운 칸은 밝게).
+ * 기둥 색: 사용한 칸은 팀명 글자색(기둥 자리 배경에 묻히면 팀 대표색 등), 남은 칸은 기둥 자리 배경을 한 단계 어둡게(아주 어두운 칸은 밝게).
  * 배경을 알 수 없으면(투명 칸 위 이미지 등) 팀명 글자색을 반투명으로 쓴다.
  */
+function fsmSubsPaint(card, index, column, text) {
+  const side = index ? 'away' : 'home';
+  const bg = fsmSubsBackground(card, side, column);
+  let ink = fsmSubsInk(text, card);
+  // 에레디비시처럼 팀 칸이 그라데이션이라 기둥 자리(바깥 끝) 색이 팀명 뒤 색과 다르면 팀명 글자색이 묻힐 수 있다
+  // (흰 바깥 끝 + 흰 팀명). 그때는 팀 대표색 -> 등번호 색 -> 검정/흰색 순으로 기둥 자리 배경과 3:1 이상인 색을 쓴다.
+  if (bg) {
+    const bgCss = `rgb(${bg.r}, ${bg.g}, ${bg.b})`;
+    const minContrast = typeof TEAM_COLOR_MIN_TEXT_CONTRAST === 'number' ? TEAM_COLOR_MIN_TEXT_CONTRAST : 3;
+    if (teamColorContrastRatio(ink, bgCss) < minContrast) {
+      const board = card.closest('.fsm-board');
+      const candidates = [`--fsm-${side}-primary-color`, `--fsm-${side}-number-color`]
+        .map(name => board?.style.getPropertyValue(name).trim())
+        .concat(teamColorContrastRatio('#000000', bgCss) >= teamColorContrastRatio('#ffffff', bgCss) ? '#000000' : '#ffffff');
+      ink = candidates.find(color => color && teamColorContrastRatio(color, bgCss) >= minContrast) || ink;
+    }
+  }
+  let off = `color-mix(in srgb, ${ink} 30%, transparent)`;
+  if (bg) {
+    // 기본은 한 단계(어두운 칸은 22% 밝게, 그 외 28% 어둡게). 검정·흰색처럼 끝 색이면 그만큼으로는 안 보이므로
+    // 어두운 칸 기준은 밝기 100(J리그 진회색 칸에서 더 어두운 점은 구멍처럼 묻혀 밝은 쪽으로 섞는다).
+    // 배경과의 명도 대비가 2.2:1이 될 때까지 더 섞는다(팀 색 맞바꾸기 등으로 배경이 바뀌어도 남은 칸이 보이게).
+    const luma = .299 * bg.r + .587 * bg.g + .114 * bg.b;
+    const target = luma < 100 ? 255 : 0;
+    const hex = rgb => '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('');
+    const base = hex([bg.r, bg.g, bg.b]);
+    let amount = luma < 100 ? .22 : .28, rgb;
+    do {
+      rgb = [bg.r, bg.g, bg.b].map(value => Math.round(value + (target - value) * amount));
+      amount += .04;
+    } while (amount <= .7 && teamColorContrastRatio(base, hex(rgb)) < 2.2);
+    off = `rgb(${rgb.join(', ')})`;
+  }
+  column.style.setProperty('--fsm-subs-used', ink);
+  column.style.setProperty('--fsm-subs-unused', off);
+}
+
+// 테마 전환·팀 색 맞바꾸기 등 점수판 전환이 끝나면 점 위치(세로 가운데, 로고·장식 피하기)와 색을 다시 맞춘다.
+// 전환 도중(테마 CSS가 막 바뀐 프레임 등)에 잰 값이 그대로 남아 새로고침 전까지 흰 점으로 보이거나(프리미어리그 -> 챔피언십)
+// 팀 칸 높이가 바뀌기 전 위치에 남아 J리그 원호에 걸치던 문제.
+let fsmSubsRepaintFrame = null;
+document.addEventListener('transitionend', event => {
+  if (!event.target.closest?.('#board.fsm-board') || event.target.closest('.fsm-subs')) return;
+  if (fsmSubsRepaintFrame !== null || !fsmSubsVisible()) return;
+  fsmSubsRepaintFrame = requestAnimationFrame(() => {
+    fsmSubsRepaintFrame = null;
+    const cards = ['homeCard', 'awayCard'].map(id => document.getElementById(id));
+    if (cards.some(card => !card)) return;
+    syncFsmSubsColors(cards, cards.map(card => card.querySelector('.team-name .text')));
+  });
+});
+
+/** 기둥 위치(팀 칸 세로 가운데, 로고·장식 피하기, 화면 픽셀 맞춤)와 색을 맞춘다. */
 function syncFsmSubsColors(cards, texts) {
+  let clearance = 0;
   cards.forEach((card, index) => {
     const column = card?.querySelector('.team-name .fsm-subs');
     if (!column || column.hidden) return;
@@ -1482,26 +1657,27 @@ function syncFsmSubsColors(cards, texts) {
       const shift = parseFloat(column.style.getPropertyValue('--fsm-subs-shift')) || 0;
       column.style.setProperty('--fsm-subs-shift', `${shift + (index ? -nudge : nudge)}px`);
     }
-    const ink = fsmSubsInk(texts[index], card);
-    const bg = fsmSubsBackground(card, index ? 'away' : 'home');
-    let off = `color-mix(in srgb, ${ink} 30%, transparent)`;
-    if (bg) {
-      // 기본은 한 단계(어두운 칸은 22% 밝게, 그 외 28% 어둡게). 검정·흰색처럼 끝 색이면 그만큼으로는 안 보이므로
-      // 배경과의 명도 대비가 2.2:1이 될 때까지 더 섞는다(팀 색 맞바꾸기 등으로 배경이 바뀌어도 남은 칸이 보이게).
-      const luma = .299 * bg.r + .587 * bg.g + .114 * bg.b;
-      const target = luma < 60 ? 255 : 0;
-      const hex = rgb => '#' + rgb.map(value => value.toString(16).padStart(2, '0')).join('');
-      const base = hex([bg.r, bg.g, bg.b]);
-      let amount = luma < 60 ? .22 : .28, rgb;
-      do {
-        rgb = [bg.r, bg.g, bg.b].map(value => Math.round(value + (target - value) * amount));
-        amount += .04;
-      } while (amount <= .7 && teamColorContrastRatio(base, hex(rgb)) < 2.2);
-      off = `rgb(${rgb.join(', ')})`;
+    if (FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme)) {
+      // 화면 위치(getBoundingClientRect)는 이미 옮긴 값과 팀 칸 너비 전환 중간값이 섞여, 다시 맞출 때마다 팀명이
+      // 조금씩 안쪽으로 밀려 보였다. 배치 값(offsetLeft/offsetWidth, 변형 무시)과 기둥 CSS 값으로만 계산해 몇 번을 다시 맞춰도 같게 한다.
+      const text = texts[index];
+      const value = property => parseFloat(column.style.getPropertyValue(property)) || 0;
+      // 기둥은 팀명 칸 바깥 끝에서 (바깥 여백 + 가운데 정렬 여백 - 로고/픽셀 보정)만큼 떨어져 있고, 팀명과도 바깥 여백만큼은 띄운다.
+      const columnGap = value('--fsm-subs-center') - value('--fsm-subs-shift');
+      const room = (index ? name.offsetWidth - text.offsetLeft - text.offsetWidth : text.offsetLeft) + columnGap;
+      const shift = Math.max(0, Math.min(fsmSubsAddedWidth / 2, room));
+      text.style.translate = shift > .5 ? `${index ? shift : -shift}px 0` : '';
     }
-    column.style.setProperty('--fsm-subs-used', ink);
-    column.style.setProperty('--fsm-subs-unused', off);
+    // 장식과 겹치면 필요한 폭을 기록하고 다음 프레임에 한 번 더 그린다(폭이 늘어나는 쪽으로만 바뀌어 반복되지 않는다).
+    clearance = Math.max(clearance, Math.ceil(fsmSubsDecorClearance(card, column, index ? -1 : 1) / scale));
+    fsmSubsPaint(card, index, column, texts[index]);
   });
+  if (clearance > 0) {
+    // 장식 경계에 딱 붙지 않게 로고를 피할 때처럼 기둥 바깥 여백의 절반만큼 더 띄운다.
+    const card = cards.find(Boolean);
+    fsmSubsDecor.extra += clearance + Math.ceil(Math.round(card.clientHeight * .2) / 2);
+    requestAnimationFrame(() => window.fsmBoardRender?.());
+  }
 }
 
 // 메뉴/설정에서 교체 장수 표시를 켜고 끄면 점수판을 다시 그린다.

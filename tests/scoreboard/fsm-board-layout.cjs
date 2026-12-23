@@ -27,16 +27,21 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
  await page.addStyleTag({content:'*{transition:none!important;animation:none!important}'});
  for(const [names,used,bench] of [[['A','B'],[3,1],[0,0]],[['A Very Long Football Club Name','Another Long Football Club Name'],[12,7],[15,0]]]){
   const measure=async on=>page.evaluate(async({names,used,bench,on})=>{state.homeName=names[0];state.awayName=names[1];state.aggEnabled=false;state.manualMode=false;state.subsLinked=true;state.subsUsed={home:used[0],away:used[1]};state.subsBench={home:bench[0],away:bench[1]};state.subsExtraTime=false;settingsState.scoreboardSubs=on?'on':'off';render();fsmBoardRender();
+   // 장식(J리그 원호 등)을 피하려고 점수판을 한 번 더 그리는 경우까지 기다린다.
+   await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const r=e=>e.getBoundingClientRect();
    return ['home','away'].map(side=>{const card=document.getElementById(side+'Card'),name=card.querySelector('.team-name'),text=name.querySelector('.text'),col=name.querySelector('.fsm-subs'),logo=document.getElementById(side==='home'?'team-logo-left':'team-logo-right');
-    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON()};});},{names,used,bench,on});
+    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON(),decor:col.hidden?0:fsmSubsDecorClearance(card,col,side==='home'?1:-1),usedContrast:(()=>{const bg=!col.hidden&&fsmSubsBackground(card,side,col),dot=col.querySelector('.used');return bg&&dot?teamColorContrastRatio(getComputedStyle(dot).backgroundColor,`rgb(${bg.r},${bg.g},${bg.b})`):null;})()};});},{names,used,bench,on});
   const off=await measure(false),on=await measure(true);
   on.forEach((s,i)=>{const label=JSON.stringify({theme,names,side:i,off:off[i],on:s});
    assert(Math.abs(s.nameWidth-off[i].nameWidth)<=1&&s.font===off[i].font,label);
    assert(s.col&&s.col.left>=s.card.left-.5&&s.col.right<=s.card.right+.5,label);
    assert(s.col.right<=s.text.left||s.col.left>=s.text.right,label);
    assert(!(s.col.right>s.logo.left+1&&s.col.left<s.logo.right-1&&s.col.bottom>s.logo.top&&s.col.top<s.logo.bottom),label);
-   assert.equal(s.usedDots,Math.min(used[i],s.dots),label);});
+   assert.equal(s.usedDots,Math.min(used[i],s.dots),label);
+   // 점은 팀 칸 장식의 칠해진 영역과 겹치지 않고, 사용한 칸은 기둥 자리 배경과 3:1 이상 대비된다(그라데이션 칸 포함).
+   assert.equal(s.decor,0,label);
+   assert(s.usedContrast===null||s.usedContrast>=3,label);});
  }
  await page.evaluate(manual=>{document.querySelectorAll('style').forEach(s=>{if(s.textContent.startsWith('*{transition:none!important'))s.remove();});settingsState.scoreboardSubs='on';state.subsLinked=false;state.manualMode=manual;render();fsmBoardRender();},manualBefore);
  console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores, substitution dots:',theme);
