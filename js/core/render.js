@@ -1193,6 +1193,9 @@
       if (board) positionNoteSides(board, board.querySelector('.scoreboard-main'));
       // 글자가 새 배율의 실제 크기로 다시 그려지므로 시계 숫자의 세로 가운데도 다시 맞춘다.
       if (board?.classList.contains('fsm-board')) window.syncFsmTimerInk?.(board);
+      // 교체 장수 점은 점수판 배율 x 화면 배율의 화면 픽셀 정수로 크기를 맞추므로 배율이 바뀌면 다시 계산한다.
+      // 그대로 두면 4.5px처럼 소수 크기가 돼 같은 기둥 안에서 점마다 4px/5px로 다르게 그려진다.
+      if (board?.classList.contains('fsm-board') && window.fsmSubsVisible?.()) window.fsmBoardRender?.();
     }
     syncBoardStageHeight();
     if(boardScaleLabel) boardScaleLabel.textContent = pct;

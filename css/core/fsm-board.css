@@ -711,12 +711,12 @@
   position: absolute;
   top: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--fsm-subs-gap, 2px);
   pointer-events: none;
   z-index: 3;
 }
-/* 기둥이 여럿이면(7칸 이상) 짧은 기둥을 긴 기둥 높이의 가운데에 둔다. */
+/* 기둥이 여럿이면(7칸 이상) 짧은 기둥을 긴 기둥 높이의 가운데에 둔다(위 여백은 fsm-board.js가 화면 픽셀 정수로 계산). */
 #board.fsm-board .fsm-subs-col { display: flex; flex-direction: column; gap: var(--fsm-subs-gap, 2px); }
 #board.fsm-board .fsm-subs-dot { width: var(--fsm-subs-size, 4px); height: var(--fsm-subs-size, 4px); }
 #board.fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); }

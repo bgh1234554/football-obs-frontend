@@ -1343,12 +1343,19 @@ function syncFsmSubsColumns(cards, names) {
     const cols = Math.ceil(total / FSM_SUBS_COLUMN_MAX);
     return { total, used, cols, rows: Math.ceil(total / cols) };
   });
-  // 한 기둥이 6~7칸이 되면 기둥이 팀 칸 높이의 90% 안에 들어가도록 줄인다. 양 팀 칸 크기는 같게 둔다(많은 쪽 기준).
+  // 한 기둥이 6칸이 되어도 5칸일 때 칸 크기를 지킨다. 양 팀 칸 크기는 같게 둔다(많은 쪽 기준).
+  //   1) 팀 칸 높이의 85% 안에 들도록 간격을 칸의 절반(내림)까지 줄이고(5px 칸 -> 2px 간격, 위아래 여백 확보)
+  //   2) 그래도 90%를 넘으면(팀 칸이 낮은 테마) 간격을 칸의 1/4까지 더 줄이고
+  //   3) 그래도 넘치면 팀 칸 높이 전체(팀컬러 띠 등 테두리 제외)까지 허용하고, 그래도 넘칠 때만 칸을 줄인다.
   const maxRows = Math.max(...layouts.map(layout => layout.rows));
   let gapPx = Math.max(1, Math.round(height * .065 * pixel));
   let sizePx = Math.max(3, Math.round(height * .1 * pixel));
-  while (sizePx > 3 && sizePx * maxRows + gapPx * (maxRows - 1) > height * .9 * pixel) {
-    if (gapPx > Math.max(1, Math.round(sizePx / 2))) gapPx--; else sizePx--;
+  const columnPx = () => sizePx * maxRows + gapPx * (maxRows - 1);
+  while (columnPx() > height * .85 * pixel && gapPx > Math.max(1, Math.floor(sizePx / 2))) gapPx--;
+  while (columnPx() > height * .9 * pixel && gapPx > Math.max(1, Math.round(sizePx / 4))) gapPx--;
+  while (sizePx > 3 && columnPx() > height * pixel) {
+    sizePx--;
+    gapPx = Math.min(gapPx, Math.max(1, Math.floor(sizePx / 2)));
   }
   const size = sizePx / pixel, gap = gapPx / pixel;
   layouts.forEach(layout => { layout.width = layout.cols * size + (layout.cols - 1) * gap; });
@@ -1375,6 +1382,10 @@ function syncFsmSubsColumns(cards, names) {
       column.dataset.signature = signature;
     }
     column.hidden = false;
+    // 짧은 기둥은 긴 기둥 높이의 가운데에 둔다. 반 칸 차이가 화면 픽셀 반쪽이 되면 점이 흐려지므로 정수 화면 픽셀로 내린다.
+    [...column.children].forEach(group => {
+      group.style.marginTop = `${Math.floor((rows - group.children.length) * (sizePx + gapPx) / 2) / pixel}px`;
+    });
     column.style.setProperty('--fsm-subs-size', `${size}px`);
     column.style.setProperty('--fsm-subs-gap', `${gap}px`);
     column.style.setProperty('--fsm-subs-rows', rows);
@@ -1497,6 +1508,16 @@ function syncFsmSubsColors(cards, texts) {
 document.addEventListener('settings:change', event => {
   if (event.detail?.category === 'scoreboardSubs' && typeof render === 'function') render();
 });
+
+// 브라우저 확대/축소나 다른 배율의 모니터로 옮겨 화면 배율(devicePixelRatio)이 바뀌어도 점 크기를 화면 픽셀 정수로 다시 맞춘다.
+// (점수판 배율 변경은 render.js applyBoardScale에서 다시 계산)
+// 화면 크기가 그대로여도 바뀔 수 있어 resize 대신 현재 배율의 resolution 미디어 쿼리 변경을 지켜본다.
+(function watchFsmSubsPixelRatio() {
+  matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
+    if (fsmSubsVisible() && document.querySelector('#board.fsm-board')) fsmBoardRender();
+    watchFsmSubsPixelRatio();
+  }, { once: true });
+})();
 
 /**
  * 두 팀 이름과 점수·로고의 실제 표시 경계를 측정해 테마별 점수판 너비를 보정한다.
@@ -1646,7 +1667,12 @@ function adjustScoreboardWidth(doc = document) {
   // 양쪽 팀 영역에 동일한 최종 너비를 적용한 뒤 글자를 맞춥니다.
   texts.forEach((text, index) => {
     const style = getComputedStyle(names[index]);
-    const available = Math.max(0, names[index].clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0));
+    // clientWidth는 정수로 반올림돼 소수 폭이 .5 근처면 교체 장수 점을 켜고 끌 때(1/64px 차이) 글꼴이 1px 달라진다.
+    // 실제 소수 폭(테두리 제외)으로 비교하고, 배치 단위(1/64px) 오차로 정수 경계를 넘나들지 않게 1/16px 여유를 둔다.
+    const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const border = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.borderRightWidth) || 0);
+    const usedWidth = parseFloat(style.width) || 0;
+    const available = Math.max(0, (style.boxSizing === 'border-box' ? usedWidth - padding - border : usedWidth) + 1 / 16);
     let size = limits.maxFont;
     text.style.width = 'max-content';
     while (text.scrollWidth > available && size > limits.minFont) text.style.fontSize = --size + 'px';
