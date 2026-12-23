@@ -2754,12 +2754,24 @@ function syncFsmRedCardExposure(board) {
 
 window.fsmBoardRender = function() { applyText(); applyPSO(); syncAggQuickControls(document.querySelector('.fsm-board')); autoLayoutNotes(); initBoardScale(); syncFsmRedCardExposure(document.querySelector('.fsm-board')); revealFsmBoard(); };
 
-/** 기존 테마 탭의 점수판 배율을 클릭 메뉴에도 표시한다. */
+/**
+ * 같이보기에서는 점수판 크기를 같이보기 설정(watchBoardScale, 기본 85%)이 따로 정한다.
+ * 이 화면에서 연 클릭 메뉴는 공통 점수판 배율 대신 그 값을 보여 주고 바꾼다.
+ */
+function scoreboardScaleUsesWatch() {
+  return document.body.classList.contains('watch-active') && typeof WATCH_SETTINGS !== 'undefined';
+}
+
+/** 기존 테마 탭의 점수판 배율을 클릭 메뉴에도 표시한다. 같이보기에서는 같이보기 점수판 크기를 표시한다. */
 function syncScoreboardScaleControl(root, key) {
   const control = root.querySelector(`[data-scale-key="${key}"]`);
   if (!control) return;
-  const value = getBoardScale();
-  control.querySelector('input').value = value;
+  const watch = scoreboardScaleUsesWatch();
+  const input = control.querySelector('input');
+  // 범위도 각 설정의 허용 범위를 따른다(공통 50~125%, 같이보기 WATCH_SETTINGS.watchBoardScale).
+  [input.min, input.max] = watch ? WATCH_SETTINGS.watchBoardScale.slice(3, 5) : [50, 125];
+  const value = watch ? getSetting('watchBoardScale') : getBoardScale();
+  input.value = value;
   control.querySelector('output').textContent = `${value}%`;
 }
 
@@ -2770,9 +2782,18 @@ function createScoreboardScaleControl(key, label) {
   control.dataset.scaleKey = key;
   control.innerHTML = `<label><span>${label}</span><output></output></label><div><input type="range" min="50" max="125" step="1" aria-label="${label}"><button type="button">초기화</button></div>`;
   const update = value => {
+    if (scoreboardScaleUsesWatch()) {
+      // 같이보기 점수판 크기는 설정 저장 -> 같이보기 sync -> reapplyBoardScale(getBoardScale이 이 값을 읽음)로 바로 반영된다.
+      setSetting('watchBoardScale', Number(value));
+      syncScoreboardScaleControl(control.parentElement || control, key);
+      if (!window.fsmScaleDrag) syncAggQuickControls(document.querySelector('.fsm-board'));
+      return;
+    }
     const source = document.getElementById('boardScaleRange');
     source.value = value;
     source.dispatchEvent(new Event('input', { bubbles: true }));
+    // 드래그 중에는 syncAggQuickControls를 건너뛰므로 표시 값만 바로 맞춘다(점수판은 커지는데 100%로 남던 문제).
+    control.querySelector('output').textContent = `${source.value}%`;
     if (!window.fsmScaleDrag) syncAggQuickControls(document.querySelector('.fsm-board'));
   };
   control.querySelector('input').addEventListener('input', event => update(event.target.value));
@@ -2783,7 +2804,10 @@ function createScoreboardScaleControl(key, label) {
   control.querySelector('input').addEventListener('pointercancel', finishScoreboardScaleDrag);
   control.querySelector('input').addEventListener('lostpointercapture', finishScoreboardScaleDrag);
   control.querySelector('input').addEventListener('change', () => persist());
-  control.querySelector('button').addEventListener('click', () => { update(getBoardScaleDefault()); persist(); });
+  control.querySelector('button').addEventListener('click', () => {
+    update(scoreboardScaleUsesWatch() ? SETTINGS_DEFAULTS.watchBoardScale : getBoardScaleDefault());
+    persist();
+  });
   const wrapper = document.createElement('div');
   wrapper.append(control);
   syncScoreboardScaleControl(wrapper, key);

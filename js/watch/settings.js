@@ -10,7 +10,8 @@
     ['라인업','기본은 양 팀을 한 피치에 표시한다. 한 팀씩 자동 전환은 패널 전환 간격을 사용한다. 채팅 공간이 필요하면 하단 순환을 선택한다.'],
     ['패널','데이터가 있는 패널만 순환한다. 선발은 라인업 위치에 따라 포함된다.'],
     ['글씨 크기','1920px 기준 글씨 크기. 공간이 좁으면 저장값을 유지하고 표시 크기만 조정한다.'],
-    ['점수판','점수판이 꺼지면 알림과 소리도 멈춘다.']
+    ['점수판','점수판이 꺼지면 알림과 소리도 멈춘다.'],
+    ['배경','다른 화면과 같은 배경을 영상 자리에 깐다. 배경을 바꾸면 다른 화면에도 함께 적용되고, 투명도만 따로 정한다.']
   ];
   // 기존 공통 설정을 바로 조정한다. 같이보기 전용 저장 및 초기화 대상에는 포함하지 않는다.
   // 전체 설정의 문구와 선택값을 공유한다. 득점자 표기는 점수판 메뉴에서 관리한다.
@@ -19,6 +20,15 @@
     const row = document.querySelector('#settingsBackdrop [data-settings-cat="'+key+'"]').closest('.sp-row');
     shared[key] = [row.querySelector('.sp-label-main').textContent,
       Object.fromEntries([...row.querySelectorAll('.sp-toggle-side')].map(side=>[side.dataset.side,side.textContent.trim()]))];
+  }
+  // 영상 자리 탭의 배경 항목은 설정 팝업 '배경' 탭과 같은 설정 키를 그대로 조정한다(다른 화면 배경과 항상 같다).
+  // 이름과 선택지는 배경 탭의 행에서 읽고, 같이보기 초기화 대상에는 포함하지 않는다.
+  const backgroundKeys = ['bgPreset','bgTeamDirection','bgColor'];
+  for (const key of backgroundKeys) {
+    const row = document.querySelector('#settingsBackdrop [data-sp-tab-section="background"] [data-settings-select="'+key+'"], #settingsBackdrop [data-sp-tab-section="background"] [data-settings-color="'+key+'"]').closest('.sp-row');
+    const select = key==='bgTeamDirection' && row.querySelector('select');
+    shared[key] = [row.querySelector('.sp-label-main').textContent,
+      key==='bgPreset' ? 'image' : key==='bgColor' ? 'color' : Object.fromEntries([...select.options].map(o=>[o.value,o.textContent])), 5];
   }
   const specs = Object.entries(WATCH_SETTINGS);
   const full = document.querySelector('[data-sp-tab-section="watch"]');
@@ -48,7 +58,9 @@
   const cycleKeys = specs.map(([key])=>key).filter(key=>key.startsWith('watchShow_'));
   // 패널별 순환 여부는 한 묶음으로 표시하므로 개별 행에서는 제외한다. 공통 이름 설정은 빠른 설정에서만 추가한다.
   function groupFields(group,compact) {
-    if (compact && group===groups.length) return Object.keys(shared).map(key=>field(key,true));
+    if (compact && group===groups.length) return Object.keys(shared).filter(key=>!backgroundKeys.includes(key)).map(key=>field(key,true));
+    // 영상 자리: 표시 여부 / 배경 탭과 같은 배경 항목 / 영상 자리 투명도 순서.
+    if (group===5) return ['watchVideoBg',...backgroundKeys,'watchVideoAlpha'].map(key=>field(key,compact));
     const rows = specs.filter(([key,s])=>s[0]===group && !cycleKeys.includes(key)).map(([key])=>field(key,compact));
     if (group===2) {
       const row = document.createElement('div');
@@ -74,7 +86,7 @@
       row.classList.add(compact?'wt-auto':'sp-row');
       return row;
     }
-    const [group,label,,choices,max,step] = WATCH_SETTINGS[key] || [groups.length,shared[key][0],null,shared[key][1]];
+    const [group,label,,choices,max,step] = WATCH_SETTINGS[key] || [shared[key][2] ?? groups.length,shared[key][0],null,shared[key][1]];
     const row = document.createElement('div');
     row.className = compact ? 'wt-field' : 'sp-row';
     row.innerHTML = '<span class="sp-row-label"><span class="sp-label-main"></span></span>';
@@ -84,7 +96,11 @@
       watchPitchTeams:'두 팀을 함께 표시할 공간이 부족하면 한 팀씩 전환합니다.',
       watchUp:'기본 높이는 오른쪽 열의 폭에 맞춥니다. 높이 경계를 두 번 클릭하면 자동으로 돌아갑니다.',
       watchLeft:'하단 패널 너비를 줄여 오른쪽에 캠 공간을 확보합니다.',
-      watchShare:'기존 카메라 뷰의 패널 색상과 투명도를 같이 사용합니다.'
+      watchShare:'기존 카메라 뷰의 패널 색상과 투명도를 같이 사용합니다.',
+      bgPreset:'다른 화면의 배경과 함께 바뀝니다.',
+      bgTeamDirection:'다른 화면의 배경과 함께 바뀝니다.',
+      bgColor:'다른 화면의 배경과 함께 바뀝니다.',
+      watchVideoAlpha:'영상 자리에만 적용됩니다. 100%면 배경 없이 비워 두어 OBS의 영상 소스가 그대로 보입니다.'
     };
     if (hints[key]) {
       row.title=hints[key];
@@ -97,6 +113,20 @@
       hint.className = 'sp-label-sub';
       hint.textContent = groups[group][1];
       row.firstChild.append(hint);
+    }
+    // 배경 이미지: 배경 탭과 같은 현재 이미지 표시 + 변경/지우기 버튼. 같은 배경 선택 창을 연다.
+    if (choices === 'image') {
+      const control=document.createElement('div');
+      control.className='sp-bg-preset-control';
+      control.dataset.watchKey=key;
+      control.innerHTML='<div class="sp-bg-preset-current"><span class="sp-bg-preset-thumb" aria-hidden="true"></span><span class="sp-bg-preset-name"></span></div>'
+        +'<button type="button" class="sp-secondary-btn">변경</button>'
+        +'<button type="button" class="sp-secondary-btn sp-bg-preset-clear" aria-label="배경 이미지 지우기" title="배경 이미지 지우기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>';
+      const [change,clear]=control.querySelectorAll('button');
+      change.onclick=()=>openBackgroundPicker();
+      clear.onclick=()=>commitBackgroundImage({source:'preset',preset:'off',src:''});
+      row.append(control);
+      return row;
     }
     let el;
     if (!compact && choices?.on && choices?.off) {
@@ -194,6 +224,8 @@
   function disabledReason(key) {
     const board=getSetting('watchBoard')==='on';
     if (!board && ['watchBoardScale','watchAlert','watchAlertScale'].includes(key)) return '점수판을 켜면 사용할 수 있어요.';
+    if (getSetting('watchVideoBg')==='off' && [...backgroundKeys,'watchVideoAlpha'].includes(key))
+      return '영상 자리 배경을 켜면 사용할 수 있어요.';
     if (key==='watchAlertScale' && getSetting('watchAlert')==='off') return '경기 알림 위치를 먼저 선택하세요.';
     if (key==='lineupHideInitial' && getSetting('lineup')==='long' || key==='eventHideInitial' && getSetting('event')==='long')
       return '단축명을 선택하면 이니셜 표시를 바꿀 수 있어요.';
@@ -210,6 +242,7 @@
   }
 
   // 저장된 설정과 실제 표시 상태를 구분한다. 다른 뷰에 있는 동안에는 같이보기 점수판 설정이 켜져 있어도 공통 점수판에 적용하지 않는다.
+  let appliedBoardScaleKey = '';
   function sync() {
     const share = getSetting('watchShare') === 'on';
     const board = view.active() && getSetting('watchBoard') === 'on';
@@ -220,7 +253,12 @@
       if (document.body.classList.contains('watch-board')) window.fsmBoardRender?.();
     });
     document.body.classList.toggle('watch-board', board);
-    document.body.style.setProperty('--wt-scale', String(getSetting('watchBoardScale')/100));
+    // 점수판 크기는 render.js가 zoom으로 적용한다. 값이 바뀌었거나 같이보기에 들어오고 나갈 때만 다시 맞춘다.
+    const scaleKey = (view.active() ? 'watch:' : 'other:') + getSetting('watchBoardScale');
+    if (scaleKey !== appliedBoardScaleKey && window.reapplyBoardScale) {
+      appliedBoardScaleKey = scaleKey;
+      window.reapplyBoardScale?.();
+    }
     for (const el of document.querySelectorAll('[data-watch-key]')) {
       const k = el.dataset.watchKey;
       const val = getSetting(k);
@@ -237,6 +275,17 @@
           row.title=row.querySelector('.wt-help')?.getAttribute('aria-description') || '';
           row.removeAttribute('aria-description');
         }
+      }
+      if (el.classList.contains('sp-bg-preset-control')) {
+        const current=currentBackgroundImage();
+        el.querySelector('.sp-bg-preset-name').textContent=current.name;
+        const thumb=el.querySelector('.sp-bg-preset-thumb');
+        thumb.hidden=!current.src;
+        thumb.style.backgroundImage=current.src ? 'url('+JSON.stringify(current.src)+')' : 'none';
+        const [change,clear]=el.querySelectorAll('button');
+        change.disabled=!!reason;
+        clear.disabled=!!reason || !current.src;
+        continue;
       }
       if (el.type === 'checkbox') {
         el.checked=val==='on';
@@ -300,6 +349,11 @@
     page.style.setProperty('--wt-text', share ? 'var(--info-text)' :
       (teamColorContrastRatio(color,'#fff') > teamColorContrastRatio(color,'#111111') ? '#fff' : '#111111'));
     page.style.setProperty('--lp-pitch-alpha', String(1-getSetting('watchPitchAlpha')/100));
+    // 영상 자리 배경: 끄면 비워 두고, 켜면 다른 화면의 전체 배경(body::before와 같은 CSS 변수)을 깐다.
+    // 투명도는 패널과 같이 그린스크린에서는 불투명하게 둔다(크로마키 색이 비지 않게).
+    page.dataset.videoBg = getSetting('watchVideoBg') === 'on' ? 'on' : 'off';
+    page.style.setProperty('--wt-video-bg-opacity', getSetting('greenscreen') === 'on' ? '1'
+      : String(1-getSetting('watchVideoAlpha')/100));
   }
   const reset = keys => {
     for (const key of keys) setSetting(key, SETTINGS_DEFAULTS[key]);

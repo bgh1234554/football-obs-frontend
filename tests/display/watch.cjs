@@ -77,7 +77,7 @@ const assert = require('node:assert/strict');
     assert(Math.abs(gear.x+gear.width/2-done.x-done.width/2)<1);
     assert(Math.abs(gear.y+gear.height/2-done.y-done.height/2)<1);
     assert.equal(await p.locator('.wt-head [data-watch-group="0"]').count(),0);
-    await click('.wt-head [data-watch-group="5"]');
+    await click('.wt-head [data-watch-group="6"]');
     await click('#wt-drawer [data-watch-key=teamName] [data-choice=short]');
     assert.equal(await get('teamName'),'short');
     assert.equal(await p.locator('[data-sp-tab-section=watch] [data-watch-key=teamName]').count(),0);
@@ -336,6 +336,41 @@ const assert = require('node:assert/strict');
     assert.equal(await p.locator('#wt-schedule').count(),0);
     await set('watchBoard','on');
     await settle(p);
+    // 영상 자리 배경은 점수판과 관계없이 기본으로 전체 배경을 깔고, 투명도·끄기만 따로 따른다.
+    const videoBg = () => p.locator('#wt-video').evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundImage !== 'none' || style.backgroundColor !== 'rgba(0, 0, 0, 0)', Number(style.opacity)];
+    });
+    assert.deepEqual(await videoBg(), [true, 1]);
+    // 같이보기 점수판 크기(기본 85%)는 공통 배율에 곱하지 않고 그대로 점수판 배율이 된다.
+    assert.equal(await p.evaluate(() => document.getElementById('boardStageInner').style.zoom), '0.85');
+    await set('watchBoardScale', 120);
+    assert.equal(await p.evaluate(() => document.getElementById('boardStageInner').style.zoom), '1.2');
+    await set('watchBoardScale', 85);
+    await set('watchVideoAlpha', 40);
+    assert.deepEqual(await videoBg(), [true, .6]);
+    await set('watchVideoAlpha', 0);
+    // 이미지·배경 색은 다른 화면의 배경 설정을 그대로 따른다.
+    await set('bgPreset', 'off');
+    await set('bgColor', '#336699');
+    assert.equal(await p.locator('#wt-video').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(51, 102, 153)');
+    await set('bgColor', '#111827');
+    // 빠른 설정의 배경 항목은 배경 탭과 같은 설정을 바꾸고, 같은 배경 선택 창을 연다.
+    await click('#wt-gear');
+    await click('.wt-head [data-watch-group="5"]');
+    // 팀 컬러 배경은 배경 탭과 같이 이미지가 없을 때 적용된다.
+    await click('#wt-drawer [data-watch-key=bgTeamDirection] [data-choice=horizontal]');
+    assert.equal(await p.evaluate(() => getSetting('bgTeamDirection')), 'horizontal');
+    assert.match(await p.locator('#wt-video').evaluate(el => getComputedStyle(el).backgroundImage), /linear-gradient/);
+    await click('#wt-drawer [data-watch-key=bgTeamDirection] [data-choice=off]');
+    await click('#wt-drawer [data-watch-key=bgPreset] button:not(.sp-bg-preset-clear)');
+    await click('#backgroundPicker [data-bg-choice="emerald"]');
+    await click('#backgroundPickerApply');
+    assert.equal(await p.evaluate(() => getSetting('bgPreset')), 'emerald');
+    assert.equal(await p.locator('#wt-drawer [data-watch-key=bgPreset] .sp-bg-preset-name').textContent(),
+      await p.locator('#settingsBgPresetName').textContent());
+    await set('bgPreset', 'stadium');
+    await key('Escape');
     await click('#wt-gear');
     await click('.wt-head [data-watch-group="4"]');
     const alertPosition=p.locator('#wt-drawer [data-watch-key=watchAlert] button').first();
@@ -360,6 +395,10 @@ const assert = require('node:assert/strict');
     await set('watchBoard','off');
     await settle(p);
     assert.equal(await box('#boardStageWrap'),null);
+    assert.equal((await videoBg())[0], true, '점수판을 꺼도 영상 자리 배경은 유지한다');
+    await set('watchVideoBg', 'off');
+    assert.equal((await videoBg())[0], false, '영상 자리 배경을 끄면 비워 둔다');
+    await set('watchVideoBg', 'on');
     assert.equal(await box('.ev-spotlight'),null);
     // 점수판을 끄면 하단 패널의 팀 로고가 점수판 로고 칸과 같은 로고 교체 메뉴를 연다.
     const awayLogo = await p.evaluate(()=>{const old=state.awayLogo;state.awayLogo='/resources/imgs/manual-player.png';return old;});

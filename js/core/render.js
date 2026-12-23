@@ -1041,6 +1041,9 @@
     return BOARD_SCALE_DEFAULTS[isBoardFullscreen() ? 'fullscreen' : 'windowed'];
   }
   function getBoardScale() {
+    // 같이보기는 영상 자리 폭에 맞춘 별도 점수판 크기(watchBoardScale)를 다른 화면의 배율처럼 그대로 쓴다.
+    // 공통 배율에 곱하지 않으므로 메뉴에 보이는 값과 실제 크기가 같다.
+    if (document.body.classList.contains('watch-active') && typeof getSetting === 'function') return getSetting('watchBoardScale');
     return (isBoardFullscreen() ? state.boardScaleFullscreen : state.boardScale) ?? getBoardScaleDefault();
   }
   function setBoardScaleValue(value) {

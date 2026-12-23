@@ -148,9 +148,15 @@ const WATCH_SETTINGS = {
   watchEventsFont: [3,'이벤트',22,16,36,1,'px'],
   watchOtherFont: [3,'그 외 경기 정보',22,14,32,1,'px'],
   watchBoard: [4,'점수판 표시','off',{on:'ON',off:'OFF'}],
-  watchBoardScale: [4,'점수판 크기',100,50,180,1,'%'],
+  // 같이보기는 영상 자리 폭이 화면보다 좁아 점수판을 기본 85%로 줄여 둔다.
+  watchBoardScale: [4,'점수판 크기',85,50,180,1,'%'],
   watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
-  watchAlertScale: [4,'알림 크기',100,75,250,5,'%']
+  watchAlertScale: [4,'알림 크기',100,75,250,5,'%'],
+  // 영상 자리 배경: 경기 영상이 들어갈 자리임을 보여 주고, 점수판을 켜 캠·광고를 넣을 때도 바탕이 된다.
+  // 이미지·팀 컬러·배경 색은 설정 팝업 '배경' 탭 값을 그대로 쓰고(body::before와 같은 CSS 변수),
+  // 표시 여부와 투명도만 따로 둔다. OBS에서 중계 영상 위에 브라우저 소스를 올리면 이 자리만 비워야 하기 때문.
+  watchVideoBg: [5,'영상 자리 배경','on',{on:'ON',off:'OFF'}],
+  watchVideoAlpha: [5,'배경 투명도',0,0,100,5,'%']
 };
 const SETTINGS_DEFAULTS = {
   ...Object.fromEntries(Object.entries(WATCH_SETTINGS).map(([k,spec]) => [k,spec[2]])),
@@ -1983,7 +1989,8 @@ function notifyRejectedChromaKey(category, value) {
 function initSettingsColorEditors(root = document) {
   root.querySelectorAll('input[data-settings-color]').forEach(swatch => {
     const category = swatch.dataset.settingsColor;
-    if (category === 'bgColor' || swatch.closest('[data-color-editor]')) return;
+    // 배경 탭의 배경 색은 전용 편집기가 있다. 같이보기 영상 자리 설정의 배경 색(같은 bgColor)만 공용 편집기를 붙인다.
+    if (category === 'bgColor' && !swatch.closest('[data-watch-key]') || swatch.closest('[data-color-editor]')) return;
     const label = swatch.closest('label');
     const title = swatch.getAttribute('aria-label') || label.textContent.trim();
     swatch.setAttribute('aria-label', title);
@@ -2269,6 +2276,20 @@ function loadBackgroundDraft(dialog, src) {
  * 열 때마다 현재 배경으로 임시 선택을 초기화하고, 적용 전까지 실제 설정은 유지한다.
  * 파일 압축·전체화면 미리보기·취소 동작을 연결하며 재사용 시 이벤트를 중복 등록하지 않는다.
  */
+/**
+ * 미리보기와 목록이 위아래로 쌓이는 좁은 창(모바일, 같이보기)에서는 내 사진·이미지 URL 입력을
+ * 아래쪽 목록 맨 위로 옮겨, 위쪽에는 미리보기만 두고 입력과 기본 배경을 한 스크롤로 탐색하게 한다.
+ * 넓은 창에서는 기존처럼 미리보기 열 아래에 둔다.
+ */
+function placeBackgroundCustomInputs(dialog) {
+  const body = dialog.querySelector('.bg-picker-body');
+  const stacked = getComputedStyle(body).gridTemplateColumns.trim().split(/\s+/).length === 1;
+  dialog.classList.toggle('is-stacked', stacked);
+  const inputs = dialog.querySelector('.bg-picker-custom');
+  const host = stacked ? dialog.querySelector('.bg-picker-sources') : dialog.querySelector('.bg-picker-preview');
+  if (inputs.parentElement !== host) stacked ? host.prepend(inputs) : host.append(inputs);
+}
+
 function openBackgroundPicker() {
   let dialog = document.getElementById('backgroundPicker');
   const source = document.querySelector('[data-settings-select="bgPreset"]');
@@ -2354,6 +2375,7 @@ function openBackgroundPicker() {
     inputs.className = 'bg-picker-custom';
     inputs.innerHTML = BACKGROUND_CUSTOM_INPUTS;
     dialog.querySelector('.bg-picker-preview').append(inputs);
+    window.addEventListener('resize', () => { if (dialog.open) placeBackgroundCustomInputs(dialog); });
     dialog.querySelector('#backgroundPickerUrl').addEventListener('input', event => loadBackgroundDraft(dialog, normalizeBackgroundImageUrl(event.target.value)));
     dialog.querySelector('#settingsBgImageFile').addEventListener('change', async event => {
       const file = event.target.files?.[0];
@@ -2377,9 +2399,14 @@ function openBackgroundPicker() {
   dialog._request = (dialog._request || 0) + 1;
   dialog._draft = currentBackgroundImage();
   dialog.querySelector('#backgroundPickerUrl').value = getSetting('bgImageUrl') || '';
+  // 같이보기 빠른 설정처럼 설정 팝업이 닫힌 채 열면 팝업 안의 대화상자가 보이지 않으므로 body로 옮긴다.
+  const host = document.getElementById('settingsBackdrop');
+  const parent = host && getComputedStyle(host).display !== 'none' ? host : document.body;
+  if (dialog.parentElement !== parent) parent.append(dialog);
   dialog.querySelector('#settingsBgImageFile').value = '';
   renderBackgroundDraft(dialog);
   dialog.showModal();
+  placeBackgroundCustomInputs(dialog);
   dialog.querySelector('.bg-picker-list').scrollTop = 0;
 }
 

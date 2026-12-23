@@ -1,10 +1,14 @@
 /* 영상과 OBS 채팅·캠 영역에는 배경이나 테두리를 그리지 않는다. */
 body.watch-active:not(.watch-board) #boardStageWrap,body.watch-active #bmc-wbtn {display:none!important}
 body.watch-active::before {background:none}
-body.watch-active.watch-board #boardStageWrap {position:absolute;top:0;left:0;width:var(--wt-x);transform:scale(var(--wt-scale));transform-origin:top center}
+/* 크기는 render.js getBoardScale이 같이보기 점수판 크기(watchBoardScale)로 zoom을 적용한다. */
+body.watch-active.watch-board #boardStageWrap {position:absolute;top:0;left:0;width:var(--wt-x)}
 #page-watch {position:relative;isolation:isolate;--wt-bg:var(--ui-surface,#132130);--wt-accent:var(--wt-text)}
 #wt-video,#wt-right,#wt-bottom {position:absolute;overflow:hidden}
 #wt-video {inset:0 auto auto 0;width:var(--wt-x);height:var(--wt-y)}
+/* 영상 자리 배경(js/watch/settings.js가 data-video-bg 지정). 다른 뷰의 body::before와 같은 전체 배경 변수를 그대로 쓴다.
+   투명도만 watchVideoAlpha를 따로 쓰고, 빈 칸이라 opacity가 자식에 영향을 주지 않는다. */
+#page-watch[data-video-bg=on] #wt-video {opacity:var(--wt-video-bg-opacity,1);background-color:var(--page-bg,var(--bg-ui));background-image:var(--bg-image,none);background-size:var(--bg-image-size,100% 100%);background-position:center;background-repeat:no-repeat}
 #wt-right {inset:0 0 auto var(--wt-x);height:var(--wt-rh)}
 #wt-bottom {inset:var(--wt-y) auto 0 0;width:var(--wt-bw)}
 #wt-right:not(:empty),#wt-bottom {background:var(--wt-bg);color:var(--text)}
@@ -1198,6 +1202,6 @@ body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-header h2 {f
 body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-footer {flex-wrap:wrap}
 body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-body {flex:1 1 auto;height:auto;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,2fr) minmax(0,3fr);gap:8px;padding:8px 10px}
 body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-preview-image {margin-bottom:6px}
-body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-preview p {margin:4px 0;font-size:11px}
-body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-custom {margin-top:10px;padding-top:10px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen) :is(.bg-picker-preview,.bg-picker-custom) p {margin:4px 0;font-size:11px}
+body.watch-active .bg-picker:not(.is-preview-fullscreen,.is-stacked) .bg-picker-custom {margin-top:10px;padding-top:10px}
 body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
