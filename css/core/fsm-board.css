@@ -419,12 +419,15 @@
 }
 .board.fsm-board[data-fsm-theme="pl"] .div-background {
   /* 실제 중계 그래픽처럼 지그재그 바깥 경계는 강조색, 가운데로 갈수록 팀 대표색이 되는 가로 그라데이션.
-     요소 폭(680px) 기준 37%/63%가 지그재그 양 끝 근처다. 강조색은 fsm-board.js applyTeamColors(pl)가 정한다. */
+     요소 폭(680px) 기준 지그재그 바깥 사선은 36~40%/60~64% 구간이다. 강조색이 꼭짓점(37%/63%)에서야 완성되면
+     바깥 사선 대부분이 중간색으로 보이므로, 사선이 시작되는 40%/60%부터 강조색으로 채워 바깥 사선 전체는 강조색,
+     그 안쪽은 최대한 긴 그라데이션이 되게 한다.
+     강조색은 fsm-board.js applyTeamColors(pl)가 정한다. */
   background-image: linear-gradient(to right,
-    var(--fsm-pl-home-accent, #ffffff) 37%,
+    var(--fsm-pl-home-accent, #ffffff) 40%,
     var(--fsm-home-primary-color, #ffffff) 50%,
     var(--fsm-away-primary-color, #ffffff) 50%,
-    var(--fsm-pl-away-accent, #ffffff) 63%);
+    var(--fsm-pl-away-accent, #ffffff) 60%);
   /* 예전 PNG는 반투명 띠라 그라데이션이 흐려져서, 같은 지그재그 모양의 불투명 마스크를 쓴다. */
   mask-image: url('/resources/imgs/background_pl_zigzag.svg');
   mask-repeat: no-repeat;
@@ -707,16 +710,17 @@
 #board.fsm-board .fsm-subs {
   position: absolute;
   top: 0;
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(var(--fsm-subs-rows, 5), var(--fsm-subs-size, 4px));
-  grid-auto-columns: var(--fsm-subs-size, 4px);
+  display: flex;
+  align-items: center;
   gap: var(--fsm-subs-gap, 2px);
   pointer-events: none;
   z-index: 3;
 }
-#board.fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) - var(--fsm-subs-shift, 0px)); }
-#board.fsm-board .fsm-subs.away { left: calc(100% + var(--fsm-subs-inset, 8px) - var(--fsm-subs-shift, 0px)); direction: rtl; }
+/* 기둥이 여럿이면(7칸 이상) 짧은 기둥을 긴 기둥 높이의 가운데에 둔다. */
+#board.fsm-board .fsm-subs-col { display: flex; flex-direction: column; gap: var(--fsm-subs-gap, 2px); }
+#board.fsm-board .fsm-subs-dot { width: var(--fsm-subs-size, 4px); height: var(--fsm-subs-size, 4px); }
+#board.fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); }
+#board.fsm-board .fsm-subs.away { left: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); direction: rtl; }
 #board.fsm-board .fsm-subs[hidden] { display: none; }
 /* 팀 칸 색 전환(팀 색 맞바꾸기 등)과 같은 시간으로 점 색도 바꾼다. */
 #board.fsm-board .fsm-subs-dot { background: var(--fsm-subs-unused, rgba(255, 255, 255, .3)); transition: background-color var(--fsm-transition-duration, .9s) ease-in-out; }

@@ -29,7 +29,7 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
   const measure=async on=>page.evaluate(async({names,used,bench,on})=>{state.homeName=names[0];state.awayName=names[1];state.aggEnabled=false;state.manualMode=false;state.subsLinked=true;state.subsUsed={home:used[0],away:used[1]};state.subsBench={home:bench[0],away:bench[1]};state.subsExtraTime=false;settingsState.scoreboardSubs=on?'on':'off';render();fsmBoardRender();
    const r=e=>e.getBoundingClientRect();
    return ['home','away'].map(side=>{const card=document.getElementById(side+'Card'),name=card.querySelector('.team-name'),text=name.querySelector('.text'),col=name.querySelector('.fsm-subs'),logo=document.getElementById(side==='home'?'team-logo-left':'team-logo-right');
-    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.children.length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON()};});},{names,used,bench,on});
+    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON()};});},{names,used,bench,on});
   const off=await measure(false),on=await measure(true);
   on.forEach((s,i)=>{const label=JSON.stringify({theme,names,side:i,off:off[i],on:s});
    assert(Math.abs(s.nameWidth-off[i].nameWidth)<=1&&s.font===off[i].font,label);
@@ -45,9 +45,9 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
 const manualModeBefore=await page.evaluate(()=>state.manualMode);
 const subsCounts=await page.evaluate(()=>{const run=(used,bench,et)=>{state.subsUsed={home:used,away:0};state.subsBench={home:bench,away:0};state.subsExtraTime=et;return fsmSubsCounts('home');};return [run(2,15,false),run(2,15,true),run(7,15,false),run(9,7,false)];});
 assert.deepEqual(subsCounts,[{total:5,used:2},{total:6,used:2},{total:7,used:7},{total:7,used:7}]);
-const subsRows=await page.evaluate(async()=>{settingsState.scoreboardSubs='on';state.manualMode=false;state.subsLinked=true;state.subsBench={home:0,away:0};state.subsExtraTime=false;const rows=[];for(const used of [7,8,12]){state.subsUsed={home:used,away:0};render();fsmBoardRender();rows.push(getComputedStyle(document.getElementById('subsHome')).getPropertyValue('--fsm-subs-rows').trim());}
+const subsRows=await page.evaluate(async()=>{settingsState.scoreboardSubs='on';state.manualMode=false;state.subsLinked=true;state.subsBench={home:0,away:0};state.subsExtraTime=false;const rows=[];for(const used of [7,8,12]){state.subsUsed={home:used,away:0};render();fsmBoardRender();const col=document.getElementById('subsHome');rows.push(getComputedStyle(col).getPropertyValue('--fsm-subs-rows').trim()+'|'+[...col.children].map(group=>group.children.length).join('+'));}
  state.manualMode=true;render();fsmBoardRender();const manualHidden=document.getElementById('subsHome').hidden;state.manualMode=false;state.subsLinked=false;render();fsmBoardRender();return {rows,manualHidden,unlinkedHidden:document.getElementById('subsHome').hidden};});
-assert.deepEqual(subsRows,{rows:['7','4','6'],manualHidden:true,unlinkedHidden:true});
+assert.deepEqual(subsRows,{rows:['4|4+3','4|4+4','6|6+6'],manualHidden:true,unlinkedHidden:true});
 await page.evaluate(manual=>{state.manualMode=manual;state.subsUsed={home:0,away:0};render();fsmBoardRender();},manualModeBefore);
 console.log('PASS substitution dot counts, column split, hidden in manual mode and without fixture');
 await page.evaluate(()=>{state.half='PK';state.pk.home=['G','M','G','G','M','G','G'];state.pk.away=['M','G'];state.redHome=2;state.redAway=1;render();fsmBoardRender();});

@@ -1292,8 +1292,9 @@ function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
 // 팀명 칸에 바깥쪽 여백을 더하고 같은 폭만큼 팀 칸·점수판을 넓혀(합계 칸처럼 최대 너비에 더함) 팀명 영역은 그대로 둔다.
 // 팀 칸 바깥 끝의 팀컬러 칩·곡선·모서리 장식은 늘어난 칸의 바깥 끝에 그대로 남고, 기둥은 그 안쪽(팀명 바로 바깥)에 선다.
 // 기둥은 팀명 칸(.team-name)의 절대 위치 자식이라 너비 전환 애니메이션 중에도 팀명 칸을 따라간다.
-/** 한 기둥에 넣는 최대 칸 수. 넘으면 기둥을 나눠 칸을 고르게 배분한다(8칸 -> 4+4). */
-const FSM_SUBS_COLUMN_MAX = 7;
+/** 한 기둥에 넣는 최대 칸 수. 넘으면 기둥을 나눠 칸을 고르게 배분한다(7칸 -> 4+3, 8칸 -> 4+4, 13칸 -> 5+4+4).
+ *  7칸 한 줄은 한눈에 세기 어려워 6칸까지만 한 줄로 둔다. */
+const FSM_SUBS_COLUMN_MAX = 6;
 
 /** 교체 장수 점을 표시할 상황인지 — 설정 ON + 경기 ID 응답 반영됨 + 자동 모드. */
 function fsmSubsVisible() {
@@ -1351,16 +1352,25 @@ function syncFsmSubsColumns(cards, names) {
   }
   const size = sizePx / pixel, gap = gapPx / pixel;
   layouts.forEach(layout => { layout.width = layout.cols * size + (layout.cols - 1) * gap; });
-  const width = Math.ceil(inset * 2 + Math.max(...layouts.map(layout => layout.width)));
-  // 3. 칸 생성(장수가 바뀔 때만) + 크기.
+  const maxWidth = Math.max(...layouts.map(layout => layout.width));
+  const width = Math.ceil(inset * 2 + maxWidth);
+  // 3. 칸 생성(장수가 바뀔 때만) + 크기. 칸은 기둥마다 고르게 나누고 남는 칸은 바깥쪽 기둥부터 하나씩 더 준다.
+  //    짧은 기둥은 CSS에서 긴 기둥 높이의 가운데에 놓인다. 사용한 칸은 바깥쪽 기둥 위에서부터 채운다.
   columns.forEach((column, index) => {
-    const { total, used, rows, width: columnWidth } = layouts[index];
+    const { total, used, cols, rows, width: columnWidth } = layouts[index];
     const signature = `${total}/${used}`;
     if (column.dataset.signature !== signature) {
-      column.replaceChildren(...Array.from({ length: total }, (_, slot) => {
-        const dot = document.createElement('span');
-        dot.className = slot < used ? 'fsm-subs-dot used' : 'fsm-subs-dot';
-        return dot;
+      let slot = 0;
+      column.replaceChildren(...Array.from({ length: cols }, (_, col) => {
+        const group = document.createElement('span');
+        group.className = 'fsm-subs-col';
+        const count = Math.floor(total / cols) + (col < total % cols ? 1 : 0);
+        group.append(...Array.from({ length: count }, () => {
+          const dot = document.createElement('span');
+          dot.className = slot++ < used ? 'fsm-subs-dot used' : 'fsm-subs-dot';
+          return dot;
+        }));
+        return group;
       }));
       column.dataset.signature = signature;
     }
@@ -1369,6 +1379,8 @@ function syncFsmSubsColumns(cards, names) {
     column.style.setProperty('--fsm-subs-gap', `${gap}px`);
     column.style.setProperty('--fsm-subs-rows', rows);
     column.style.setProperty('--fsm-subs-inset', `${inset}px`);
+    // 한쪽만 여러 줄이면(친선경기 8장 이상) 줄이 적은 쪽 기둥을 늘어난 공간 가운데에 둬 바깥쪽만 비어 보이지 않게 한다.
+    column.style.setProperty('--fsm-subs-center', `${(maxWidth - columnWidth) / 2}px`);
     column.style.width = `${columnWidth}px`;
     column.style.height = `${rows * size + (rows - 1) * gap}px`;
   });
