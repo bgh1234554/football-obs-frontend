@@ -70,6 +70,7 @@ const POPOUT_WINDOW_SIZE = {
   evedit:         { width: 360, height: 640 },  // 골/카드 정보 수정(event-hide.js, 같은 모달 틀)
   evhidden:       { width: 400, height: 460 },  // 숨긴 이벤트 관리(event-hide.js)
   theme:          { width: 760, height: 700 },  // 페이지 하나(테마 탭) — 모달보다 살짝 넓게
+  schedule:       { width: 1440, height: 800 }, // 같이보기에서 연 일정 확인(js/watch/schedule.js). 경기 칸 제목과 안내가 겹치지 않는 폭
 };
 
 /**
@@ -235,6 +236,7 @@ if (window.__POPOUT_MODE__) {
       }
       if (p.popout === 'settings') return '#settingsGearBtn';
       if (p.popout === 'theme') return '.tab[data-page="theme"]';
+      if (p.popout === 'schedule') return '.tab[data-page="schedule"]';
       if (p.popout === 'tactics-names') return '#btn-tactics-manual-names';
       return null;
     }

@@ -3,7 +3,8 @@ body.watch-active:not(.watch-board) #boardStageWrap,body.watch-active #bmc-wbtn 
 body.watch-active::before {background:none}
 /* 크기는 render.js getBoardScale이 같이보기 점수판 크기(watchBoardScale)로 zoom을 적용한다. */
 body.watch-active.watch-board #boardStageWrap {position:absolute;top:0;left:0;width:var(--wt-x)}
-#page-watch {position:relative;isolation:isolate;--wt-bg:var(--ui-surface,#132130);--wt-accent:var(--wt-text)}
+/* 하단 오른쪽 조작 칸의 폭. 위쪽 줄의 다섯 버튼(30px, 간격 4px)과 메뉴 버튼 자리(오른쪽 44px)가 칸 안에 들어가는 폭이다. */
+#page-watch {--wt-strip-w:212px;position:relative;isolation:isolate;--wt-bg:var(--ui-surface,#132130);--wt-accent:var(--wt-text)}
 #wt-video,#wt-right,#wt-bottom {position:absolute;overflow:hidden}
 #wt-video {inset:0 auto auto 0;width:var(--wt-x);height:var(--wt-y)}
 /* 영상 자리 배경(js/watch/settings.js가 data-video-bg 지정). 다른 뷰의 body::before와 같은 전체 배경 변수를 그대로 쓴다.
@@ -200,7 +201,7 @@ body.watch-active .sidebar-nav[aria-hidden=true] {visibility:hidden;transition:t
 #page-watch.wt-low .st-row {gap:.22em}
 #page-watch.wt-low .st-top {row-gap:.12em}
 #wt-bottom:has(#wt-drawer:not([hidden],[data-kind=panels])) .wt-strip,.wt-strip b {display:none}
-.wt-strip {order:1;display:grid;align-content:center;grid-template-columns:auto 1fr;align-items:center;gap:8px;flex:none;width:188px;padding:36px 12px 6px;box-sizing:border-box;background:var(--panel-header-shade);border-left:1px solid rgba(var(--info-ink-rgb),.1);overflow:auto}
+.wt-strip {order:1;display:grid;align-content:center;grid-template-columns:auto 1fr;align-items:center;gap:8px;flex:none;width:var(--wt-strip-w);padding:36px 12px 6px;box-sizing:border-box;background:var(--panel-header-shade);border-left:1px solid rgba(var(--info-ink-rgb),.1);overflow:auto}
 #page-watch .wt-strip button,.wt-pages button {border:0;background:transparent;font-size:16px;padding:0;min-height:32px;min-width:32px;display:flex;align-items:center;justify-content:center;color:inherit;cursor:pointer;border-radius:8px}
 #page-watch .wt-strip button[hidden] {display:none}
 #page-watch .wt-strip button:hover {background:rgba(var(--control-accent-rgb),.2)}
@@ -235,7 +236,7 @@ body.watch-active .sidebar-nav[aria-hidden=true] {visibility:hidden;transition:t
 .wt-options button:last-child {background:transparent}
 
 /* 선택 버튼과 메뉴를 나란히 두고 영상 영역 밖에서만 연다. */
-#wt-drawer[data-kind=panels] {position:absolute;inset:0 188px 0 auto;margin-block:auto;width:fit-content;max-width:calc(100% - 188px);height:fit-content;max-height:100%;background:var(--ui-surface,#132130);box-shadow:0 0 12px #0004;border:1px solid var(--line);border-radius:12px;z-index:7;overflow:auto}
+#wt-drawer[data-kind=panels] {position:absolute;inset:0 var(--wt-strip-w) 0 auto;margin-block:auto;width:fit-content;max-width:calc(100% - var(--wt-strip-w));height:fit-content;max-height:100%;background:var(--ui-surface,#132130);box-shadow:0 0 12px #0004;border:1px solid var(--line);border-radius:12px;z-index:7;overflow:auto}
 #wt-drawer[data-kind=panels] .wt-options {width:calc(var(--wt-count)*194px + 12px);max-width:100%;height:auto;padding:5px;gap:4px;grid-auto-rows:35px;box-sizing:border-box}
 #wt-drawer[data-kind=panels] button {font-size:16px;gap:6px;white-space:nowrap;justify-content:flex-start;padding:0 7px;min-width:0}
 #wt-drawer[data-kind=panels] button span {min-width:0;white-space:normal;line-height:1;word-break:keep-all;text-align:left}
@@ -314,10 +315,10 @@ body.watch-active.wt-short .fixture-poll-card {gap:4px}
 
 /* 상단 순위표·메뉴·설정과 하단 재생 조작을 정렬한다. */
 /* 오른쪽 끝의 메뉴 버튼(#tabsBar, 폭 30px, 화면 오른쪽 끝에서 10~40px)과 같은 크기·간격으로 이어지게
-   네 버튼을 30px 정사각형으로 두고 4px 간격, 메뉴 버튼과도 4px(오른쪽 44px)을 띄운다. */
+   다섯 버튼(일정 확인 포함)을 30px 정사각형으로 두고 4px 간격, 메뉴 버튼과도 4px(오른쪽 44px)을 띄운다. */
 #wt-actions {left:auto;right:44px;width:auto;justify-content:flex-end;gap:4px}
-#wt-actions #wt-standings {width:30px;padding:0;box-sizing:border-box}
-#wt-actions #wt-standings svg {width:18px;height:18px}
+#wt-actions :is(#wt-standings,#wt-schedule) {width:30px;padding:0;box-sizing:border-box}
+#wt-actions :is(#wt-standings,#wt-schedule) svg {width:18px;height:18px}
 #wt-actions #wt-standings:disabled {opacity:.45;cursor:default}
 #wt-actions #wt-standings[aria-pressed=true] {background:var(--control-accent);color:var(--control-accent-on)}
 body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,255),.065);border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.18);border-radius:6px}
@@ -1205,3 +1206,25 @@ body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-preview-imag
 body.watch-active .bg-picker:not(.is-preview-fullscreen) :is(.bg-picker-preview,.bg-picker-custom) p {margin:4px 0;font-size:11px}
 body.watch-active .bg-picker:not(.is-preview-fullscreen,.is-stacked) .bg-picker-custom {margin-top:10px;padding-top:10px}
 body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+
+/* 일정 확인(js/watch/schedule.js): 일정 탭 화면을 옮기지 않고 같이보기 위에 겹쳐 그린 뒤 배율만 줄인다.
+   위치·크기·배율은 JS가 인라인으로 넣는다. 패널이 반투명이라 뒤의 중계 화면이나 캠이 비치지 않도록,
+   일정 탭과 같은 전체 배경(영상 자리 배경 #wt-video와 같은 변수)을 깔고 불투명하게 둔다. */
+body.wt-schedule-open .pages {position:relative}
+body.watch-active.wt-schedule-open #page-schedule {display:block;position:absolute;z-index:7;transform-origin:0 0;background-color:var(--page-bg,var(--bg-ui));background-image:var(--bg-image,none);background-size:var(--bg-image-size,100% 100%);background-position:center;background-repeat:no-repeat}
+/* transform 안에서는 schedule-resize.js의 실측 폭이 배율만큼 어긋나므로 칼럼 폭은 저장 비율을 fr로 바꾼 값을 쓰고 경계 핸들은 숨긴다. */
+body.wt-schedule-open #page-schedule .widgetGrid {grid-template-columns:var(--wt-schedule-columns)!important}
+/* 칼럼이 일정 탭보다 좁아 제목 옆 안내 문구가 제목과 겹치므로 안내 문구는 숨긴다. */
+body.wt-schedule-open #page-schedule .panelHeader .hint,
+body.wt-schedule-open #page-schedule .sched-col-resize,
+body.wt-schedule-narrow #page-schedule .widgetGrid > .panel:nth-of-type(4) {display:none}
+/* 좁은 자리(OBS 오른쪽 패널 등)는 한 칸씩 크게 보여 주고 위쪽 탭으로 바꾼다(schedule.js) */
+body.wt-schedule-stack #page-schedule .widgetGrid {grid-template-columns:minmax(0,1fr)!important}
+body.wt-schedule-stack #page-schedule .widgetGrid > .panel:not(.wt-schedule-current) {display:none}
+/* 탭 줄은 같이보기 패널 색을 불투명하게 깔고(schedule.js가 --wt-tab-bg/--wt-tab-text를 옮겨 적음),
+   선택된 탭은 글자색과 바탕색을 뒤집어 어떤 패널 색에서도 구분되게 한다 */
+#page-schedule .wt-schedule-tabs {--wt-tab-bg:var(--ui-surface,#0b1220);--wt-tab-text:var(--ui-text,#e5e7eb);display:flex;flex:none;gap:3px;padding:3px;border:1px solid color-mix(in srgb,var(--wt-tab-text) 22%,transparent);border-radius:10px;background:var(--wt-tab-bg);box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:14px}
+#page-schedule .wt-schedule-tabs button {flex:1;border:0;border-radius:7px;background:transparent;color:var(--wt-tab-text);font:inherit;font-weight:700;min-height:30px;cursor:pointer}
+#page-schedule .wt-schedule-tabs button:hover {background:color-mix(in srgb,var(--wt-tab-text) 14%,transparent)}
+#page-schedule .wt-schedule-tabs button[aria-pressed=true] {background:var(--wt-tab-text);color:var(--wt-tab-bg);font-weight:800}
+#wt-actions #wt-schedule[aria-pressed=true] {background:var(--control-accent);color:var(--control-accent-on)}

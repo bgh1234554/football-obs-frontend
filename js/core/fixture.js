@@ -287,7 +287,18 @@
     e.preventDefault();
     mainShowBtn?.click();
   });
-  if(panelFixtureLoadBtn) panelFixtureLoadBtn.addEventListener('click', ()=> triggerFixtureLoad(currentFixtureId));
+  // 같이보기에서 연 별도 일정 창(popout=schedule)이 메인 창에서 경기를 불러올 때 쓴다.
+  window.loadFixtureFromSchedule = id => triggerFixtureLoad(String(id || ''));
+  if(panelFixtureLoadBtn) panelFixtureLoadBtn.addEventListener('click', ()=> {
+    // 별도 일정 창에서는 이 창이 아니라 같이보기 중인 메인 창에서 불러오고 창을 닫는다.
+    const opener = window.__POPOUT_PARAMS__?.popout === 'schedule' && window.opener && !window.opener.closed ? window.opener : null;
+    if (opener?.loadFixtureFromSchedule && currentFixtureId) {
+      opener.loadFixtureFromSchedule(currentFixtureId);
+      window.close();
+      return;
+    }
+    triggerFixtureLoad(currentFixtureId);
+  });
   if(mainUseLastBtn) mainUseLastBtn.addEventListener('click', ()=>{
     // lastSeenFixtureId 우선(위젯 클릭 포함 최신 선택) — 아직 이번 세션에 아무것도 선택 안 했으면
     // last_fixture_id(localStorage, 실제 로딩된 마지막 경기)로 폴백.

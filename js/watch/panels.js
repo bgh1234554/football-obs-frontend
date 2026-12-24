@@ -24,7 +24,7 @@
   let mode = '', paused = false, timer, rightTimer, hold = false, statPage = 0, pages = 1;
   let frame, fixture, borrowed, anchor, fixturePage=0;
   const current = () => window._eventsLastData || lineupPanelState.lastEffectiveData;
-  const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,#wt-content .mi-value input,#page-watch .wt-coach-name input');
+  const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,body.wt-schedule-open,#wt-content .mi-value input,#page-watch .wt-coach-name input');
   const running = () => v.active() && !paused && !editing() && getSetting('watchAuto') === 'on';
   /**
    * 하단 선발 패널 판별. 하단 선발은 교체 명단처럼 홈과 원정을 별도 패널(lineup_home, lineup_away)로 둔다.

@@ -333,9 +333,40 @@ const assert = require('node:assert/strict');
     await set('watchShow_stats','off');
     await set('watchAuto','on');
     assert.notEqual(await selected(),'stats');
-    assert.equal(await p.locator('#wt-schedule').count(),0);
+    // 일정 확인: 같은 일정 화면을 같이보기 위에 겹쳐 띄우고 뷰는 그대로 둔다. 점수판 OFF면 영상 자리에 띄운다.
+    const sameBox = async (a, b) => {
+      const [x, y] = [await box(a), await box(b)];
+      for (const k of ['x','y','width','height']) assert(Math.abs(x[k]-y[k]) < 1, `${a} ${k}: ${x[k]} vs ${y[k]}`);
+    };
+    // 위쪽 조작 버튼 줄은 오른쪽 조작 칸 밖으로 삐져나와 패널 내용을 가리지 않는다.
+    assert((await box('#wt-actions')).x >= (await box('.wt-strip')).x);
+    await click('#wt-schedule');
+    await settle(p);
+    await sameBox('#page-schedule','#wt-video');
+    assert.equal(await p.evaluate(() => document.querySelector('.page.active').id),'page-watch');
+    await key('Escape');
+    assert.equal(await box('#page-schedule'), null);
     await set('watchBoard','on');
     await settle(p);
+    // 점수판 ON(영상 자리에 캠)인 OBS 브라우저 소스는 캠을 피해 오른쪽 패널에 띄우고, 좁으면 한 칸씩 탭으로 보여 준다.
+    await p.evaluate(() => { window.obsstudio = {}; });
+    await click('#wt-schedule');
+    await settle(p);
+    await sameBox('#page-schedule','#wt-right');
+    const shownPanels = () => p.$$eval('#page-schedule .widgetGrid > .panel', list => list.map(el => el.getClientRects().length > 0));
+    assert.deepEqual(await shownPanels(), [false,true,false,false]);
+    // 열면 경기 탭이 선택된 상태다.
+    assert.equal(await p.locator('.wt-schedule-tabs button[aria-pressed=true]').textContent(), '경기');
+    // 경기를 고르면(Details 칸에 위젯이 들어오면) 상세 칸으로 넘어가고, 탭으로 다른 칸을 고를 수 있다.
+    await p.evaluate(() => document.getElementById('game-content').append(document.createElement('api-sports-widget')));
+    await settle(p);
+    assert.deepEqual(await shownPanels(), [false,false,true,false]);
+    await click('.wt-schedule-tabs button:nth-child(4)');
+    assert.deepEqual(await shownPanels(), [false,false,false,true]);
+    await click('#wt-schedule');
+    assert.equal(await p.locator('.wt-schedule-tabs').count(), 0);
+    await p.evaluate(() => { delete window.obsstudio; });
+    assert.equal(await box('#page-schedule'), null);
     // 영상 자리 배경은 점수판과 관계없이 기본으로 전체 배경을 깔고, 투명도·끄기만 따로 따른다.
     const videoBg = () => p.locator('#wt-video').evaluate(el => {
       const style = getComputedStyle(el);

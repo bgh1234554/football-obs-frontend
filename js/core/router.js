@@ -227,6 +227,21 @@
   // 외부에서 페이지 전환 가능하도록 노출 (fixture.js의 메인 표시 버튼 등에서 사용)
   window.activatePage = activatePage;
 
+  /**
+   * 같이보기가 일정 화면을 겹쳐 띄울 때(js/watch/schedule.js) 호출한다.
+   * 열 때는 위젯을 처음 한 번 만들고 차단 기록을 멈춘다. 닫을 때는 일정 탭을 떠난 것과 같이 차단 시작 시각을 기록한다.
+   * 오래 비웠다가 열어도 일정 탭처럼 새로고침하지 않는다. 방송 중인 같이보기 화면 전체가 다시 로드되기 때문이다.
+   */
+  window.scheduleWidgetBorrow = borrowed => {
+    if (borrowed) {
+      _widgetBlocked = false;
+      _scheduleWidgetMount();
+    } else if (!document.getElementById('page-schedule')?.classList.contains('active')) {
+      _widgetBlockedAt = Date.now();
+      _widgetBlocked = true;
+    }
+  };
+
   // [이벤트 등록] 탭 버튼 클릭으로 페이지 전환.
   // 클릭 후 버튼 blur — 활성 버튼이 포커스를 잡고 있으면 이후 사용자가 누르는 Space가
   // 버튼의 native click 트리거에도 걸려 토글이 꼬이는 문제 방지 (또한 timer space 단축키 정상 동작)

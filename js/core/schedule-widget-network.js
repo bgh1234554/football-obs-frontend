@@ -42,7 +42,10 @@
     //    사이트 내부에서 일정이 선택된 채로 남아 있어도 브라우저가 숨겨지면 차단한다.
     // 2) 일정 화면의 active 클래스: 같은 사이트에서 대시보드·전술판 등으로 이동한 상태.
     //    별도 상태 변수 대신 실제 화면 상태를 확인하며, 본문 생성 전에도 차단한다.
-    const blocked = isWidgetCall && (document.hidden || !document.getElementById('page-schedule')?.classList.contains('active'));
+    //    같이보기가 일정 화면을 겹쳐 띄운 동안(body.wt-schedule-open, js/watch/schedule.js)도 보이는 상태로 본다.
+    const scheduleVisible = document.getElementById('page-schedule')?.classList.contains('active')
+      || document.body?.classList.contains('wt-schedule-open');
+    const blocked = isWidgetCall && (document.hidden || !scheduleVisible);
     if (blocked) {
       // 마지막 응답으로 위젯 화면을 유지한다. 매번 빈 결과를 주면 기존 목록이 지워질 수 있다.
       // 아직 저장된 응답이 없는 URL만 빈 결과를 반환한다. originalFetch를 호출하지 않으므로

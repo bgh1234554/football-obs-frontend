@@ -45,7 +45,8 @@
     'html.is-popout #dpLoading { display: none !important; }',
     // 대시보드 탭 콘텐츠(.pages)는 테마 탭 팝업일 때만 필요하다.
     'html.is-popout .pages { display: none !important; }',
-    'html.is-popout.popout-target-theme .pages { display: block !important; }',
+    'html.is-popout.popout-target-theme .pages,',
+    'html.is-popout.popout-target-schedule .pages { display: block !important; }',
     // 모달류(라인업/설정/교체 선택/전술판 이름 입력)는 팝업 창 안에서는 "배경을 어둡게 깐
     // 오버레이 + 가운데 뜬 카드"가 아니라 그 카드 자체가 창 전체를 꽉 채우도록 만든다.
     // 배경이 남아있으면 뒤에 사용자가 설정한 배경 이미지/색이 반투명하게 비쳐 보이고,
