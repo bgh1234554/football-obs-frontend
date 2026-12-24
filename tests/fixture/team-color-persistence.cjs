@@ -36,6 +36,13 @@ const { openPage } = require('../tactics/helpers');
   fixture.matchInfo.awayPrimaryColor='#c8102e'; fixture.matchInfo.awayNumberColor='#ffffff';
   await load(String(Number(a)+2));
   assert.deepEqual(await colors(),{homeBg:'#e30613',homeText:'#ffffff',awayBg:'#ffffff',awayText:'#c8102e'});
+  // 초기화도 같은 기준으로 다시 뒤집고, 그 뒤 사용자가 맞바꾼 색은 유지한다.
+  const swapped={homeBg:'#e30613',homeText:'#ffffff',awayBg:'#ffffff',awayText:'#c8102e'};
+  await page.evaluate(()=>commitThemeColors({awayBg:'#c8102e',awayText:'#ffffff'}));
+  await page.evaluate(()=>resetFixtureTeamColors('away')); assert.deepEqual(await colors(),swapped);
+  await page.evaluate(()=>resetFixtureTeamColors()); assert.deepEqual(await colors(),swapped);
+  await page.evaluate(()=>commitThemeColors({awayBg:'#c8102e',awayText:'#ffffff'}));
+  await load(String(Number(a)+2)); assert.equal((await colors()).awayBg,'#c8102e');
   // 프리미어리그 팀명은 등번호 색을 쓰더라도 팀 칸 위에서 읽힌다.
   await page.evaluate(()=>applyTheme('pl',LEAGUE_THEME_MAP[39].logoUrl));
   await page.waitForFunction(()=>!pendingThemeLink);

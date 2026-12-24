@@ -635,6 +635,11 @@
         applyFixtureTeamColorPair(side, getFixtureDefaultTeamColors(side));
       }
     });
+    // 원정 색을 되돌렸으면 경기 로딩 때와 같은 기준으로 홈 배경과 비교해 원정 primary/number를 맞바꾼다.
+    // 홈만 초기화할 때는 사용자가 정한 원정 색을 건드리지 않는다. 초기화 뒤 사용자가 다시 맞바꾸면 override로 보존된다.
+    if (onlySide !== 'home') {
+      swapFixtureAwayColorsIfPrimaryConflicts(state.colors?.homeBg, data.matchInfo.awayPrimaryColor);
+    }
     if (onlySide) saveFixtureTeamColors();
     render();
     persist();
@@ -661,6 +666,17 @@
   function fixtureTeamColorsTooSimilar(a, b) {
     if (typeof teamColorsVisuallySimilar === 'function') return teamColorsVisuallySimilar(a, b);
     return fixtureNormalizeApiColor(a) === fixtureNormalizeApiColor(b);
+  }
+
+  // 홈 배경과 원정 API primary가 둘 다 있고 시각적으로 비슷하면 현재 원정 primary/number를 맞바꾼다.
+  // 경기 로딩(applyFixtureToState)과 팀컬러 초기화(resetFixtureTeamColors)가 같은 기준을 쓴다.
+  function swapFixtureAwayColorsIfPrimaryConflicts(homeBgColor, awayPrimaryColor) {
+    const homeBg = fixtureNormalizeApiColor(homeBgColor);
+    const awayPrimary = fixtureNormalizeApiColor(awayPrimaryColor);
+    if (!homeBg || !awayPrimary || !fixtureTeamColorsTooSimilar(homeBg, awayPrimary)) return false;
+    const current = fixtureCurrentTeamColorPair('away');
+    if (!current.bg || !current.text) return false;
+    return applyFixtureTeamColorPair('away', { bg: current.text, text: current.bg });
   }
 
   // 홈/원정 fallback primary가 서로 비슷하면 원정 쪽만 뒤집는다.
@@ -1251,12 +1267,7 @@
 
       // 홈/원정 primary가 둘 다 API로 제공됐고 시각적으로 유사하면 원정 primary/number를 swap해 구분 가능하게 함.
       // 로고 팔레트 기반 fallback의 유사 충돌 처리(resolveFixtureFallbackPrimaryConflict)와 별개 경로.
-      const homePrimary = fixtureNormalizeApiColor(m.homePrimaryColor);
-      const awayPrimary = fixtureNormalizeApiColor(m.awayPrimaryColor);
-      if (homePrimary && awayPrimary && fixtureTeamColorsTooSimilar(homePrimary, awayPrimary)) {
-        const current = fixtureCurrentTeamColorPair('away');
-        if (current.bg && current.text) applyFixtureTeamColorPair('away', { bg: current.text, text: current.bg });
-      }
+      swapFixtureAwayColorsIfPrimaryConflicts(m.homePrimaryColor, m.awayPrimaryColor);
     }
     // 하프 (PSO만 PK로 변환, 그 외 그대로)
     const previousHalf = state.half;
