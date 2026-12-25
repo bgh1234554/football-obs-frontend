@@ -1496,6 +1496,7 @@ const FSM_SUBS_COLUMN_MAX = 6;
 /**
  * 팀명이 팀 칸 전체의 가운데에 보여야 하는 테마. J리그는 팀 칸 양 끝이 같은 원호라 팀명이 칸 한가운데에 있는 디자인인데,
  * 기둥 자리만큼 바깥으로 늘리면 팀명이 안쪽으로 치우쳐 보이므로 늘린 폭의 절반만큼 팀명을 바깥쪽으로 옮긴다(기둥과는 띄운다).
+ * 나머지 테마는 팀 칸에서 눈에 보이는 영역(기둥 포함)의 가운데로 맞춘다(fsmSubsVisibleCenterShift).
  */
 const FSM_SUBS_CENTER_TEXT_THEMES = ['jleague'];
 /** 이번 배치에서 팀 칸 바깥에 더한 폭(syncFsmSubsColumns 반환값). */
@@ -1824,6 +1825,44 @@ document.addEventListener('transitionend', event => {
   });
 });
 
+/**
+ * 팀명을 기둥 쪽(바깥)으로 옮길 거리(px, 점수판 배율 적용 전). 팀명은 원래 기둥을 뺀 팀명 칸 가운데에 있어서,
+ * 로고가 팀 칸 밖에 있는 대부분의 테마에서 팀 칸 가운데보다 점수 쪽으로 치우쳐 보였다(챔피언십 등).
+ * 눈에 보이는 팀 칸 영역 = 팀 칸 바깥 끝(로고·바깥쪽 팀컬러 칩이 덮으면 그 안쪽)부터
+ * 점수 쪽 끝(안쪽 팀컬러 칩이 있으면 그 앞)까지이고, 기둥은 이 영역 안에 포함해 가운데를 잡는다.
+ * 프리미어리그처럼 점수 칸이 팀 칸 위로 겹치는 테마는 옮기지 않는다(0).
+ * 바깥쪽으로만 옮기고, 늘린 폭의 절반과 팀명이 팀명 칸 끝(기둥과 바깥 여백만큼 떨어진 자리)에 닿는 거리를 넘지 않는다.
+ */
+function fsmSubsVisibleCenterShift(card, index, name, text, column, scale) {
+  const doc = card.ownerDocument;
+  const rect = card.getBoundingClientRect();
+  const sign = index ? -1 : 1; // 홈: 바깥 = 왼쪽, 원정: 바깥 = 오른쪽
+  let outer = index ? rect.right : rect.left;
+  let inner = index ? rect.left : rect.right;
+  const middle = (rect.left + rect.right) / 2;
+  const overlaps = other => other?.width && other.right > rect.left + .5 && other.left < rect.right - .5;
+  // 바깥 끝을 덮는 로고, 바깥쪽 절반에 있는 팀컬러 칩(러시아컵 등)은 보이는 영역에서 뺀다.
+  const logo = fsmDocPart(doc, index ? 'team-logo-right' : 'team-logo-left')?.getBoundingClientRect();
+  const chip = fsmDocPart(doc, index ? 'awayColor' : 'homeColor')?.getBoundingClientRect();
+  const score = fsmDocPart(doc, index ? 'team-score-right' : 'team-score-left')?.getBoundingClientRect();
+  const innerEdge = other => (index ? other.right : other.left);
+  const outerEdge = other => (index ? other.left : other.right);
+  if (overlaps(logo)) outer = sign > 0 ? Math.max(outer, outerEdge(logo)) : Math.min(outer, outerEdge(logo));
+  if (overlaps(chip)) {
+    const chipCenter = (chip.left + chip.right) / 2;
+    if ((chipCenter - middle) * sign < 0) outer = sign > 0 ? Math.max(outer, outerEdge(chip)) : Math.min(outer, outerEdge(chip));
+    else inner = sign > 0 ? Math.min(inner, innerEdge(chip)) : Math.max(inner, innerEdge(chip));
+  }
+  // 프리미어리그·세리에 A·루마니아처럼 점수 칸이 팀 칸 위로 겹치는 테마는 팀명이 이미 점을 포함한 보이는 영역 가운데 근처라 옮기지 않는다.
+  if (overlaps(score)) return 0;
+  const box = text.getBoundingClientRect();
+  const want = ((box.left + box.right) / 2 - (outer + inner) / 2) * sign / scale;
+  const value = property => parseFloat(column.style.getPropertyValue(property)) || 0;
+  const room = (index ? name.offsetWidth - text.offsetLeft - text.offsetWidth : text.offsetLeft)
+    + value('--fsm-subs-center') - value('--fsm-subs-shift');
+  return Math.max(0, Math.min(want, fsmSubsAddedWidth / 2, room));
+}
+
 /** 기둥 위치(팀 칸 세로 가운데, 로고·장식 피하기, 화면 픽셀 맞춤)와 색을 맞춘다. */
 function syncFsmSubsColors(cards, texts) {
   let clearance = 0;
@@ -1854,10 +1893,16 @@ function syncFsmSubsColors(cards, texts) {
       const shift = parseFloat(column.style.getPropertyValue('--fsm-subs-shift')) || 0;
       column.style.setProperty('--fsm-subs-shift', `${shift + (index ? -nudge : nudge)}px`);
     }
+    const text = texts[index];
+    if (!FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme) && text) {
+      // 그 외 테마: 기둥까지 포함한, 팀 칸에서 눈에 보이는 영역의 가운데에 팀명을 둔다(fsmSubsVisibleCenterShift).
+      text.style.translate = '';
+      const shift = fsmSubsVisibleCenterShift(card, index, name, text, column, scale);
+      text.style.translate = shift > .5 ? `${index ? shift : -shift}px 0` : '';
+    }
     if (FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme)) {
       // 화면 위치(getBoundingClientRect)는 이미 옮긴 값과 팀 칸 너비 전환 중간값이 섞여, 다시 맞출 때마다 팀명이
       // 조금씩 안쪽으로 밀려 보였다. 배치 값(offsetLeft/offsetWidth, 변형 무시)과 기둥 CSS 값으로만 계산해 몇 번을 다시 맞춰도 같게 한다.
-      const text = texts[index];
       const value = property => parseFloat(column.style.getPropertyValue(property)) || 0;
       // 기둥은 팀명 칸 바깥 끝에서 (바깥 여백 + 가운데 정렬 여백 - 로고/픽셀 보정)만큼 떨어져 있고, 팀명과도 바깥 여백만큼은 띄운다.
       const columnGap = value('--fsm-subs-center') - value('--fsm-subs-shift');

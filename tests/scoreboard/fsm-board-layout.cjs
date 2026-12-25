@@ -31,7 +31,7 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const r=e=>e.getBoundingClientRect();
    return ['home','away'].map(side=>{const card=document.getElementById(side+'Card'),name=card.querySelector('.team-name'),text=name.querySelector('.text'),col=name.querySelector('.fsm-subs'),logo=document.getElementById(side==='home'?'team-logo-left':'team-logo-right');
-    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON(),decor:col.hidden?0:fsmSubsDecorClearance(card,col,side==='home'?1:-1),usedContrast:(()=>{const bg=!col.hidden&&fsmSubsBackground(card,side,col),dot=col.querySelector('.used');return bg&&dot?teamColorContrastRatio(getComputedStyle(dot).backgroundColor,`rgb(${bg.r},${bg.g},${bg.b})`):null;})()};});},{names,used,bench,on});
+    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON(),decor:col.hidden?0:fsmSubsDecorClearance(card,col,side==='home'?1:-1),centerLeft:col.hidden||FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme)?0:(()=>{const scale=card.getBoundingClientRect().height/card.offsetHeight||1;const moved=Math.abs(parseFloat(text.style.translate)||0);return moved>=fsmSubsAddedWidth/2-.5?0:fsmSubsVisibleCenterShift(card,side==='home'?0:1,name,text,col,scale);})(),usedContrast:(()=>{const bg=!col.hidden&&fsmSubsBackground(card,side,col),dot=col.querySelector('.used');return bg&&dot?teamColorContrastRatio(getComputedStyle(dot).backgroundColor,`rgb(${bg.r},${bg.g},${bg.b})`):null;})()};});},{names,used,bench,on});
   const off=await measure(false),on=await measure(true);
   on.forEach((s,i)=>{const label=JSON.stringify({theme,names,side:i,off:off[i],on:s});
    assert(Math.abs(s.nameWidth-off[i].nameWidth)<=1&&s.font===off[i].font,label);
@@ -41,7 +41,9 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
    assert.equal(s.usedDots,Math.min(used[i],s.dots),label);
    // 점은 팀 칸 장식의 칠해진 영역과 겹치지 않고, 사용한 칸은 기둥 자리 배경과 3:1 이상 대비된다(그라데이션 칸 포함).
    assert.equal(s.decor,0,label);
-   assert(s.usedContrast===null||s.usedContrast>=3,label);});
+   assert(s.usedContrast===null||s.usedContrast>=3,label);
+   // 짧은 팀명은 기둥까지 포함한 팀 칸의 보이는 영역 가운데에 있다(더 옮길 거리가 남지 않거나, 늘린 폭의 절반까지 옮겼다).
+   if(names[0]==='A')assert(s.centerLeft<=1,label);});
  }
  await page.evaluate(manual=>{document.querySelectorAll('style').forEach(s=>{if(s.textContent.startsWith('*{transition:none!important'))s.remove();});settingsState.scoreboardSubs='on';state.subsLinked=false;state.manualMode=manual;render();fsmBoardRender();},manualBefore);
  console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores, substitution dots:',theme);
