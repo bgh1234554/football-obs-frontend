@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="default"]) { margin:0; padding:0; overflow:hidden; }
 
-.div-contents {
+.div-contents:where(.fsm-board:where([data-fsm-theme="default"]) *) {
     width: 100%;
     height: 100%;
     background: green;
@@ -11,7 +11,7 @@
     margin: 0 auto;
 }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="default"]) .scoreboard-main {
     width: 984px;
     height: 48px;
     display: flex;
@@ -24,7 +24,7 @@
     position: relative;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="default"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
@@ -33,7 +33,7 @@
     display: none;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="default"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="default"]) *) {
     width: 360px;
     height: 48px;
     display: flex;
@@ -42,7 +42,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="default"]) .team-name {
     height: 100%;
     font-family: 'GmarketSansMedium';
     font-size: 33px;
@@ -55,17 +55,17 @@
     align-items: center;
 }
    
-.fsm-board .teams-left {
+.fsm-board:where([data-fsm-theme="default"]) .teams-left {
     border-bottom: 3px solid red;
     background: linear-gradient(90deg, white 95%, rgb(209, 209, 209));
 }
 
-.fsm-board .teams-right {
+.fsm-board:where([data-fsm-theme="default"]) .teams-right {
     border-bottom: 3px solid blue;
     background: linear-gradient(-90deg, white 95%, rgb(209, 209, 209));
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="default"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 32px;
@@ -75,7 +75,7 @@
     background: gold;
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="default"]) .score-div {
     width: 30px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -87,7 +87,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="default"]) .score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 32px;
@@ -98,18 +98,18 @@
     background: gold;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="default"]) .hipen {
     height: 100%;
     display: flex;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="default"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="default"]) .team-logo {
     width: 100px;
     height: 48px;
     border: 2px solid whitesmoke;
@@ -117,21 +117,21 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="default"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="default"]) .epl-lion {
     display: none;
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="default"]) .team-color {
     display: none;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="default"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -149,7 +149,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="default"]) .time {
     width: 114px;
     height: 100%;
     background: dodgerblue;
@@ -158,7 +158,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="default"]) .extra-time {
     width: 80px;
     height: 32px;
     background: orangered;
@@ -168,7 +168,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="default"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 80px;
@@ -182,7 +182,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="default"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -193,7 +193,7 @@
     background: linear-gradient(0deg, rgb(245, 245, 245) 80%, rgb(170, 170, 170));
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="default"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -202,7 +202,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="default"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -215,7 +215,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="default"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -226,51 +226,51 @@
     color: black;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="default"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="default"]) .div-rc {
     position: absolute;
     top: -16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="default"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 30px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="default"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 30px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="default"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="default"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="default"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="default"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="default"]) .total-score {
     width: 40px;
     height: 48px;
     color: gray;

@@ -67,7 +67,12 @@
     return parts.join(', ');
   }
 
-  const state = {
+  /**
+   * 점수판 하나의 state 기본값을 새 객체로 만든다(중첩 객체도 매번 새로 만듦).
+   * 점수판을 여러 개 띄울 때(Iter 12) 점수판마다 이 값으로 state를 만든다.
+   * @returns {object} 공통 설정 필드까지 포함한 기본값
+   */
+  function defaultBoardStateValues(){ return {
     logoAlign: 'hybrid',
     homeName: 'HOME', awayName: 'AWAY',
     teamNicknameTeams: null,
@@ -126,7 +131,69 @@
     leagueLogoUrl: null,
     leagueThemeUpdateSilent: false,
     leagueThemeApplyVersion: 0
-  };
+  }; }
+
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // [점수판별 state와 공통 설정] Iter 12 점수판 여러 개
+  // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  // 아래 필드는 모든 점수판이 같은 값을 쓴다(배율, 위치, 모서리, 글꼴, 득점자 표시 설정 등).
+  // 점수판마다 state 객체는 따로 있지만 이 필드는 접근자(get/set)로 boardSettings 하나를
+  // 읽고 쓰므로, state.boardScale = 90처럼 쓰는 기존 코드가 그대로 동작하고 점수판끼리
+  // 값이 어긋나지 않는다. 팀 컬러(homeBg 등)와 점수/시계/테마는 점수판별 값이다.
+  const SHARED_BOARD_STATE_KEYS = Object.freeze([
+    'logoAlign', 'radiusMode',
+    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardPosition',
+    'fontFamily', 'rcSize', 'teamColorsByFixture',
+    'noteEnabled', 'noteFontSize', 'noteStrokeWidth', 'noteBorderWidth', 'noteMinHeight',
+  ]);
+  const SHARED_BOARD_COLOR_KEYS = Object.freeze(['meta', 'pkGoal', 'pkMiss', 'noteText', 'noteStroke']);
+  const boardSettings = { colors: {} };
+
+  /**
+   * 점수판 하나의 state 객체를 만든다.
+   * 공통 필드는 boardSettings를 가리키는 열거 가능한 접근자라서 JSON.stringify/{ ...state }/
+   * Object.assign(state, saved)가 기존과 같은 키 순서와 값으로 동작한다. state.colors도
+   * 접근자이고, 새 객체를 대입하면 키 단위로 합친다(공통 색 키는 boardSettings.colors로 감).
+   * 처음 만드는 점수판의 값이 공통 설정의 시작값이 되고, 이후 점수판은 공통 값을 이어 받는다.
+   * @param {object} [values] 시작값. 없으면 defaultBoardStateValues()
+   * @returns {object} 점수판 state
+   */
+  function createBoardState(values = defaultBoardStateValues()){
+    const board = {};
+    const colors = {};
+    const sharedKeys = new Set(SHARED_BOARD_STATE_KEYS);
+    const sharedColorKeys = new Set(SHARED_BOARD_COLOR_KEYS);
+    const shareKey = (target, store, key, initial) => {
+      if (!(key in store)) store[key] = initial;
+      Object.defineProperty(target, key, {
+        enumerable: true,
+        get(){ return store[key]; },
+        set(value){ store[key] = value; },
+      });
+    };
+    Object.entries(values.colors || {}).forEach(([key, value]) => {
+      if (sharedColorKeys.has(key)) shareKey(colors, boardSettings.colors, key, value);
+      else colors[key] = value;
+    });
+    Object.entries(values).forEach(([key, value]) => {
+      if (key === 'colors') {
+        Object.defineProperty(board, 'colors', {
+          enumerable: true,
+          get(){ return colors; },
+          set(next){ if (next && typeof next === 'object') Object.assign(colors, next); },
+        });
+      } else if (sharedKeys.has(key)) {
+        shareKey(board, boardSettings, key, value);
+      } else {
+        board[key] = value;
+      }
+    });
+    return board;
+  }
+
+  // 지금 선택된 점수판의 state. 선택이 바뀌면 board-registry.js의 selectBoard가 이 이름만
+  // 다른 점수판 state로 바꾼다. 그래서 라인업/스탯/테마 탭/단축키 코드는 늘 선택된 점수판을 본다.
+  let state = createBoardState();
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [DOM 엘리먼트 참조] 자주 사용하는 UI 요소를 초기에 한 번만 조회해 el 객체로 관리

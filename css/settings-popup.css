@@ -1105,8 +1105,8 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .team-color-dialog h3 { margin: 0 0 16px; }
 .team-color-dialog-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
 .team-color-dialog input[type=color] { width: 32px; height: 32px; padding: 0; border: 0; }
-#homeColor[role=button], #awayColor[role=button] { cursor: pointer; pointer-events: auto; }
-#homeColor:focus-visible, #awayColor:focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+:is(#homeColor,[data-fsm-part="homeColor"])[role=button],:is(#awayColor,[data-fsm-part="awayColor"])[role=button] { cursor: pointer; pointer-events: auto; }
+:is(#homeColor,[data-fsm-part="homeColor"]):focus-visible,:is(#awayColor,[data-fsm-part="awayColor"]):focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
 .theme-color-editor { flex-wrap: wrap; }
 .theme-color-editor .sp-color-rgb input { width: 30px; height: 30px; padding: 0; }
 .theme-color-editor .sp-color-code { margin-left: 0 !important; }
@@ -1210,12 +1210,12 @@ select[data-settings-select="notificationSoundSet"] { min-width: 145px; }
 .note-inline-editor .note-inline-textarea::placeholder { color: color-mix(in srgb, var(--board-menu-text) 65%, transparent); }
 .fsm-board[data-fsm-theme="unl"] .team-logo { cursor: pointer; }
 /* 컬러 띠를 직접 가리킬 때 자식 이름 요소에도 클릭 포인터를 표시한다. */
-#board :is(#homeCard, #awayCard), #board :is(#homeCard, #awayCard) * { cursor: pointer; }
+:is(#board,[data-fsm-part="board"]) :is(:is(#homeCard,[data-fsm-part="homeCard"]),:is(#awayCard,[data-fsm-part="awayCard"])),:is(#board,[data-fsm-part="board"]) :is(:is(#homeCard,[data-fsm-part="homeCard"]),:is(#awayCard,[data-fsm-part="awayCard"])) * { cursor: pointer; }
 .board.fsm-board[data-fsm-theme="kleague"] :is(.teams-left, .teams-right)::after { pointer-events: auto; }
 /* 장식 배경이 팀 이름 박스와 컬러 띠의 클릭을 가로채지 않게 한다. */
 .fsm-board .div-background { pointer-events: none; }
-#board :is(#homeCard, #awayCard):focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
-#board.fsm-board[data-fsm-theme="kleague"] :is(.teams-left, .teams-right)::after { pointer-events: auto; cursor: pointer; }
+:is(#board,[data-fsm-part="board"]) :is(:is(#homeCard,[data-fsm-part="homeCard"]),:is(#awayCard,[data-fsm-part="awayCard"])):focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="kleague"] :is(.teams-left, .teams-right)::after { pointer-events: auto; cursor: pointer; }
 
 /* 설명이 길어도 오른쪽 선택 버튼(OFF/위/아래 등)이 줄어들어 글자가 세로로 꺾이지 않게 한다. */
 .sp-row > .sp-radio-cluster:not(.sp-radio-cluster-wrap) { flex: 0 0 auto; }

@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="korcup"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="korcup"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,14 +10,14 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="korcup"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
     display: flex;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="korcup"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="korcup"]) *) {
     width: 360px;
     height: 48px;
     background: linear-gradient(120deg, #011261, #052ea8, #001363, #011261);
@@ -27,7 +27,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="korcup"]) .team-name {
     width: 100%;
     height: 100%;
     color: white;
@@ -41,11 +41,11 @@
     align-items: center;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="korcup"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="korcup"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 36px;
@@ -58,11 +58,11 @@
 }
 
 /* 아래 모서리 채움은 팀명 칸 아래의 팀 컬러 띠(5px)와 그 위 1px 경계선까지 이어 그린다. */
-.fsm-board {
+.fsm-board:where([data-fsm-theme="korcup"]) {
     --korcup-corner-left: linear-gradient(#011362, #011362);
     --korcup-corner-right: linear-gradient(#011362, #011362);
 }
-.fsm-board[data-fsm-color-edge="strip"] {
+.fsm-board[data-fsm-color-edge="strip"]:where([data-fsm-theme="korcup"]) {
     --korcup-corner-left: linear-gradient(to top, var(--fsm-home-primary-color) 5px, var(--fsm-home-number-color) 5px 6px, #011362 6px);
     --korcup-corner-right: linear-gradient(to top, var(--fsm-away-primary-color) 5px, var(--fsm-away-number-color) 5px 6px, #011362 6px);
 }
@@ -71,7 +71,7 @@
    border-radius로 깎으면 점수 칸과 팀명 칸 사이 꼭짓점 근처가 비어 점수판 뒤 배경이 보였다(2026-10-17).
    모서리 20px 칸에서 원 안은 흰색, 원 바깥은 채움 층. 채움 층을 19px로 1px 작게 두어 칸 경계가 반 픽셀에
    걸려도 흰 영역 안에 채움 층 가장자리가 선으로 비치지 않게 한다(코파 델 레이와 같은 방식). */
-.fsm-board #team-score-left {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     background:
         radial-gradient(circle at 100% 100%, white 19.5px, transparent 20px) left top / 20px 20px no-repeat,
         radial-gradient(circle at 100% 0, white 19.5px, transparent 20px) left bottom / 20px 20px no-repeat,
@@ -80,7 +80,7 @@
         white;
 }
 
-.fsm-board #team-score-right {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     background:
         radial-gradient(circle at 0 100%, white 19.5px, transparent 20px) right top / 20px 20px no-repeat,
         radial-gradient(circle at 0 0, white 19.5px, transparent 20px) right bottom / 20px 20px no-repeat,
@@ -90,11 +90,11 @@
 }
 
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="korcup"]) .score {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="korcup"]) .score-div {
     width: 72px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -106,18 +106,18 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="korcup"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="korcup"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="korcup"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -126,23 +126,23 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board #team-logo-left {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#team-logo-left,[data-fsm-part="team-logo-left"]) {
     border-top-left-radius: 20px;
     border-bottom-left-radius: 20px;
 }
 
-.fsm-board #team-logo-right {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#team-logo-right,[data-fsm-part="team-logo-right"]) {
     border-top-right-radius: 20px;
     border-bottom-right-radius: 20px;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="korcup"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="korcup"]) .epl-lion {
     width: 42px;
     height: 48px;
     text-align: center;
@@ -150,7 +150,7 @@
     padding: 4px;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="korcup"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -168,7 +168,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="korcup"]) .time {
     width: 114px;
     height: 100%;
     background: white;
@@ -179,7 +179,7 @@
     border-bottom-right-radius: 15px;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="korcup"]) .extra-time {
     width: 80px;
     height: 32px;
     color: #0760FD;
@@ -191,7 +191,7 @@
     border-bottom-left-radius: 15px;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="korcup"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -205,7 +205,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="korcup"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -218,7 +218,7 @@
     border-bottom-right-radius: 10px;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="korcup"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -227,7 +227,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="korcup"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -240,7 +240,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="korcup"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -250,73 +250,73 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="korcup"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="korcup"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="korcup"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="korcup"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="korcup"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="korcup"]) .total-score {
     display: none;
 }
 
 /* 코리아컵은 팀 컬러를 팀명 칸 아래 띠로만 그려 이 칸은 늘 투명하다. 8px 빈 칸이 점수 칸 쪽에 남으면 팀명이
    파란 팀명 칸 가운데가 아니라 바깥쪽으로 4px 밀려 보여 칸 자체를 뺀다(2026-10-19). */
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="korcup"]) .team-color {
     display: none;
 }
 
 /* 합계 점수는 흰 점수 원을 바깥쪽으로 연장한 자리에 작은 숫자로 넣는다(2026-10-17). 합계 칸이 있으면 점수 칸은
    네모난 흰 칸이 되고, 둥근 모서리와 모서리 채움(남색 + 아래 팀 컬러 띠)은 합계 칸 바깥쪽으로 옮겨 간다.
    글자색은 fsm-board.js 합계 색 목록(흰 바탕 검정). 기본 합계 칸 규칙보다 우선하도록 #board로 지정한다. */
-#board.fsm-board[data-fsm-aggregate="true"] :is(#team-score-left, #team-score-right) { background: white; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="korcup"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) { background: white; }
 /* 합계 칸과 점수 칸의 경계가 배율(80% 등)에 따라 화면 픽셀 중간에 걸리면 두 흰 칸 사이로 뒤 배경이 세로선으로 비쳤다.
    점수 칸 바깥으로 흰색을 2px 더 칠해 둔다(합계 칸이 위에 그려져 평소엔 가려짐). */
 /* 점수 칸과 가운데 로고 칸(흰색끼리)의 경계도 같은 이유로 회색 세로선이 비쳐(88% 등), 점수 칸 안쪽으로도 흰색을 2px 덧칠한다
    (점수 칸이 로고 칸 위에 그려져 덧칠은 로고 칸 흰 바탕 위에만 놓임). */
-#board.fsm-board #team-score-left { box-shadow: 2px 0 0 white; }
-#board.fsm-board #team-score-right { box-shadow: -2px 0 0 white; }
-#board.fsm-board[data-fsm-aggregate="true"] #team-score-left { box-shadow: -2px 0 0 white, 2px 0 0 white; }
-#board.fsm-board[data-fsm-aggregate="true"] #team-score-right { box-shadow: 2px 0 0 white, -2px 0 0 white; }
-#board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) {
+:is(#board,[data-fsm-part="board"]).fsm-board:where([data-fsm-theme="korcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { box-shadow: 2px 0 0 white; }
+:is(#board,[data-fsm-part="board"]).fsm-board:where([data-fsm-theme="korcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { box-shadow: -2px 0 0 white; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="korcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { box-shadow: -2px 0 0 white, 2px 0 0 white; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="korcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { box-shadow: 2px 0 0 white, -2px 0 0 white; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="korcup"]) .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) {
     background:
         radial-gradient(circle at 100% 100%, white 19.5px, transparent 20px) left top / 20px 20px no-repeat,
         radial-gradient(circle at 100% 0, white 19.5px, transparent 20px) left bottom / 20px 20px no-repeat,
@@ -324,7 +324,7 @@
         var(--korcup-corner-left) left bottom / 19px 19px no-repeat,
         white;
 }
-#board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="korcup"]) .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) {
     background:
         radial-gradient(circle at 0 100%, white 19.5px, transparent 20px) right top / 20px 20px no-repeat,
         radial-gradient(circle at 0 0, white 19.5px, transparent 20px) right bottom / 20px 20px no-repeat,
@@ -335,6 +335,6 @@
 
 /* 경계 보정용 2px 흰색(box-shadow)은 공통 CSS가 0.9초 전환 대상으로 넣어 두어, 합계 점수를 켜고 끌 때 팀명 칸 위에서
    서서히 나타나고 사라지며 세로선처럼 보였다(2026-10-17). 점수 칸에서는 전환 대상에서 뺀다. */
-#board.fsm-board :is(#team-score-left, #team-score-right) {
+:is(#board,[data-fsm-part="board"]).fsm-board:where([data-fsm-theme="korcup"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) {
     transition-property: background-color, color, font-size, border-color, border-radius;
 }

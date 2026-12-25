@@ -175,7 +175,7 @@
     }
     activeNoteEditor = null;
     // 편집용 고정 너비를 해제했으므로 캐시를 비워 원래 클릭 영역까지 복원한다.
-    noteLayoutStamp = null;
+    currentBoard().noteLayoutStamp = null;
 
     if (save) {
       state.notes = state.notes || { home: '', away: '' };
@@ -412,7 +412,7 @@
 
     // 7. 득점자 메뉴 및 로고 정렬 갱신
     syncNoteMenus();
-    const boardEl = $('board');
+    const boardEl = currentFsmBoard();
     boardEl.classList.remove('align-outer','align-inner','align-hybrid');
     boardEl.classList.add(`align-${state.logoAlign}`);
     if(el.logoAlign) el.logoAlign.value = state.logoAlign;
@@ -484,8 +484,10 @@
       const _tck = [state.colors.homeBg, state.colors.homeText, state.colors.awayBg, state.colors.awayText].join('|');
       if (_tck !== render._lastTacticsColorKey) { render._lastTacticsColorKey = _tck; tacticsRenderTokens(); }
     }
+    // 다음 프레임에도 이 render()가 다룬 점수판을 그린다(선택되지 않은 점수판을 withBoard로 그린 경우 포함).
+    const renderedBoard = currentBoard();
     requestAnimationFrame(() => {
-      if (typeof fsmBoardRender === 'function') fsmBoardRender();
+      if (typeof fsmBoardRender === 'function') runForBoard(renderedBoard, fsmBoardRender);
     });
   }
 
@@ -577,7 +579,7 @@
   // 외부(fixture.js)에서 호출용. side: 'home'|'away'
   let pendingPositionFlash = false;
   function flashBoardUpdate(target) {
-    const stage = $('boardStageInner');
+    const stage = currentBoard().root;
     if (pendingPositionFlash || stage?.classList.contains('flash-update')) {
       stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
       flashElement(stage);
@@ -815,11 +817,11 @@
    * 홈/어웨이 득점자 패널을 각각 독립적으로 자동 레이아웃하고
    * note-side 박스를 스코어보드 양 옆에 절대 위치로 고정시키는 통합 함수.
    */
-  let noteLayoutStamp = null;
+  // 득점자 배치 결과 기록은 점수판마다 따로 둔다(board.noteLayoutStamp).
   function autoLayoutNotes() {
     if (activeNoteEditor) return;
     // 1. 보드 높이 측정 — 아직 렌더되지 않으면 종료
-    const boardEl = $('board');
+    const boardEl = currentFsmBoard();
     if (!boardEl || !el.homeNote || !el.awayNote) return;
 
     const main = boardEl.querySelector('.scoreboard-main');
@@ -835,8 +837,8 @@
     const homeLines = (state.notes?.home ?? '').split('\n').filter(l => l.trim());
     const awayLines = (state.notes?.away ?? '').split('\n').filter(l => l.trim());
 
-    const homeNoteSide = $('homeNoteSide');
-    const awayNoteSide = $('awayNoteSide');
+    const homeNoteSide = currentBoardPart('homeNoteSide');
+    const awayNoteSide = currentBoardPart('awayNoteSide');
 
     // 렌더·폰트 완료·크기 감지가 같은 배치를 다시 요청하더라도 내용과 실제 배치가
     // 같으면 SVG와 줄 묶음을 다시 만들지 않는다. 색상은 기존 CSS 상속으로 갱신된다.
@@ -849,7 +851,7 @@
      * @returns {string} 현재 득점자 레이아웃 입력을 나타내는 JSON 문자열.
      */
     const inputKey = () => {
-      const stage = $('boardStageInner');
+      const stage = currentBoard().root;
       /**
        * 현재 미리보기 변환이 적용된 화면 좌표와 크기를 읽는다.
        * 득점자 배치는 보드와 주변 영역의 위치 관계에 의존하므로 폭·높이뿐 아니라
@@ -886,8 +888,8 @@
         main ? Array.from(main.children, rectKey) : [], fontKey(el.homeNote), fontKey(el.awayNote)]);
     };
     const key = inputKey();
-    if (noteLayoutStamp?.key === key && noteLayoutStamp.home === el.homeNote.firstChild
-      && noteLayoutStamp.away === el.awayNote.firstChild) return;
+    if (currentBoard().noteLayoutStamp?.key === key && currentBoard().noteLayoutStamp.home === el.homeNote.firstChild
+      && currentBoard().noteLayoutStamp.away === el.awayNote.firstChild) return;
 
     // 중요: autoLayoutNote는 noteEl.scrollHeight를 보고 보드 높이 초과 여부를 판정하는데,
     // .note에 overflow-wrap:anywhere + white-space:pre-line이 걸려있어서, 부모 noteSide의
@@ -932,7 +934,7 @@
     // 6. stageInner 기준으로 note-side를 board 양 옆에 절대 위치로 고정
     positionNoteSides(boardEl, main);
     // 배치 과정에서 보드 중심이 이동할 수 있으므로 최종 위치를 기록한다.
-    noteLayoutStamp = { key: inputKey(), home: el.homeNote.firstChild, away: el.awayNote.firstChild };
+    currentBoard().noteLayoutStamp = { key: inputKey(), home: el.homeNote.firstChild, away: el.awayNote.firstChild };
   }
 
   /**
@@ -945,9 +947,9 @@
    * @returns {void} note-side의 right/left/top과 보드 이동량을 갱신한다.
    */
   function positionNoteSides(boardEl, main) {
-    const stageEl = $('boardStageInner');
-    const homeNoteSide = $('homeNoteSide');
-    const awayNoteSide = $('awayNoteSide');
+    const stageEl = currentBoard().root;
+    const homeNoteSide = currentBoardPart('homeNoteSide');
+    const awayNoteSide = currentBoardPart('awayNoteSide');
     if (!stageEl || !boardEl) return;
     const boardLeft  = boardEl.offsetLeft;
     const boardRight = stageEl.offsetWidth - boardEl.offsetLeft - boardEl.offsetWidth;
@@ -1003,7 +1005,7 @@
    */
   function autoLayoutNotesOnResize() {
     if (activeNoteEditor) return;
-    const boardEl = $('board');
+    const boardEl = currentFsmBoard();
     if (!boardEl) return;
     const transitions = runningBoardTransitions(boardEl);
     if (!transitions.length) {

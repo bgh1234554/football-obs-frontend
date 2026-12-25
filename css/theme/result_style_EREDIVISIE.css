@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .scoreboard-main {
     width: 984px;
     height: 48px;
     display: flex;
@@ -13,7 +13,7 @@
     outline: 1px solid #000000;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
@@ -22,7 +22,7 @@
     display: none;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="eredivisie"]) *) {
     width: 360px;
     height: 48px;
     background: #000;
@@ -31,7 +31,7 @@
     align-items: center;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-name {
     height: 100%;
     font-family: 'GmarketSansMedium';
     font-size: 33px;
@@ -52,7 +52,7 @@
     border-bottom: 3px solid blue;
 } */
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-score {
     width: 65px;
     font-family: 'Pretendard-Medium';
     font-size: 32px;
@@ -65,7 +65,7 @@
     background: white;
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .score-div {
     height: 48px;
     font-family: 'Pretendard-Medium';
     font-size: 26px;
@@ -78,21 +78,21 @@
     align-items: center;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .divider {
     display: block;
     width: 2px;
     height: 48px;
     background: #373737;
     text-align: center;
 }
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-logo {
     width: 100px;
     height: 48px;
     background: whitesmoke;
@@ -100,17 +100,17 @@
     position: relative;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .epl-lion {
     display: none;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -127,7 +127,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .time {
     width: 114px;
     height: 100%;
     background: black;
@@ -135,7 +135,7 @@
     z-index: 1;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .extra-time {
     width: 80px;
     height: 32px;
     color: white;
@@ -145,7 +145,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -160,7 +160,7 @@
     margin-top: 3px;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -171,7 +171,7 @@
     background: #373737;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -180,7 +180,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -193,7 +193,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -204,51 +204,51 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="eredivisie"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .total-score {
     width: 40px;
     height: 48px;
     color: white;
@@ -260,35 +260,35 @@
     font-family: 'Pretendard-Medium';
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-color {
     width: 8px;
     height: 48px;
     display: block;
     outline: 1px solid darkgray;
 }
 /* Symmetric score gradient with an inset center divider. */
-.fsm-board .scoreboard-main { background: #ADADAD; }
-.fsm-board .team-score { height: 48px; color: #0A0A0A; }
-.fsm-board #team-score-left { background: linear-gradient(to right, #cccccc, #AFAFAD); }
-.fsm-board #team-score-right { background: linear-gradient(to right, #AFAFAD, #cccccc); }
-.fsm-board .divider { display: block; width: 1px; height: 32px; background: #000000; }
-.fsm-board .teams-left, .fsm-board .teams-right { position: relative; }
-.fsm-board .team-color { position: static; flex: 0 0 8px; width: 8px; height: 48px; display: block; box-sizing: border-box; border: 1px solid #cccccc; outline: none; box-shadow: none; }
-.fsm-board #awayColor { order: -1; }
-.board.fsm-board[data-fsm-theme="eredivisie"] .team-name { width: calc(100% - 8px); flex: 1 1 0; margin-inline: 0; justify-content: center; }
-.fsm-board .time { background: #D1D1D1; color: #0A0A0A; }
-.fsm-board .extra-time { background: #BB313E; color: #ffffff; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .scoreboard-main { background: #ADADAD; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-score { height: 48px; color: #0A0A0A; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { background: linear-gradient(to right, #cccccc, #AFAFAD); }
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { background: linear-gradient(to right, #AFAFAD, #cccccc); }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .divider { display: block; width: 1px; height: 32px; background: #000000; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .teams-left, .fsm-board:where([data-fsm-theme="eredivisie"]) .teams-right { position: relative; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .team-color { position: static; flex: 0 0 8px; width: 8px; height: 48px; display: block; box-sizing: border-box; border: 1px solid #cccccc; outline: none; box-shadow: none; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) :is(#awayColor,[data-fsm-part="awayColor"]) { order: -1; }
+.board.fsm-board[data-fsm-theme="eredivisie"]:where([data-fsm-theme="eredivisie"]) .team-name { width: calc(100% - 8px); flex: 1 1 0; margin-inline: 0; justify-content: center; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .time { background: #D1D1D1; color: #0A0A0A; }
+.fsm-board:where([data-fsm-theme="eredivisie"]) .extra-time { background: #BB313E; color: #ffffff; }
 
-.board.fsm-board[data-fsm-theme="eredivisie"] :is(#homeCard, #awayCard) { flex-direction: row; }
+.board.fsm-board[data-fsm-theme="eredivisie"]:where([data-fsm-theme="eredivisie"]) :is(:is(#homeCard,[data-fsm-part="homeCard"]),:is(#awayCard,[data-fsm-part="awayCard"])) { flex-direction: row; }
 
-.board.fsm-board[data-fsm-theme="eredivisie"] .team-name .text {
+.board.fsm-board[data-fsm-theme="eredivisie"]:where([data-fsm-theme="eredivisie"]) .team-name .text {
     color: #ffffff;
     -webkit-text-stroke: 2px #000000;
     paint-order: stroke fill;
     text-shadow: none;
 }
 
-.board.fsm-board[data-fsm-theme="eredivisie"] .team-name[data-fsm-name-ink="black"] .text {
+.board.fsm-board[data-fsm-theme="eredivisie"]:where([data-fsm-theme="eredivisie"]) .team-name[data-fsm-name-ink="black"] .text {
     color: #000000;
     -webkit-text-stroke-width: 0;
 }

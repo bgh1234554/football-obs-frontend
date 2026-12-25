@@ -45,8 +45,23 @@
     }
     return result;
   }
-  /** CSS 커스텀 변수 값을 설정하는 단축 함수 */
-  const setCSS = (k,v) => document.documentElement.style.setProperty(k, v);
+  // 점수판마다 값이 다른 CSS 변수(팀 컬러, 로고 위치/배율, 득점자 글자 크기). Iter 12 점수판 여러 개.
+  // 지금 다루는 점수판의 root(1번은 #boardStageInner)에 쓰고, 선택된 점수판이면 :root에도 쓴다.
+  // :root 값은 라인업 칩·전술판·패널처럼 선택된 점수판 색을 쓰는 곳이 읽는다.
+  const BOARD_CSS_VARS = new Set([
+    '--home-bg', '--home-text', '--away-bg', '--away-text',
+    '--home-logo-x', '--home-logo-y', '--away-logo-x', '--away-logo-y', '--home-logo-scale', '--away-logo-scale',
+    '--note-font-size-home', '--note-font-size-away',
+  ]);
+  /** CSS 커스텀 변수 값을 설정하는 단축 함수. 점수판별 변수는 지금 다루는 점수판 root에도 쓴다. */
+  const setCSS = (k,v) => {
+    if (BOARD_CSS_VARS.has(k) && typeof currentBoard === 'function') {
+      const board = currentBoard();
+      board?.root?.style.setProperty(k, v);
+      if (board && board !== selectedBoard()) return;
+    }
+    document.documentElement.style.setProperty(k, v);
+  };
   /** CSS 커스텀 변수 값을 읽어오는 함수 */
   function getCSS(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   /** 초(sec)를 MM:SS 형식의 문자열로 변환 */

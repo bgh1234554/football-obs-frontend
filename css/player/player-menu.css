@@ -201,8 +201,8 @@
 
 /* ── 닉네임 편집 ── */
 /* 팀 이름 라벨도 선수와 같은 인라인 편집 진입점으로 표시한다. */
-#homeName, #awayName, [data-team-nickname-side], [data-team-nickname-key] { cursor: pointer; }
-#homeName:focus-visible, #awayName:focus-visible, [data-team-nickname-side]:focus-visible, [data-team-nickname-key]:focus-visible {
+:is(#homeName,[data-fsm-part="homeName"]),:is(#awayName,[data-fsm-part="awayName"]), [data-team-nickname-side], [data-team-nickname-key] { cursor: pointer; }
+:is(#homeName,[data-fsm-part="homeName"]):focus-visible,:is(#awayName,[data-fsm-part="awayName"]):focus-visible, [data-team-nickname-side]:focus-visible, [data-team-nickname-key]:focus-visible {
   outline: 2px solid var(--control-accent);
   outline-offset: 2px;
 }

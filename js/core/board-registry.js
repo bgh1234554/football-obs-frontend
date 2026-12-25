@@ -1,0 +1,145 @@
+/**
+ * [점수판 목록과 선택: Iter 12 점수판 여러 개]
+ * 화면에 띄운 점수판들을 { id, root, el, state }로 관리하고 "선택된 점수판"을 정한다.
+ *
+ * 처리 흐름:
+ *  1. 1번 점수판은 페이지에 이미 있는 #boardStageInner와 state.js의 state로 만든다.
+ *  2. 점수판 DOM 참조(el)는 그 점수판 root 안에서 data-fsm-part로 찾는다. 1번 점수판은
+ *     ID도 그대로 남아 있어 기존 코드와 테스트가 같은 요소를 본다.
+ *  3. selectBoard가 전역 state와 전역 el의 점수판 항목을 선택된 점수판 것으로 바꾼다.
+ *     라인업/스탯/전술판/테마 탭/단축키처럼 "선택된 점수판"을 보는 코드는 고치지 않는다.
+ *  4. withBoard는 선택되지 않은 점수판을 잠시 현재 점수판으로 두고 동기 함수를 실행한다.
+ *     렌더처럼 점수판 하나를 다루는 기존 함수를 서브 점수판에도 그대로 쓰기 위한 통로다.
+ *
+ * withBoard 안에서는 await나 타이머로 나중에 실행되는 코드를 두지 않는다. 나중에 실행되는
+ * 코드는 그 시점의 선택된 점수판을 보므로, 필요한 점수판을 미리 잡아 두고 다시 withBoard로 감싼다.
+ */
+
+  // 전역 el에서 점수판마다 다른 요소를 가리키는 항목. 테마 탭 입력 요소는 공용이라 여기에 없다.
+  const BOARD_EL_PART_KEYS = Object.freeze([
+    'homeCard', 'awayCard', 'homeName', 'awayName', 'homeScore', 'awayScore',
+    'homeLogo', 'awayLogo', 'clock', 'extra', 'rcHome', 'rcAway',
+    'homeNote', 'awayNote', 'homeNoteSide', 'awayNoteSide',
+  ]);
+  const MAX_BOARDS = 4;
+
+  const boards = [];
+  let selectedBoardIndex = 0;
+  // withBoard로 잠시 바꾼 현재 점수판. 없으면 선택된 점수판이 현재 점수판이다.
+  let activeBoardOverride = null;
+
+  /**
+   * 점수판 root 안에서 data-fsm-part 요소를 찾는다.
+   * @param {Element|null} root 점수판 단위 컨테이너(1번은 #boardStageInner)
+   * @param {string} part data-fsm-part 값(1번 점수판에서는 요소 ID와 같음)
+   * @returns {HTMLElement|null}
+   */
+  function boardPartIn(root, part){
+    if (!root) return null;
+    if (root.dataset?.fsmPart === part) return root;
+    return root.querySelector(`[data-fsm-part="${part}"]`);
+  }
+
+  /**
+   * 점수판 객체를 만든다. el은 그 root 안의 점수판 요소만 담는다.
+   * @param {number} id 점수판 번호(1부터)
+   * @param {Element} root 점수판 단위 컨테이너
+   * @param {object} boardState createBoardState()로 만든 state
+   * theme은 fsm-board.js가 쓰는 점수판별 테마 상태다(지금 테마 키, 대기 중인 CSS link 등).
+   * @returns {{id:number, root:Element, el:object, state:object, theme:object}}
+   */
+  function createBoardInstance(id, root, boardState){
+    const boardEl = {};
+    BOARD_EL_PART_KEYS.forEach(key => { boardEl[key] = boardPartIn(root, key); });
+    const theme = {
+      current: 'default', type: 'club', timerMargin: 'none',
+      link: null, chain: [], pendingLink: null, pendingChain: null, entranceEndListener: null,
+    };
+    return { id, root, el: boardEl, state: boardState, theme };
+  }
+
+  /** @returns {object} 선택된 점수판 */
+  function selectedBoard(){ return boards[selectedBoardIndex]; }
+
+  /** @returns {object} 지금 다루는 점수판(withBoard 안이면 그 점수판, 아니면 선택된 점수판) */
+  function currentBoard(){ return activeBoardOverride || selectedBoard(); }
+
+  /**
+   * 지금 다루는 점수판의 .fsm-board 요소. 문서 전체에서 첫 .fsm-board를 찾던 곳을 대신한다.
+   * @returns {HTMLElement|null}
+   */
+  function currentFsmBoard(){
+    const board = currentBoard();
+    return board ? boardPartIn(board.root, 'board') : document.querySelector('.fsm-board');
+  }
+
+  /**
+   * 지금 다루는 점수판에서 data-fsm-part 요소를 찾는다. document.getElementById(점수판 ID)를 대신한다.
+   * @param {string} part 점수판 요소 이름(1번 점수판의 ID와 같음)
+   * @returns {HTMLElement|null}
+   */
+  function currentBoardPart(part){
+    const board = currentBoard();
+    return board ? boardPartIn(board.root, part) : document.getElementById(part);
+  }
+
+  /** 전역 state/el의 점수판 항목을 지금 다루는 점수판으로 맞춘다. */
+  function bindBoardGlobals(board){
+    state = board.state;
+    Object.assign(el, board.el);
+  }
+
+  /**
+   * 점수판을 선택한다. 전역 state와 el이 그 점수판을 가리키게 된다.
+   * 화면 갱신(라인업·스탯 등 패널 다시 그리기)은 호출하는 쪽이 맡는다.
+   * @param {number} index boards 배열 순서
+   * @returns {boolean} 선택이 바뀌었으면 true
+   */
+  function selectBoard(index){
+    if (activeBoardOverride) throw new Error('selectBoard cannot run inside withBoard');
+    if (!Number.isInteger(index) || !boards[index] || index === selectedBoardIndex) return false;
+    selectedBoardIndex = index;
+    bindBoardGlobals(boards[index]);
+    // 패널·전술판이 읽는 :root의 점수판별 변수(팀 컬러 등)를 새로 선택한 점수판 값으로 맞춘다.
+    BOARD_CSS_VARS.forEach(name => {
+      const value = boards[index].root?.style.getPropertyValue(name);
+      if (value) document.documentElement.style.setProperty(name, value);
+    });
+    return true;
+  }
+
+  /**
+   * 점수판 하나를 잠시 현재 점수판으로 두고 fn을 동기 실행한다. 끝나면 선택된 점수판으로 되돌린다.
+   * fn이 Promise를 돌려주면 개발 중 실수이므로 경고한다(그 뒤 코드는 선택된 점수판을 봄).
+   * @template T
+   * @param {object} board boards 항목
+   * @param {() => T} fn 실행할 함수
+   * @returns {T}
+   */
+  function withBoard(board, fn){
+    if (!board || board === currentBoard()) return fn();
+    const previous = activeBoardOverride;
+    activeBoardOverride = board;
+    bindBoardGlobals(board);
+    try {
+      const result = fn();
+      if (result && typeof result.then === 'function') console.warn('withBoard: async callback runs later on the selected board');
+      return result;
+    } finally {
+      activeBoardOverride = previous;
+      bindBoardGlobals(previous || selectedBoard());
+    }
+  }
+
+  /**
+   * 나중에 실행되는 콜백(rAF, Promise, 타이머)에서 요청한 점수판을 다시 현재 점수판으로 두고 실행한다.
+   * 그 사이 점수판이 지워졌으면 실행하지 않는다.
+   * @param {object} board 콜백을 예약할 때의 currentBoard()
+   * @param {Function} fn 실행할 함수
+   */
+  function runForBoard(board, fn){
+    if (boards.includes(board)) return withBoard(board, fn);
+    return undefined;
+  }
+
+  boards.push(createBoardInstance(1, document.getElementById('boardStageInner'), state));

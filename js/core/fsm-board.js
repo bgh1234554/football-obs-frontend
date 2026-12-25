@@ -13,21 +13,64 @@
  * 팀 색상 원본과 화면의 크로마/대비 보정은 구분한다. 자동 로고 보정은 LogoTrim 등 공통 모듈에 맡기며,
  * 배율 조작 중 메뉴 좌표는 화면 기준으로 보정해 조작 대상이 커진 점수판과 함께 이동하지 않게 한다.
  */
+/**
+ * 점수판과 그 점수판의 시계 편집기에 테마 키를 붙인다. 테마 CSS는 모든 규칙이
+ * `:where([data-fsm-theme="키"])` 범위로 쓰여 있어(Iter 12, 점수판마다 다른 테마) 이 속성이 있어야 적용된다.
+ * 시계 편집기는 점수판 밖(스테이지)에 있으므로 같은 값을 따로 붙인다.
+ * @param {HTMLElement|null} board 점수판 요소.
+ * @param {string} theme 테마 키.
+ */
+function setFsmBoardThemeAttr(board, theme) {
+  if (!board) return;
+  board.dataset.fsmTheme = theme;
+  const editor = board.parentElement?.querySelector(':scope > .clock-editor');
+  if (editor) editor.dataset.fsmTheme = theme;
+}
+// 점수판 요소 이름(data-fsm-part) 목록. 1번 점수판에서는 요소 ID와 같다.
+const FSM_BOARD_PART_IDS = new Set(Array.from(document.querySelectorAll('[data-fsm-part]'), node => node.dataset.fsmPart));
+const fsmPartSelectorCache = new Map();
+/**
+ * 지금 다루는 점수판(board-registry.js currentBoard) 안에서 selector에 맞는 노드를 찾는다.
+ * selector의 점수판 ID(#homeColor 등)는 [data-fsm-part]로 바꿔 ID가 없는 점수판에서도 같은 요소를 찾는다.
+ * @param {string} selector CSS 선택자
+ * @returns {Element[]}
+ */
+function fsmQueryAll(selector) {
+  let scoped = fsmPartSelectorCache.get(selector);
+  if (!scoped) {
+    scoped = selector.replace(/#([\w-]+)/g, (match, id) => FSM_BOARD_PART_IDS.has(id) ? `[data-fsm-part="${id}"]` : match);
+    fsmPartSelectorCache.set(selector, scoped);
+  }
+  const root = currentBoard()?.root;
+  return Array.from(root ? root.querySelectorAll(scoped) : document.querySelectorAll(selector));
+}
+/**
+ * 점수판 요소를 찾는다. 설정 미리보기 iframe처럼 다른 문서면 그 문서의 ID로 찾는다.
+ * @param {Document} doc 대상 문서
+ * @param {string} part 점수판 요소 이름(ID)
+ */
+function fsmDocPart(doc, part) {
+  return doc === document ? currentBoardPart(part) : doc.getElementById(part);
+}
+/** 문서의 점수판 요소. 메인 문서면 지금 다루는 점수판이다. */
+function fsmDocBoard(doc) {
+  return doc === document ? currentFsmBoard() : doc.querySelector('.fsm-board');
+}
 /** selector에 맞는 노드(index를 주면 그 하나만)에 인라인 스타일 객체를 적용한다. */
 function setFsmStyle(selector, styles, index) {
-  const nodes = document.querySelectorAll(selector);
+  const nodes = fsmQueryAll(selector);
   (index == null ? Array.from(nodes) : [nodes[index]]).filter(Boolean).forEach(node => Object.assign(node.style, styles));
 }
 /** selector에 맞는 모든 노드의 텍스트를 바꾼다. null/undefined는 빈 문자열. */
 function setFsmText(selector, value) {
-  document.querySelectorAll(selector).forEach(node => {
+  fsmQueryAll(selector).forEach(node => {
     const text = String(value ?? '');
     if (node.textContent !== text) node.textContent = text;
   });
 }
 /** selector에 맞는 모든 노드의 속성을 설정한다. 값이 비어 있으면 속성을 제거한다. */
 function setFsmAttr(selector, name, value) {
-  document.querySelectorAll(selector).forEach(node => {
+  fsmQueryAll(selector).forEach(node => {
     if (value) node.setAttribute(name, value); else node.removeAttribute(name);
   });
 }
@@ -356,10 +399,54 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-const CSS_LINK_INDEX = 17;
-var _currentTheme = 'default';
-var _currentType = 'club';
-var _timerMargin = 'none';
+/**
+ * 테마 CSS 사이의 기반 파일 관계. 키 파일은 값 파일의 규칙 위에 자기 규칙을 덧씌운다.
+ * 예전에는 테마 CSS 첫 줄의 @import로 불러왔지만, 점수판마다 다른 테마를 함께 띄우면(Iter 12)
+ * 한 link 안에 들어간 기반 규칙 사본이 다른 테마 link의 덧씌운 규칙보다 뒤에 놓여 그 테마를 덮었다.
+ * 그래서 기반 파일도 link 하나로만 붙이고, 기반 파일 link를 그 위에 덧씌우는 파일보다 앞에 둔다.
+ * 점수판 하나일 때의 적용 순서(기반 규칙 -> 자기 규칙)는 예전 @import와 같다.
+ * 새 테마가 다른 테마 CSS를 기반으로 쓰면 여기에 추가하고, 기반 파일의 :where() 목록에 새 테마 키를 넣는다.
+ */
+const FSM_THEME_CSS_BASES = Object.freeze({
+  'result_style_ACGL.css': 'result_style_ACL2.css',
+  'result_style_ALEAGUE.css': 'result_style_LIGUE1.css',
+  'result_style_ALLSVENSKAN.css': 'result_style_LIGUE1.css',
+  'result_style_AZERBAIJAN.css': 'result_style_CNL.css',
+  'result_style_BRAZIL_SERIE_A.css': 'result_style_SAUDI_KINGS_CUP.css',
+  'result_style_CHINESE_SUPER_LEAGUE.css': 'result_style_LIGUE1.css',
+  'result_style_COPPA_ITALIA.css': 'result_style_SERIEA.css',
+  'result_style_COUPE_DE_FRANCE.css': 'result_style_LIGUE1.css',
+  'result_style_EFL_TROPHY.css': 'result_style_CARABAO.css',
+  'result_style_EROVNULI.css': 'result_style_RPL.css',
+  'result_style_FIFA_INTERCONTINENTAL.css': 'result_style_CARABAO.css',
+  'result_style_KAZAKH.css': 'result_style_RPL.css',
+  'result_style_LIGAMX.css': 'result_style_LIGUE1.css',
+  'result_style_SAUDI.css': 'result_style_LIGUE1.css',
+  'result_style_SAUDI_KINGS_CUP.css': 'result_style_LIGUE1.css',
+  'result_style_SERBIA.css': 'result_style_RPL.css',
+  'result_style_SERIEB.css': 'result_style_SERIEA.css',
+  'result_style_SINGAPORE.css': 'result_style_SAUDI.css',
+  'result_style_SUPERCOPPA_ITALIANA.css': 'result_style_COPPA_ITALIA.css',
+  'result_style_THIRDLIGA.css': 'result_style_CNL.css',
+  'result_style_UKRAINIAN.css': 'result_style_UZBEK.css',
+  'result_style_UKRAINIAN_FIRST.css': 'result_style_LIGUE1.css',
+  'result_style_UZBEK.css': 'result_style_LIGUE1.css',
+});
+
+/**
+ * 점수판별 테마 상태를 지금 다루는 점수판(board-registry.js currentBoard)에서 읽고 쓰는 전역 이름.
+ * 기존 코드와 테스트가 쓰던 _currentTheme/_currentType/_timerMargin/pendingThemeLink/oldlink를
+ * 그대로 두되, 값은 점수판마다 따로 가진다(선택된 점수판 또는 withBoard로 다루는 점수판).
+ */
+['current:_currentTheme', 'type:_currentType', 'timerMargin:_timerMargin', 'pendingLink:pendingThemeLink', 'link:oldlink', 'entranceEndListener:fsmEntranceEndListener']
+  .forEach(pair => {
+    const [field, name] = pair.split(':');
+    Object.defineProperty(window, name, {
+      configurable: true,
+      get() { return currentBoard().theme[field]; },
+      set(value) { currentBoard().theme[field] = value; },
+    });
+  });
 
 /**
  * 수동 테마 선택을 우선하고, 자동 모드에서는 리그 매핑에 따라 테마와 로고를 적용한다.
@@ -381,14 +468,113 @@ window.autoApplyTemplateByLeagueId = function(leagueId, apiLeagueLogoUrl) {
   applyTheme(theme, logoUrl);
 };
 
-var oldlink = document.getElementById('fsm-theme-link');
-var pendingThemeLink = null;
-var fsmEntranceEndListener = null;
+// 붙어 있는 테마 CSS link 목록. href -> { link, depth, loaded, ready, users, pending, chroma }.
+// users는 이 파일을 적용 중인 점수판, pending은 적용을 기다리는 점수판이다. 둘 다 비면 link를 뗀다.
+const fsmThemeLinks = new Map();
+// 테마 link들은 처음 HTML의 #fsm-theme-link 자리(다른 스타일시트와의 우선순위 자리) 안에서만 움직인다.
+const fsmThemeLinkStart = document.createComment('fsm-theme-links');
+const fsmThemeLinkEnd = document.createComment('/fsm-theme-links');
+(() => {
+  const initial = document.getElementById('fsm-theme-link');
+  if (!initial) { document.head.append(fsmThemeLinkStart, fsmThemeLinkEnd); return; }
+  initial.before(fsmThemeLinkStart);
+  initial.after(fsmThemeLinkEnd);
+  const href = initial.href;
+  const users = new Set([selectedBoard()]);
+  fsmThemeLinks.set(href, { link: initial, depth: fsmThemeChain(href).length - 1, loaded: true, ready: Promise.resolve(), users, pending: new Set(), chroma: null });
+  selectedBoard().theme.link = initial;
+  selectedBoard().theme.chain = [href];
+})();
 var fsmInitialStateReady = false;
+
+/**
+ * 테마 CSS 파일 하나를 적용할 때 필요한 link 목록(기반 파일부터)을 구한다.
+ * @param {string} cssFile 테마 CSS 경로나 절대 URL
+ * @returns {string[]} 절대 URL 목록. 마지막이 그 테마 파일이다.
+ */
+function fsmThemeChain(cssFile) {
+  const chain = [];
+  let href = new URL(cssFile, document.baseURI).href;
+  while (href && !chain.includes(href)) {
+    chain.unshift(href);
+    const base = FSM_THEME_CSS_BASES[href.split('/').pop()];
+    href = base ? new URL(base, href).href : null;
+  }
+  return chain;
+}
+
+/**
+ * 테마 link를 찾거나 새로 붙인다. 새 link는 로딩이 끝날 때까지 media='not all'로 둔다.
+ * 기반 파일이 그 위에 덧씌우는 파일보다 앞에 오도록 깊이 순서로 넣는다. 서로 관계없는
+ * 테마 파일끼리는 :where([data-fsm-theme]) 범위가 겹치지 않아 순서가 결과에 영향을 주지 않는다.
+ * @param {string} href 절대 URL
+ * @returns {object} fsmThemeLinks 항목
+ */
+function ensureFsmThemeLink(href) {
+  const existing = fsmThemeLinks.get(href);
+  if (existing) return existing;
+  const depth = fsmThemeChain(href).length - 1;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = href;
+  // 새 CSS가 준비될 때까지 현재 테마를 유지한다. 로딩 중 스타일이 사라지면
+  // initBoardScale()이 로고의 원본 크기 등을 측정해 패널 높이를 0으로 만들 수 있다.
+  link.media = 'not all';
+  const entry = { link, depth, loaded: false, ready: null, users: new Set(), pending: new Set(), chroma: null };
+  entry.ready = new Promise((resolve, reject) => {
+    link.onload = () => { link.onload = link.onerror = null; entry.loaded = true; resolve(); };
+    link.onerror = () => { link.onload = link.onerror = null; reject(new Error(href)); };
+  });
+  entry.ready.catch(() => {});
+  const deeper = [...fsmThemeLinks.values()].filter(other => other.depth > depth && other.link.isConnected)
+    .sort((a, b) => (a.link.compareDocumentPosition(b.link) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))[0];
+  fsmThemeLinkEnd.parentNode.insertBefore(link, deeper ? deeper.link : fsmThemeLinkEnd);
+  fsmThemeLinks.set(href, entry);
+  return entry;
+}
+
+/** 아무 점수판도 쓰거나 기다리지 않는 테마 link와 그 크로마키 보정 시트를 뗀다. */
+function releaseUnusedFsmThemeLinks() {
+  fsmThemeLinks.forEach((entry, href) => {
+    if (entry.users.size || entry.pending.size) return;
+    entry.link.onload = entry.link.onerror = null;
+    entry.link.remove();
+    entry.chroma?.style.remove();
+    fsmThemeLinks.delete(href);
+  });
+}
+
+/** 지금 다루는 점수판의 대기 중인 테마 요청을 취소한다. */
+function cancelPendingFsmTheme(board = currentBoard()) {
+  const theme = board.theme;
+  if (!theme.pendingLink) return;
+  (theme.pendingChain || []).forEach(href => fsmThemeLinks.get(href)?.pending.delete(board));
+  theme.pendingLink = null;
+  theme.pendingChain = null;
+  releaseUnusedFsmThemeLinks();
+}
+
+/**
+ * 선택된 점수판의 테마 파일 link에 #fsm-theme-link를 붙인다. 설정 미리보기와 기존 테스트가 이 ID로
+ * "지금 보이는 점수판의 테마 파일"을 찾는다.
+ */
+function syncFsmThemeLinkId() {
+  const link = selectedBoard().theme.link;
+  document.querySelectorAll('#fsm-theme-link').forEach(node => { if (node !== link) node.removeAttribute('id'); });
+  if (link) link.id = 'fsm-theme-link';
+}
+
+/**
+ * 선택된 점수판 테마를 그리는 데 필요한 CSS URL 목록(기반 파일부터). 설정 미리보기 iframe이 같은 순서로 붙인다.
+ * @returns {string[]}
+ */
+window.fsmSelectedThemeStylesheets = function() {
+  return [...(selectedBoard().theme.chain || [])];
+};
 
 /** 초기 상태 준비와 테마 로딩이 완료된 점수판의 등장 효과를 다시 시작한다. */
 window.replayFsmBoardEntrance = function() {
-  const board = document.querySelector('.fsm-board');
+  const board = currentFsmBoard();
   // 다른 테마로 바뀌는 경우에는 기존 테마 전환을 유지한다.
   if (!board || pendingThemeLink || !fsmInitialStateReady) return;
   if (fsmEntranceEndListener) {
@@ -402,22 +588,24 @@ window.replayFsmBoardEntrance = function() {
 
 /** 테마와 글꼴 로딩 후 배치를 확정하고 준비 중인 점수판의 등장 효과를 실행한다. */
 function revealFsmBoard() {
-  const board = document.querySelector('.fsm-board.fsm-starting');
-  if (!board || pendingThemeLink || !fsmInitialStateReady) return;
+  const owner = currentBoard();
+  const board = currentFsmBoard();
+  if (!board?.classList.contains('fsm-starting') || pendingThemeLink || !fsmInitialStateReady) return;
+  const again = () => runForBoard(owner, revealFsmBoard);
   // 최종 테마의 크기를 transition:none 상태에서 확정한다. CSS 교체와
   // fsm-starting 제거가 같은 스타일 계산에 합쳐지면 이전 크기에서 전환된다.
   // 이 계산으로 테마 폰트 로딩도 시작하므로 fonts.status는 이후 확인한다.
   void board.offsetHeight;
   if (document.fonts?.status === 'loading') {
-    document.fonts.ready.then(revealFsmBoard);
+    document.fonts.ready.then(again);
     return;
   }
   requestAnimationFrame(() => {
-    if (pendingThemeLink || !board.classList.contains('fsm-starting')) return;
+    if (owner.theme.pendingLink || !board.classList.contains('fsm-starting')) return;
     // 예약 후 render/폰트 갱신이 발생해도 표시 직전의 레이아웃을 확정한다.
     void board.offsetHeight;
     if (document.fonts?.status === 'loading') {
-      document.fonts.ready.then(revealFsmBoard);
+      document.fonts.ready.then(again);
       return;
     }
     board.classList.remove('fsm-starting');
@@ -430,10 +618,10 @@ function revealFsmBoard() {
       if (event.target === board && event.animationName === 'fsm-board-enter') {
         board.classList.remove('fsm-entering');
         board.removeEventListener('animationend', finishEntrance);
-        if (fsmEntranceEndListener === finishEntrance) fsmEntranceEndListener = null;
+        if (owner.theme.entranceEndListener === finishEntrance) owner.theme.entranceEndListener = null;
       }
     };
-    fsmEntranceEndListener = finishEntrance;
+    owner.theme.entranceEndListener = finishEntrance;
     board.addEventListener('animationend', finishEntrance);
   });
 }
@@ -453,7 +641,7 @@ function prefetchThemeStylesheets() {
   const files = new Set(applyTheme.toString().match(/css\/theme\/[\w.-]+\.css/g) || []);
   files.forEach(file => {
     const href = new URL(file, document.baseURI).href;
-    if (oldlink?.href === href || document.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
+    if (fsmThemeLinks.has(href) || document.querySelector(`link[rel="prefetch"][href="${href}"]`)) return;
     const link = document.createElement('link');
     link.rel = 'prefetch';
     link.as = 'style';
@@ -473,45 +661,38 @@ window.addEventListener('load', () => setTimeout(() => {
  * @param {string} requestedTheme 요청한 테마 키이다.
  */
 function changeCSS(cssFile, requestedTheme = _currentTheme) {
-  const href = new URL(cssFile, document.baseURI).href;
-  if (pendingThemeLink?.href === href) return;
+  const board = currentBoard();
+  const theme = board.theme;
+  const chain = fsmThemeChain(cssFile);
+  const href = chain[chain.length - 1];
+  if (theme.pendingLink?.href === href) return;
 
   // 연속 테마 변경 시 이전 요청이 늦게 완료되어 최신 테마를 덮어쓰지 않게 한다.
-  if (pendingThemeLink) {
-    pendingThemeLink.onload = pendingThemeLink.onerror = null;
-    pendingThemeLink.remove();
-    pendingThemeLink = null;
-  }
-  if (oldlink?.href === href) {
-    _currentTheme = requestedTheme;
+  cancelPendingFsmTheme(board);
+  if (theme.link?.href === href) {
+    theme.current = requestedTheme;
     return;
   }
 
-  const newlink = document.createElement('link');
-  newlink.rel = 'stylesheet';
-  newlink.href = href;
-  // 새 CSS가 준비될 때까지 현재 테마를 유지한다. 로딩 중 스타일이 사라지면
-  // initBoardScale()이 로고의 원본 크기 등을 측정해 패널 높이를 0으로 만들 수 있다.
-  newlink.media = 'not all';
-  pendingThemeLink = newlink;
-  newlink.onload = () => {
-    if (pendingThemeLink !== newlink) return;
-    newlink.onload = newlink.onerror = null;
+  const entries = chain.map(ensureFsmThemeLink);
+  entries.forEach(entry => entry.pending.add(board));
+  const newlink = entries[entries.length - 1].link;
+  theme.pendingLink = newlink;
+  theme.pendingChain = chain;
+  Promise.all(entries.map(entry => entry.ready)).then(() => {
+    if (theme.pendingLink !== newlink) return;
     // CSS가 준비돼도 경기 로딩 직후의 무거운 프레임이 지나간 뒤에 교체해 전환 애니메이션이 그 프레임과 겹치지 않게 한다.
-    // 기다리는 동안에도 pendingThemeLink로 남아 있어 다른 테마 요청이 오면 이 교체는 취소된다.
-    whenBoardFramesSettle(() => { if (pendingThemeLink === newlink) swapThemeLink(newlink, requestedTheme); });
-  };
-  newlink.onerror = () => {
-    if (pendingThemeLink !== newlink) return;
-    newlink.onload = newlink.onerror = null;
-    newlink.remove();
-    pendingThemeLink = null;
+    // 기다리는 동안에도 pendingLink로 남아 있어 다른 테마 요청이 오면 이 교체는 취소된다.
+    whenBoardFramesSettle(() => {
+      if (theme.pendingLink === newlink && boards.includes(board)) withBoard(board, () => swapThemeLink(newlink, requestedTheme));
+    });
+  }, () => {
+    if (theme.pendingLink !== newlink) return;
+    entries.forEach(entry => { if (!entry.loaded) { entry.users.clear(); entry.pending.clear(); } });
+    cancelPendingFsmTheme(board);
     console.warn('Scoreboard theme stylesheet failed to load:', href);
-    window.fsmBoardRender();
-  };
-  // 기존 link 바로 뒤에 넣어 다른 스타일시트와의 우선순위도 유지한다.
-  if (oldlink) oldlink.after(newlink);
-  else document.head.appendChild(newlink);
+    if (boards.includes(board)) withBoard(board, () => window.fsmBoardRender());
+  });
 }
 
 /**
@@ -552,19 +733,31 @@ function whenBoardFramesSettle(callback) {
 function swapThemeLink(newlink, requestedTheme) {
   // 목적 테마의 전환 속성을 CSS 교체 전에 준비해야 크기/위치 전환이
   // 스타일 계산 타이밍에 따라 생략되지 않는다.
-  const board = document.querySelector('.fsm-board');
-  _currentTheme = requestedTheme;
-  if (board) board.dataset.fsmTheme = _currentTheme;
+  const owner = currentBoard();
+  const theme = owner.theme;
+  const board = currentFsmBoard();
+  theme.current = requestedTheme;
+  setFsmBoardThemeAttr(board, theme.current);
   // 로고 래퍼도 CSS와 같은 프레임에 교체해야 > img 규칙이 빠져 원본 크기로 튀지 않는다.
   syncFsmLogoClip();
-  oldlink?.remove();
-  newlink.id = 'fsm-theme-link';
-  newlink.media = 'all';
-  oldlink = newlink;
-  pendingThemeLink = null;
+  const chain = theme.pendingChain || [newlink.href];
+  (theme.chain || []).forEach(href => fsmThemeLinks.get(href)?.users.delete(owner));
+  chain.forEach(href => {
+    const entry = fsmThemeLinks.get(href);
+    if (!entry) return;
+    entry.pending.delete(owner);
+    entry.users.add(owner);
+    entry.link.media = 'all';
+  });
+  theme.chain = chain;
+  theme.link = newlink;
+  theme.pendingLink = null;
+  theme.pendingChain = null;
+  releaseUnusedFsmThemeLinks();
+  syncFsmThemeLinkId();
   // CSS 로드와 실제 적용 사이에 대기 시간이 있으므로, 완료 알림은 교체가 끝난 뒤 보낸다.
   newlink.dispatchEvent(new Event('fsm-theme-applied'));
-  requestAnimationFrame(() => {
+  requestAnimationFrame(() => withBoard(owner, () => {
     window.fsmBoardRender();
     // 테마 선택 직후의 render()는 CSS 다운로드가 끝나기 전에 실행될 수 있다.
     // 이때 이전 테마가 UNL이면 장식 이미지를 유지하기 위해 로고 분석을 건너뛴다.
@@ -575,7 +768,7 @@ function swapThemeLink(newlink, requestedTheme) {
     renderScoreboardLogos();
     // 목적 테마에서 투명한 칸은 이전 배경색이 사라지는 동안 박스로 남기지 않는다.
     // 불투명한 배경끼리의 색상 전환과 다른 전환 효과는 그대로 유지한다.
-    document.querySelectorAll('.fsm-board :is(.scoreboard-main, .team-logo, .team-score, .score-div)')
+    currentFsmBoard()?.querySelectorAll(':is(.scoreboard-main, .team-logo, .team-score, .score-div)')
       .forEach(node => node.getAnimations().forEach(animation => {
         if (animation.transitionProperty !== 'background-color') return;
         const frames = animation.effect.getKeyframes();
@@ -584,46 +777,50 @@ function swapThemeLink(newlink, requestedTheme) {
       }));
     // 실제 글꼴 로딩 완료는 공통 loadingdone 처리에서 다시 그린다.
     // 이미 준비된 fonts.ready로 같은 전환을 한 번 더 갱신하지 않는다.
-  });
+  }));
 }
 
-let fsmChromaSheet = null;
-let fsmChromaMode = '';
-let fsmChromaKeyColor = '';
-/** 현재 테마의 색상 선언을 크로마키 안전색으로 보정하는 추가 스타일을 갱신한다. */
+/**
+ * 적용 중인 테마 CSS의 색상 선언을 크로마키 안전색으로 보정하는 추가 스타일을 link마다 갱신한다.
+ * 보정 시트는 그 link 바로 뒤에 두어, 기반 파일의 보정이 그 위에 덧씌우는 테마 파일 규칙을 덮지 않게 한다.
+ * 선택자는 테마 CSS의 것을 그대로 복사하므로 [data-fsm-theme] 범위도 그대로 유지된다.
+ */
 function applyFsmChromaTheme() {
-  const sheet = oldlink?.sheet;
   const mode = isGreenscreenOn() ? getGreenscreenIntensity() : 'off';
   const keyColor = getSetting('chromaKeyColor');
-  if (!sheet || (sheet === fsmChromaSheet && mode === fsmChromaMode && keyColor === fsmChromaKeyColor)) return;
-  let style = document.getElementById('fsm-chroma-colors');
-  if (!style) { style = document.createElement('style'); style.id = 'fsm-chroma-colors'; }
-  oldlink.after(style);
-  const rules = [];
-  const visit = list => Array.from(list).forEach(rule => {
-    if (rule.selectorText && rule.style) {
-      const declarations = [];
-      Array.from(rule.style).forEach(property => {
-        if (!/^(--|color|background|border|outline|box-shadow|text-shadow)/.test(property)) return;
-        const original = rule.style.getPropertyValue(property);
-        const converted = chromaSafeGradient(original);
-        if (converted !== original) declarations.push(`${property}:${converted}${rule.style.getPropertyPriority(property) ? ' !important' : ''};`);
-      });
-      if (declarations.length) rules.push(`${rule.selectorText}{${declarations.join('')}}`);
-    } else if (rule.cssRules) {
-      const start = rules.length;
-      visit(rule.cssRules);
-      if (rules.length > start) {
-        const nested = rules.splice(start).join('\n');
-        rules.push(`${rule.cssText.slice(0, rule.cssText.indexOf('{'))}{${nested}}`);
+  fsmThemeLinks.forEach(entry => {
+    const sheet = entry.users.size ? entry.link.sheet : null;
+    if (!sheet) return;
+    const chroma = entry.chroma || (entry.chroma = { sheet: null, mode: '', keyColor: '', style: null });
+    if (sheet === chroma.sheet && mode === chroma.mode && keyColor === chroma.keyColor) return;
+    if (!chroma.style) { chroma.style = document.createElement('style'); chroma.style.dataset.fsmChroma = ''; }
+    entry.link.after(chroma.style);
+    const rules = [];
+    const visit = list => Array.from(list).forEach(rule => {
+      if (rule.selectorText && rule.style) {
+        const declarations = [];
+        Array.from(rule.style).forEach(property => {
+          if (!/^(--|color|background|border|outline|box-shadow|text-shadow)/.test(property)) return;
+          const original = rule.style.getPropertyValue(property);
+          const converted = chromaSafeGradient(original);
+          if (converted !== original) declarations.push(`${property}:${converted}${rule.style.getPropertyPriority(property) ? ' !important' : ''};`);
+        });
+        if (declarations.length) rules.push(`${rule.selectorText}{${declarations.join('')}}`);
+      } else if (rule.cssRules) {
+        const start = rules.length;
+        visit(rule.cssRules);
+        if (rules.length > start) {
+          const nested = rules.splice(start).join('\n');
+          rules.push(`${rule.cssText.slice(0, rule.cssText.indexOf('{'))}{${nested}}`);
+        }
       }
-    }
+    });
+    if (mode !== 'off') visit(sheet.cssRules);
+    chroma.style.textContent = rules.join('\n');
+    chroma.sheet = sheet;
+    chroma.mode = mode;
+    chroma.keyColor = keyColor;
   });
-  if (mode !== 'off') visit(sheet.cssRules);
-  style.textContent = rules.join('\n');
-  fsmChromaSheet = sheet;
-  fsmChromaMode = mode;
-  fsmChromaKeyColor = keyColor;
 }
 
 /**
@@ -971,7 +1168,7 @@ function applyTheme(theme, logoUrl) {
  * @param {string} id 점수판의 해당 팀명 요소 ID
  */
 function setFsmTeamName(side, id) {
-  const text = document.getElementById(id);
+  const text = currentBoardPart(id);
   if (!text) return;
   // 조합형 A + 악센트도 Á와 동일하게 처리한다. 저장된 팀명이나 닉네임은 바꾸지 않는다.
   const name = scoreboardTeamDisplayName(side).normalize('NFC');
@@ -985,8 +1182,8 @@ function setFsmTeamName(side, id) {
   /** 현재 상태를 점수판에 반영하고 테마별 합계 점수·타이머·숫자 위치를 맞춥니다. */
   function applyText() {
     applyFsmChromaTheme();
-    const board = document.querySelector('.fsm-board');
-    if (board) board.dataset.fsmTheme = _currentTheme;
+    const board = currentFsmBoard();
+    setFsmBoardThemeAttr(board, _currentTheme);
     setFsmTeamName('home', 'team-text-left');
     setFsmText('.fsm-board #homeScore', state.homeScore);
     setFsmTeamName('away', 'team-text-right');
@@ -1124,7 +1321,7 @@ function setFsmTeamName(side, id) {
     if (_currentTheme === 'belarus') {
       // 실제 숫자 높이에 상하 5px 여백을 두고 두 자리 점수도 박스 안에 넣는다.
       ['home', 'away'].forEach(side => {
-        const score = document.getElementById(side + 'Score');
+        const score = currentBoardPart(side + 'Score');
         const style = getComputedStyle(score);
         const context = document.createElement('canvas').getContext('2d');
         context.font = `${style.fontWeight} 64px ${style.fontFamily}`;
@@ -1144,7 +1341,7 @@ function setFsmTeamName(side, id) {
   // 팀명 길이에 따라 폰트 크기 조정
 /** 벨라루스 테마 — 실제 화면 픽셀에 수평 연결부를 맞추되 사선 기울기와 돌출 폭은 유지한다. */
 window.syncBelarusBoundaryPixelGrid = function() {
-  const board = document.querySelector('.fsm-board[data-fsm-theme="belarus"]');
+  const board = (board => board?.dataset.fsmTheme === 'belarus' ? board : null)(currentFsmBoard());
   const score = board?.querySelector('#team-score-left');
   if (!score || !score.offsetHeight) return;
   const rect = score.getBoundingClientRect();
@@ -1175,7 +1372,7 @@ window.addEventListener('resize', () => {
 
 /** 엑스트라클라사 테마 — 반 픽셀에 걸린 위쪽 그라데이션과 구분선을 실제 화면 픽셀에 맞춰 흐림을 없앤다. */
 window.syncEkstraklasaBoundaryPixelGrid = function() {
-  const board = document.querySelector('.fsm-board[data-fsm-theme="ekstraklasa"]');
+  const board = (board => board?.dataset.fsmTheme === 'ekstraklasa' ? board : null)(currentFsmBoard());
   const score = board?.querySelector('#team-score-left');
   if (!score || !score.offsetHeight) return;
   const rect = score.getBoundingClientRect();
@@ -1621,7 +1818,7 @@ document.addEventListener('transitionend', event => {
   if (fsmSubsRepaintFrame !== null || !fsmSubsVisible()) return;
   fsmSubsRepaintFrame = requestAnimationFrame(() => {
     fsmSubsRepaintFrame = null;
-    const cards = ['homeCard', 'awayCard'].map(id => document.getElementById(id));
+    const cards = ['homeCard', 'awayCard'].map(id => currentBoardPart(id));
     if (cards.some(card => !card)) return;
     syncFsmSubsColors(cards, cards.map(card => card.querySelector('.team-name .text')));
   });
@@ -1643,7 +1840,7 @@ function syncFsmSubsColors(cards, texts) {
     column.style.top = `${(columnTop - name.getBoundingClientRect().top) / scale}px`;
     // 유로처럼 로고가 팀 칸 바깥 끝을 덮는 테마는 로고에 가리지 않도록 그만큼 팀명 쪽으로 옮긴다.
     column.style.removeProperty('--fsm-subs-shift');
-    const logo = card.ownerDocument.getElementById(index ? 'team-logo-right' : 'team-logo-left')?.getBoundingClientRect();
+    const logo = fsmDocPart(card.ownerDocument, index ? 'team-logo-right' : 'team-logo-left')?.getBoundingClientRect();
     const dots = column.getBoundingClientRect();
     if (logo?.width && logo.bottom > dots.top && logo.top < dots.bottom && logo.right > dots.left && logo.left < dots.right) {
       const inset = parseFloat(column.style.getPropertyValue('--fsm-subs-inset')) || 0;
@@ -1690,7 +1887,7 @@ document.addEventListener('settings:change', event => {
 // 화면 크기가 그대로여도 바뀔 수 있어 resize 대신 현재 배율의 resolution 미디어 쿼리 변경을 지켜본다.
 (function watchFsmSubsPixelRatio() {
   matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener('change', () => {
-    if (fsmSubsVisible() && document.querySelector('#board.fsm-board')) fsmBoardRender();
+    if (fsmSubsVisible() && currentFsmBoard()) fsmBoardRender();
     watchFsmSubsPixelRatio();
   }, { once: true });
 })();
@@ -1702,9 +1899,9 @@ document.addEventListener('settings:change', event => {
  */
 function adjustScoreboardWidth(doc = document) {
   // 설정 미리보기는 숨은 원본 대신 iframe 안의 카드와 점수 폭으로 계산한다.
-  const board = doc.querySelector('.fsm-board');
+  const board = fsmDocBoard(doc);
   const scoreboard = board?.querySelector('.scoreboard-main');
-  const cards = [doc.getElementById('homeCard'), doc.getElementById('awayCard')];
+  const cards = [fsmDocPart(doc, 'homeCard'), fsmDocPart(doc, 'awayCard')];
   const names = cards.map(card => card?.querySelector('.team-name'));
   const texts = names.map(name => name?.querySelector('.text'));
   if (!scoreboard || texts.some(text => !text)) return;
@@ -1747,8 +1944,8 @@ function adjustScoreboardWidth(doc = document) {
   if (_currentTheme === 'unl') {
     // 회전된 로고 박스의 안쪽 꼭짓점까지는 팀명 영역에서 제외한다.
     const scale = scoreboard.getBoundingClientRect().width / scoreboard.offsetWidth || 1;
-    const homeLogo = doc.getElementById('team-logo-left').getBoundingClientRect();
-    const awayLogo = doc.getElementById('team-logo-right').getBoundingClientRect();
+    const homeLogo = fsmDocPart(doc, 'team-logo-left').getBoundingClientRect();
+    const awayLogo = fsmDocPart(doc, 'team-logo-right').getBoundingClientRect();
     const overlap = Math.max(0,
       (homeLogo.right - cards[0].getBoundingClientRect().left) / scale,
       (cards[1].getBoundingClientRect().right - awayLogo.left) / scale);
@@ -1758,8 +1955,8 @@ function adjustScoreboardWidth(doc = document) {
     // 절대 위치의 점수 영역이 팀 카드와 겹치므로 실제 표시 경계를 기준으로
     // 세리에 A의 기울기까지 반영하여 바깥쪽 팀명 영역을 계산한다.
     const scale = scoreboard.getBoundingClientRect().width / scoreboard.offsetWidth || 1;
-    const homeScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? doc.getElementById('totalScoreLeft').parentElement : doc.getElementById('team-score-left')).getBoundingClientRect();
-    const awayScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? doc.getElementById('totalScoreRight').parentElement : doc.getElementById('team-score-right')).getBoundingClientRect();
+    const homeScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? fsmDocPart(doc, 'totalScoreLeft').parentElement : fsmDocPart(doc, 'team-score-left')).getBoundingClientRect();
+    const awayScore = (board.dataset.fsmAggregate === 'true' && _currentTheme !== 'czech' ? fsmDocPart(doc, 'totalScoreRight').parentElement : fsmDocPart(doc, 'team-score-right')).getBoundingClientRect();
     const overlap = Math.max(0,
       (cards[0].getBoundingClientRect().right - homeScore.left) / scale,
       (awayScore.right - cards[1].getBoundingClientRect().left) / scale);
@@ -1896,7 +2093,7 @@ function adjustScoreboardWidth(doc = document) {
 
   /** 로고의 확대·이동과 독립된 EFL컵 계열 원형 마스크를 현재 테마와 맞춘다. */
   function syncFsmLogoClip() {
-    document.querySelectorAll('.fsm-board .team-logo').forEach(box => {
+    fsmQueryAll('.fsm-board .team-logo').forEach(box => {
       const wrapper = box.querySelector('.carabao-logo-clip');
       const usesRoundLogo = FSM_ROUND_LOGO_THEMES.includes(_currentTheme);
       if (usesRoundLogo && !wrapper) {
@@ -1930,10 +2127,10 @@ function adjustScoreboardWidth(doc = document) {
     const theme = _currentTheme;  // applyTheme()에서 갱신하는 내부 변수
     // 원호를 쓰지 않는 테마에서는 SVG를 제거해 세로 팀컬러 칸 밖으로 새지 않게 한다.
     if (!FSM_CURVED_COLOR_THEMES.includes(theme)) {
-      document.querySelectorAll('.fsm-board .cnl-curve').forEach(curve => curve.remove());
+      fsmQueryAll('.fsm-board .cnl-curve').forEach(curve => curve.remove());
     }
-    if (theme !== 'azerbaijan') document.querySelectorAll('.fsm-board .az-chevron').forEach(chevron => chevron.remove());
-    const colorBoard = document.querySelector('.fsm-board');
+    if (theme !== 'azerbaijan') fsmQueryAll('.fsm-board .az-chevron').forEach(chevron => chevron.remove());
+    const colorBoard = currentFsmBoard();
     if (colorBoard) {
       if (theme === 'scottishcup') {
         // 흰색에 가까운 팀 배경에서 흰 팀명이 묻히지 않도록 글자 외곽선만 추가한다.
@@ -1961,7 +2158,7 @@ function adjustScoreboardWidth(doc = document) {
       };
       setFsmStyle('.fsm-board .teams-left', {background: teamColors.homeBg, color: plInk('home'), borderBottom: 'none', borderTop: 'none'});
       setFsmStyle('.fsm-board .teams-right', {background: teamColors.awayBg, color: plInk('away'), borderBottom: 'none', borderTop: 'none'});
-      const board = document.querySelector('.fsm-board');
+      const board = currentFsmBoard();
       ['home', 'away'].forEach(side => {
         // CSS transitions expose the previous/interpolated background here.
         // The accent must follow the requested color immediately.
@@ -1977,7 +2174,7 @@ function adjustScoreboardWidth(doc = document) {
       });
     } else if(theme == 'unl') {
       // 팀 엠블럼의 흰 채움과 비동기 분석 결과가 반투명 장식에 남지 않게 한다.
-      document.querySelectorAll('.fsm-board .team-logo img').forEach(img => LogoTrim.reset(img));
+      fsmQueryAll('.fsm-board .team-logo img').forEach(img => LogoTrim.reset(img));
       // 네이션스리그 — 팀 컬러는 로고 칸(마름모) 배경으로만 표시하고 팀명 칸 아래 줄은 쓰지 않는다
       setFsmStyle('.fsm-board .teams-left, .fsm-board .teams-right', {background: '', borderBottom: 'none', borderTop: 'none'});
       setFsmStyle('.fsm-board .team-logo img', {outline: 'none'});
@@ -2072,7 +2269,7 @@ function adjustScoreboardWidth(doc = document) {
   /** 덴마크 테마 — 팀 컬러 칸마다 타이머와 같은 기울기의 SVG 삼각형(번호색 선 포함)을 한 번만 만들어 넣는다. */
   function ensureDanishTriangles() {
     const namespace = 'http://www.w3.org/2000/svg';
-    document.querySelectorAll('.fsm-board .team-color').forEach(panel => {
+    fsmQueryAll('.fsm-board .team-color').forEach(panel => {
       if (panel.querySelector('.danish-triangle')) return;
       const svg = document.createElementNS(namespace, 'svg');
       svg.setAttribute('class', 'danish-triangle');
@@ -2104,7 +2301,7 @@ function adjustScoreboardWidth(doc = document) {
   /** 러시아 컵 팀컬러 칸에 좌우 방향에 맞는 삼각형과 내부 경계선용 SVG를 생성한다. */
   function ensureRussianCupTriangles() {
     const namespace = 'http://www.w3.org/2000/svg';
-    document.querySelectorAll('.fsm-board .team-color').forEach(panel => {
+    fsmQueryAll('.fsm-board .team-color').forEach(panel => {
       if (panel.querySelector('.russiancup-triangle')) return;
       const svg = document.createElementNS(namespace, 'svg');
       svg.setAttribute('class', 'russiancup-triangle');
@@ -2226,7 +2423,7 @@ function adjustScoreboardWidth(doc = document) {
   /** J리그 팀컬러 칸의 양 끝에 채움과 경계선으로 구성된 SVG 원호를 생성한다. */
   function ensureJleagueArcs() {
     const namespace = 'http://www.w3.org/2000/svg';
-    document.querySelectorAll('.fsm-board .team-color').forEach(panel => {
+    fsmQueryAll('.fsm-board .team-color').forEach(panel => {
       if (panel.querySelector('.jleague-arc')) return;
       ['start', 'end'].forEach(edge => {
         const svg = document.createElementNS(namespace, 'svg');
@@ -2623,13 +2820,13 @@ function adjustScoreboardWidth(doc = document) {
   function applyPSO() {
     const isPso = state.half === 'PK';
     setFsmStyle('.fsm-board .pso-status', {height: isPso ? 'auto' : '0'});
-    document.querySelector('.fsm-board').dataset.fsmPso = String(isPso);
+    currentFsmBoard().dataset.fsmPso = String(isPso);
     if (!isPso) {
       document.querySelector('#boardPsoControls')?.setAttribute('hidden', '');
-      document.querySelector('.pso-main[role="button"]')?.setAttribute('aria-expanded', 'false');
+      fsmQueryAll('.pso-main[role="button"]')[0]?.setAttribute('aria-expanded', 'false');
       return;
     }
-    const board = document.querySelector('.fsm-board');
+    const board = currentFsmBoard();
     const clock = board.querySelector('.time');
     const boardRect = board.getBoundingClientRect();
     const scale = boardRect.width / board.offsetWidth || 1;
@@ -2651,7 +2848,7 @@ function adjustScoreboardWidth(doc = document) {
     const awayPso = toPsoArr(state.pk.away);
 
     [homePso, awayPso].forEach((attempts, side) => {
-      const list = document.querySelector(side === 0 ? '#pso-left ul' : '#pso-right ul');
+      const list = fsmQueryAll(side === 0 ? '#pso-left ul' : '#pso-right ul')[0];
       if (!list) return;
       list.replaceChildren(...attempts.map(value => {
         const item = document.createElement('li');
@@ -2752,7 +2949,7 @@ function syncFsmRedCardExposure(board) {
   });
 }
 
-window.fsmBoardRender = function() { applyText(); applyPSO(); syncAggQuickControls(document.querySelector('.fsm-board')); autoLayoutNotes(); initBoardScale(); syncFsmRedCardExposure(document.querySelector('.fsm-board')); revealFsmBoard(); };
+window.fsmBoardRender = function() { applyText(); applyPSO(); syncAggQuickControls(currentFsmBoard()); autoLayoutNotes(); initBoardScale(); syncFsmRedCardExposure(currentFsmBoard()); revealFsmBoard(); };
 
 /**
  * 같이보기에서는 점수판 크기를 같이보기 설정(watchBoardScale, 기본 85%)이 따로 정한다.
@@ -2786,7 +2983,7 @@ function createScoreboardScaleControl(key, label) {
       // 같이보기 점수판 크기는 설정 저장 -> 같이보기 sync -> reapplyBoardScale(getBoardScale이 이 값을 읽음)로 바로 반영된다.
       setSetting('watchBoardScale', Number(value));
       syncScoreboardScaleControl(control.parentElement || control, key);
-      if (!window.fsmScaleDrag) syncAggQuickControls(document.querySelector('.fsm-board'));
+      if (!window.fsmScaleDrag) syncAggQuickControls(currentFsmBoard());
       return;
     }
     const source = document.getElementById('boardScaleRange');
@@ -2794,7 +2991,7 @@ function createScoreboardScaleControl(key, label) {
     source.dispatchEvent(new Event('input', { bubbles: true }));
     // 드래그 중에는 syncAggQuickControls를 건너뛰므로 표시 값만 바로 맞춘다(점수판은 커지는데 100%로 남던 문제).
     control.querySelector('output').textContent = `${source.value}%`;
-    if (!window.fsmScaleDrag) syncAggQuickControls(document.querySelector('.fsm-board'));
+    if (!window.fsmScaleDrag) syncAggQuickControls(currentFsmBoard());
   };
   control.querySelector('input').addEventListener('input', event => update(event.target.value));
   control.querySelector('input').addEventListener('pointerdown', () => {
@@ -2819,7 +3016,7 @@ function finishScoreboardScaleDrag() {
   const drag = window.fsmScaleDrag;
   if (!drag) return;
   window.fsmScaleDrag = null;
-  syncAggQuickControls(document.querySelector('.fsm-board'));
+  syncAggQuickControls(currentFsmBoard());
   window.reapplyBoardScale?.();
   persist();
 }

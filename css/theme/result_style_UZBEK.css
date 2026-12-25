@@ -1,6 +1,4 @@
-@import url('./result_style_LIGUE1.css');
-
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .scoreboard-main {
     position: relative;
     height: 48px;
     isolation: isolate;
@@ -8,9 +6,9 @@
     z-index: 2;
 }
 
-.fsm-board .scoreboard-timer { position: relative; z-index: 1; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .scoreboard-timer { position: relative; z-index: 1; }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .div-background {
     background: linear-gradient(to right,
         #01924F 80px,
         #00643D calc(50% - 39px),
@@ -20,12 +18,12 @@
     z-index: -1;
 }
 
-.fsm-board .teams-left,
-.fsm-board .teams-right { background: transparent; }
-.fsm-board .team-name { color: #ffffff; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .teams-left,
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .teams-right { background: transparent; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .team-name { color: #ffffff; }
 
 /* CNL과 같은 추가 방식으로 바깥 합계 칸만 늘어나도록 중앙 칸들을 일반 흐름에 둡니다. */
-#board.fsm-board[data-fsm-theme="uzbek"] :is(#team-score-left, #team-score-right) {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="uzbek"]:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) {
     position: relative;
     margin: 0;
     width: 56px;
@@ -38,15 +36,15 @@
     z-index: 2;
 }
 
-.fsm-board .score-left,
-.fsm-board .score-right {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .score-left,
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .score-right {
     display: block;
     line-height: 1;
     transform: translateY(-4px);
     text-shadow: 5px 0 0 rgba(0, 0, 0, .45);
 }
 
-#board.fsm-board[data-fsm-theme="uzbek"] .score-div {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="uzbek"]:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .score-div {
     position: relative;
     width: 78px;
     height: 48px;
@@ -55,7 +53,7 @@
     z-index: 3;
 }
 
-.fsm-board .score-div::before {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .score-div::before {
     content: '';
     position: absolute;
     left: 50%;
@@ -68,7 +66,7 @@
     z-index: -1;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .epl-lion {
     position: absolute;
     left: 50%;
     top: 50%;
@@ -79,16 +77,16 @@
     object-fit: contain;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .team-logo {
     width: 80px;
     background: whitesmoke;
     border: 0;
 }
-.fsm-board #team-logo-left { border-radius: 10px 0 0 10px; }
-.fsm-board #team-logo-right { border-radius: 0 10px 10px 0; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) :is(#team-logo-left,[data-fsm-part="team-logo-left"]) { border-radius: 10px 0 0 10px; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) :is(#team-logo-right,[data-fsm-part="team-logo-right"]) { border-radius: 0 10px 10px 0; }
 
 /* 곡선은 점수 바깥이 아니라 고정된 중앙 로고 원을 감쌉니다. */
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .team-color {
     display: block;
     position: absolute;
     top: 0;
@@ -99,23 +97,23 @@
     border: 0;
     box-shadow: none;
 }
-.fsm-board #awayColor { left: auto; right: calc(50% - var(--cnl-color-offset)); transform: scaleX(-1); }
-#board.fsm-board[data-fsm-theme="uzbek"] :is(#homeColor, #awayColor) { background: transparent !important; box-shadow: none; }
-.fsm-board .cnl-curve { display: block; width: 24px; height: 48px; }
-.fsm-board .cnl-curve path { fill: var(--fsm-primary-color); stroke: var(--fsm-number-color); stroke-width: 1px; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) :is(#awayColor,[data-fsm-part="awayColor"]) { left: auto; right: calc(50% - var(--cnl-color-offset)); transform: scaleX(-1); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="uzbek"]:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) :is(:is(#homeColor,[data-fsm-part="homeColor"]),:is(#awayColor,[data-fsm-part="awayColor"])) { background: transparent !important; box-shadow: none; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .cnl-curve { display: block; width: 24px; height: 48px; }
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .cnl-curve path { fill: var(--fsm-primary-color); stroke: var(--fsm-number-color); stroke-width: 1px; }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .time {
     background: #ffffff;
     color: #000000;
     border-radius: 0 0 10px 10px;
 }
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .extra-time {
     background: linear-gradient(to right, #012853, #003877 50%, #012853);
     color: #ffffff;
     border-radius: 0 0 8px 8px;
 }
 
-#board.fsm-board[data-fsm-theme="uzbek"][data-fsm-aggregate="true"] .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="uzbek"][data-fsm-aggregate="true"]:where([data-fsm-theme="ukrainian"],[data-fsm-theme="uzbek"]) .total-score {
     min-width: 28px;
     padding: 0 2px;
     font-size: 28px;

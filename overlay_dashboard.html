@@ -84,70 +84,70 @@
   <div class="board-stage-wrap" id="boardStageWrap">
     <div class="board-stage-inner" id="boardStageInner">
       <!-- 홈 득점자 (좌측) -->
-      <div class="note-side" id="homeNoteSide"><div class="note home" id="homeNote"></div></div>
+      <div class="note-side" id="homeNoteSide" data-fsm-part="homeNoteSide"><div class="note home" id="homeNote" data-fsm-part="homeNote"></div></div>
       <!-- 보드 -->
-      <div class="board fsm-board align-outer fsm-starting" id="board">
+      <div class="board fsm-board align-outer fsm-starting" id="board" data-fsm-part="board" data-fsm-theme="default">
         <div class="scoreboard-main">
-          <div class="team-logo" id="team-logo-left">
-              <img class="logo-imgLeft" id="homeLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_United_FC.svg'/>
+          <div class="team-logo" id="team-logo-left" data-fsm-part="team-logo-left">
+              <img class="logo-imgLeft" id="homeLogo" data-fsm-part="homeLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_United_FC.svg'/>
           </div>
           <div class="div-background"></div>
-          <div class="teams-left" id="homeCard">
-              <div class="div-rc home" id="rcHome">
+          <div class="teams-left" id="homeCard" data-fsm-part="homeCard">
+              <div class="div-rc home" id="rcHome" data-fsm-part="rcHome">
               </div>
-              <div class="team-name" id="homeName">
-                  <span class="text" id="team-text-left">맨유</span>
-                  <span class="fsm-subs home" id="subsHome" aria-hidden="true"></span>
+              <div class="team-name" id="homeName" data-fsm-part="homeName">
+                  <span class="text" id="team-text-left" data-fsm-part="team-text-left">맨유</span>
+                  <span class="fsm-subs home" id="subsHome" data-fsm-part="subsHome" aria-hidden="true"></span>
               </div>
-              <div class="team-color" id="homeColor"></div>
+              <div class="team-color" id="homeColor" data-fsm-part="homeColor"></div>
           </div>
           <div class="total-score">
-            <span class="total" id="totalScoreLeft">0</span>
+            <span class="total" id="totalScoreLeft" data-fsm-part="totalScoreLeft">0</span>
           </div>
-          <div class="team-score" id="team-score-left">
-              <span class="score-left" id="homeScore">0</span>
+          <div class="team-score" id="team-score-left" data-fsm-part="team-score-left">
+              <span class="score-left" id="homeScore" data-fsm-part="homeScore">0</span>
           </div>
           <div class="score-div">
               <span class="hipen">-</span>
               <div class="divider"></div>
               <img class="epl-lion" src='https://indvel.github.io/utils/fsm/logos/EPL/premierleague-1536x1536.png'/>
           </div>
-          <div class="team-score" id="team-score-right">
-              <span class="score-right" id="awayScore">0</span>
+          <div class="team-score" id="team-score-right" data-fsm-part="team-score-right">
+              <span class="score-right" id="awayScore" data-fsm-part="awayScore">0</span>
           </div>
           <div class="total-score">
-            <span class="total" id="totalScoreRight">0</span>
+            <span class="total" id="totalScoreRight" data-fsm-part="totalScoreRight">0</span>
           </div>
-          <div class="teams-right" id="awayCard">
-              <div class="div-rc away" id="rcAway">
+          <div class="teams-right" id="awayCard" data-fsm-part="awayCard">
+              <div class="div-rc away" id="rcAway" data-fsm-part="rcAway">
               </div>
-              <div class="team-name" id="awayName">
-                  <span class="text" id="team-text-right">맨시티</span>
-                  <span class="fsm-subs away" id="subsAway" aria-hidden="true"></span>
+              <div class="team-name" id="awayName" data-fsm-part="awayName">
+                  <span class="text" id="team-text-right" data-fsm-part="team-text-right">맨시티</span>
+                  <span class="fsm-subs away" id="subsAway" data-fsm-part="subsAway" aria-hidden="true"></span>
               </div>
-              <div class="team-color" id="awayColor"></div>
+              <div class="team-color" id="awayColor" data-fsm-part="awayColor"></div>
           </div>
-          <div class="team-logo" id="team-logo-right">
-              <img class="logo-imgRight" id="awayLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_City_FC.svg'/>
+          <div class="team-logo" id="team-logo-right" data-fsm-part="team-logo-right">
+              <img class="logo-imgRight" id="awayLogo" data-fsm-part="awayLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_City_FC.svg'/>
           </div>
         </div>
         <div class="scoreboard-timer">
-            <span class="time" id="clock">00:00</span>
-            <span class="extra-time" id="extra">+ 0</span>
-      <div class="clock-editor" id="clockEditor" style="position:absolute">
+            <span class="time" id="clock" data-fsm-part="clock">00:00</span>
+            <span class="extra-time" id="extra" data-fsm-part="extra">+ 0</span>
+      <div class="clock-editor" id="clockEditor" data-fsm-part="clockEditor" data-fsm-theme="default" style="position:absolute">
         <div class="ce-unit">
-          <button class="ce-arrow" id="ceMinUp" tabindex="-1">▲</button>
-          <input class="ce-num" id="ceMin" type="number" min="0" max="999" value="0" />
-          <button class="ce-arrow" id="ceMinDown" tabindex="-1">▼</button>
+          <button class="ce-arrow" id="ceMinUp" data-fsm-part="ceMinUp" tabindex="-1">▲</button>
+          <input class="ce-num" id="ceMin" data-fsm-part="ceMin" type="number" min="0" max="999" value="0" />
+          <button class="ce-arrow" id="ceMinDown" data-fsm-part="ceMinDown" tabindex="-1">▼</button>
         </div>
-        <div class="ce-colon" id="ceColon" title="시간 프리셋 보기">:</div>
+        <div class="ce-colon" id="ceColon" data-fsm-part="ceColon" title="시간 프리셋 보기">:</div>
         <div class="ce-unit">
-          <button class="ce-arrow" id="ceSecUp" tabindex="-1">▲</button>
-          <input class="ce-num" id="ceSec" type="number" min="0" max="59" value="0" />
-          <button class="ce-arrow" id="ceSecDown" tabindex="-1">▼</button>
+          <button class="ce-arrow" id="ceSecUp" data-fsm-part="ceSecUp" tabindex="-1">▲</button>
+          <input class="ce-num" id="ceSec" data-fsm-part="ceSec" type="number" min="0" max="59" value="0" />
+          <button class="ce-arrow" id="ceSecDown" data-fsm-part="ceSecDown" tabindex="-1">▼</button>
         </div>
-        <button class="ce-confirm" id="ceConfirm">✓</button>
-        <div class="ce-presets" id="cePresets">
+        <button class="ce-confirm" id="ceConfirm" data-fsm-part="ceConfirm">✓</button>
+        <div class="ce-presets" id="cePresets" data-fsm-part="cePresets">
           <button class="ce-preset-btn" data-min="0">00:00</button>
           <button class="ce-preset-btn" data-min="45">45:00</button>
           <button class="ce-preset-btn" data-min="90">90:00</button>
@@ -157,13 +157,13 @@
         </div>
       </div>
         <div class="clock-hover-controls">
-          <button type="button" class="ce-confirm clock-toggle" id="clockToggle" aria-label="타이머 시작" title="타이머 시작">▶</button>
-          <button type="button" class="ce-confirm" id="clockStop" aria-label="타이머 정지" title="타이머 정지 · 최근 시작 시각으로 돌아가기">■</button>
+          <button type="button" class="ce-confirm clock-toggle" id="clockToggle" data-fsm-part="clockToggle" aria-label="타이머 시작" title="타이머 시작">▶</button>
+          <button type="button" class="ce-confirm" id="clockStop" data-fsm-part="clockStop" aria-label="타이머 정지" title="타이머 정지 · 최근 시작 시각으로 돌아가기">■</button>
         </div>
         </div>
         <div class="pso-status">
             <div class="pso-main">
-              <div class="pso-content" id="pso-left">
+              <div class="pso-content" id="pso-left" data-fsm-part="pso-left">
                   <ul>
                       <li class="pso-circle"></li>
                       <li class="pso-circle"></li>
@@ -175,7 +175,7 @@
               <div class="pso-middle">
                   <span class="pso-text">PSO</span>
               </div>
-              <div class="pso-content" id="pso-right">
+              <div class="pso-content" id="pso-right" data-fsm-part="pso-right">
                   <ul>
                       <li class="pso-circle"></li>
                       <li class="pso-circle"></li>
@@ -188,7 +188,7 @@
           </div>
       </div><!-- /board -->
       <!-- 원정 득점자 (우측) -->
-      <div class="note-side" id="awayNoteSide"><div class="note away" id="awayNote"></div></div>
+      <div class="note-side" id="awayNoteSide" data-fsm-part="awayNoteSide"><div class="note away" id="awayNote" data-fsm-part="awayNote"></div></div>
     </div><!-- /board-stage-inner -->
   </div><!-- /board-stage-wrap -->
 
@@ -1752,6 +1752,7 @@
 <script src="js/core/utils.js"></script>
 <script src="js/core/event-icons.js"></script>
 <script src="js/core/state.js"></script>
+<script src="js/core/board-registry.js"></script>
 <!-- 점수판 render가 LogoTrim을 사용하므로 로고 경계 분석·캐시 모듈을 먼저 로드한다. -->
 <script src="js/data/logo-fill-exceptions.js"></script>
 <!-- 로고 픽셀 분석 공용 함수. logo-trim.js와 Web Worker(logo-trim-worker.js)가 함께 쓴다. -->
@@ -1847,6 +1848,7 @@
   js/core/utils.js                 — 공통 유틸 ($, setCSS, fmtClock, clampNum, downloadBlob 등) + 팀 컬러 함수 + 크로마키 색 변환
   js/core/event-icons.js           — 이벤트 아이콘 이미지 정의 (원본을 렌더 시 잘라서 사용)
   js/core/state.js                 — 전역 state 객체, DOM el 참조, LocalStorage 저장/복원
+  js/core/board-registry.js        — 점수판 목록과 선택(Iter 12), 선택된 점수판으로 state/el 전환, withBoard
   js/data/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록
   js/core/logo-trim-analysis.js    — 로고 픽셀 분석 공용 함수 (메인 스레드와 워커 공용)
   js/core/logo-trim.js             — 점수판 홈·원정 로고 바깥 투명 여백 자동 보정

@@ -18,19 +18,19 @@
 /* 다른 테마로 전환하면 기존 원호 SVG가 세로 팀컬러 칸에 남아도 숨깁니다. */
 .cnl-curve { display: none; }
 /* 합계를 바깥에 추가해도 원래 점수·로고의 겹침과 팀명 경계는 유지합니다. */
-#board.fsm-board:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]) { --fsm-aggregate-outer-overlap: 80px; --fsm-aggregate-inner-overlap: 30px; }
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]) { --fsm-aggregate-outer-overlap: 80px; --fsm-aggregate-inner-overlap: 30px; }
 /* 세르비아는 로고 칸이 RPL(80px)보다 좁아 그 차이의 절반만큼 안쪽 겹침을 줄여 합계를 켜도 점수 칸 위치를 유지한다. */
-#board.fsm-board[data-fsm-theme="serbia"] { --fsm-aggregate-outer-overlap: 80px; --fsm-aggregate-inner-overlap: calc(30px - (80px - 70px * 277.12805 / 360) / 2); }
-#board.fsm-board[data-fsm-theme="czech"] { --fsm-aggregate-outer-overlap: 62px; --fsm-aggregate-inner-overlap: 0px; }
-#board.fsm-board[data-fsm-theme="ligaportugal"] { --fsm-aggregate-outer-overlap: 45px; --fsm-aggregate-inner-overlap: 5px; }
-#board.fsm-board[data-fsm-theme="romanian"] { --fsm-aggregate-outer-overlap: 90px; --fsm-aggregate-inner-overlap: 0px; --fsm-aggregate-number-font: 32px; }
-#board.fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) .total-score:has(#totalScoreLeft) { margin-left: calc(-1 * var(--fsm-aggregate-outer-overlap)); }
-#board.fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) .total-score:has(#totalScoreRight) { margin-right: calc(-1 * var(--fsm-aggregate-outer-overlap)); }
-#board.fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) #team-score-left { margin-right: calc(-1 * var(--fsm-aggregate-inner-overlap)); }
-#board.fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) #team-score-right { margin-left: calc(-1 * var(--fsm-aggregate-inner-overlap)); }
-#board.fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .score-div { left: auto; top: auto; transform: none; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="serbia"] { --fsm-aggregate-outer-overlap: 80px; --fsm-aggregate-inner-overlap: calc(30px - (80px - 70px * 277.12805 / 360) / 2); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"] { --fsm-aggregate-outer-overlap: 62px; --fsm-aggregate-inner-overlap: 0px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="ligaportugal"] { --fsm-aggregate-outer-overlap: 45px; --fsm-aggregate-inner-overlap: 5px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="romanian"] { --fsm-aggregate-outer-overlap: 90px; --fsm-aggregate-inner-overlap: 0px; --fsm-aggregate-number-font: 32px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { margin-left: calc(-1 * var(--fsm-aggregate-outer-overlap)); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { margin-right: calc(-1 * var(--fsm-aggregate-outer-overlap)); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { margin-right: calc(-1 * var(--fsm-aggregate-inner-overlap)); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is(:is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="czech"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="romanian"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { margin-left: calc(-1 * var(--fsm-aggregate-inner-overlap)); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .score-div { left: auto; top: auto; transform: none; }
 /* 합계 표시로 벌어진 중앙 칸에도 팀 배경과 위아래 테두리를 이어줍니다. */
-#board.fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .scoreboard-main::before {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .scoreboard-main::before {
   content: ''; position: absolute; left: 80px; right: 80px; top: 50%; height: 48px;
   transform: translateY(-50%); pointer-events: none;
   background:
@@ -38,24 +38,24 @@
     linear-gradient(to right, var(--fsm-home-number-color) 50%, var(--fsm-away-number-color) 50%) bottom / 100% 2px no-repeat,
     linear-gradient(to right, var(--fsm-home-primary-color) 50%, var(--fsm-away-primary-color) 50%);
 }
-#board.fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .total { display: block; line-height: 1; transform: translateY(var(--fsm-aggregate-number-shift, 0px)); text-shadow: 2.285714px 0 0 rgba(0, 0, 0, .45); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="romanian"][data-fsm-aggregate="true"] .total { display: block; line-height: 1; transform: translateY(var(--fsm-aggregate-number-shift, 0px)); text-shadow: 2.285714px 0 0 rgba(0, 0, 0, .45); }
 /* 곡선·사다리꼴은 가장 바깥 합계 칸으로 옮겨 중앙 영역을 한 덩어리로 연결합니다. */
-#board.fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .team-score { border-radius: 0; }
-#board.fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { border-radius: 15px 0 0 15px; }
-#board.fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { border-radius: 0 15px 15px 0; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-logo-left { order: 0; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #homeCard { order: 1; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-left { order: 2; margin-left: -62px; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { order: 3; margin-left: 0; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .score-div { order: 4; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { order: 5; margin-right: 0; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-right { order: 6; margin-right: -62px; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #awayCard { order: 7; }
-#board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-logo-right { order: 8; }
-#board.fsm-board[data-fsm-theme="czech"] .div-rc { top: -21px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .team-score { border-radius: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { border-radius: 15px 0 0 15px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="ligaportugal"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { border-radius: 0 15px 15px 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-logo-left,[data-fsm-part="team-logo-left"]) { order: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#homeCard,[data-fsm-part="homeCard"]) { order: 1; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-score-left,[data-fsm-part="team-score-left"]) { order: 2; margin-left: -62px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { order: 3; margin-left: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .score-div { order: 4; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { order: 5; margin-right: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-score-right,[data-fsm-part="team-score-right"]) { order: 6; margin-right: -62px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#awayCard,[data-fsm-part="awayCard"]) { order: 7; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-logo-right,[data-fsm-part="team-logo-right"]) { order: 8; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="czech"] .div-rc { top: -21px; }
 /* 벨라루스 합계 배경도 기존 꺾인 경계를 따라 칠합니다. */
-#board.fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score { background: transparent; isolation: isolate; }
-#board.fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score::before {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score { background: transparent; isolation: isolate; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score::before {
   content: ''; position: absolute; z-index: -1; pointer-events: none;
   top: var(--fsm-belarus-edge-top, 0px); bottom: var(--fsm-belarus-edge-bottom, 0px);
   width: calc(100% + 10px); background: #000000;
@@ -65,16 +65,16 @@
     var(--fsm-belarus-upper-inner, 7.638px) var(--fsm-belarus-upper-paint-y, 20.45%),
     var(--fsm-belarus-upper-outer, 2.178px) var(--fsm-belarus-upper-paint-y, 20.45%));
 }
-#board.fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft)::before { left: -10px; }
-#board.fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score:has(#totalScoreRight)::before { right: -10px; transform: scaleX(-1); }
-#board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] :is(#team-score-left, #team-score-right) { clip-path: none; }
-#board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { clip-path: circle(var(--cnl-radius) at var(--cnl-radius) 24px); }
-#board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { clip-path: circle(var(--cnl-radius) at calc(100% - var(--cnl-radius)) 24px); }
-#board.fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .team-score { background: #0D0D0D; }
-#board.fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { background: linear-gradient(to right, #323232, #0D0D0D); }
-#board.fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { background: linear-gradient(to left, #323232, #0D0D0D); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"]))::before { left: -10px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="belarus"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"]))::before { right: -10px; transform: scaleX(-1); }
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) { clip-path: none; }
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { clip-path: circle(var(--cnl-radius) at var(--cnl-radius) 24px); }
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { clip-path: circle(var(--cnl-radius) at calc(100% - var(--cnl-radius)) 24px); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .team-score { background: #0D0D0D; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { background: linear-gradient(to right, #323232, #0D0D0D); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="jleague"][data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { background: linear-gradient(to left, #323232, #0D0D0D); }
 /* 루마니아·벨라루스 합계는 배경 칸 없이 경기 점수 옆의 작은 숫자로 표시합니다. */
-#board.fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="romanian"], [data-fsm-theme="belarus"]) .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="romanian"], [data-fsm-theme="belarus"]) .total-score {
   min-width: 28px;
   padding: 0 2px;
   font-family: 'Pretendard-Medium';
@@ -83,15 +83,15 @@
   line-height: 48px;
 }
 /* CNL은 EPL처럼 로고 칸 다음의 팀명 영역 위에 카드를 놓아 사선 장식을 피합니다. */
-.board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]) #rcHome { left: 100px; right: auto; }
-.board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]) #rcAway { right: 100px; left: auto; }
+.board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]) :is(#rcHome,[data-fsm-part="rcHome"]) { left: 100px; right: auto; }
+.board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]) :is(#rcAway,[data-fsm-part="rcAway"]) { right: 100px; left: auto; }
 /* 이벤트 아이콘을 담는 카드 외곽은 테마의 기울기 없이 직사각형으로 표시합니다. */
-#board.fsm-board .div-rc .rc-card { transform: none; border-radius: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board .div-rc .rc-card { transform: none; border-radius: 0; }
 /* 경기 점수와 같은 사선을 쓰되 합계 숫자는 역변환해 반듯하게 표시합니다. */
-#board.fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="kleague"], [data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"]) .total-score { transform: skewX(-10deg); }
-#board.fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="kleague"], [data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"]) .total { display: inline-block; transform: skewX(10deg); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="kleague"], [data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"]) .total-score { transform: skewX(-10deg); }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:is([data-fsm-theme="kleague"], [data-fsm-theme="seriea"], [data-fsm-theme="coppaitalia"]) .total { display: inline-block; transform: skewX(10deg); }
 /* CNL의 바깥 합계 칸까지 같은 중앙 원과 경기 점수 그라데이션으로 감쌉니다. */
-#board.fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"])[data-fsm-aggregate="true"] .total-score {
   min-width: 28px;
   padding: 0 2px;
   font-size: 20px;
@@ -99,7 +99,7 @@
   color: #ffffff;
 }
 /* 합계 칸을 넣을 때 절대 위치의 경기 점수와 겹치지 않도록 중앙 영역을 함께 배치합니다. */
-.board.fsm-board[data-fsm-aggregate="true"]:not(:is([data-fsm-theme="default"], [data-fsm-theme="cl"], [data-fsm-theme="uel"], [data-fsm-theme="uecl"], [data-fsm-theme="acle"], [data-fsm-theme="russiancup"])) :is(#team-score-left, #team-score-right, .score-div) {
+.board.fsm-board[data-fsm-aggregate="true"]:not(:is([data-fsm-theme="default"], [data-fsm-theme="cl"], [data-fsm-theme="uel"], [data-fsm-theme="uecl"], [data-fsm-theme="acle"], [data-fsm-theme="russiancup"])) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"]), .score-div) {
   position: relative;
   margin: 0;
   flex-shrink: 0;
@@ -130,11 +130,11 @@
   z-index: -1;
   pointer-events: none;
 }
-.board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft)::after {
+.board.fsm-board[data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"]))::after {
   left: 0; right: calc(-1 * var(--fsm-aggregate-join-bleed, 2px));
   clip-path: inset(0 0 0 calc(100% - 2 * var(--fsm-aggregate-join-bleed, 2px)));
 }
-.board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight)::after {
+.board.fsm-board[data-fsm-aggregate="true"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"]))::after {
   right: 0; left: calc(-1 * var(--fsm-aggregate-join-bleed, 2px));
   clip-path: inset(0 calc(100% - 2 * var(--fsm-aggregate-join-bleed, 2px)) 0 0);
 }
@@ -145,10 +145,10 @@
   content: '';
   background: var(--fsm-aggregate-join-color);
 }
-.board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]:where(:has(#totalScoreLeft)) {
+.board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]:where(:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"]))) {
   box-shadow: var(--fsm-aggregate-join-bleed, 2px) 0 0 var(--fsm-aggregate-join-color);
 }
-.board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]:where(:has(#totalScoreRight)) {
+.board.fsm-board[data-fsm-aggregate="true"] .total-score[data-fsm-solid-fill]:where(:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"]))) {
   box-shadow: calc(-1 * var(--fsm-aggregate-join-bleed, 2px)) 0 0 var(--fsm-aggregate-join-color);
 }
 /* 이 세 테마는 접합부에 명시적인 흰 장식선을 두므로 그 선을 배경으로 덮지 않습니다. */
@@ -158,8 +158,8 @@
 .board.fsm-board[data-fsm-theme="jleague"] .total-score { --fsm-aggregate-join-paint: #0D0D0D; }
 .board.fsm-board[data-fsm-theme="cafcl"] .total-score { --fsm-aggregate-join-paint: #B0902E; }
 .board.fsm-board[data-fsm-theme="cafcc"] .total-score { --fsm-aggregate-join-paint: #787F7E; }
-.board.fsm-board[data-fsm-theme="acgl"] .total-score:has(#totalScoreLeft) { --fsm-aggregate-join-paint: #F4C5A5; }
-.board.fsm-board[data-fsm-theme="acgl"] .total-score:has(#totalScoreRight) { --fsm-aggregate-join-paint: #E9DFC6; }
+.board.fsm-board[data-fsm-theme="acgl"] .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { --fsm-aggregate-join-paint: #F4C5A5; }
+.board.fsm-board[data-fsm-theme="acgl"] .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { --fsm-aggregate-join-paint: #E9DFC6; }
 /* 팀 영역을 기준으로 배치하는 테마도 EPL처럼 카드 윗부분을 배경 위로 노출한다. */
 .board.fsm-board:is([data-fsm-theme="coupedefrance"], :is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]), [data-fsm-theme="aleague"], [data-fsm-theme="uzbek"], [data-fsm-theme="ukrainian"], [data-fsm-theme="ukrainianfirst"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="chinesesuperleague"], [data-fsm-theme="saudikingscup"], [data-fsm-theme="brazilseriea"], [data-fsm-theme="allsvenskan"], :is([data-fsm-theme="rpl"], [data-fsm-theme="erovnuli"]), [data-fsm-theme="serbia"], [data-fsm-theme="danish"], [data-fsm-theme="russiancup"], [data-fsm-theme="romanian"], [data-fsm-theme="belgian"], [data-fsm-theme="tff1lig"], [data-fsm-theme="turkishcup"], [data-fsm-theme="libertadores"], [data-fsm-theme="sudamericana"], [data-fsm-theme="recopa"], [data-fsm-theme="cafcl"], [data-fsm-theme="cafcc"], [data-fsm-theme="concacafcc"], [data-fsm-theme="armenian"], [data-fsm-theme="czech"], [data-fsm-theme="ekstraklasa"], [data-fsm-theme="ligaportugal"], [data-fsm-theme="eredivisie"], [data-fsm-theme="mls"], [data-fsm-theme="kleague"], [data-fsm-theme="jleague"], [data-fsm-theme="wc26"]) .div-rc {
   top: -15px;
@@ -173,11 +173,11 @@
   [data-fsm-theme="ligaportugal"], [data-fsm-theme="eredivisie"], [data-fsm-theme="mls"], [data-fsm-theme="kleague"],
   [data-fsm-theme="jleague"], [data-fsm-theme="wc26"]
 ) {
-  & #rcHome {
+  & :is(#rcHome,[data-fsm-part="rcHome"]) {
     left: 20px;
   }
 
-  & #rcAway {
+  & :is(#rcAway,[data-fsm-part="rcAway"]) {
     right: 20px;
   }
 }
@@ -310,8 +310,8 @@
   background: var(--carabao-logo-color);
   pointer-events: none;
 }
-.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) #team-logo-left::after { right: -3px; }
-.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) #team-logo-right::after { left: -3px; }
+.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) :is(#team-logo-left,[data-fsm-part="team-logo-left"])::after { right: -3px; }
+.board.fsm-board:is([data-fsm-theme="carabao"], [data-fsm-theme="efltrophy"]) :is(#team-logo-right,[data-fsm-part="team-logo-right"])::after { left: -3px; }
 /* EFL은 부모 띠를 점수 칸과 같은 색으로 채워 소수 픽셀 경계에서도 배경이 이어지게 합니다. */
 .board.fsm-board:is([data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) .scoreboard-main {
   background: #E4E4E4;
@@ -328,8 +328,8 @@
 .board.fsm-board[data-fsm-theme="unl"] { --fsm-center-background: linear-gradient(#48516E, #48516E); }
 /* 체코 점수는 팀 배경 위에 겹치므로 안쪽 합계 칸 아래까지 흰 배경을 잇습니다.
    바깥 사선은 그대로 두고 최소 40px인 합계 칸 안쪽에서만 겹칩니다. */
-.board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-left::before { right: -15px; }
-.board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] #team-score-right::before { left: -15px; }
+.board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-score-left,[data-fsm-part="team-score-left"])::before { right: -15px; }
+.board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] :is(#team-score-right,[data-fsm-part="team-score-right"])::before { left: -15px; }
 .board.fsm-board[data-fsm-theme="czech"][data-fsm-aggregate="true"] .score-div {
   /* 중앙 칸 양옆의 흰 합계 배경이 소수 배율에서도 끊기지 않도록 이어 칠한다. */
   box-shadow: -4px 0 #fff, 4px 0 #fff;
@@ -356,8 +356,8 @@
 }
 /* 러시아 하부리그와 리그앙 계열은 점수와 중앙 칸을 같은 배치 흐름에 둔다.
    절대 위치와 일반 배치 사이에서 생기는 소수 픽셀 경계 차이를 없앤다. */
-.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="russiancup"], :is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]), [data-fsm-theme="aleague"], [data-fsm-theme="uzbek"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="chinesesuperleague"], [data-fsm-theme="saudikingscup"], [data-fsm-theme="brazilseriea"], [data-fsm-theme="greecesuperleague"], [data-fsm-theme="swisssuperleague"], [data-fsm-theme="eliteserien"], [data-fsm-theme="cypriotfirstdivision"], [data-fsm-theme="scottishcup"], [data-fsm-theme="allsvenskan"], [data-fsm-theme="serieb"], [data-fsm-theme="ligue1"], [data-fsm-theme="ligamx"], [data-fsm-theme="ligue2"]) #team-score-left,
-.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="russiancup"], :is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]), [data-fsm-theme="aleague"], [data-fsm-theme="uzbek"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="chinesesuperleague"], [data-fsm-theme="saudikingscup"], [data-fsm-theme="brazilseriea"], [data-fsm-theme="greecesuperleague"], [data-fsm-theme="swisssuperleague"], [data-fsm-theme="eliteserien"], [data-fsm-theme="cypriotfirstdivision"], [data-fsm-theme="scottishcup"], [data-fsm-theme="allsvenskan"], [data-fsm-theme="serieb"], [data-fsm-theme="ligue1"], [data-fsm-theme="ligamx"], [data-fsm-theme="ligue2"]) #team-score-right {
+.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="russiancup"], :is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]), [data-fsm-theme="aleague"], [data-fsm-theme="uzbek"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="chinesesuperleague"], [data-fsm-theme="saudikingscup"], [data-fsm-theme="brazilseriea"], [data-fsm-theme="greecesuperleague"], [data-fsm-theme="swisssuperleague"], [data-fsm-theme="eliteserien"], [data-fsm-theme="cypriotfirstdivision"], [data-fsm-theme="scottishcup"], [data-fsm-theme="allsvenskan"], [data-fsm-theme="serieb"], [data-fsm-theme="ligue1"], [data-fsm-theme="ligamx"], [data-fsm-theme="ligue2"]) :is(#team-score-left,[data-fsm-part="team-score-left"]),
+.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="russiancup"], :is([data-fsm-theme="cnl"], [data-fsm-theme="thirdliga"]), [data-fsm-theme="aleague"], [data-fsm-theme="uzbek"], [data-fsm-theme="saudi"], [data-fsm-theme="singapore"], [data-fsm-theme="chinesesuperleague"], [data-fsm-theme="saudikingscup"], [data-fsm-theme="brazilseriea"], [data-fsm-theme="greecesuperleague"], [data-fsm-theme="swisssuperleague"], [data-fsm-theme="eliteserien"], [data-fsm-theme="cypriotfirstdivision"], [data-fsm-theme="scottishcup"], [data-fsm-theme="allsvenskan"], [data-fsm-theme="serieb"], [data-fsm-theme="ligue1"], [data-fsm-theme="ligamx"], [data-fsm-theme="ligue2"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
   position: relative;
   margin: 0;
 }
@@ -383,8 +383,8 @@
   background: var(--fsm-score-separator);
   pointer-events: none;
 }
-.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="nationalleague"], [data-fsm-theme="spfl"], [data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) #team-score-left::after { left: 0; }
-.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="nationalleague"], [data-fsm-theme="spfl"], [data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) #team-score-right::after { right: 0; }
+.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="nationalleague"], [data-fsm-theme="spfl"], [data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) :is(#team-score-left,[data-fsm-part="team-score-left"])::after { left: 0; }
+.board.fsm-board:is([data-fsm-theme="fnl"], [data-fsm-theme="fnl2a"], [data-fsm-theme="fnl2b"], [data-fsm-theme="nationalleague"], [data-fsm-theme="spfl"], [data-fsm-theme="eflchampionship"], [data-fsm-theme="eflleagueone"], [data-fsm-theme="eflleaguetwo"]) :is(#team-score-right,[data-fsm-part="team-score-right"])::after { right: 0; }
 .board.fsm-board .team-logo > img {
   position: absolute;
   top: 50%; left: 50%;
@@ -395,11 +395,11 @@
   transform-origin: center;
 }
 
-.board.fsm-board #homeLogo {
+.board.fsm-board :is(#homeLogo,[data-fsm-part="homeLogo"]) {
   --team-logo-scale: var(--home-logo-scale, 1);
   transform: translate(calc(-50% + var(--home-logo-x, 0px)), calc(-50% + var(--home-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
 }
-.board.fsm-board #awayLogo {
+.board.fsm-board :is(#awayLogo,[data-fsm-part="awayLogo"]) {
   --team-logo-scale: var(--away-logo-scale, 1);
   transform: translate(calc(-50% + var(--away-logo-x, 0px)), calc(-50% + var(--away-logo-y, 0px))) rotate(var(--fsm-logo-angle, 0deg)) translate(var(--logo-trim-x, 0%), var(--logo-trim-y, 0%));
 }
@@ -481,20 +481,20 @@
   }
 }
 .board.fsm-board[data-fsm-theme="wc26"] .team-color { top: 50%; transform: translateY(-50%); }
-.board.fsm-board[data-fsm-theme="wc26"] #homeColor { left: auto; right: calc(var(--fsm-score-overlap, 0px) + 12px); }
-.board.fsm-board[data-fsm-theme="wc26"] #awayColor { right: auto; left: calc(var(--fsm-score-overlap, 0px) + 12px); }
+.board.fsm-board[data-fsm-theme="wc26"] :is(#homeColor,[data-fsm-part="homeColor"]) { left: auto; right: calc(var(--fsm-score-overlap, 0px) + 12px); }
+.board.fsm-board[data-fsm-theme="wc26"] :is(#awayColor,[data-fsm-part="awayColor"]) { right: auto; left: calc(var(--fsm-score-overlap, 0px) + 12px); }
 
 /* clockEditor: .board 바깥으로 이동했으므로 #clock 위에 겹쳐 보이도록 */
-#clockEditor {
+:is(#clockEditor,[data-fsm-part="clockEditor"]) {
   position: absolute;
   z-index: 100;
 }
 .fsm-board .scoreboard-timer { position: relative; }
-.fsm-board .scoreboard-timer:has(#clockEditor.active) { z-index: 10; }
-.board :is(#clock, #extra) { cursor: pointer !important; }
-.board :is(#clock, #extra):hover { outline: 1px solid rgba(255,255,255,.55); outline-offset: 2px; }
+.fsm-board .scoreboard-timer:has(:is(#clockEditor,[data-fsm-part="clockEditor"]).active) { z-index: 10; }
+.board :is(:is(#clock,[data-fsm-part="clock"]),:is(#extra,[data-fsm-part="extra"])) { cursor: pointer !important; }
+.board :is(:is(#clock,[data-fsm-part="clock"]),:is(#extra,[data-fsm-part="extra"])):hover { outline: 1px solid rgba(255,255,255,.55); outline-offset: 2px; }
 /* 추가시간을 숨겨도 원래 위치에서 마우스로 켤 수 있게 투명한 클릭 영역을 남긴다. */
-.board.fsm-board #extra.hidden {
+.board.fsm-board :is(#extra,[data-fsm-part="extra"]).hidden {
   display: flex !important;
   background: transparent !important;
   color: transparent !important;
@@ -502,8 +502,8 @@
   box-shadow: none !important;
   text-shadow: none !important;
 }
-.board #extra.is-editing-extra { color: transparent !important; }
-.board #extra.has-extra-editor { transition: none !important; }
+.board :is(#extra,[data-fsm-part="extra"]).is-editing-extra { color: transparent !important; }
+.board :is(#extra,[data-fsm-part="extra"]).has-extra-editor { transition: none !important; }
 .extra-editor {
   position: absolute; z-index: 101; transform: translate(-50%, -50%);
   display: flex; align-items: center; gap: 3px; padding: 3px 5px;
@@ -516,7 +516,7 @@
   flex-shrink: 0;
   transition-property: background-color, color, border-color, border-radius, box-shadow;
 }
-.fsm-board #clockEditor {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) {
   left: var(--clock-editor-anchor, 50%); top: var(--clock-editor-top, 50%);
   transform: translate(calc(-1 * var(--clock-editor-colon-offset, 0px)), -50%);
   margin: 0; padding: 0 2px; gap: 0;
@@ -527,21 +527,21 @@
   color: var(--fsm-clock-color);
 }
 /* 증감 버튼을 숫자 오른쪽에 쌓아 원래 시계 높이 안에서 편집한다. */
-.fsm-board #clockEditor .ce-unit {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-unit {
   display: grid; grid-template-columns: auto 8px; grid-template-rows: 1fr 1fr;
   height: 100%; gap: 0;
 }
-.fsm-board #clockEditor .ce-num {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-num {
   grid-column: 1; grid-row: 1 / 3; height: 100%; box-sizing: border-box;
   font-size: var(--fsm-clock-font-size);
 }
-.fsm-board #clockEditor .ce-arrow {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-arrow {
   grid-column: 2; margin: 0; padding: 0; min-width: 0; font-size: 8px; align-self: stretch;
 }
-.fsm-board #clockEditor .ce-arrow:first-child { grid-row: 1; }
-.fsm-board #clockEditor .ce-arrow:last-child { grid-row: 2; }
-.fsm-board #clockEditor .ce-colon { font-size: var(--fsm-clock-font-size); padding: 0 1px; }
-.fsm-board #clockEditor .ce-confirm {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-arrow:first-child { grid-row: 1; }
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-arrow:last-child { grid-row: 2; }
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-colon { font-size: var(--fsm-clock-font-size); padding: 0 1px; }
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) .ce-confirm {
   margin-left: 2px;
   height: calc(var(--fsm-clock-height) - 4px);
   width: calc(var(--fsm-clock-height) - 4px); flex: 0 0 auto;
@@ -550,10 +550,10 @@
 .board.fsm-board .time { z-index: 1; }
 /* 배경 없는 옆 텍스트는 안쪽 여백 없이 허용 높이를 전부 사용합니다. */
 .board-stage-inner:has(.fsm-board) .note { padding: 0; }
-.fsm-board #clockEditor :is(.ce-arrow, .ce-num, .ce-colon, .ce-preset-btn) {
+.fsm-board :is(#clockEditor,[data-fsm-part="clockEditor"]) :is(.ce-arrow, .ce-num, .ce-colon, .ce-preset-btn) {
   color: var(--fsm-clock-color);
 }
-.fsm-board #cePresets { background: var(--fsm-clock-menu-background, var(--fsm-clock-background)); color: var(--fsm-clock-color); }
+.fsm-board :is(#cePresets,[data-fsm-part="cePresets"]) { background: var(--fsm-clock-menu-background, var(--fsm-clock-background)); color: var(--fsm-clock-color); }
 /* 팀 컬러 영역 내부에 number color 테두리를 그려 기존 크기를 유지한다. */
 .board.fsm-board .teams-left { --fsm-number-color: var(--fsm-home-number-color); --fsm-primary-color: var(--fsm-home-primary-color); }
 .board.fsm-board .teams-right { --fsm-number-color: var(--fsm-away-number-color); --fsm-primary-color: var(--fsm-away-primary-color); }
@@ -706,8 +706,8 @@
 #boardAggControls .manual-score-pso-notice { text-align: center; font-size: 13px; line-height: 1.6; }
 
 /* 교체 장수 점 기둥 - 팀명 칸 바로 바깥쪽 여백 자리에 세로로 배치(fsm-board.js syncFsmSubsColumns). 위에서부터 채우고 기둥이 늘면 팀명 쪽으로 붙인다. */
-#board.fsm-board .team-name:has(> .fsm-subs) { position: relative; }
-#board.fsm-board .fsm-subs {
+:is(#board,[data-fsm-part="board"]).fsm-board .team-name:has(> .fsm-subs) { position: relative; }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs {
   position: absolute;
   top: 0;
   display: flex;
@@ -717,11 +717,11 @@
   z-index: 3;
 }
 /* 기둥이 여럿이면(7칸 이상) 짧은 기둥을 긴 기둥 높이의 가운데에 둔다(위 여백은 fsm-board.js가 화면 픽셀 정수로 계산). */
-#board.fsm-board .fsm-subs-col { display: flex; flex-direction: column; gap: var(--fsm-subs-gap, 2px); }
-#board.fsm-board .fsm-subs-dot { width: var(--fsm-subs-size, 4px); height: var(--fsm-subs-size, 4px); }
-#board.fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); }
-#board.fsm-board .fsm-subs.away { left: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); direction: rtl; }
-#board.fsm-board .fsm-subs[hidden] { display: none; }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs-col { display: flex; flex-direction: column; gap: var(--fsm-subs-gap, 2px); }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs-dot { width: var(--fsm-subs-size, 4px); height: var(--fsm-subs-size, 4px); }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs.home { right: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs.away { left: calc(100% + var(--fsm-subs-inset, 8px) + var(--fsm-subs-center, 0px) - var(--fsm-subs-shift, 0px)); direction: rtl; }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs[hidden] { display: none; }
 /* 팀 칸 색 전환(팀 색 맞바꾸기 등)과 같은 시간으로 점 색도 바꾼다. */
-#board.fsm-board .fsm-subs-dot { background: var(--fsm-subs-unused, rgba(255, 255, 255, .3)); transition: background-color var(--fsm-transition-duration, .9s) ease-in-out; }
-#board.fsm-board .fsm-subs-dot.used { background: var(--fsm-subs-used, #ffffff); }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs-dot { background: var(--fsm-subs-unused, rgba(255, 255, 255, .3)); transition: background-color var(--fsm-transition-duration, .9s) ease-in-out; }
+:is(#board,[data-fsm-part="board"]).fsm-board .fsm-subs-dot.used { background: var(--fsm-subs-used, #ffffff); }

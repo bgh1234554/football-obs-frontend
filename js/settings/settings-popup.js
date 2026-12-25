@@ -2797,7 +2797,9 @@ function renderSettingsLiveExample(container, category) {
     return;
   }
   container.classList.remove('sp-preview-empty');
-  const boardTheme = loadedBoard ? document.querySelector('#fsm-theme-link')?.href : 'fallback-default';
+  // 선택된 점수판 테마에 필요한 CSS 목록(기반 파일부터). 테마 CSS가 기반 파일을 @import하지 않고 따로 붙으므로 목록 전체를 쓴다.
+  const boardThemeChain = loadedBoard ? (window.fsmSelectedThemeStylesheets?.() || [document.querySelector('#fsm-theme-link')?.href]) : [];
+  const boardTheme = loadedBoard ? boardThemeChain.join(' ') : 'fallback-default';
   const nodeKeys = ['lineup', 'lineupHideInitial', 'lineupNode', 'lineupShowNumber', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating', 'lineupShowSubTime', 'lineupSubNameHighlight'];
   const keys = {
     lineup: nodeKeys,
@@ -2970,28 +2972,30 @@ function renderSettingsLiveExample(container, category) {
   if (frame.dataset.initialized === 'true' && frame.contentDocument?.querySelector('.layout-big')) {
     const doc = frame.contentDocument;
     if (category === 'teamName') {
-      const href = boardTheme;
-      const current = doc.getElementById('fsm-theme-link') || doc.querySelector('link[href*="/theme/result_style_"]');
-      if (current && current.href !== href) {
+      const current = [...doc.querySelectorAll('link[href*="/theme/result_style_"]:not([data-preview-theme-pending])')];
+      if (current.length && current.map(link => link.href).join(' ') !== boardTheme) {
         // 새 테마가 준비될 때까지 기존 점수판을 유지해 글자와 배경 테마가 섞이지 않게 한다.
-        const pending = doc.querySelector('link[data-preview-theme-pending]');
-        if (pending?.href === href) return;
-        pending?.remove();
-        const next = doc.createElement('link');
-        next.rel = 'stylesheet';
-        next.href = href;
-        next.media = 'not all';
-        next.dataset.previewThemePending = '';
-        next.onload = () => {
-          if (!next.isConnected) return;
-          current.replaceWith(next);
-          next.id = 'fsm-theme-link';
-          next.media = 'all';
-          delete next.dataset.previewThemePending;
+        const pending = [...doc.querySelectorAll('link[data-preview-theme-pending]')];
+        if (pending.map(link => link.href).join(' ') === boardTheme) return;
+        pending.forEach(link => link.remove());
+        const next = boardThemeChain.map(href => {
+          const link = doc.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = href;
+          link.media = 'not all';
+          link.dataset.previewThemePending = '';
+          return link;
+        });
+        Promise.all(next.map(link => new Promise(resolve => { link.onload = resolve; }))).then(() => {
+          if (!next.every(link => link.isConnected)) return;
+          current[0].before(...next);
+          current.forEach(link => link.remove());
+          next.forEach(link => { link.media = 'all'; delete link.dataset.previewThemePending; });
+          next[next.length - 1].id = 'fsm-theme-link';
           container.dataset.renderSignature = '';
           renderSettingsLiveExample(container, category);
-        };
-        doc.head.append(next);
+        });
+        doc.head.append(...next);
         return;
       }
     }

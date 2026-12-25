@@ -74,13 +74,13 @@
       flex-shrink: 0;
     }
     /* 정렬 모드 */
-    .board.align-outer #homeCard { flex-direction: row; }
-    .board.align-outer #awayCard { flex-direction: row-reverse; }
-    .board.align-inner #homeCard { flex-direction: row-reverse; }
-    .board.align-inner #awayCard { flex-direction: row; }
-    .board.align-hybrid #homeCard { flex-direction: row; }
-    .board.align-hybrid #awayCard { flex-direction: row-reverse; }
-    #homeLogo, #awayLogo { z-index: 2; }
+    .board.align-outer :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row; }
+    .board.align-outer :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row-reverse; }
+    .board.align-inner :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row-reverse; }
+    .board.align-inner :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row; }
+    .board.align-hybrid :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row; }
+    .board.align-hybrid :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row-reverse; }
+    :is(#homeLogo,[data-fsm-part="homeLogo"]),:is(#awayLogo,[data-fsm-part="awayLogo"]) { z-index: 2; }
 
     /* 인라인 시간 편집기 */
     .clock-editor {
@@ -185,8 +185,8 @@
     .scoreboard-timer:hover:not(.clock-controls-suppressed) > .clock-hover-controls,
     .scoreboard-timer > .clock-hover-controls:has(:focus-visible) { opacity: 1; pointer-events: auto; }
     .scoreboard-timer:has(.clock-editor.active) > .clock-hover-controls { visibility: hidden; }
-    .scoreboard-timer:hover:not(.clock-controls-suppressed):not(:has(.clock-editor.active)) > #extra,
-    .scoreboard-timer:has(.clock-hover-controls :focus-visible):not(:has(.clock-editor.active)) > #extra { translate: var(--clock-extra-shift, 0px) 0; }
+    .scoreboard-timer:hover:not(.clock-controls-suppressed):not(:has(.clock-editor.active)) > :is(#extra,[data-fsm-part="extra"]),
+    .scoreboard-timer:has(.clock-hover-controls :focus-visible):not(:has(.clock-editor.active)) > :is(#extra,[data-fsm-part="extra"]) { translate: var(--clock-extra-shift, 0px) 0; }
 
     /* 시간 프리셋은 편집기 아래 중앙에 띄우며, 네 버튼과 조작 단축키를 세로로 배치한다. */
     .ce-presets {

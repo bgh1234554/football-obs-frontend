@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,14 +10,14 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
     display: flex;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) *) {
     width: 360px;
     height: 48px;
     background: linear-gradient(to bottom, #13222A, #08151B);
@@ -27,7 +27,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-name {
     width: 100%;
     height: 100%;
     color: white;
@@ -41,23 +41,23 @@
     align-items: center;
 }
 
-.fsm-board .teams-left > .team-name {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .teams-left > .team-name {
     display: flex;
     justify-content: flex-start;
     margin-left: 20px;
 }
 
-.fsm-board .teams-right > .team-name {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .teams-right > .team-name {
     display: flex;
     justify-content: flex-end;
     margin-right: 20px;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 40px;
@@ -70,21 +70,21 @@
     z-index: 1;
 }
 
-.fsm-board #team-score-left {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     margin-right: 110px;
     background: linear-gradient(to bottom, #13222A, #08151B);
 }
 
-.fsm-board #team-score-right {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     margin-left: 110px;
     background: linear-gradient(to bottom, #13222A, #08151B);
 }
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .score {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .score-div {
     width: 70px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -96,18 +96,18 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -116,13 +116,13 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .epl-lion {
     width: 100%;
     height: 48px;
     display: flex;
@@ -132,11 +132,11 @@
     padding: 4px;
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-color {
     display: none;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -154,7 +154,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .time {
     width: 114px;
     height: 100%;
     background: #ffffff;
@@ -164,7 +164,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .extra-time {
     width: 80px;
     height: 32px;
     color: #ffffff;
@@ -174,7 +174,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -188,7 +188,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -201,7 +201,7 @@
     border-bottom-right-radius: 10px;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -210,7 +210,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -223,7 +223,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -233,59 +233,59 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .total-score {
     display: none;
 }
 
 /* 팀명과 점수는 같은 높이의 그라데이션을 사용합니다. */
-.fsm-board .teams-left, .fsm-board .teams-right { position: relative; }
-.fsm-board .score-div { position: relative; background: #ffffff; }
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .teams-left, .fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .teams-right { position: relative; }
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .score-div { position: relative; background: #ffffff; }
 /* 중앙 로고는 흰색 칸 위로 올라옵니다. */
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .epl-lion {
     position: absolute;
     width: 64px;
     height: 72px;
@@ -296,8 +296,8 @@
     object-fit: contain;
 }
 /* 팀명과 점수 사이에만 구분선을 둡니다. */
-.fsm-board #team-score-right::after,
-.fsm-board #team-score-left::before {
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"])::after,
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"])::before {
     content: '';
     position: absolute;
     top: 10px;
@@ -307,23 +307,23 @@
     pointer-events: none;
     z-index: 2;
 }
-.fsm-board #team-score-left::before { left: 0; }
-.fsm-board #team-score-right::after { right: 0; }
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-left,[data-fsm-part="team-score-left"])::before { left: 0; }
+.fsm-board:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(#team-score-right,[data-fsm-part="team-score-right"])::after { right: 0; }
 
 /* 튀르키예 컵의 메인 점수는 우즈벡 슈퍼리그와 같은 숫자 스타일을 사용합니다. */
-#board.fsm-board[data-fsm-theme="turkishcup"] .team-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="turkishcup"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .team-score {
     width: 56px;
     font-size: 64px;
 }
-#board.fsm-board[data-fsm-theme="turkishcup"] .time {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="turkishcup"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .time {
     background: #D0D4D8;
     color: #04192F;
 }
-#board.fsm-board[data-fsm-theme="turkishcup"] .extra-time {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="turkishcup"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .extra-time {
     background: #E51636;
     color: #ffffff;
 }
-#board.fsm-board[data-fsm-theme="turkishcup"] :is(.score-left, .score-right) {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="turkishcup"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) :is(.score-left, .score-right) {
     display: block;
     line-height: 1;
     transform: translateY(-4px);
@@ -331,7 +331,7 @@
 }
 
 /* 합계 숫자는 팀명과 경기 점수 사이에 작은 글씨로 표시합니다. */
-#board.fsm-board[data-fsm-aggregate="true"] .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .total-score {
     min-width: 28px;
     padding: 0 4px;
     font-size: 20px;
@@ -339,7 +339,7 @@
     background: linear-gradient(to bottom, #13222A, #08151B);
     color: #ffffff;
 }
-#board.fsm-board[data-fsm-aggregate="true"] .total-score::before {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .total-score::before {
     content: '';
     position: absolute;
     top: 10px;
@@ -348,5 +348,5 @@
     background: #ffffff;
     pointer-events: none;
 }
-#board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft)::before { left: 0; }
-#board.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight)::before { right: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"]))::before { left: 0; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="tff1lig"],[data-fsm-theme="turkishcup"]) .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"]))::before { right: 0; }

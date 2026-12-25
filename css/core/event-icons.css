@@ -63,5 +63,5 @@
 .td-tl-glyph { display: inline-flex; align-items: center; }
 .td-tl-glyph > .football-icon-red-card,
 .td-tl-glyph > .football-icon-cumulative-red { width: 9px; height: 13px; }
-#board .rc-card.has-event-icon { background: transparent; box-shadow: none; border: 0; border-radius: 0; }
+:is(#board,[data-fsm-part="board"]) .rc-card.has-event-icon { background: transparent; box-shadow: none; border: 0; border-radius: 0; }
 .rc-card.has-event-icon > .football-icon { display: block; width: 100%; height: 100%; }

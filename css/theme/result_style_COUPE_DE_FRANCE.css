@@ -1,31 +1,29 @@
-@import url('./result_style_LIGUE1.css');
-
 /* 본체 크기는 유지하면서 전체 외곽만 얇게 감쌉니다. */
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .scoreboard-main {
     box-shadow: 0 0 0 1.5px #ffffff;
 }
 
-.fsm-board .teams-left,
-.fsm-board .teams-right {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .teams-left,
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .teams-right {
     position: relative;
     background: #061768;
     color: #ffffff;
 }
 
-#board.fsm-board[data-fsm-theme="coupedefrance"] :is(#team-score-left, #team-score-right, .score-div) {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coupedefrance"]:where([data-fsm-theme="coupedefrance"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"]), .score-div) {
     height: 48px;
     background: #000121;
     color: #ffffff;
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .score-div {
     position: relative;
     z-index: 2;
     overflow: visible;
 }
 
 /* 48px 본체를 기준으로 육각형 로고를 위아래로 13px씩 노출합니다. */
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .epl-lion {
     position: absolute;
     top: 50%;
     left: 50%;
@@ -36,7 +34,7 @@
     transform: translate(-50%, -50%);
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .team-color {
     position: absolute;
     top: 0;
     width: 8px;
@@ -44,23 +42,23 @@
     display: block;
 }
 
-.fsm-board #homeColor { right: var(--fsm-score-overlap, 45px); }
-.fsm-board #awayColor { left: var(--fsm-score-overlap, 45px); }
+.fsm-board:where([data-fsm-theme="coupedefrance"]) :is(#homeColor,[data-fsm-part="homeColor"]) { right: var(--fsm-score-overlap, 45px); }
+.fsm-board:where([data-fsm-theme="coupedefrance"]) :is(#awayColor,[data-fsm-part="awayColor"]) { left: var(--fsm-score-overlap, 45px); }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .time {
     background: #ffffff;
     color: #101B36;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) .extra-time {
     background: #000121;
     color: #ffffff;
 }
 
-.fsm-board :is(.time, .extra-time, .pso-main) {
+.fsm-board:where([data-fsm-theme="coupedefrance"]) :is(.time, .extra-time, .pso-main) {
     box-shadow: 0 0 0 1.5px #ffffff;
 }
 
 /* 합계 타일이 바깥에 추가되어도 점수와 로고의 기존 겹침을 유지합니다. */
-#board.fsm-board[data-fsm-theme="coupedefrance"][data-fsm-aggregate="true"] #team-score-left { margin-right: -5px; }
-#board.fsm-board[data-fsm-theme="coupedefrance"][data-fsm-aggregate="true"] #team-score-right { margin-left: -5px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coupedefrance"][data-fsm-aggregate="true"]:where([data-fsm-theme="coupedefrance"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { margin-right: -5px; }
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coupedefrance"][data-fsm-aggregate="true"]:where([data-fsm-theme="coupedefrance"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { margin-left: -5px; }

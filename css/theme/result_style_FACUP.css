@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="facup"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="facup"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,14 +10,14 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="facup"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
     display: flex;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="facup"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="facup"]) *) {
     width: 360px;
     height: 48px;
     background: #EDEDED;
@@ -27,7 +27,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="facup"]) .team-name {
     width: 100%;
     height: 100%;
     color: black;
@@ -41,11 +41,11 @@
     align-items: center;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="facup"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="facup"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 32px;
@@ -65,11 +65,11 @@
     background: white;
 } */
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="facup"]) .score {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="facup"]) .score-div {
     width: 70px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -81,18 +81,18 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="facup"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="facup"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="facup"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -101,13 +101,13 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="facup"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="facup"]) .epl-lion {
     width: 56px;
     height: 52px;
     text-align: center;
@@ -115,7 +115,7 @@
     padding: 4px;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="facup"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -133,7 +133,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="facup"]) .time {
     width: 114px;
     height: 100%;
     background: #ED1C24;
@@ -142,7 +142,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="facup"]) .extra-time {
     width: 80px;
     height: 32px;
     color: white;
@@ -152,7 +152,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="facup"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -166,7 +166,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="facup"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -179,7 +179,7 @@
     border-bottom-right-radius: 10px;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="facup"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -188,7 +188,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="facup"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -201,7 +201,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="facup"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -211,55 +211,55 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="facup"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="facup"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="facup"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="facup"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="facup"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="facup"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="facup"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="facup"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="facup"]) .total-score {
     display: none;
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="facup"]) .team-color {
     /* FA컵은 하단 가로 팀컬러만 사용하므로 이전 테마의 세로 띠를 노출하지 않습니다. */
     display: none;
 }

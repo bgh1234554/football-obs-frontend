@@ -10,6 +10,13 @@ await page.goto('http://localhost/');await page.addStyleTag({content:'* { transi
 
 // 글꼴은 css/core/fsm-fonts.css에서 한 번만 선언한다. 테마 CSS가 @font-face를 다시 선언하면 테마 교체마다 글꼴 객체가 새로 생겨 전환이 끊긴다.
 const themeDir=path.join(root,'css/theme');assert.deepEqual(fs.readdirSync(themeDir).filter(f=>/^result_style_.*\.css$/.test(f)&&fs.readFileSync(path.join(themeDir,f),'utf8').includes('@font-face')),[]);
+// 점수판마다 다른 테마를 띄울 수 있도록(Iter 12) 테마 CSS의 모든 선택자는 [data-fsm-theme] 범위 안에 있어야 하고,
+// 점수판 안 요소는 ID 대신 :is(#id, [data-fsm-part="id"])로 가리켜야 ID가 없는 다른 점수판에도 같은 규칙이 걸린다.
+{const splitTop=sel=>{const out=[];let depth=0,cur='';for(const ch of sel){if(ch==='('||ch==='[')depth++;if(ch===')'||ch===']')depth--;if(ch===','&&!depth){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out.map(s=>s.trim()).filter(Boolean);};
+const partIds=[...fs.readFileSync(path.join(root,'overlay_dashboard.html'),'utf8').matchAll(/data-fsm-part="([^"]+)"/g)].map(m=>m[1]);
+const bad=[];for(const f of fs.readdirSync(themeDir).filter(f=>f.endsWith('.css'))){const css=fs.readFileSync(path.join(themeDir,f),'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g,'');
+for(const m of css.matchAll(/([^{};]+)\{/g)){const sel=m[1].trim();if(!sel||sel.startsWith('@'))continue;for(const part of splitTop(sel)){if(!part.includes('data-fsm-theme'))bad.push(`${f}: ${part}`);const bare=part.replace(/:is\(#[\w-]+,\s*\[data-fsm-part="[\w-]+"\]\)/g,'');for(const id of partIds)if(new RegExp(`#${id}(?![\\w-])`).test(bare))bad.push(`${f}: #${id} in ${part}`);}}}
+assert.deepEqual(bad.slice(0,10),[],'theme selectors are scoped per board theme');}
 await page.evaluate(()=>{state.fsmTheme='auto';autoApplyTemplateByLeagueId(39,null);});await page.waitForFunction(()=>!pendingThemeLink&&_currentTheme==='pl');
 let resolveRequest;let requested=new Promise(resolve=>resolveRequest=resolve);await page.route('**/result_style_RPL.css',route=>resolveRequest(route));
 await page.evaluate(()=>{autoApplyTemplateByLeagueId(235,null);fsmBoardRender();});let held=await requested;
@@ -77,5 +84,21 @@ await remote.goto('http://obs.test/');await remote.waitForFunction(()=>document.
 const prefetched=await remote.evaluate(()=>{const theme=document.getElementById('fsm-theme-link').href;return {files:[...document.querySelectorAll('link[rel="prefetch"]')].map(l=>new URL(l.href).pathname.slice(1)).concat(new URL(theme).pathname.slice(1)).sort(),applied:[...document.querySelectorAll('link[rel="prefetch"]')].filter(l=>l.sheet).length,as:[...new Set([...document.querySelectorAll('link[rel="prefetch"]')].map(l=>l.as))]};});
 assert.deepEqual(prefetched.files,themeFiles,'every theme stylesheet is prefetched once (current theme already loaded)');assert.equal(prefetched.applied,0,'prefetched stylesheets are not applied');assert.deepEqual(prefetched.as,['style']);
 assert.deepEqual(remoteErrors,[]);await remote.close();}
+// 기반 파일 관계는 @import 대신 FSM_THEME_CSS_BASES로 붙인다(Iter 12). 테마 CSS에 @import가 남아 있으면 다른 점수판의 테마 link 안 기반 규칙 사본이 덧씌운 규칙을 덮는다.
+// 기반 파일의 :where() 목록은 그 파일을 쓰는 모든 테마 키(기반 관계를 따라가며)와 같아야 한다.
+{const map=await page.evaluate(()=>({bases:FSM_THEME_CSS_BASES,files:Object.fromEntries(Object.keys(FSM_THEMES).map(t=>{let f=null;const orig=window.changeCSS;window.changeCSS=file=>{f=file;};try{applyTheme(t,null);}finally{window.changeCSS=orig;}return [t,f];}))}));
+const users={};for(const [theme,file] of Object.entries(map.files)){let f=file&&file.split('/').pop();while(f){(users[f]||=new Set()).add(theme);f=map.bases[f];}}
+assert(Object.keys(users).length>=60,`theme files resolved ${Object.keys(users).length}`);for(const f of fs.readdirSync(themeDir).filter(f=>f.endsWith('.css'))){const css=fs.readFileSync(path.join(themeDir,f),'utf8');assert(!/@import/.test(css),`${f} has no @import`);if(!users[f])continue;
+const keys=new Set([...css.matchAll(/data-fsm-theme="([\w-]+)"/g)].map(m=>m[1]));for(const k of users[f])assert(keys.has(k),`${f} scope includes ${k}`);}}
+// 점수판 두 개가 같은 기반 파일(LIGUE1)을 쓰는 서로 다른 테마를 함께 띄워도 각 점수판은 혼자 그 테마일 때와 같은 스타일이다.
+{const read=()=>page.evaluate(()=>{const pick=root=>['.scoreboard-main','[data-fsm-part="homeCard"]','[data-fsm-part="team-text-left"]','[data-fsm-part="homeScore"]','.score-div','[data-fsm-part="clock"]'].map(s=>{const c=getComputedStyle(root.querySelector(s));return [c.backgroundColor,c.backgroundImage,c.color,c.height,c.fontFamily,c.fontSize].join('|');});return boards.map(b=>pick(b.root));});
+const settle=()=>page.waitForFunction(()=>boards.every(b=>!b.theme.pendingLink));
+const alone={};for(const t of ['aleague','saudi','ligue1']){await page.evaluate(t=>applyTheme(t,null),t);await settle();alone[t]=(await read())[0];}
+await page.evaluate(()=>{const root=document.getElementById('boardStageInner').cloneNode(true);root.removeAttribute('id');root.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));root.style.position='absolute';root.style.top='300px';root.style.left='0';document.getElementById('boardStageWrap').append(root);boards.push(createBoardInstance(2,root,createBoardState()));});
+for(const [a,b] of [['aleague','saudi'],['saudi','aleague'],['ligue1','saudi']]){await page.evaluate(([a,b])=>{applyTheme(a,null);withBoard(boards[1],()=>applyTheme(b,null));},[a,b]);await settle();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+const [one,two]=await read();assert.deepEqual(one,alone[a],`board 1 ${a} unchanged next to ${b}`);assert.deepEqual(two,alone[b],`board 2 ${b} next to ${a}`);}
+const shared=await page.evaluate(()=>{boards[0].state.boardScale=77;const r=[boards[1].state.boardScale,boards[1].state.colors.meta===boards[0].state.colors.meta];boards[0].state.colors.homeBg='#123456';r.push(boards[1].state.colors.homeBg!=='#123456');selectBoard(1);r.push(state===boards[1].state,el.homeName===boards[1].el.homeName);selectBoard(0);return r;});
+assert.deepEqual(shared,[77,true,true,true,true],'shared settings, per-board colors and selection');
+await page.evaluate(()=>{boards[1].root.remove();boards.pop();});console.log('PASS concurrent board themes share base stylesheets without overriding each other; shared settings and selection');}
 console.log('PASS theme stylesheets prefetched on deployed hosts only, not applied');console.log('PASS committed theme survives loading/failure/cancel; theme switches reuse shared font faces; storage changes reapply registered logo priority');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

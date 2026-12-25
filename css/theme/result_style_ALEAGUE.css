@@ -1,19 +1,17 @@
-@import url('./result_style_LIGUE1.css');
-
-.fsm-board .scoreboard-main { position: relative; height: 48px; isolation: isolate; }
-.fsm-board .div-background { background: #E6E6E6; z-index: -1; }
-.fsm-board .teams-left,
-.fsm-board .teams-right { position: relative; }
+.fsm-board:where([data-fsm-theme="aleague"]) .scoreboard-main { position: relative; height: 48px; isolation: isolate; }
+.fsm-board:where([data-fsm-theme="aleague"]) .div-background { background: #E6E6E6; z-index: -1; }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-left,
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-right { position: relative; }
 /* 팀명 패널은 EFL 챔피언십과 같은 primary 배경·number 글자색을 사용합니다. */
-.fsm-board .teams-left { background: var(--fsm-home-primary-color); }
-.fsm-board .teams-right { background: var(--fsm-away-primary-color); }
-.fsm-board .teams-left .team-name { color: var(--fsm-home-number-color); }
-.fsm-board .teams-right .team-name { color: var(--fsm-away-number-color); }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-left { background: var(--fsm-home-primary-color); }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-right { background: var(--fsm-away-primary-color); }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-left .team-name { color: var(--fsm-home-number-color); }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-right .team-name { color: var(--fsm-away-number-color); }
 
 /* 각 팀의 띠를 화면 왼쪽 primary, 오른쪽 number 순서로 나눕니다. */
-#board.fsm-board[data-fsm-theme="aleague"] :is(.teams-left, .teams-right) { box-shadow: none; }
-.fsm-board .teams-left::after,
-.fsm-board .teams-right::after {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="aleague"]:where([data-fsm-theme="aleague"]) :is(.teams-left, .teams-right) { box-shadow: none; }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-left::after,
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-right::after {
     content: '';
     position: absolute;
     left: 0;
@@ -23,21 +21,21 @@
     background: linear-gradient(to right, var(--fsm-primary-color) 50%, var(--fsm-number-color) 50%);
     pointer-events: none;
 }
-.fsm-board .teams-left::after { right: -5px; }
-.fsm-board .teams-right::after { left: -5px; }
-.fsm-board .team-color { display: none; }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-left::after { right: -5px; }
+.fsm-board:where([data-fsm-theme="aleague"]) .teams-right::after { left: -5px; }
+.fsm-board:where([data-fsm-theme="aleague"]) .team-color { display: none; }
 
-.fsm-board .team-logo { width: 80px; border: 0; background: transparent; overflow: hidden; z-index: 2; }
-.fsm-board #team-logo-left { clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
-.fsm-board #team-logo-right { clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%); }
+.fsm-board:where([data-fsm-theme="aleague"]) .team-logo { width: 80px; border: 0; background: transparent; overflow: hidden; z-index: 2; }
+.fsm-board:where([data-fsm-theme="aleague"]) :is(#team-logo-left,[data-fsm-part="team-logo-left"]) { clip-path: polygon(0 0, 100% 0, 84% 100%, 0 100%); }
+.fsm-board:where([data-fsm-theme="aleague"]) :is(#team-logo-right,[data-fsm-part="team-logo-right"]) { clip-path: polygon(16% 0, 100% 0, 100% 100%, 0 100%); }
 
-#board.fsm-board[data-fsm-theme="aleague"] :is(#team-score-left, #team-score-right) {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="aleague"]:where([data-fsm-theme="aleague"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) {
     background: #E6E6E6;
     color: #2C2C2C;
     font-size: 42px;
 }
 
-#board.fsm-board[data-fsm-theme="aleague"] .score-div {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="aleague"]:where([data-fsm-theme="aleague"]) .score-div {
     position: relative;
     width: 64px;
     height: 48px;
@@ -47,7 +45,7 @@
     /* 하단은 본체에 맞추고 위쪽으로만 로고 돌출을 허용합니다. */
     clip-path: inset(-30px 0 0);
 }
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="aleague"]) .epl-lion {
     position: absolute;
     bottom: 0;
     left: 50%;
@@ -59,10 +57,10 @@
     object-fit: contain;
 }
 
-.fsm-board .time { background: #2C2C2C; color: #E6E6E6; }
-.fsm-board .extra-time { background: #141993; color: #ffffff; }
+.fsm-board:where([data-fsm-theme="aleague"]) .time { background: #2C2C2C; color: #E6E6E6; }
+.fsm-board:where([data-fsm-theme="aleague"]) .extra-time { background: #141993; color: #ffffff; }
 
-#board.fsm-board[data-fsm-theme="aleague"][data-fsm-aggregate="true"] .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="aleague"][data-fsm-aggregate="true"]:where([data-fsm-theme="aleague"]) .total-score {
     min-width: 28px;
     padding: 0 2px;
     font-size: 20px;
