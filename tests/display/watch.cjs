@@ -43,8 +43,12 @@ const assert = require('node:assert/strict');
     assert.equal(await get('watchUp'),'auto');
     await checkSquare();
     assert((await box('#tabsBar')).y >= video.height);
+    // 영상 자리 왼쪽 위에도 메뉴 버튼이 하나 더 있고, H로 함께 숨는다.
+    const topMenu = await box('#watchTopMenu');
+    assert(topMenu && topMenu.x < video.width/2 && topMenu.y+topMenu.height <= video.height/4);
     await key('h');
     assert.equal(await box('#wt-gear'), null);
+    assert.equal(await box('#watchTopMenu'), null);
     await key('h');
     await p.mouse.move(video.width,video.height-18);
     await p.mouse.down();
@@ -236,6 +240,14 @@ const assert = require('node:assert/strict');
     const close = await box('#sidebarClose');
     assert(Math.abs(close.x-hamburger.x)<1 && Math.abs(close.y-hamburger.y)<1);
     await p.mouse.click(hamburger.x+15,hamburger.y+15);
+    assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'true');
+    // 왼쪽 위 버튼으로 열면 일반 화면처럼 영상 자리 왼쪽 위에서 나오는 세로 메뉴다(아래쪽 버튼의 하단 가로 메뉴와 구분).
+    await click('#watchTopMenu');
+    assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'false');
+    await settle(p);
+    const sideMenu = await box('#sidebarNav');
+    assert(sideMenu.x < 1 && sideMenu.y < 1 && sideMenu.width < video.width/2, JSON.stringify(sideMenu));
+    await key('Escape');
     assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'true');
     for (const field of ['.dp-grid-slot-label','.dp-grid-photo','.dp-item-num','.dp-item-name']) {
       assert.equal(await p.locator('#wt-right .dp-item '+field).count(),22);
@@ -999,7 +1011,7 @@ const assert = require('node:assert/strict');
       return active.left>=bar.left-1 && active.right<=bar.right+1;
     }));
     // 하단 자리에 붙은 스탯 모달은 영상·오른쪽 패널·빈 배경을 눌러도 닫히지 않고, Esc나 닫기 버튼으로만 닫힌다.
-    await p.locator('#wt-video').click({position:{x:20,y:20}});
+    await p.locator('#wt-video').click({position:{x:200,y:200}});
     const rightBox=await box('#wt-right');
     await p.mouse.click(rightBox.x+rightBox.width/2,rightBox.y+rightBox.height-4);
     await p.locator('#pmBackdrop').dispatchEvent('click');

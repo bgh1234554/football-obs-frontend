@@ -42,6 +42,7 @@
     'html.is-popout .sidebar-nav,',
     'html.is-popout .sidebar-backdrop,',
     'html.is-popout #tabsBar,',
+    'html.is-popout #watchTopMenu,',
     'html.is-popout #dpLoading { display: none !important; }',
     // 대시보드 탭 콘텐츠(.pages)는 테마 탭 팝업일 때만 필요하다.
     'html.is-popout .pages { display: none !important; }',

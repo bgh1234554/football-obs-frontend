@@ -21,14 +21,24 @@ body.watch-active.watch-board #boardStageWrap {position:absolute;top:0;left:0;wi
 #wt-actions svg {width:21px;height:21px}
 #page-watch button.wt-btn:hover,#wt-actions button:hover {background:rgba(var(--control-accent-rgb),.22)}
 body.watch-active #tabsBar {top:calc(var(--wt-y) + 3px);left:calc(var(--wt-bw) - 40px);opacity:.95}
-body.watch-active .sidebar-backdrop {background:transparent}
+/* 같이보기 왼쪽 위 메뉴 버튼: 일반 화면처럼 영상 자리 왼쪽 위에 하나 더 둔다. 송출에서는 OBS 경기 영상이 이 자리를 덮고,
+   점수판 ON이어도 왼쪽 위라 방해되지 않는다. 점수판이 왼쪽 배치면 일반 화면처럼 반대쪽(영상 자리 오른쪽 위)으로 옮긴다.
+   H(조작 버튼 숨기기)로 함께 숨는다. */
+#watchTopMenu {display:none}
+body.watch-active #watchTopMenu {display:flex}
+body.watch-active[data-board-position="left"] #watchTopMenu {left:calc(var(--wt-x) - 38px);right:auto}
+body.watch-active.controls-hidden #watchTopMenu {display:none}
+/* 왼쪽 위 버튼으로 연 메뉴(body.wt-menu-top)는 일반 화면 메뉴 모양 그대로. 점수판이 왼쪽 배치면 버튼이 있는 영상 자리 오른쪽 끝에서 열어
+   송출에 보이는 오른쪽 패널을 덮지 않는다. */
+body.watch-active.wt-menu-top[data-board-position="left"] .sidebar-nav {right:calc(100vw - var(--wt-x))}
+body.watch-active:not(.wt-menu-top) .sidebar-backdrop {background:transparent}
 /* 일반 화면의 좌우 슬라이드와 달리 하단 경계에서 올라온다. 화면 전환 중 숨김 방향이 바뀔 때의 처리는 sidebar.js에서 맡는다. */
-body.watch-active .sidebar-nav {top:var(--wt-y);width:min(1000px,var(--wt-bw));left:max(0px,calc(var(--wt-bw) - 1000px));right:auto;max-width:none;flex-direction:row;overflow:hidden;transform:translateY(100%);transition:transform .2s cubic-bezier(.2,.8,.2,1);border:0;border-top:1px solid var(--line);box-shadow:0 6px 18px #0004;background:var(--ui-surface,#111b29);border-radius:12px 0 0 0}
-body.watch-active.sidebar-open .sidebar-nav {transform:translateY(0)}
-body.watch-active .sidebar-header {flex:none;order:1;align-self:stretch;align-items:flex-start;justify-content:flex-start;padding:2px 10px 0 0;width:40px;box-sizing:border-box}
-body.watch-active #sidebarClose {font-size:24px;width:30px;height:30px;min-width:30px;padding:0;line-height:1}
-body.watch-active #settingsGearBtn,body.watch-active .sidebar-title {display:none}
-body.watch-active .sidebar-divider {display:none}
+body.watch-active:not(.wt-menu-top) .sidebar-nav {top:var(--wt-y);width:min(1000px,var(--wt-bw));left:max(0px,calc(var(--wt-bw) - 1000px));right:auto;max-width:none;flex-direction:row;overflow:hidden;transform:translateY(100%);transition:transform .2s cubic-bezier(.2,.8,.2,1);border:0;border-top:1px solid var(--line);box-shadow:0 6px 18px #0004;background:var(--ui-surface,#111b29);border-radius:12px 0 0 0}
+body.watch-active.sidebar-open:not(.wt-menu-top) .sidebar-nav {transform:translateY(0)}
+body.watch-active:not(.wt-menu-top) .sidebar-header {flex:none;order:1;align-self:stretch;align-items:flex-start;justify-content:flex-start;padding:2px 10px 0 0;width:40px;box-sizing:border-box}
+body.watch-active:not(.wt-menu-top) #sidebarClose {font-size:24px;width:30px;height:30px;min-width:30px;padding:0;line-height:1}
+body.watch-active #settingsGearBtn,body.watch-active:not(.wt-menu-top) .sidebar-title {display:none}
+body.watch-active:not(.wt-menu-top) .sidebar-divider {display:none}
 body.watch-active.wt-drawer-open #tabsBar,
 body.controls-hidden :is(#wt-gear,.wt-grip) {display:none!important}
 .wt-grip {position:absolute;touch-action:none;user-select:none;z-index:2;--reach:calc(32 * var(--wt-unit));--band:calc(9 * var(--wt-unit))}
@@ -173,7 +183,7 @@ body.watch-active #copy-toast {top:auto;bottom:6px;left:calc(var(--wt-bw) / 2)}
 #wt-bottom:has(.wt-values) {background:var(--ui-surface,#132130)}
 @keyframes wt-rise {from{transform:translateY(100%)}to{transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce) {
-  body.watch-active .sidebar-nav {transition:none}
+  body.watch-active:not(.wt-menu-top) .sidebar-nav {transition:none}
   #wt-bottom:has(#wt-drawer:not([hidden],[data-kind=panels])) #wt-drawer {animation:none}
 }
 #wt-right .dp-lineup-pitch {width:100%;height:100%}
@@ -241,8 +251,8 @@ body.watch-active .sidebar-nav[aria-hidden=true] {visibility:hidden;transition:t
 #wt-drawer[data-kind=panels] button {font-size:16px;gap:6px;white-space:nowrap;justify-content:flex-start;padding:0 7px;min-width:0}
 #wt-drawer[data-kind=panels] button span {min-width:0;white-space:normal;line-height:1;word-break:keep-all;text-align:left}
 #page-watch #wt-choose[aria-expanded=true] {background:rgba(var(--control-accent-rgb),.26);border-color:var(--control-accent);box-shadow:inset 0 0 0 1px var(--control-accent)}
-body.watch-active.wt-short .sidebar-body {grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px}
-body.watch-active.wt-short .sidebar-nav {width:min(1170px,var(--wt-bw));left:max(0px,calc(var(--wt-bw) - 1170px))}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body {grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:4px}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-nav {width:min(1170px,var(--wt-bw));left:max(0px,calc(var(--wt-bw) - 1170px))}
 #page-watch .dp-item-content :is(.dp-card,.dp-event-icon) {display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:1;font-size:.93em;width:1em;height:1em;align-self:center;margin:0}
 #page-watch .dp-item-content .dp-card {width:.67em;height:.94em}
 #page-watch.wt-sub .dp-item-content :is(.dp-card,.dp-event-icon) {font-size:.74em;align-self:center}
@@ -270,25 +280,25 @@ body.watch-active.wt-short .sidebar-nav {width:min(1170px,var(--wt-bw));left:max
 #page-watch .wt-team .dp-side-edit-btn {flex:none}
 
 /* 경기 정보는 메뉴 한 칸에 세로로 쌓지 않고 별도의 가로 행으로 유지한다. */
-body.watch-active .sidebar-body {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(36px,46px);gap:6px;padding:8px 10px;align-content:center;overflow:auto;min-width:0}
-body.watch-active .sidebar-body :is(.tab,.sidebar-action-btn,.manual-toggle-wrap) {display:flex;align-items:center;justify-content:space-between;width:auto;min-width:0;gap:5px;border:1px solid transparent;border-radius:8px!important;background:rgba(var(--ui-ink-rgb,255,255,255),.045);padding:3px 10px!important;font-size:16px!important;white-space:nowrap}
-body.watch-active .sidebar-body .manual-toggle-wrap {order:1;height:auto;align-self:stretch;justify-content:center;font-size:14px!important}
-body.watch-active .sidebar-body button:is(.active,:hover,:focus-visible) {background:rgba(var(--control-accent-rgb),.15)!important;color:var(--control-accent-text)!important;border-color:var(--control-accent)}
-body.watch-active .sidebar-body :is(.tab-key,.sidebar-action-btn span) {display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 3px;font-size:12px!important;font-weight:700!important;border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.22);border-radius:5px;opacity:.85!important}
-body.watch-active .sidebar-nav .fixture-inline {order:2;grid-column:1/-1;flex-direction:row;align-items:center;padding:2px 10px;margin:0;gap:10px;min-width:0}
-body.watch-active .fixture-inline-id {align-self:center;font-size:17px}
-body.watch-active .fixture-inline-label {font-size:12px;color:inherit;opacity:.8}
-body.watch-active .fixture-inline-status {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.watch-active :is(.fixture-poll-card,.fixture-poll-header,.fixture-last-polled,.fixture-poll-result) {display:flex;align-items:center;gap:10px;margin:0;padding:0;border:0;white-space:nowrap}
-body.watch-active .fixture-poll-card {margin-left:auto}
-body.watch-active .fixture-poll-header {display:contents}
-body.watch-active .fixture-poll-refresh {order:1}
-body.watch-active .fixture-poll-clock {font-size:16px}
-body.watch-active .fixture-poll-date {font-size:13px}
-body.watch-active.wt-short .sidebar-body {grid-auto-rows:minmax(34px,1fr)}
-body.watch-active.wt-short .sidebar-body .fixture-inline {grid-column:span 2;gap:6px;padding:1px 6px}
+body.watch-active:not(.wt-menu-top) .sidebar-body {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(36px,46px);gap:6px;padding:8px 10px;align-content:center;overflow:auto;min-width:0}
+body.watch-active:not(.wt-menu-top) .sidebar-body :is(.tab,.sidebar-action-btn,.manual-toggle-wrap) {display:flex;align-items:center;justify-content:space-between;width:auto;min-width:0;gap:5px;border:1px solid transparent;border-radius:8px!important;background:rgba(var(--ui-ink-rgb,255,255,255),.045);padding:3px 10px!important;font-size:16px!important;white-space:nowrap}
+body.watch-active:not(.wt-menu-top) .sidebar-body .manual-toggle-wrap {order:1;height:auto;align-self:stretch;justify-content:center;font-size:14px!important}
+body.watch-active:not(.wt-menu-top) .sidebar-body button:is(.active,:hover,:focus-visible) {background:rgba(var(--control-accent-rgb),.15)!important;color:var(--control-accent-text)!important;border-color:var(--control-accent)}
+body.watch-active:not(.wt-menu-top) .sidebar-body :is(.tab-key,.sidebar-action-btn span) {display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 3px;font-size:12px!important;font-weight:700!important;border:1px solid rgba(var(--ui-ink-rgb,255,255,255),.22);border-radius:5px;opacity:.85!important}
+body.watch-active:not(.wt-menu-top) .sidebar-nav .fixture-inline {order:2;grid-column:1/-1;flex-direction:row;align-items:center;padding:2px 10px;margin:0;gap:10px;min-width:0}
+body.watch-active:not(.wt-menu-top) .fixture-inline-id {align-self:center;font-size:17px}
+body.watch-active:not(.wt-menu-top) .fixture-inline-label {font-size:12px;color:inherit;opacity:.8}
+body.watch-active:not(.wt-menu-top) .fixture-inline-status {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.watch-active:not(.wt-menu-top) :is(.fixture-poll-card,.fixture-poll-header,.fixture-last-polled,.fixture-poll-result) {display:flex;align-items:center;gap:10px;margin:0;padding:0;border:0;white-space:nowrap}
+body.watch-active:not(.wt-menu-top) .fixture-poll-card {margin-left:auto}
+body.watch-active:not(.wt-menu-top) .fixture-poll-header {display:contents}
+body.watch-active:not(.wt-menu-top) .fixture-poll-refresh {order:1}
+body.watch-active:not(.wt-menu-top) .fixture-poll-clock {font-size:16px}
+body.watch-active:not(.wt-menu-top) .fixture-poll-date {font-size:13px}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body {grid-auto-rows:minmax(34px,1fr)}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body .fixture-inline {grid-column:span 2;gap:6px;padding:1px 6px}
 
-body.watch-active.wt-short .fixture-poll-card {gap:4px}
+body.watch-active.wt-short:not(.wt-menu-top) .fixture-poll-card {gap:4px}
 
 #page-watch.wt-low .wt-rosters .wt-team {display:flex}
 /* 낮은 창에서는 팀명, 포메이션, 편집 버튼이 왼쪽 열의 높이를 나눠 쓴다. */
@@ -562,7 +572,7 @@ body.watch-active #tabsBar {z-index:86;background:rgba(var(--ui-ink-rgb,255,255,
 .watch-active #pmBackdrop .pm-stat-table tbody {display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px}
 .watch-active #pmBackdrop .pm-stat-table tr {display:flex;align-items:center;justify-content:space-between;border-radius:6px;background:rgba(var(--ui-ink-rgb,255,255,255),.06)}
 .watch-active #pmBackdrop .pm-stat-table tr td {padding:5px 7px;border:none;white-space:normal}
-body.watch-active.wt-short .sidebar-body:has(.fixture-inline.is-empty) {grid-template-columns:repeat(5,minmax(0,1fr))}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body:has(.fixture-inline.is-empty) {grid-template-columns:repeat(5,minmax(0,1fr))}
 
 #wt-content .wt-other-page {display:none!important}
 #wt-content .hth-list {overflow:hidden}
@@ -914,16 +924,16 @@ body.watch-active #fixture-overlay .overlay-close {grid-area:1/3/4/4;align-self:
   body.watch-active #fixture-overlay .mt-3 {grid-row:2}
   body.watch-active #fixture-overlay :is(.overlay-close,.fixture-recent-list) {grid-row:1/3}
 }
-body.watch-active.wt-short .sidebar-body {grid-template-columns:repeat(5,minmax(0,1fr)) minmax(364px,2.4fr);grid-template-rows:repeat(2,minmax(0,1fr));padding:4px 8px}
-body.watch-active.wt-short .sidebar-body .fixture-inline {grid-area:1/6/3/7;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));align-content:center;gap:0 10px}
-body.watch-active.wt-short .sidebar-body :is(.tab,.sidebar-action-btn,.manual-toggle-wrap) {min-height:0;padding:0 6px!important;font-size:14px!important}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body {grid-template-columns:repeat(5,minmax(0,1fr)) minmax(364px,2.4fr);grid-template-rows:repeat(2,minmax(0,1fr));padding:4px 8px}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body .fixture-inline {grid-area:1/6/3/7;display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));align-content:center;gap:0 10px}
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body :is(.tab,.sidebar-action-btn,.manual-toggle-wrap) {min-height:0;padding:0 6px!important;font-size:14px!important}
 /* 선택 경기와 폴링 결과를 각각 한 줄로 두어 창 모드에서도 세로 메뉴의 안내 문구를 유지한다. */
-body.watch-active.wt-short .fixture-poll-card {grid-column:1/-1;margin:0;justify-content:space-between}
-body.watch-active.wt-short .fixture-inline :is(.fixture-poll-result,.fixture-last-polled) {gap:5px}
-body.watch-active.wt-short .fixture-inline :is(.fixture-poll-date,.fixture-inline-status) {font-size:12px}
-body.watch-active .sidebar-header .sidebar-title {display:block;font-size:12px;align-self:center}
-body.watch-active .sidebar-header {flex-direction:column;justify-content:flex-start;gap:4px}
-body.watch-active .sidebar-header .sidebar-title {order:1}
+body.watch-active.wt-short:not(.wt-menu-top) .fixture-poll-card {grid-column:1/-1;margin:0;justify-content:space-between}
+body.watch-active.wt-short:not(.wt-menu-top) .fixture-inline :is(.fixture-poll-result,.fixture-last-polled) {gap:5px}
+body.watch-active.wt-short:not(.wt-menu-top) .fixture-inline :is(.fixture-poll-date,.fixture-inline-status) {font-size:12px}
+body.watch-active:not(.wt-menu-top) .sidebar-header .sidebar-title {display:block;font-size:12px;align-self:center}
+body.watch-active:not(.wt-menu-top) .sidebar-header {flex-direction:column;justify-content:flex-start;gap:4px}
+body.watch-active:not(.wt-menu-top) .sidebar-header .sidebar-title {order:1}
 
 
 

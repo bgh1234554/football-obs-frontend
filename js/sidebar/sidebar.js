@@ -18,19 +18,37 @@
   const backdrop  = document.getElementById('sidebarBackdrop');
   const nav       = document.getElementById('sidebarNav');
   const toggleBtn = document.getElementById('tabsBar');
+  // 같이보기 전용 왼쪽 위 메뉴 버튼(#tabsBar와 같은 메뉴를 연다)
+  const watchTopBtn = document.getElementById('watchTopMenu');
   const closeBtn  = document.getElementById('sidebarClose');
 
+  /**
+   * 같이보기에서 어느 버튼으로 여는지에 따라 메뉴 모양을 고른다. 왼쪽 위 버튼은 일반 화면처럼 옆에서 나오는 세로 메뉴
+   * (body.wt-menu-top), 아래쪽 버튼은 하단 경계에서 올라오는 가로 메뉴. 메뉴에서 여는 설정·경기 ID 입력 등은 어느 쪽이든 같은 하단 자리.
+   * 닫힌 위치가 서로 달라(옆/아래) 모양을 바꾼 순간 진행 중인 전환을 끝내 메뉴가 화면을 가로지르지 않게 한다.
+   */
+  function setWatchMenuMode(fromTop) {
+    if (document.body.classList.contains('wt-menu-top') === fromTop) return;
+    document.body.classList.toggle('wt-menu-top', fromTop);
+    for (const animation of nav.getAnimations()) {
+      if (['transform','visibility'].includes(animation.transitionProperty)) animation.cancel();
+    }
+    getComputedStyle(nav).transform;
+  }
+
   /** 사이드바를 화면에 노출하고 접근성 상태를 열린 값으로 바꾼다. */
-  function openSidebar() {
+  function openSidebar(fromTop = false) {
     if (document.body.classList.contains('watch-active')) {
       if (document.body.classList.contains('controls-hidden')) return;
       WatchView.close();
+      setWatchMenuMode(fromTop === true);
       nav.scrollTop = 0;
       nav.querySelector('.sidebar-body').scrollTop = 0;
     }
     document.body.classList.add('sidebar-open');
     nav.setAttribute('aria-hidden', 'false');
     toggleBtn.setAttribute('aria-expanded','true');
+    watchTopBtn?.setAttribute('aria-expanded','true');
     if (document.body.classList.contains('watch-active')) closeBtn.focus({preventScroll:true});
   }
 
@@ -39,10 +57,12 @@
     document.body.classList.remove('sidebar-open');
     nav.setAttribute('aria-hidden', 'true');
     toggleBtn.setAttribute('aria-expanded','false');
+    watchTopBtn?.setAttribute('aria-expanded','false');
   }
 
   // 기본 열기/닫기 트리거 연결.
-  toggleBtn.addEventListener('click', openSidebar);
+  toggleBtn.addEventListener('click', () => openSidebar());
+  watchTopBtn?.addEventListener('click', () => openSidebar(true));
   document.getElementById('open-fixture-overlay')?.addEventListener('click', () => {
     if (document.body.classList.contains('watch-active')) closeSidebar();
   });
