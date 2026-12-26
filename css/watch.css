@@ -1222,11 +1222,13 @@ body.watch-active .bg-picker:not(.is-preview-fullscreen) .bg-picker-list {grid-t
    일정 탭과 같은 전체 배경(영상 자리 배경 #wt-video와 같은 변수)을 깔고 불투명하게 둔다. */
 body.wt-schedule-open .pages {position:relative}
 body.watch-active.wt-schedule-open #page-schedule {display:block;position:absolute;z-index:7;transform-origin:0 0;background-color:var(--page-bg,var(--bg-ui));background-image:var(--bg-image,none);background-size:var(--bg-image-size,100% 100%);background-position:center;background-repeat:no-repeat}
-/* transform 안에서는 schedule-resize.js의 실측 폭이 배율만큼 어긋나므로 칼럼 폭은 저장 비율을 fr로 바꾼 값을 쓰고 경계 핸들은 숨긴다. */
-body.wt-schedule-open #page-schedule .widgetGrid {grid-template-columns:var(--wt-schedule-columns)!important}
+/* 4칸일 때는 일정 탭과 같은 칼럼 폭·경계 핸들을 그대로 쓴다(schedule-resize.js가 이 배율까지 되돌려 잰다).
+   순위 칸을 뺀 3칸일 때만 저장 비율을 fr로 바꾼 칼럼 템플릿을 쓰고, 3칸·한 칸 보기에서는 경계 핸들을 숨긴다
+   (순위 칸 경계 핸들이 남고, 한 칸 보기는 나눌 경계가 없다). */
+body.wt-schedule-narrow #page-schedule .widgetGrid {grid-template-columns:var(--wt-schedule-columns)!important}
 /* 칼럼이 일정 탭보다 좁아 제목 옆 안내 문구가 제목과 겹치므로 안내 문구는 숨긴다. */
 body.wt-schedule-open #page-schedule .panelHeader .hint,
-body.wt-schedule-open #page-schedule .sched-col-resize,
+body:is(.wt-schedule-narrow,.wt-schedule-stack) #page-schedule .sched-col-resize,
 body.wt-schedule-narrow #page-schedule .widgetGrid > .panel:nth-of-type(4) {display:none}
 /* 좁은 자리(OBS 오른쪽 패널 등)는 한 칸씩 크게 보여 주고 위쪽 탭으로 바꾼다(schedule.js) */
 body.wt-schedule-stack #page-schedule .widgetGrid {grid-template-columns:minmax(0,1fr)!important}
