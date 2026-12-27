@@ -1487,6 +1487,8 @@ window.syncFsmTimerInk = syncFsmTimerInk;
  */
 const fsmNameInkCache = new Map();
 function measureFsmNameInk(font, value, size) {
+  // 팀 칸이 접혀 높이가 0인 순간에는 배율이 무한대가 되어 그릴 크기를 정할 수 없다.
+  if (!(size > 0 && Number.isFinite(size))) return null;
   const key = `${font}|${value}`;
   if (fsmNameInkCache.has(key)) return fsmNameInkCache.get(key);
   const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -2852,6 +2854,7 @@ function adjustScoreboardWidth(doc = document) {
       document.addEventListener('settings:change', event => {
         if (Object.hasOwn(boardSoundOptions, event.detail?.category)) syncBoardSoundQuickControls(panel);
       });
+      panel.append(createClockAutoToggle());
       // 테마 탭의 전환 경로를 공유해 이전 경기 구간과 승부차기 설정을 함께 유지한다.
       scores.querySelector('.manual-score-pso-toggle input').addEventListener('change', event => {
         if (!state.manualMode) return;
@@ -2944,6 +2947,7 @@ function adjustScoreboardWidth(doc = document) {
     board.dataset.fsmAggregateMenu = String(menuEnabled);
     if (!panel.querySelector('.fsm-scale-control')) panel.prepend(createScoreboardScaleControl('boardScale', '점수판 배율'));
     syncBoardSoundQuickControls(panel);
+    syncClockAutoToggles();
     panel.querySelector('.agg-quick-toggle').hidden = !FSM_AGGREGATE_THEMES.includes(_currentTheme);
     panel.querySelector(':scope > .agg-quick-row').hidden = !FSM_AGGREGATE_THEMES.includes(_currentTheme);
     panel.querySelector('.pso-quick-hint').hidden = !FSM_AGGREGATE_THEMES.includes(_currentTheme);

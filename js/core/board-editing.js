@@ -313,10 +313,12 @@
   // ── 추가 ──────────────────────────────────────────────────────────────
 
   function createEmptyBoard() {
+    const { clockAuto } = selectedBoard().state;
     const board = addBoard(createBoardRoot());
+    board.state.clockAuto = clockAuto; // 시간 표시 방식은 보고 있던 점수판을 따른다
     withBoard(board, () => {
       window.autoApplyTemplateByLeagueId(null, null);
-      el.clock.textContent = fmtClock(state.seconds);
+      refreshClockText();
       render();
     });
     return board;
@@ -492,7 +494,7 @@
   };
   window.syncBoardSlots = syncSlots;
   window.boardEditing = {
-    add, undo, offerUndo, removeSelected, targets, pick, toggleMulti, isSlot, remove: removeBoards,
+    add, undo, offerUndo, removeSelected, targets, pick, toggleMulti, isSlot, isUnused, label: boardLabel, notify: showBoardToast, remove: removeBoards,
     /** 여러 개를 함께 선택한 상태에서 이 점수판도 들어 있는지 */
     isMulti: board => multi.has(board),
     /** 단축키 Alt+1~4 */

@@ -167,6 +167,7 @@
   let pickerKey = '';
   /** 바뀐 내용이 있으면 목록과(열려 있을 때) 미리보기를 다시 만든다. 다시 만들어도 키보드 초점은 같은 자리에 둔다. */
   function sync() {
+    window.syncScheduleNumbers?.();
     const multiple = boards.length > 1;
     list.hidden = picker.hidden = !multiple;
     if (!multiple) {

@@ -52,6 +52,29 @@ const { openPage, pageDelay } = require('../helpers');
     const event = await page.evaluate(() => soundLog);
     assert.equal(event.length, 3);
     assert(Math.abs(event[0].stop - event[0].start - .9) < 1e-6, '실제 glow 애니메이션 길이와 일치');
+    // 점수판이 여러 개면 선택하지 않은 점수판의 골도 폴링 응답에서 깜빡임 소리와 이벤트 소리가 모두 난다.
+    await page.evaluate(async () => {
+      document.querySelector('.ev-spotlight')?.remove();
+      activatePage('main-small');
+      setSetting('eventSpotlight', 'bottom'); setSetting('boardFlashSound', 'on');
+      const originalFetch = fetchFixture;
+      const match = (id, homeScore, events) => ({ matchInfo: { fixtureId: id, status: '2H', elapsed: 60, homeTeamName: '홈', awayTeamName: '원정', homeScore, awayScore: 0 }, events });
+      const goal = elapsed => ({ elapsed, side: 'home', type: 'Goal', detail: 'Normal Goal', playerId: elapsed, playerName: `선수${elapsed}` });
+      const responses = { 1: match(1, 0, []), 2: match(2, 1, [goal(10)]) };
+      fetchFixture = async id => structuredClone(responses[id]);
+      const sub = addBoard(createBoardRoot());
+      try {
+        await fetchAndApplyFixtureData(1);
+        await fetchAndApplyFixtureData(2, { board: sub });
+        notificationSounds.stop(); soundLog.length = 0;
+        responses[2] = match(2, 2, [goal(10), goal(60)]);
+        await fetchAndApplyFixtureData(2, { board: sub, silent: true });
+      } finally { fetchFixture = originalFetch; clearPolling(); cancelPollingWake(sub.poll); }
+      window.subBoardSelected = selectedBoard() === sub;
+    });
+    await waitSounds(12);
+    assert.equal(await page.evaluate(() => subBoardSelected), false);
+    await page.evaluate(() => { removeBoard(boards[1]); evSpotlightAfterRender('', [document.createElement('div')]); setSetting('boardFlashSound', 'off'); });
     await page.evaluate(() => { notificationSounds.stop(); soundLog.length = 0; setSetting('notificationSoundVolume', 0); });
     await page.evaluate(() => notificationSounds.preview('event'));
     assert.equal(await page.evaluate(() => soundLog.length), 0, '볼륨 0은 완전 무음');

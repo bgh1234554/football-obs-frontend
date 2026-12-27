@@ -103,6 +103,7 @@
     },
     fontFamily: DEFAULT_FONT_FAMILY,
     half: '1', running: false, seconds: 0, secPerTick: 1,
+    clockAuto: false, // 시계 자리에 경기 데이터의 시간·상태 표시(timer.js clockAutoText)
     extraShown: false, extra: 0,
     redHome: 0, redAway: 0,
     // 점수판 교체 장수 점(fsm-board.js syncFsmSubsColumns). 경기 ID 응답의 subst 이벤트 수와 교체 명단 인원,

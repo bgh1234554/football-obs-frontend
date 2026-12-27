@@ -34,7 +34,7 @@
   }
   // 3. 시계 텍스트 초기화 및 전체 렌더
   boards.forEach(board => withBoard(board, () => {
-    el.clock.textContent = fmtClock(state.seconds);
+    refreshClockText();
     render();
   }));
   // 4. 배율은 DOM이 렌더된 뒤 적용해야 scrollHeight가 정확함

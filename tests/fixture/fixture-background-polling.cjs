@@ -214,7 +214,7 @@ assert.deepEqual(errors,[]);console.log('PASS polling recovery, duplicate preven
 async function verifyBoardRestore(browser,base,errors){
  const context=await browser.newContext({viewport:{width:1280,height:720}});const requests=[];
  const make=(id,home,away)=>({...base,matchInfo:{...base.matchInfo,fixtureId:Number(id),status:'2H',elapsed:60,homeScore:home,awayScore:away}});
- const responses={990001:make('990001',1,0),990002:make('990002',3,2)};
+ const responses={990001:make('990001',1,0),990002:make('990002',3,2),990003:make('990003',0,1)};
  await context.route('**/*',route=>{
   const u=new URL(route.request().url());const id=u.pathname.match(/\/api\/fixtures\/(\d+)$/)?.[1];
   if(id){const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};
@@ -299,6 +299,38 @@ async function verifyBoardRestore(browser,base,errors){
  await verifyBoardEditing(page,requests);
  await context.close();
  console.log('PASS board storage: single-board values migrate, reload restores every board without requests, missing caches refetch, popouts follow or stay on their board');
+}
+
+/**
+ * 일정 확인에서 불러오기(Iter 12 D-5d). 점수판 1번(990001), 2번(990002), 3번(빈 자리)에서 시작하고 같은 상태로 끝낸다.
+ */
+async function verifyScheduleLoading(page,requests,read){
+ const idle=()=>page.waitForFunction(()=>!_mainShowBtnBusy);
+ const load=async id=>{await page.evaluate(id=>loadFixtureFromSchedule(id),id);await idle();};
+ const poll=()=>page.evaluate(()=>{const {fetchId,activeId,wake,last}=selectedBoard().poll;return [fetchId,activeId,!!wake,last?.status];});
+ // 실패하면 원래 경기와 자동 갱신을 유지하고, 빈 점수판은 빈 채로 둔다.
+ await load('999999');
+ assert.deepEqual([(await read()).fixtures,await poll()],[['990001','990002',null],['990001','990001',true,'성공']]);
+ await page.evaluate(()=>boardEditing.pick(boards[2]));await load('999999');
+ assert.deepEqual([(await read()).fixtures,(await read()).slots],[['990001','990002',null],[3]]);
+ // 불러온 경기는 위젯이 목록을 다시 그려도 점수판 번호가 붙는다.
+ await page.evaluate(()=>{boardEditing.pick(boards[0]);activatePage('schedule');document.getElementById('games-list').innerHTML=['990001','990002','990003'].map(id=>`<game-item data-id="${id}"></game-item>`).join('');});
+ const numbers=()=>page.evaluate(()=>[...document.querySelectorAll('#games-list game-item')].map(row=>row.dataset.boardNumber||''));
+ await page.waitForFunction(()=>document.querySelector('#games-list game-item[data-board-number]'));assert.deepEqual(await numbers(),['1','2','']);
+ // 머무르면 빈 점수판에 불러오는 버튼이 뜬다. 빈 자리가 없으면 새 점수판을 만든다.
+ const choose=async()=>{await page.evaluate(()=>{activatePage('schedule');setFixtureId('990003',{persist:false});});await page.mouse.move(2,2);await page.locator('#panel-fixture-load-btn').hover();const button=page.locator('.board-load-choice button');await button.waitFor();const text=await button.textContent();await button.click();await idle();return text;};
+ assert.equal(await choose(),'3번 빈 점수판에 불러오기');assert.deepEqual([(await read()).fixtures,(await read()).selected],[['990001','990002','990003'],3]);
+ assert.deepEqual(await numbers(),['1','2','3']);
+ await page.evaluate(()=>{boardEditing.remove([boards[2]]);boardEditing.pick(boards[0]);});
+ assert.equal(await choose(),'+ 새 점수판으로 불러오기');assert.deepEqual((await read()).fixtures,['990001','990002','990003']);
+ // 있던 경기를 바꾸면 되돌릴 수 있고, 요청 없이 이전 경기와 시계로 돌아온다.
+ await page.evaluate(()=>{removeBoard(boards[2]);boardEditing.pick(boards[0]);setClockSeconds(1000);});
+ const shown=()=>page.evaluate(()=>[boards[0].poll.cacheId,boards[0].poll.activeId,state.homeScore,Math.floor(state.seconds)]);
+ const before=await shown();await load('990003');assert.equal((await shown())[0],'990003');
+ requests.length=0;await page.evaluate(()=>boardEditing.undo());
+ assert.deepEqual([await shown(),(await poll())[2],requests],[before,true,[]]);
+ await page.evaluate(()=>{boardEditing.add();boardEditing.pick(boards[0]);activatePage('main-big');});
+ console.log('PASS schedule loading: failures keep the match, row numbers, hover target, replace and undo');
 }
 
 /**
@@ -429,8 +461,15 @@ async function verifyBoardEditing(page,requests){
  assert.deepEqual([now.selected,now.slots,await page.locator('.board-pick').count(),await page.locator('.board-pick.is-add').count(),now.repeatedIds],[3,[3],3,0,[]]);
  await page.waitForFunction(()=>stagedBoards().length===3);await page.locator('.board-pick').nth(1).click();
  await page.locator('#main-fixture-input').fill('990001');await page.keyboard.press('Enter');
- await page.waitForFunction(()=>boards[1].poll.cacheId==='990001');
- assert.deepEqual((await read()).fixtures,['990001','990001',null]);
+ // 다른 점수판에 있는 경기는 다시 조회하지 않고 그 점수판을 선택한다.
+ await page.waitForFunction(()=>selectedBoard().id===1);await frame();
+ assert.deepEqual([(await read()).fixtures,await page.locator('.board-toast.is-visible').textContent()],[['990001','990002',null],'이미 1번 점수판에 있는 경기입니다.']);
+ await verifyScheduleLoading(page,requests,read);
+ // 전체 새로고침은 경기가 있는 점수판을 한꺼번에 조회하고, 수동/빈 점수판은 건너뛴다.
+ await page.evaluate(()=>boards.forEach(board=>{board.poll.refreshUntil=0;}));requests.length=0;
+ await page.evaluate(()=>document.querySelector('.board-refresh-all').click());
+ await page.waitForFunction(()=>boards.filter(board=>board.poll.cacheId).every(board=>board.poll.last.status==='성공'));
+ assert.deepEqual([[...requests].sort(),await page.locator('.board-refresh-all').isDisabled()],[['990001','990002'],true]);
  await page.evaluate(()=>{while(boards.length>1)removeBoard(boards.at(-1));});await frame();
  assert.deepEqual(await page.evaluate(()=>[boardList.hidden,boardPicker.hidden]),[true,true]);
  assert.deepEqual(await strip(),[0,1]);

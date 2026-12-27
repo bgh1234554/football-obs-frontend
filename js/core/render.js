@@ -357,6 +357,7 @@
     // 테마 탭 입력, 페이지 배경, 전술판처럼 하나뿐인 화면은 선택된 점수판 값만 보여 준다(Iter 12).
     const isSelected = currentBoard() === selectedBoard();
     if (activeNoteEditor?.board === currentBoard() && !canEditNotesInline()) closeNoteEditor();
+    if (state.clockAuto) refreshClockText();
     // 1. 팀명 / 점수 텍스트 갱신
     const homeNameText = el.homeName.querySelector('.text') || el.homeName;
     const awayNameText = el.awayName.querySelector('.text') || el.awayName;
@@ -1928,7 +1929,7 @@
     else {
       state.running = false;
       state.seconds = sec;
-      el.clock.textContent = fmtClock(state.seconds);
+      refreshClockText();
     }
     render();
     persist();

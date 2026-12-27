@@ -67,12 +67,16 @@ body.board-marquee-active { user-select: none; }
 }
 .board-list-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px 16px; font-size: 13px; font-weight: 700; color: var(--ui-text, #e2e8f0); }
 .board-list-card:has(.board-list:not([hidden])) .board-list-head { padding: 0 2px 2px; }
-.board-list-head span span { margin-left: 5px; opacity: .7; font-weight: 600; }
-.board-add-btn {
-  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.25);
-  border-radius: 7px; background: transparent; color: inherit; cursor: pointer;
+.board-list-head > span span { margin-left: 5px; opacity: .7; font-weight: 600; }
+.board-list-head :is(.board-add-btn, .board-refresh-all) {
+  box-sizing: border-box; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.25);
+  border-radius: 7px; background: transparent; color: inherit; font-size: 11px; font-weight: 700; cursor: pointer;
 }
-.board-add-btn:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.1); }
+.board-list-head :is(.board-add-btn, .board-refresh-all):hover:not(:disabled) { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.1); }
+/* 전체 새로고침은 점수판이 여러 개일 때만 (+) 왼쪽에 보이고, 대기 중에는 아이콘 자리에 남은 초를 적는다. */
+.board-list-head .board-refresh-all { margin: 0 6px 0 auto; }
+.board-list-card:not(:has(.board-list:not([hidden]))) .board-refresh-all { display: none; }
+.board-refresh-all .lp-force-refresh-label, .board-refresh-all.is-cooldown svg { display: none; }
 .board-list { display: flex; flex-direction: column; gap: 6px; }
 .board-list[hidden], .board-picker[hidden] { display: none; }
 
@@ -140,3 +144,14 @@ body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sideba
 /* 같이보기에는 목록 카드가 없으므로 안의 경기 카드만 원래 자리에 놓는다. */
 body.watch-active .sidebar-body .board-list-card:has(.board-list) { display: contents; }
 body.watch-active :is(.board-list-head, .board-list, .board-picker) { display: none; }
+
+/* 일정 확인: 불러온 경기의 점수판 번호와 '경기 불러오기'에 머무르면 뜨는 버튼 (js/core/board-schedule.js) */
+#games-list game-item[data-board-number]::before {
+  content: attr(data-board-number); display: grid; flex: none; place-items: center; align-self: center; width: 18px; height: 18px; margin-left: 4px;
+  border-radius: 4px; background: #64748b; color: #fff; font: 700 11px/1 var(--ui-font-family, sans-serif);
+}
+#games-list game-item[data-board-selected]::before { background: #4f8cff; }
+/* 위 버튼이 아래로 늘어난 모양이라 폭과 테두리를 잇는다. 뒤의 경기 정보가 비치지 않게 바탕을 불투명하게 깐다. */
+.board-load-choice { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; border-radius: 0 0 8px 8px; background: #131d2e; box-shadow: 0 8px 18px rgba(0, 0, 0, .45); }
+.board-load-choice .panel-fixture-btn { display: block; width: 100%; height: auto; padding: 6px 4px 7px; border-top-color: rgba(255, 255, 255, .2); border-radius: 0 0 8px 8px; line-height: 1.35; white-space: normal; word-break: keep-all; }
+#panel-fixture-load-btn.is-choice-open { border-bottom-color: transparent; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
