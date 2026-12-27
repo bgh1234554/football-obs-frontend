@@ -33,7 +33,7 @@ for(const theme of fsmTestThemes(['kazakh', 'concacafcc', 'concacafcentral', 'co
    await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
    const r=e=>e.getBoundingClientRect();
    return ['home','away'].map(side=>{const card=document.getElementById(side+'Card'),name=card.querySelector('.team-name'),text=name.querySelector('.text'),col=name.querySelector('.fsm-subs'),logo=document.getElementById(side==='home'?'team-logo-left':'team-logo-right');
-    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON(),decor:col.hidden?0:fsmSubsDecorClearance(card,col,side==='home'?1:-1),centerLeft:col.hidden||FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme)?0:(()=>{const scale=card.getBoundingClientRect().height/card.offsetHeight||1;const moved=Math.abs(parseFloat(text.style.translate)||0);return moved>=fsmSubsAddedWidth/2-.5?0:fsmSubsVisibleCenterShift(card,side==='home'?0:1,name,text,col,scale);})(),usedContrast:(()=>{const bg=!col.hidden&&fsmSubsBackground(card,side,col),dot=col.querySelector('.used');return bg&&dot?teamColorContrastRatio(getComputedStyle(dot).backgroundColor,`rgb(${bg.r},${bg.g},${bg.b})`):null;})()};});},{names,used,bench,on});
+    return {nameWidth:name.getBoundingClientRect().width,font:getComputedStyle(text).fontSize,card:r(card).toJSON(),text:r(text).toJSON(),col:col.hidden?null:r(col).toJSON(),dots:col.querySelectorAll('.fsm-subs-dot').length,usedDots:col.querySelectorAll('.used').length,logo:r(logo).toJSON(),decor:col.hidden?0:fsmSubsDecorClearance(card,col,side==='home'?1:-1),centerLeft:col.hidden||FSM_SUBS_CENTER_TEXT_THEMES.includes(_currentTheme)?0:(()=>{const scale=card.getBoundingClientRect().height/card.offsetHeight||1;const moved=Math.abs(parseFloat(text.style.translate)||0);return moved>=fsmSubsLayout().addedWidth/2-.5?0:fsmSubsVisibleCenterShift(card,side==='home'?0:1,name,text,col,scale);})(),usedContrast:(()=>{const bg=!col.hidden&&fsmSubsBackground(card,side,col),dot=col.querySelector('.used');return bg&&dot?teamColorContrastRatio(getComputedStyle(dot).backgroundColor,`rgb(${bg.r},${bg.g},${bg.b})`):null;})()};});},{names,used,bench,on});
   const off=await measure(false),on=await measure(true);
   on.forEach((s,i)=>{const label=JSON.stringify({theme,names,side:i,off:off[i],on:s});
    assert(Math.abs(s.nameWidth-off[i].nameWidth)<=1&&s.font===off[i].font,label);
@@ -58,6 +58,8 @@ for(const theme of fsmTestThemes(['kazakh', 'concacafcc', 'concacafcentral', 'co
  console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores, substitution dots:',theme);
 }
 // 교체 장수 칸 수: 정규 5칸, 연장 6칸, 넘게 쓰면 쓴 만큼, 교체 명단 인원이 상한. 7칸까지 한 기둥, 8칸부터 고르게 나눈다.
+// 한 기둥 최대가 5칸인 남미 대항전이 마지막 테마로 남아 있을 수 있어 일반 테마로 바꾸고 센다.
+await page.evaluate(()=>applyTheme('pl',null));await page.waitForFunction(()=>!pendingThemeLink);
 const manualModeBefore=await page.evaluate(()=>state.manualMode);
 const subsCounts=await page.evaluate(()=>{const run=(used,bench,et)=>{state.subsUsed={home:used,away:0};state.subsBench={home:bench,away:0};state.subsExtraTime=et;return fsmSubsCounts('home');};return [run(2,15,false),run(2,15,true),run(7,15,false),run(9,7,false)];});
 assert.deepEqual(subsCounts,[{total:5,used:2},{total:6,used:2},{total:7,used:7},{total:7,used:7}]);

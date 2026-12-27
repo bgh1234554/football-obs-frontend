@@ -52,9 +52,9 @@ let statsLayoutTransitionWait = null;
  * @returns {Animation[]} 현재 진행 중인 크기 관련 전환. 보드가 없으면 빈 배열.
  */
 function stGetBoardLayoutTransitions() {
-  return document.querySelector('.fsm-board')?.getAnimations({ subtree: true })
+  return [...document.querySelectorAll('#boardStageWrap .fsm-board')].flatMap(board => board.getAnimations({ subtree: true }))
     .filter(animation => ['running', 'pending'].includes(animation.playState)
-      && /^(height|width|min-height|max-height|min-width|max-width|padding.*|margin.*|font-size|line-height|flex.*|gap|row-gap|column-gap)$/.test(animation.transitionProperty || '')) || [];
+      && /^(height|width|min-height|max-height|min-width|max-width|padding.*|margin.*|font-size|line-height|flex.*|gap|row-gap|column-gap)$/.test(animation.transitionProperty || ''));
 }
 /**
  * 최신 경기 데이터로 현재 활성 페이지에서 실제 표시 중인 통계 패널의 갱신을 예약한다.

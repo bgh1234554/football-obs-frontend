@@ -108,6 +108,15 @@
       transform-origin: top center;
       transition: transform .2s;
     }
+    /* 점수판이 2개 이상일 때(render.js syncBoardStageMode). 줄과 좌표는 실측한 폭으로 정해 translate로 옮긴다(syncBoardPosition).
+       flex 줄바꿈은 세 줄이 될 수 있고, 득점자 박스가 absolute라 폭에 잡히지 않아 쓰지 않는다. */
+    .board-stage-wrap.is-multi > .board-stage-inner {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: max-content;
+      transform-origin: top left;
+    }
     /* 슬라이더를 누른 동안만 합성 레이어를 사용하고, 놓으면 최종 배율로 글자를 다시 그린다. */
     body:has(:is(#boardScaleRange, .fsm-scale-control input[type="range"]):active) .board-stage-inner {
       will-change: transform;

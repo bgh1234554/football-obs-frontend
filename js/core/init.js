@@ -16,9 +16,9 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   // 1. LocalStorage에서 상태 복원
-  //    점수판이 여러 개면 createBoardRoot로 나머지 점수판 화면을 만든다. 그 함수가 없는 동안(D-5a 전)과
+  //    점수판이 여러 개면 createBoardRoot로 나머지 점수판 화면을 만든다.
   //    별도 창에서는 선택된 점수판 하나만 띄우고 나머지 저장값은 그대로 둔다.
-  restore(!window.__POPOUT_MODE__ && typeof createBoardRoot === 'function' ? createBoardRoot : null);
+  restore(window.__POPOUT_MODE__ ? null : createBoardRoot);
   initFsmThemeSelect();
   boards.forEach(board => withBoard(board, () => {
     if (!Object.hasOwn(FSM_THEMES, state.fsmTheme)) state.fsmTheme = 'auto';
@@ -41,20 +41,10 @@
   requestAnimationFrame(initBoardScale);
 
   // 5. 창 크기 변경 시 (개발자도구 열고닫기 포함) 득점자 note 위치 재계산
-  window.addEventListener('resize', () => autoLayoutNotes());
-  if (window.ResizeObserver) {
-    const board = $('board');
-    if (board) {
-      // 전환 애니메이션 중에는 위치만 따라가고 끝난 뒤 한 번 피팅한다(render.js autoLayoutNotesOnResize).
-      const noteLayoutObserver = new ResizeObserver(() => autoLayoutNotesOnResize());
-      noteLayoutObserver.observe(board);
-      // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
-      const wrap = $('boardStageWrap');
-      if (wrap) noteLayoutObserver.observe(wrap);
-      board.querySelectorAll('.scoreboard-main, .scoreboard-timer, .time, .extra-time')
-        .forEach(node => noteLayoutObserver.observe(node));
-    }
-  }
+  window.addEventListener('resize', () => forEachStagedBoard(autoLayoutNotes));
+  // 1번 점수판과 스테이지 폭을 감지한다. 더 만든 점수판은 render.js가 boards:change를 받아 연결한다.
+  watchBoardLayout(boards[0]);
+  boardNoteObserver?.observe(boardStageWrap);
 
   /** about.md 파일을 fetch하여 markdown-it으로 파싱 + DOMPurify로 sanitize 후 about-rendered에 삽입 */
   const aboutEl = document.getElementById('about-rendered');

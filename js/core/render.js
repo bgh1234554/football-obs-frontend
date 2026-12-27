@@ -248,7 +248,7 @@
       document.removeEventListener('mousedown', onOutsideClick);
     };
 
-    activeNoteEditor = { side, note, noteSide, editorWrap, textarea, menu, cleanup };
+    activeNoteEditor = { board: currentBoard(), side, note, noteSide, editorWrap, textarea, menu, cleanup };
     positionNoteMenus();
 
     confirmBtn.addEventListener('click', () => closeNoteEditor({ save: true }));
@@ -329,7 +329,9 @@
    * 모든 UI 요소를 일괄 갱신한다.
    */
   function render(){
-    if (activeNoteEditor && !canEditNotesInline()) closeNoteEditor();
+    // 테마 탭 입력, 페이지 배경, 전술판처럼 하나뿐인 화면은 선택된 점수판 값만 보여 준다(Iter 12).
+    const isSelected = currentBoard() === selectedBoard();
+    if (activeNoteEditor?.board === currentBoard() && !canEditNotesInline()) closeNoteEditor();
     // 1. 팀명 / 점수 텍스트 갱신
     const homeNameText = el.homeName.querySelector('.text') || el.homeName;
     const awayNameText = el.awayName.querySelector('.text') || el.awayName;
@@ -345,9 +347,11 @@
     el.awayScore.textContent = state.awayScore;
 
     // 2. 합산 점수(Aggregate) 표시
-    if(el.aggToggle) el.aggToggle.checked = !!state.aggEnabled;
-    if(el.aggHomeBase) el.aggHomeBase.value = state.aggHomeBase;
-    if(el.aggAwayBase) el.aggAwayBase.value = state.aggAwayBase;
+    if (isSelected) {
+      if(el.aggToggle) el.aggToggle.checked = !!state.aggEnabled;
+      if(el.aggHomeBase) el.aggHomeBase.value = state.aggHomeBase;
+      if(el.aggAwayBase) el.aggAwayBase.value = state.aggAwayBase;
+    }
 
     // 3. 팀 로고 표시/숨김 및 바깥 투명 여백 보정.
     // LogoTrim이 URL별 경계를 30일 동안 캐시하고, 미분석·만료 로고만 비동기로 분석한다.
@@ -364,7 +368,7 @@
     setCSS('--away-text',   chromaSafe(state.colors.awayText));
     // 정상 배치의 폰트 크기는 autoLayoutNotes가 관리한다. 폴링마다 기본값으로
     // 되돌리면 축소해서 맞춘 배치도 다시 계산해야 한다. 편집 중에는 설정값을 반영한다.
-    if (activeNoteEditor) {
+    if (activeNoteEditor?.board === currentBoard()) {
       setCSS('--note-font-size-home', (state.noteFontSize??18)+'px');
       setCSS('--note-font-size-away', (state.noteFontSize??18)+'px');
     }
@@ -377,7 +381,7 @@
     setCSS('--note-stroke-w-neg', -noteStrokeWidth + 'px');
     if (el.noteStrokeWidth) el.noteStrokeWidth.value = noteStrokeWidth;
     setCSS('--note-text', chromaSafe(state.colors.noteText));
-    if (typeof applyPageBackground === 'function') applyPageBackground();
+    if (isSelected && typeof applyPageBackground === 'function') applyPageBackground();
     setCSS('--home-logo-x', (state.homeLogoX??0)+'px');
     setCSS('--home-logo-y', (state.homeLogoY??0)+'px');
     setCSS('--away-logo-x', (state.awayLogoX??0)+'px');
@@ -411,7 +415,7 @@
     autoLayoutNotes();
 
     // 7. 득점자 메뉴 및 로고 정렬 갱신
-    syncNoteMenus();
+    if (isSelected) syncNoteMenus();
     const boardEl = currentFsmBoard();
     boardEl.classList.remove('align-outer','align-inner','align-hybrid');
     boardEl.classList.add(`align-${state.logoAlign}`);
@@ -425,16 +429,65 @@
     // 9. 로고 배율 및 오프셋 CSS 변수 적용
     setCSS('--home-logo-scale', state.homeLogoScale??1);
     setCSS('--away-logo-scale', state.awayLogoScale??1);
+
+    // 10. 추가시간 표시를 갱신한다.
+    el.extra.textContent = `+${state.extra}`;
+    el.extra.classList.toggle('hidden', !state.extraShown||state.extra<=0);
+
+    // 11. 테마 탭의 점수판별 입력과 전술판 색상을 선택된 점수판 값으로 맞춘다.
+    if (isSelected) syncSelectedBoardControls();
+
+    // 12. 레드카드와 로고를 갱신한다.
+    renderRedCards();
+    renderScoreboardLogos();
+    // 다음 프레임에도 이 render()가 다룬 점수판을 그린다(선택되지 않은 점수판을 withBoard로 그린 경우 포함).
+    const renderedBoard = currentBoard();
+    requestAnimationFrame(() => {
+      if (typeof fsmBoardRender === 'function') runForBoard(renderedBoard, fsmBoardRender);
+    });
+    // 공통 설정(글꼴, 득점자 크기·색 등)이 바뀌었으면 나머지 점수판도 다시 그린다.
+    const sharedKey = sharedBoardRenderKey();
+    if (sharedKey !== render._lastSharedKey) {
+      render._lastSharedKey = sharedKey;
+      scheduleOtherBoardsRender(renderedBoard);
+    }
+  }
+
+  /**
+   * 모든 점수판의 모양에 영향을 주는 공통 설정을 비교용 문자열로 만든다. 배율과 위치는 스테이지 배치에서
+   * 모든 점수판에 한꺼번에 적용하고(applyBoardScale, syncBoardPosition), 경기별 팀 컬러 기록은 화면에 쓰지 않는다.
+   * @returns {string}
+   */
+  function sharedBoardRenderKey(){
+    return JSON.stringify(boardSettings, (key, value) => (/^boardScale|^boardPosition$|^teamColorsByFixture$/.test(key) ? undefined : value));
+  }
+
+  let otherBoardsRenderFrame = null;
+  /**
+   * rendered 점수판 말고 나머지 점수판을 다음 프레임에 한 번 다시 그린다. 점수판이 하나면 아무것도 하지 않는다.
+   * @param {object|null} [rendered] 이미 그린 점수판
+   */
+  function scheduleOtherBoardsRender(rendered = selectedBoard()){
+    if (otherBoardsRenderFrame !== null || stagedBoards().length < 2) return;
+    otherBoardsRenderFrame = requestAnimationFrame(() => {
+      otherBoardsRenderFrame = null;
+      forEachStagedBoard(board => { if (board !== rendered) render(); });
+    });
+  }
+  // 이름 표시 방식, 크로마키, 교체 장수 같은 설정과 팀 닉네임은 선택된 점수판만 다시 그려지므로 나머지도 맞춘다.
+  document.addEventListener('settings:change', () => scheduleOtherBoardsRender());
+  document.addEventListener('team-nicknames:change', () => scheduleOtherBoardsRender());
+  // 선택이 바뀌면 테마 탭 입력과 페이지 배경을 새로 선택한 점수판 값으로 맞춘다.
+  document.addEventListener('board:selected', () => render());
+
+  /** 테마 탭의 점수판별 입력과 전술판 토큰 색상을 지금 다루는(선택된) 점수판 값으로 맞춘다. */
+  function syncSelectedBoardControls(){
     if($('homeLogoScale')) $('homeLogoScale').value = state.homeLogoScale;
     if($('awayLogoScale')) $('awayLogoScale').value = state.awayLogoScale;
     if($('homeLogoX')) $('homeLogoX').value = state.homeLogoX;
     if($('homeLogoY')) $('homeLogoY').value = state.homeLogoY;
     if($('awayLogoX')) $('awayLogoX').value = state.awayLogoX;
     if($('awayLogoY')) $('awayLogoY').value = state.awayLogoY;
-
-    // 10. 추가시간과 승부차기 조작 상태를 갱신한다.
-    el.extra.textContent = `+${state.extra}`;
-    el.extra.classList.toggle('hidden', !state.extraShown||state.extra<=0);
     const manualPsoMode = document.getElementById('manualPsoMode');
     const psoControls = document.getElementById('psoControls');
     const psoHost = document.querySelector(state.manualMode ? '#manual-section .manual-controls-row' : '.theme-timer-card');
@@ -460,7 +513,7 @@
     const resetApiColors = document.getElementById('resetApiTeamColors');
     if (resetApiColors) resetApiColors.disabled = !window.canResetFixtureTeamColors?.();
 
-    // 11. 색상 피커 input 값을 state와 동기화
+    // 색상 피커 input 값을 state와 동기화
     if(el.inHomeBg) el.inHomeBg.value = state.colors.homeBg;
     if(el.inHomeText) el.inHomeText.value = state.colors.homeText;
     if(el.inAwayBg) el.inAwayBg.value = state.colors.awayBg;
@@ -476,19 +529,11 @@
       });
     }
 
-    // 12. 레드카드, 로고, 전술판 색상을 갱신한다.
-    renderRedCards();
-    renderScoreboardLogos();
     // 전술판 토큰 색상 동기화 — 팀 색상이 실제로 바뀐 경우에만 재렌더 (매 render() 호출 시 DOM 재생성하면 드래그/선택 상태가 깨짐)
     if (typeof tacticsState !== 'undefined' && typeof tacticsRenderTokens === 'function') {
       const _tck = [state.colors.homeBg, state.colors.homeText, state.colors.awayBg, state.colors.awayText].join('|');
       if (_tck !== render._lastTacticsColorKey) { render._lastTacticsColorKey = _tck; tacticsRenderTokens(); }
     }
-    // 다음 프레임에도 이 render()가 다룬 점수판을 그린다(선택되지 않은 점수판을 withBoard로 그린 경우 포함).
-    const renderedBoard = currentBoard();
-    requestAnimationFrame(() => {
-      if (typeof fsmBoardRender === 'function') runForBoard(renderedBoard, fsmBoardRender);
-    });
   }
 
   /**
@@ -577,13 +622,14 @@
     target.addEventListener('animationend', () => target.classList.remove('flash-update'), { once: true });
   }
   // 외부(fixture.js)에서 호출용. side: 'home'|'away'
-  let pendingPositionFlash = false;
+  // 이번 프레임에 자리가 옮겨진 점수판. 옮겨지는 점수판은 점수 칸 대신 점수판 전체를 깜빡인다.
+  const pendingPositionFlash = new Set();
   function flashBoardUpdate(target) {
     const stage = currentBoard().root;
-    if (pendingPositionFlash || stage?.classList.contains('flash-update')) {
+    if (pendingPositionFlash.has(stage) || stage?.classList.contains('flash-update')) {
       stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
       flashElement(stage);
-      pendingPositionFlash = false;
+      pendingPositionFlash.delete(stage);
     } else flashElement(target);
   }
   window.flashScore = side => flashBoardUpdate(side === 'away' ? el.awayScore : el.homeScore);
@@ -819,7 +865,7 @@
    */
   // 득점자 배치 결과 기록은 점수판마다 따로 둔다(board.noteLayoutStamp).
   function autoLayoutNotes() {
-    if (activeNoteEditor) return;
+    if (activeNoteEditor?.board === currentBoard()) return;
     // 1. 보드 높이 측정 — 아직 렌더되지 않으면 종료
     const boardEl = currentFsmBoard();
     if (!boardEl || !el.homeNote || !el.awayNote) return;
@@ -850,8 +896,17 @@
      *
      * @returns {string} 현재 득점자 레이아웃 입력을 나타내는 JSON 문자열.
      */
+    const staged = stagedBoards();
+    const stageBoardCount = staged.length;
+    const available = availableNoteWidth(staged, boardEl);
+    // 수동 모드 득점자 칸은 비어 있거나 짧아도 편집할 수 있게 이 폭을 차지한다. 점수판이 여러 개면 한 줄에 들어갈 만큼만 쓴다.
+    const minSideWidth = !state.manualMode || !state.noteEnabled ? 0
+      : stageBoardCount > 1 ? Math.min(140, Math.floor(available / (noteRowBoards(staged).length * 2))) : 140;
     const inputKey = () => {
       const stage = currentBoard().root;
+      // 점수판이 여러 개면 옆 점수판 폭만 달라져도 자리가 옮겨진다. 득점자 박스는 점수판과 같이 움직이므로
+      // 점수판 단위 안의 상대 좌표로 비교해 필요 없는 재배치를 막는다.
+      const origin = stageBoardCount > 1 ? stage.getBoundingClientRect() : { left: 0, top: 0 };
       /**
        * 현재 미리보기 변환이 적용된 화면 좌표와 크기를 읽는다.
        * 득점자 배치는 보드와 주변 영역의 위치 관계에 의존하므로 폭·높이뿐 아니라
@@ -863,7 +918,7 @@
       const rectKey = node => {
         if (!node) return null;
         const r = node.getBoundingClientRect();
-        return [r.left, r.top, r.width, r.height];
+        return [r.left - origin.left, r.top - origin.top, r.width, r.height];
       };
       /**
        * 득점자 글자의 자연 크기와 줄바꿈, 외곽선 여유에 영향을 주는 스타일을 수집한다.
@@ -884,7 +939,8 @@
       return JSON.stringify([homeLines, awayLines, state.noteFontSize ?? 18,
         state.noteEnabled, state.manualMode, getBoardScale(), state.boardPosition,
         boardEl.className, boardEl.dataset.fsmTheme, boardH, timerH, loadedFonts,
-        $('boardStageWrap').clientWidth, rectKey(stage), rectKey(boardEl), rectKey(main),
+        $('boardStageWrap').clientWidth, stageBoardCount, available,
+        stageBoardCount > 1 ? noteRowBoards(staged).map(board => (board === currentBoard() ? '' : board.noteNeedKey)) : '', rectKey(stage), rectKey(boardEl), rectKey(main),
         main ? Array.from(main.children, rectKey) : [], fontKey(el.homeNote), fontKey(el.awayNote)]);
     };
     const key = inputKey();
@@ -899,9 +955,6 @@
     if (homeNoteSide) homeNoteSide.style.width = 'max-content';
     if (awayNoteSide) awayNoteSide.style.width = 'max-content';
 
-    const scale = boardScaleFactor(getBoardScale());
-    const viewportWidth = $('boardStageWrap').clientWidth;
-    const available = Math.max(0, (viewportWidth - 16) / scale - boardEl.offsetWidth - 10);
     const position = state.boardPosition || 'center';
     // 먼저 기존 세로 배치로 측정하고, 묶음의 중심이 과도하게 밀릴 때만 가로 폭을 줄이다.
     let homeSize = autoLayoutNote(el.homeNote, homeNoteSide, homeLines, boardH, '--note-font-size-home');
@@ -911,7 +964,20 @@
     const totalNatural = homeNatural + awayNatural;
     // 좌우 배치에서는 기본 중심과 화면 중앙 사이의 중간선을 넘을 때 축소한다.
     const horizontalLimit = position === 'center' ? available : available / 2;
-    if (state.noteEnabled && totalNatural > horizontalLimit) {
+    let rowNeedChanged = false;
+    if (stageBoardCount > 1) {
+      // 같은 줄 점수판의 득점자를 같은 비율로 줄인다. 득점자가 적은 점수판의 남는 폭은 많은 쪽이 쓴다.
+      const needs = [homeNatural, awayNatural].map(width => ({ width, min: minSideWidth }));
+      const needKey = JSON.stringify(needs);
+      rowNeedChanged = currentBoard().noteNeedKey !== needKey;
+      Object.assign(currentBoard(), { noteNeeds: needs, noteNeedKey: needKey });
+      const ratio = state.noteEnabled ? noteShrinkRatio(noteRowBoards(staged).flatMap(board => board.noteNeeds || []), available) : 1;
+      if (ratio < 1) {
+        const limit = width => Math.max(minSideWidth, width * ratio) - 20;
+        if (homeNatural) homeSize = autoLayoutNote(el.homeNote, homeNoteSide, homeLines, boardH, '--note-font-size-home', Math.max(0, limit(homeNatural)));
+        if (awayNatural) awaySize = autoLayoutNote(el.awayNote, awayNoteSide, awayLines, boardH, '--note-font-size-away', Math.max(0, limit(awayNatural)));
+      }
+    } else if (state.noteEnabled && totalNatural > horizontalLimit) {
       const ratio = horizontalLimit / totalNatural;
       if (homeNatural) homeSize = autoLayoutNote(el.homeNote, homeNoteSide, homeLines, boardH,
         '--note-font-size-home', Math.max(0, homeNatural * ratio - 20));
@@ -920,13 +986,12 @@
     }
 
     // 4. 테마 탭 폰트 크기 입력란에 둘 중 작은 값 표시
-    if (el.noteFontSize) el.noteFontSize.value = Math.min(homeSize, awaySize);
+    if (el.noteFontSize && currentBoard() === selectedBoard()) el.noteFontSize.value = Math.min(homeSize, awaySize);
 
     // 5. note-side 너비를 내용 scrollWidth에 맞게 동적 조정 (위에서 'auto'로 풀어둔 상태)
     const PAD = 20;
-    const MIN_EDIT_W = (state.manualMode && state.noteEnabled) ? 140 : 0;
-    const homeW = Math.max(MIN_EDIT_W, homeLines.length ? el.homeNote.scrollWidth + PAD : 0);
-    const awayW = Math.max(MIN_EDIT_W, awayLines.length ? el.awayNote.scrollWidth + PAD : 0);
+    const homeW = Math.max(minSideWidth, homeLines.length ? el.homeNote.scrollWidth + PAD : 0);
+    const awayW = Math.max(minSideWidth, awayLines.length ? el.awayNote.scrollWidth + PAD : 0);
 
     if (homeNoteSide) homeNoteSide.style.width = homeW + 'px';
     if (awayNoteSide) awayNoteSide.style.width = awayW + 'px';
@@ -935,6 +1000,55 @@
     positionNoteSides(boardEl, main);
     // 배치 과정에서 보드 중심이 이동할 수 있으므로 최종 위치를 기록한다.
     currentBoard().noteLayoutStamp = { key: inputKey(), home: el.homeNote.firstChild, away: el.awayNote.firstChild };
+    // 이 점수판이 필요한 폭이 바뀌었으면 같은 줄의 나머지도 새 비율로 맞춘다. 필요한 폭은 글자를 줄이기 전 값이라 금방 멈춘다.
+    // 배치를 기록한 뒤에 해야, 나머지의 필요한 폭도 바뀌어 이 점수판을 다시 부를 때 새 값으로 계산한다.
+    if (rowNeedChanged) noteRowBoards(staged).forEach(board => {
+      if (board !== currentBoard() && !noteTransitionWaits.has(board)) withBoard(board, autoLayoutNotes);
+    });
+  }
+
+  /**
+   * 두 줄로 놓았을 때 지금 점수판과 같은 줄에 오는 점수판들(윗줄 절반, firstBoardRowCount).
+   * 지금 줄 수를 기준으로 하면 글자를 줄여 한 줄, 키워 두 줄을 반복할 수 있어 항상 두 줄 기준으로 나눈다.
+   */
+  function noteRowBoards(staged){
+    if (staged.length < 2) return staged;
+    const half = Math.ceil(staged.length / 2);
+    return staged.indexOf(currentBoard()) < half ? staged.slice(0, half) : staged.slice(half);
+  }
+
+  /** 같은 줄 점수판들의 득점자 박스가 쓸 수 있는 폭의 합(배율 적용 전 px). 점수판이 하나면 그 점수판의 양쪽 폭이다. */
+  function availableNoteWidth(staged, boardEl){
+    const row = noteRowBoards(staged);
+    const boardsWidth = row.reduce((sum, board) => sum + 10 +
+      (board === currentBoard() ? boardEl : boardPartIn(board.root, 'board'))?.offsetWidth, 0);
+    const width = boardStageWrap.clientWidth - 16 - Math.max(0, row.length - 1) * BOARD_ROW_GAP;
+    return Math.max(0, width / boardScaleFactor(getBoardScale()) - boardsWidth);
+  }
+
+  /**
+   * 득점자 박스들의 폭 합이 available 안에 들어가는 비율. 최소 폭 아래로 내려가는 박스는 최소 폭으로 두고 나머지에서 줄인다.
+   * @param {{width: number, min: number}[]} needs 박스마다 글자를 줄이지 않았을 때의 폭과 최소 폭
+   * @param {number} available 쓸 수 있는 폭
+   * @returns {number} 0~1. 1이면 줄이지 않는다
+   */
+  function noteShrinkRatio(needs, available){
+    let ratio = 1;
+    for (let i = 0; i <= needs.length; i++) {
+      const isFixed = need => need.width * ratio <= need.min;
+      const fixed = needs.filter(isFixed).reduce((sum, need) => sum + need.min, 0);
+      const flexible = needs.filter(need => !isFixed(need)).reduce((sum, need) => sum + need.width, 0);
+      const next = flexible ? Math.min(1, Math.max(0, available - fixed) / flexible) : ratio;
+      if (Math.abs(next - ratio) < 1e-6) break;
+      ratio = next;
+    }
+    return ratio;
+  }
+
+  /** 점수판 폭이 바뀌면 같은 줄 점수판의 득점자 폭도 달라지므로 같이 배치한다. 전환 중인 점수판은 끝난 뒤에 한다. */
+  function autoLayoutStagedNotes(){
+    if (stagedBoards().length < 2) { autoLayoutNotes(); return; }
+    forEachStagedBoard(board => { if (!noteTransitionWaits.has(board)) autoLayoutNotes(); });
   }
 
   /**
@@ -984,7 +1098,8 @@
   // 이때 전체 피팅을 돌리면 캐시 키(보드 rect)가 매번 달라 적중하지 않고, 득점자 줄을 매 프레임 다시 그리며
   // 강제 레이아웃을 반복한다(2026-10-17, 득점자 있는 상태 CPU 4배 감속에서 russiancup/cl 전환당 460~566ms).
   // 전환 중에는 위치만 따라가게 하고, 전환이 모두 끝난 뒤 최종 크기로 한 번만 전체 피팅한다.
-  let noteTransitionWait = null;
+  // 전환이 끝나기를 기다리는 점수판.
+  const noteTransitionWaits = new Set();
   /**
    * 점수판 안에서 진행 중인 CSS 전환(transition)을 모은다. 무한 반복 keyframe 애니메이션은
    * 끝나지 않으므로 대상이 아니다.
@@ -1004,31 +1119,32 @@
    * @returns {void}
    */
   function autoLayoutNotesOnResize() {
-    if (activeNoteEditor) return;
+    const owner = currentBoard();
+    if (activeNoteEditor?.board === owner) return;
     const boardEl = currentFsmBoard();
     if (!boardEl) return;
     const transitions = runningBoardTransitions(boardEl);
     if (!transitions.length) {
-      if (!noteTransitionWait) autoLayoutNotes();
+      if (!noteTransitionWaits.has(owner)) autoLayoutStagedNotes();
       return;
     }
     positionNoteSides(boardEl, boardEl.querySelector('.scoreboard-main'));
-    if (noteTransitionWait) return;
+    if (noteTransitionWaits.has(owner)) return;
     // 기다리는 동안 새 전환이 시작될 수 있어, 끝날 때 다시 확인하고 남아 있으면 그것도 기다린다.
     const waitAll = list => Promise.allSettled(list.map(anim => anim.finished)).then(() => {
       const rest = runningBoardTransitions(boardEl);
       return rest.length ? waitAll(rest) : null;
     });
-    noteTransitionWait = waitAll(transitions).then(() => {
-      noteTransitionWait = null;
-      autoLayoutNotes();
+    noteTransitionWaits.add(owner);
+    waitAll(transitions).then(() => {
+      noteTransitionWaits.delete(owner);
+      runForBoard(owner, autoLayoutStagedNotes);
     });
   }
 
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [스코어보드 렌더링 - 배율] 슬라이더로 스코어보드 미리보기 배율 조정
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  const boardStageInner = $('boardStageInner');
   const boardStageWrap  = $('boardStageWrap');
   const boardScaleRange = $('boardScaleRange');
   const boardScaleLabel = $('boardScaleLabel');
@@ -1054,7 +1170,7 @@
   function syncBoardFullscreenScale() {
     if (boardFullscreenApplied === isBoardFullscreen()) return;
     initBoardScale();
-    autoLayoutNotes();
+    forEachStagedBoard(autoLayoutNotes);
   }
 
   // 터치 기기 전술판 배치(js/tactics/tactics.js: tacticsApplyTouchLayout)에서 점수판을 작게 줄이는 비율.
@@ -1064,8 +1180,7 @@
   function boardScaleFactor(pct){
     let s = pct / 100;
     if (document.body.classList.contains('tactics-active') && document.body.classList.contains('td-touch-board')) {
-      const boardEl = boardStageInner.querySelector('.board');
-      const boardW = boardEl ? boardEl.offsetWidth : 0;
+      const boardW = Math.max(0, ...stagedBoards().map(({ root }) => boardPartIn(root, 'board')?.offsetWidth || 0));
       const avail = document.body.clientWidth - 24;
       s = Math.min(s * TOUCH_BOARD_SHRINK, boardW > 0 ? avail / boardW : s);
     }
@@ -1122,16 +1237,62 @@
     }
   }
   window.syncBoardFloatingMenus = syncBoardFloatingMenus;
-  if (window.ResizeObserver) {
-    // 테마 전환 애니메이션처럼 점수판 크기가 바뀌는 동안 열린 메뉴가 따라간다.
-    new ResizeObserver(syncBoardFloatingMenus).observe(document.getElementById('board') || boardStageInner);
-  }
+  // 테마 전환 애니메이션처럼 점수판 크기가 바뀌는 동안 열린 메뉴가 따라간다.
+  const boardMenuObserver = window.ResizeObserver ? new ResizeObserver(syncBoardFloatingMenus) : null;
   // 배율 변경은 transform 전환(.2s)이라 크기 감지가 없으므로 전환이 끝난 뒤 맞춘다.
-  boardStageInner?.addEventListener('transitionend', event => {
-    if (event.target === boardStageInner) syncBoardFloatingMenus();
+  boardStageWrap?.addEventListener('transitionend', event => {
+    if (event.target.parentElement === boardStageWrap) syncBoardFloatingMenus();
   });
 
   let appliedBoardScale = 1;
+  /** 한 줄에 놓인 점수판 단위(득점자 박스 포함) 사이 간격(화면 배율 적용 전 px). */
+  const BOARD_ROW_GAP = 24;
+
+  /**
+   * 점수판 단위를 한 줄에 둘지 두 줄로 나눌지 정한다(최대 두 줄, 배율은 줄이지 않음).
+   * 두 줄이면 순서를 지키고 윗줄에 절반(올림)을 둔다. 그렇게 해서 한 줄이 넘치면 다른 나누기 중 들어가는 것을,
+   * 모두 넘치면 가장 긴 줄이 짧은 것을 쓴다. 항상 가장 긴 줄이 짧은 것을 고르면 득점자 이름이 바뀔 때마다
+   * 2+1과 1+2를 오갈 수 있다.
+   * @param {number[]} widths 점수판 단위 폭
+   * @param {number} gap 사이 간격
+   * @param {number} limit 한 줄에 쓸 수 있는 폭
+   * @returns {number} 윗줄에 둘 점수판 수. widths.length면 한 줄
+   */
+  function firstBoardRowCount(widths, gap, limit){
+    const rowWidth = list => list.reduce((sum, width) => sum + width, 0) + gap * Math.max(0, list.length - 1);
+    const count = widths.length;
+    if (count < 2 || rowWidth(widths) <= limit) return count;
+    const half = Math.ceil(count / 2);
+    const splits = Array.from({ length: count - 1 }, (_, index) => index + 1)
+      .sort((a, b) => Math.abs(a - half) - Math.abs(b - half) || b - a);
+    const widest = split => Math.max(rowWidth(widths.slice(0, split)), rowWidth(widths.slice(split)));
+    return splits.find(split => widest(split) <= limit)
+      ?? splits.reduce((best, split) => (widest(split) < widest(best) ? split : best));
+  }
+
+  /**
+   * 점수판 단위의 자연 높이(배율 적용 전). 시계 편집기와 득점자 편집창은 아래 패널 위에 겹쳐 띄우는 것이라
+   * 잠깐 숨기고 잰다. 안 그러면 편집창을 열 때마다 아래 패널이 밀려난다.
+   * 합계 점수·승부차기·득점자 표시 설정 메뉴는 점수판 메뉴 레이어(#boardMenuLayer)에 있어 측정 대상이 아니다.
+   */
+  function boardNaturalHeight(root){
+    const quickMenus = [...root.querySelectorAll('.clock-editor.active, .note-inline-editor')];
+    quickMenus.forEach(menu => { menu.style.display = 'none'; });
+    const height = root.scrollHeight;
+    quickMenus.forEach(menu => { menu.style.display = ''; });
+    return height;
+  }
+
+  /** 줄마다 가장 높은 점수판의 화면 높이. 줄 번호는 syncBoardPosition이 root.dataset.boardRow에 적는다. */
+  function boardRowHeights(){
+    const rows = [0];
+    stagedBoards().forEach(({ root }) => {
+      const row = Number(root.dataset.boardRow || 0);
+      rows[row] = Math.max(rows[row] || 0, boardNaturalHeight(root) * appliedBoardScale);
+    });
+    return rows;
+  }
+
   /**
    * 보드의 자연 높이에 마지막으로 적용한 배율을 곱해 래퍼의 높이를 동기화한다.
    * 빠른 입력 메뉴와 득점자 편집창은 본문 위에 겹쳐 표시되므로 측정 중 잠시 숨긴다.
@@ -1144,15 +1305,8 @@
   function syncBoardStageHeight(){
     // 두 뷰 모두 드래그 중에는 주변 패널을 고정하고 종료 시 최종 높이를 적용한다.
     if (window.fsmScaleDrag) return;
-    // wrap 높이를 실제 축소 높이에 맞게 조정.
-    // 타이머와 득점자 편집창은 아래 패널 위에 겹쳐 띄우는 것이라 scrollHeight에 들어가지 않도록
-    // 잠깐 숨기고 잰다. 안 그러면 편집창을 열 때마다 아래 패널이 밀려난다.
-    // 합계 점수·승부차기·득점자 표시 설정 메뉴는 점수판 메뉴 레이어(#boardMenuLayer)에 있어 측정 대상이 아니다.
-    const quickMenus = [...boardStageInner.querySelectorAll('#clockEditor.active, .note-inline-editor')];
-    quickMenus.forEach(menu => { menu.style.display = 'none'; });
-    const naturalH = boardStageInner.scrollHeight;
-    quickMenus.forEach(menu => { menu.style.display = ''; });
-    const height = (naturalH * appliedBoardScale) + 'px';
+    // wrap 높이를 실제 축소 높이에 맞게 조정. 두 줄이면 줄 높이를 더한다.
+    const height = boardRowHeights().reduce((sum, rowHeight) => sum + rowHeight, 0) + 'px';
     if (boardStageWrap.style.height !== height) {
       boardStageWrap.style.height = height;
       // 피치가 이미 고정 높이이면 부모가 커져도 자체 ResizeObserver는 울리지 않는다.
@@ -1180,28 +1334,34 @@
     }
     const s = boardScaleFactor(pct);
     appliedBoardScale = s;
-    boardStageInner.style.transition = 'none';
     // 드래그 중에는 기존 배치를 확대하고, 놓으면 글자와 이미지의 실제 배치 크기를 바꾼다.
     const preview = Boolean(window.fsmScaleDrag);
     const zoom = preview ? 1 : s;
     const transform = preview ? `scale(${s})` : '';
-    const layoutChanged = Number(boardStageInner.style.zoom || 1) !== zoom;
-    if (layoutChanged) {
-      boardStageInner.style.zoom = String(zoom);
-      boardStageInner.style.translate = '';
-      boardStageInner.dataset.positionShift = '0';
-      boardStageInner.dataset.positionShiftY = '0';
-    }
-    if (boardStageInner.style.transform !== transform) boardStageInner.style.transform = transform;
-    if (layoutChanged) {
-      const board = $('board');
+    const resized = stagedBoards().filter(({ root }) => {
+      root.style.transition = 'none';
+      // 브라우저는 zoom을 소수 여섯 자리로 저장한다. 그대로 비교하면 0.5599999 같은 배율(터치 전술판)이 매번 바뀐 것으로
+      // 보여 교체 장수가 있을 때 fsmBoardRender와 서로 끝없이 부른다.
+      const layoutChanged = Math.abs(Number(root.style.zoom || 1) - zoom) > 1e-5;
+      if (layoutChanged) {
+        root.style.zoom = String(zoom);
+        root.style.translate = '';
+        root.dataset.positionShift = '0';
+        root.dataset.positionShiftY = '0';
+        root.dataset.rowShiftY = '0';
+      }
+      if (root.style.transform !== transform) root.style.transform = transform;
+      return layoutChanged;
+    });
+    resized.forEach(item => withBoard(item, () => {
+      const board = currentFsmBoard();
       if (board) positionNoteSides(board, board.querySelector('.scoreboard-main'));
       // 글자가 새 배율의 실제 크기로 다시 그려지므로 시계 숫자의 세로 가운데도 다시 맞춘다.
       if (board?.classList.contains('fsm-board')) window.syncFsmTimerInk?.(board);
       // 교체 장수 점은 점수판 배율 x 화면 배율의 화면 픽셀 정수로 크기를 맞추므로 배율이 바뀌면 다시 계산한다.
       // 그대로 두면 4.5px처럼 소수 크기가 돼 같은 기둥 안에서 점마다 4px/5px로 다르게 그려진다.
       if (board?.classList.contains('fsm-board') && window.fsmSubsVisible?.()) window.fsmBoardRender?.();
-    }
+    }));
     syncBoardStageHeight();
     if(boardScaleLabel) boardScaleLabel.textContent = pct;
     if(boardScaleRange) boardScaleRange.value = pct;
@@ -1210,14 +1370,27 @@
       control.querySelector('output').textContent = `${pct}%`;
     });
     syncBoardPosition();
-    window.syncBelarusBoundaryPixelGrid?.();
-    window.syncEkstraklasaBoundaryPixelGrid?.();
+    syncBoundaryPixelGrids();
   }
 
-  // 득점자 박스와 배율을 포함한 실제 표시 영역을 기준으로 배치한다.
+  /** 실제 화면 픽셀에 경계를 맞추는 테마(벨라루스, 엑스트라클라사)를 쓰는 모든 점수판을 다시 맞춘다. */
+  function syncBoundaryPixelGrids() {
+    forEachStagedBoard(() => {
+      window.syncBelarusBoundaryPixelGrid?.();
+      window.syncEkstraklasaBoundaryPixelGrid?.();
+    });
+  }
+
+  /**
+   * 득점자 박스와 배율을 포함한 실제 표시 영역을 기준으로 점수판을 배치한다.
+   * 점수판이 여러 개면 줄을 정하고(firstBoardRowCount) 줄마다 왼쪽부터 붙인 뒤, 점수판 하나일 때와 같은 계산으로
+   * 그 줄 전체를 위치 설정(왼쪽/가운데/오른쪽)에 맞춰 옮긴다. 크기는 바꾸지 않아 크기 감지가 반복되지 않는다.
+   */
   function syncBoardPosition() {
-    const stage = $('boardStageInner'), wrap = $('boardStageWrap'), board = $('board');
-    if (!stage || !wrap || !board || !board.offsetWidth) return;
+    const wrap = boardStageWrap;
+    const units = stagedBoards().map(({ root }) => ({ stage: root, board: boardPartIn(root, 'board') }))
+      .filter(unit => unit.board?.offsetWidth);
+    if (!wrap || !units.length) return;
     const position = ['left', 'right'].includes(state.boardPosition) ? state.boardPosition : 'center';
     if (document.body.dataset.boardPosition !== position) {
       // 닫힌 메뉴가 반대편으로 옮겨질 때 화면을 가로질러 미끄러지지 않도록 이번 변경만 전환 효과를 끕니다.
@@ -1228,35 +1401,73 @@
     }
     const bounds = wrap.getBoundingClientRect();
     const surfaceScale = bounds.width / wrap.offsetWidth || 1;
-    const previous = Number(stage.dataset.positionShift || 0) * surfaceScale;
-    const notes = ['homeNoteSide', 'awayNoteSide'].map($).filter(node =>
-      state.noteEnabled && node && node.offsetWidth && getComputedStyle(node).display !== 'none');
-    const nodes = [board, ...notes];
-    const rect = board.getBoundingClientRect();
-    const left = rect.left - previous, right = rect.right - previous;
-    let shift = position === 'left' ? bounds.left + 16 - left
-      : position === 'right' ? bounds.right - 16 - right : 0;
-    const boxes = nodes.map(node => node.getBoundingClientRect());
-    const min = Math.min(...boxes.map(box => box.left - previous));
-    const max = Math.max(...boxes.map(box => box.right - previous));
-    const lower = bounds.left + 8 - min, upper = bounds.right - 8 - max;
-    shift = lower <= upper ? Math.max(lower, Math.min(upper, shift)) : (lower + upper) / 2;
-    // 이동으로 로고 경계의 픽셀 정렬이 달라지지 않도록 화면 픽셀 단위로 옮깁니다.
     const dpr = window.devicePixelRatio || 1;
-    shift = Math.round(shift * dpr) / dpr;
-    const positionChanged = Math.abs(shift - previous) > .5;
-    if (positionChanged) {
-      pendingPositionFlash = true;
-      requestAnimationFrame(() => { pendingPositionFlash = false; });
-    }
-    if (positionChanged && stage.querySelector('.flash-update')) {
-      stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
-      flashElement(stage);
-    }
-    stage.dataset.positionShift = shift / surfaceScale;
-    const shiftY = boardPixelSnapShiftY(stage, board, surfaceScale);
-    const zoom = Number(stage.style.zoom || 1);
-    stage.style.translate = `${shift / surfaceScale / zoom}px ${shiftY / zoom}px`;
+    // 1. 이미 옮긴 거리를 뺀 자리에서 점수판과 보이는 득점자 박스의 좌우 끝을 잰다.
+    units.forEach(unit => {
+      const { stage, board } = unit;
+      const previous = unit.previous = Number(stage.dataset.positionShift || 0) * surfaceScale;
+      const notes = ['homeNoteSide', 'awayNoteSide'].map(part => boardPartIn(stage, part)).filter(node =>
+        state.noteEnabled && node && node.offsetWidth && getComputedStyle(node).display !== 'none');
+      const boxes = [board, ...notes].map(node => node.getBoundingClientRect());
+      unit.left = boxes[0].left - previous;
+      unit.right = boxes[0].right - previous;
+      unit.min = Math.min(...boxes.map(box => box.left - previous));
+      unit.max = Math.max(...boxes.map(box => box.right - previous));
+      unit.offset = 0;
+    });
+    // 2. 줄을 나누고 줄 안에서 왼쪽부터 간격을 두고 붙인다. 점수판이 하나면 offset은 0이다.
+    const multiple = units.length > 1;
+    const gap = BOARD_ROW_GAP * surfaceScale;
+    const first = firstBoardRowCount(units.map(unit => unit.max - unit.min), gap, bounds.width - 16 * surfaceScale);
+    const rows = [units.slice(0, first), units.slice(first)].filter(row => row.length);
+    let rowsChanged = false;
+    rows.forEach((row, index) => {
+      let cursor = 0;
+      row.forEach(unit => {
+        if (multiple) {
+          unit.offset = cursor - unit.min;
+          cursor += unit.max - unit.min + gap;
+        }
+        if (unit.stage.dataset.boardRow !== String(index)) {
+          unit.stage.dataset.boardRow = index;
+          rowsChanged = true;
+        }
+      });
+    });
+    if (rowsChanged) syncBoardStageHeight();
+    const rowHeights = multiple ? boardRowHeights() : [0];
+    // 3. 줄마다 위치 설정에 맞추고, 득점자 박스가 화면 밖으로 나가지 않게 민다.
+    rows.forEach((row, index) => {
+      const left = row[0].left + row[0].offset, right = row.at(-1).right + row.at(-1).offset;
+      let rowShift = position === 'left' ? bounds.left + 16 - left
+        : position === 'right' ? bounds.right - 16 - right
+        : multiple ? (bounds.left + bounds.right - left - right) / 2 : 0;
+      const min = Math.min(...row.map(unit => unit.min + unit.offset));
+      const max = Math.max(...row.map(unit => unit.max + unit.offset));
+      const lower = bounds.left + 8 - min, upper = bounds.right - 8 - max;
+      rowShift = lower <= upper ? Math.max(lower, Math.min(upper, rowShift)) : (lower + upper) / 2;
+      const rowTop = rowHeights.slice(0, index).reduce((sum, height) => sum + height, 0);
+      // 줄 위치도 화면 픽셀 단위로 옮겨 boardPixelSnapShiftY의 세로 맞춤이 줄마다 달라지지 않게 한다.
+      const rowShiftY = Math.round(rowTop * surfaceScale * dpr) / dpr / surfaceScale;
+      row.forEach(unit => {
+        const { stage, board, previous } = unit;
+        // 이동으로 로고 경계의 픽셀 정렬이 달라지지 않도록 화면 픽셀 단위로 옮깁니다.
+        const shift = Math.round((unit.offset + rowShift) * dpr) / dpr;
+        if (Math.abs(shift - previous) > .5 || Math.abs(rowShiftY - Number(stage.dataset.rowShiftY || 0)) > .5) {
+          pendingPositionFlash.add(stage);
+          requestAnimationFrame(() => pendingPositionFlash.delete(stage));
+          if (stage.querySelector('.flash-update')) {
+            stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
+            flashElement(stage);
+          }
+        }
+        stage.dataset.positionShift = shift / surfaceScale;
+        const shiftY = boardPixelSnapShiftY(stage, board, surfaceScale) + rowShiftY;
+        stage.dataset.rowShiftY = rowShiftY;
+        const zoom = Number(stage.style.zoom || 1);
+        stage.style.translate = `${shift / surfaceScale / zoom}px ${shiftY / zoom}px`;
+      });
+    });
     window.syncScoreboardMenuPosition?.();
     syncBoardFloatingMenus();
   }
@@ -1336,9 +1547,11 @@
     // 숨긴 보드에서 폴링한 경우 팀명 폭이 0 기준으로 계산된다. 복귀한 화면에서 보드와 득점자를 함께 복원한다.
     if (wasWatching && !watching) requestAnimationFrame(() => {
       if (document.body.classList.contains('watch-active')) return;
-      render();
-      if (typeof fsmBoardRender === 'function') fsmBoardRender();
-      autoLayoutNotes();
+      forEachStagedBoard(() => {
+        render();
+        if (typeof fsmBoardRender === 'function') fsmBoardRender();
+        autoLayoutNotes();
+      });
     });
     wasWatching = watching;
   });
@@ -1346,7 +1559,7 @@
     if (noteResizeFrame !== null) return;
     noteResizeFrame = requestAnimationFrame(() => {
       noteResizeFrame = null;
-      autoLayoutNotes();
+      forEachStagedBoard(autoLayoutNotes);
     });
   });
 
@@ -1361,19 +1574,41 @@
   boardFullscreenMedia.addEventListener('change', syncBoardFullscreenScale);
   window.addEventListener('resize', syncBoardFullscreenScale);
 
-  if (window.ResizeObserver && boardStageInner) {
-    new ResizeObserver(entries => {
-      const size = entries[0]?.contentRect;
-      if (!size || size.height <= 0) return;
+  const boardStageObserver = window.ResizeObserver ? new ResizeObserver(entries => {
+      if (!entries.some(entry => entry.contentRect.height > 0)) return;
       // 높이 전환은 배율 변경이 아니다. 브라우저가 배치를 계산한 직후 높이만
       // 반영해 다음 프레임의 전체 배율 재적용과 한 프레임 지연을 피한다.
       syncBoardStageHeight();
       // 전환 중 득점자와 팀 영역의 폭도 바뀔 수 있어 기존 위치·픽셀 보정은 유지한다.
       syncBoardPosition();
-      window.syncBelarusBoundaryPixelGrid?.();
-      window.syncEkstraklasaBoundaryPixelGrid?.();
-    }).observe(boardStageInner);
+      syncBoundaryPixelGrids();
+  }) : null;
+  // 전환 애니메이션 중에는 득점자 위치만 따라가고 끝난 뒤 한 번 피팅한다(autoLayoutNotesOnResize).
+  const boardNoteObserver = window.ResizeObserver ? new ResizeObserver(entries => {
+    // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
+    const all = entries.some(entry => entry.target === boardStageWrap);
+    const changed = all ? stagedBoards() : new Set(entries.map(entry => boardOfNode(entry.target)));
+    changed.forEach(board => runForBoard(board, autoLayoutNotesOnResize));
+  }) : null;
+
+  /** 점수판 하나의 크기 변화를 스테이지 배치·득점자·메뉴 위치에 연결한다. 관찰자는 모든 점수판이 같이 쓴다. */
+  function watchBoardLayout({ root }) {
+    const board = boardPartIn(root, 'board');
+    if (!board || !boardStageObserver) return;
+    boardMenuObserver.observe(board);
+    boardStageObserver.observe(root);
+    boardNoteObserver.observe(board);
+    board.querySelectorAll('.scoreboard-main, .scoreboard-timer, .time, .extra-time')
+      .forEach(node => boardNoteObserver.observe(node));
   }
+  /** 점수판이 2개 이상이면 줄 배치용 CSS를 켠다. 하나면 기존 화면과 같은 규칙을 쓴다. */
+  function syncBoardStageMode() {
+    boardStageWrap?.classList.toggle('is-multi', stagedBoards().length > 1);
+  }
+  document.addEventListener('boards:change', event => {
+    syncBoardStageMode();
+    if (event.detail?.added) watchBoardLayout(event.detail.added);
+  });
 
   // [이벤트 등록] 배율 슬라이더 및 리셋 버튼
   boardScaleRange?.addEventListener('input', e=>{

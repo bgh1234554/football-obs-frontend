@@ -28,6 +28,42 @@
   // withBoard로 잠시 바꾼 현재 점수판. 없으면 선택된 점수판이 현재 점수판이다.
   let activeBoardOverride = null;
 
+  // 새 점수판을 만들 원본(D-5a). 렌더가 인라인 스타일, 로고 보정, 편집창을 붙이기 전의 마크업을 보관한다.
+  // 이 파일은 점수판을 건드리는 스크립트보다 먼저 실행된다. template 안의 이미지는 받지 않는다.
+  const boardRootTemplate = document.createElement('template');
+  {
+    const source = document.getElementById('boardStageInner');
+    if (source) boardRootTemplate.innerHTML = source.outerHTML;
+    // 문서에 같은 ID가 둘이 되지 않게 지운다. 요소는 data-fsm-part로 찾는다.
+    boardRootTemplate.content.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+  }
+
+  /**
+   * 점수판 화면 요소를 하나 더 만들어 스테이지에 붙인다(D-5a). 점수판으로 쓰려면 addBoard(root)로 등록한다.
+   * @returns {HTMLElement} ID 없이 data-fsm-part만 있는 점수판 단위 컨테이너
+   */
+  function createBoardRoot(){
+    const root = document.importNode(boardRootTemplate.content, true).firstElementChild;
+    document.getElementById('boardStageWrap').append(root);
+    return root;
+  }
+
+  /** @returns {object[]} 스테이지에 놓인 점수판. 순서는 boards와 같다. */
+  function stagedBoards(){
+    const wrap = document.getElementById('boardStageWrap');
+    return boards.filter(board => board.root?.parentElement === wrap);
+  }
+
+  /** 스테이지의 점수판마다 fn을 그 점수판을 현재 점수판으로 두고 실행한다. */
+  function forEachStagedBoard(fn){
+    stagedBoards().forEach(board => withBoard(board, () => fn(board)));
+  }
+
+  /** @returns {object|undefined} 그 노드를 담고 있는 점수판 */
+  function boardOfNode(node){
+    return boards.find(board => board.root?.contains(node));
+  }
+
   /**
    * 점수판 root 안에서 data-fsm-part 요소를 찾는다.
    * @param {Element|null} root 점수판 단위 컨테이너(1번은 #boardStageInner)
@@ -163,7 +199,7 @@
   }
 
   /**
-   * 점수판을 하나 더 등록한다. 화면에 띄우는 마크업(root)은 호출하는 쪽이 만든다(D-5).
+   * 점수판을 하나 더 등록하고 boards:change로 알린다. 화면 요소(root)는 createBoardRoot로 만든다.
    * state는 새로 만들고 공통 설정은 boardSettings를 같이 쓴다. 번호는 비어 있는 가장 작은 수다.
    * @param {Element} root data-fsm-part 요소를 담은 점수판 단위 컨테이너
    * @returns {object|null} 등록한 점수판. 이미 최대 개수면 null
@@ -173,6 +209,8 @@
     const id = [1, 2, 3, 4].find(n => !boards.some(board => board.id === n));
     const board = createBoardInstance(id, root, createBoardState());
     boards.push(board);
+    // render.js가 스테이지 배치와 크기 감지에 새 점수판을 넣는다.
+    document.dispatchEvent(new CustomEvent('boards:change', { detail: { added: board } }));
     return board;
   }
 

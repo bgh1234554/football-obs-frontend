@@ -155,10 +155,7 @@ const multi=await page.evaluate(async base=>{
  const frames=async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);};
  const make=(id,home,away)=>{const d=structuredClone(base);d.matchInfo={...d.matchInfo,fixtureId:id,status:'2H',elapsed:60,homeScore:home,awayScore:away};return d;};
  const panelId=()=>document.querySelector('.page.active [data-events-panel]')?.dataset.evFixtureId;
- // 1번 점수판 마크업을 복사해 ID만 뺀 서브 점수판(화면 밖). D-5 전까지는 점수판 추가 화면이 없다.
- const subRoot=document.getElementById('boardStageInner').cloneNode(true);
- subRoot.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));subRoot.removeAttribute('id');
- Object.assign(subRoot.style,{position:'fixed',left:'-5000px',top:'0'});document.body.append(subRoot);
+ const subRoot=createBoardRoot();
  let sub=null;
  try{
   state.manualMode=false;activatePage('main-small');
@@ -228,11 +225,6 @@ async function verifyBoardRestore(browser,base,errors){
   if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});
   return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'}[path.extname(f)]||'application/octet-stream'});
  });
- // D-5a 전까지는 점수판을 더 그리는 화면이 없어, 1번 점수판을 ID 없이 복제해 화면 밖에 둔다.
- await context.addInitScript(()=>{window.createBoardRoot=()=>{
-  const node=document.getElementById('boardStageInner').cloneNode(true);node.removeAttribute('id');
-  node.querySelectorAll('[id]').forEach(item=>item.removeAttribute('id'));
-  Object.assign(node.style,{position:'fixed',left:'-5000px',top:'0'});document.body.append(node);return node;};});
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
  const read=()=>page.evaluate(()=>({ids:boards.map(b=>b.id),selected:selectedBoard().id,
   boards:Object.fromEntries(boards.map(b=>[b.id,{score:[b.state.homeScore,b.state.awayScore],shown:b.el.homeScore.textContent.trim(),name:b.state.homeName,
