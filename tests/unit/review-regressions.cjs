@@ -409,7 +409,7 @@ for(const larger of ['home','away'])for(const combined of [false,true]){
  const localStorage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem(k,v){
   const used=[...store].reduce((sum,[key,value])=>sum+(key===k?0:value.length),0);
   if(used+v.length>budget)throw Object.assign(new Error(),{name:'QuotaExceededError'});store.set(k,v);}};
- const c={console:{warn(){}},$:()=>null,window:{},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4};
+ const c={console:{warn(){}},$:()=>null,window:{},document:{addEventListener(){}},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4};
  vm.createContext(c);vm.runInContext(read('js/core/state.js')+read('js/core/board-storage.js')+`
   const make=(id,home,away)=>{const s=createBoardState();s.homeLogo=home;s.awayLogo=away;s.homeScore=id;return {id,state:s,poll:{cacheId:String(id)}};};
   const boards=[make(1,'a'.repeat(3000),'b'.repeat(2000)),make(2,'c'.repeat(6000),'d'.repeat(1000))];let picked=0;

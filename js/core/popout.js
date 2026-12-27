@@ -151,13 +151,35 @@ function popoutFollowSelection(boardId) {
 }
 
 /**
+ * 메인 창이 점수판을 지우거나 되돌려 번호가 바뀌면 이 별도 창의 점수판 번호도 바꾼다. 그대로 두면
+ * 이 창에서 고친 값이 그 번호를 이어받은 다른 점수판에 들어간다. 이 창을 연 탭이 보낸 것만 따른다.
+ * 점수판이 지워졌으면 선택을 따라가는 창은 새로 선택된 점수판으로 다시 열고, 경기별 입력창은 입력하던
+ * 내용을 잃지 않게 그대로 두되 어느 점수판에도 반영되지 않게 한다(라인업·이벤트 수정은 경기 ID로 저장됨).
+ */
+function receiveBoardRenumber(newValue) {
+  let message = null;
+  try { message = JSON.parse(newValue || 'null'); } catch {}
+  if (!message?.ids || message.tab !== currentBoardsTab()) return;
+  const next = message.ids[boards[0].id];
+  if (next === undefined) return;
+  boards[0].id = Number.isInteger(next) ? next : 0;
+  if (next === null) {
+    let selectedId = 1;
+    try { selectedId = window.opener.selectedBoard().id; } catch {}
+    popoutFollowSelection(selectedId);
+  }
+}
+
+/**
  * SKEY storage 이벤트를 저장값에 적힌 점수판(boardId)으로 보낸다. 별도 창이 고치는 사이 메인 창에서
  * 선택을 바꿔도 다른 점수판을 덮지 않는다. boardId가 없는 값(이전 버전 탭)은 선택된 점수판으로 본다.
+ * 점수판이 여러 개면 탭마다 목록과 번호가 달라 다른 탭이 적은 번호는 이 탭의 다른 경기일 수 있으므로 무시한다.
  */
 function receiveScoreboardStorage(newValue) {
   let saved = null;
   try { saved = JSON.parse(newValue || 'null'); } catch {}
   if (!saved) return;
+  if ((saved.tab ?? null) !== currentBoardsTab() && Math.max(boards.length, readSavedBoards().length) > 1) return;
   const boardId = saved.boardId ?? selectedBoard().id;
   const board = boards.find(item => item.id === boardId);
   if (window.__POPOUT_MODE__) {
@@ -378,6 +400,7 @@ if (window.__POPOUT_MODE__) {
       // 저장하면서 메인 창의 변경사항을 되돌려버린다. 메인 창과 동일한 필드별 규칙으로
       // 동기화한다(syncScoreboardStateFromStorage 참고).
       if (event.key === SKEY) receiveScoreboardStorage(event.newValue);
+      if (event.key === BOARDS_RENUMBER_KEY) receiveBoardRenumber(event.newValue);
     });
   })();
 } else {

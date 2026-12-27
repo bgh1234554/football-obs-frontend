@@ -2653,7 +2653,7 @@ function shouldKeepLineupInitial(shortName, bases = lineupInitialCollisionBaseNa
  *    단, 양 팀 선발+교체 전체에서 이니셜을 제거했을 때 동명이인이 생기면 식별을 위해 이니셜을 유지.
  *    long 모드에선 hideInitial 무시(풀네임 형식이 깨짐).
  */
-function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
+function pickName(player, category, { preserveSurnameBreaks = false, forceShort = false } = {}) {
   if (!player) return '';
   // 포메이션 pill만 원본 경계를 받아 피팅 단계에서 사용한다.
   const display = preserveSurnameBreaks ? formatLatinPlayerName : formatPlayerDisplayName;
@@ -2678,7 +2678,7 @@ function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
   const displayShortName = shouldHideInitial && !shouldKeepLineupInitial(shortName)
     ? stripLeadingLineupInitial(shortName) || shortName
     : shortName;
-  if (isLongName(category) && longName) return display(longName);
+  if (!forceShort && isLongName(category) && longName) return display(longName);
   // 이니셜 포함 shortname도 다른 선수와 동일하면 풀네임으로
   if (longName && (category === 'lineup' || category === 'roster')) {
     const normDisplay = normalizePlayerShortName(displayShortName);
@@ -2811,7 +2811,7 @@ function renderSettingsLiveExample(container, category) {
   }[category] || [];
   // 무관한 설정 변경으로 iframe과 높이 측정이 다시 시작되지 않게 한다.
   const signature = category === 'teamName'
-    ? JSON.stringify([category, boardTheme, loadedBoard ? document.querySelector('#board')?.outerHTML : getSetting('teamName')])
+    ? JSON.stringify([category, boardTheme, loadedBoard ? currentFsmBoard()?.outerHTML : getSetting('teamName')])
     : JSON.stringify([category, ...keys.map(key => getSetting(key)), getSetting('uiMode'), ['lineup', 'camera'].includes(category) ? state?.colors : null]);
   if (container.dataset.renderSignature === signature) return;
   container.dataset.renderSignature = signature;
@@ -2854,7 +2854,7 @@ function renderSettingsLiveExample(container, category) {
     });
     content = `<div class="preview-events">${goal.outerHTML}${substitution.outerHTML}</div>`;
   } else if (category === 'teamName') {
-    const source = document.querySelector('#board');
+    const source = currentFsmBoard();
     if (source) {
       const board = source.cloneNode(true);
       board.classList.remove('fsm-starting');
@@ -3386,8 +3386,11 @@ function initSettingsPopup() {
       if (container) renderSettingsLiveExample(container, 'teamName');
     });
   };
-  const board = document.querySelector('#board');
-  if (board) new MutationObserver(refreshBoardPreview).observe(board, { subtree: true, childList: true, attributes: true, characterData: true });
+  // 예시는 선택된 점수판을 보여 준다. 다른 점수판의 시계가 바뀔 때는 다시 그리지 않는다.
+  onBoardRoot(root => new MutationObserver(() => {
+    if (selectedBoard().root === root) refreshBoardPreview();
+  }).observe(boardPartIn(root, 'board'), { subtree: true, childList: true, attributes: true, characterData: true }));
+  document.addEventListener('board:selected', refreshBoardPreview);
   new MutationObserver(refreshBoardPreview).observe(document.head, { subtree: true, childList: true, attributes: true, attributeFilter: ['href'] });
   document.getElementById('settingsBgPresetOpen')?.addEventListener('click', openBackgroundPicker);
   document.getElementById('settingsBgPresetClear')?.addEventListener('click', () => commitBackgroundImage({ source: 'preset', preset: 'off', src: '' }));

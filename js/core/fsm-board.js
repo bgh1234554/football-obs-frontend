@@ -544,6 +544,13 @@ function releaseUnusedFsmThemeLinks() {
   });
 }
 
+/** 되돌릴 수 없게 된(지운 뒤 시간이 지난) 점수판이 쓰던 테마 link를 놓아준다. */
+function releaseBoardTheme(board) {
+  cancelPendingFsmTheme(board);
+  fsmThemeLinks.forEach(entry => entry.users.delete(board));
+  releaseUnusedFsmThemeLinks();
+}
+
 /** 지금 다루는 점수판의 대기 중인 테마 요청을 취소한다. */
 function cancelPendingFsmTheme(board = currentBoard()) {
   const theme = board.theme;
@@ -679,19 +686,41 @@ function changeCSS(cssFile, requestedTheme = _currentTheme) {
   const newlink = entries[entries.length - 1].link;
   theme.pendingLink = newlink;
   theme.pendingChain = chain;
+  // 새로 만든 점수판은 테마 없이 그려지면 크기가 몇 번 바뀌어 아래 패널까지 출렁인다. 준비된 뒤 한 번에 넣는다.
+  const firstTheme = !theme.link && !board.root.id;
+  if (firstTheme) {
+    board.root.classList.add('is-awaiting-theme');
+    window.syncBoardStageMode?.();
+  }
   Promise.all(entries.map(entry => entry.ready)).then(() => {
     if (theme.pendingLink !== newlink) return;
     // CSS가 준비돼도 경기 로딩 직후의 무거운 프레임이 지나간 뒤에 교체해 전환 애니메이션이 그 프레임과 겹치지 않게 한다.
     // 기다리는 동안에도 pendingLink로 남아 있어 다른 테마 요청이 오면 이 교체는 취소된다.
-    whenBoardFramesSettle(() => {
+    const swap = () => {
       if (theme.pendingLink === newlink && boards.includes(board)) withBoard(board, () => swapThemeLink(newlink, requestedTheme));
-    });
+    };
+    // 새 점수판은 이어질 전환 애니메이션이 없으므로 기다리지 않는다.
+    if (firstTheme) swap(); else whenBoardFramesSettle(swap);
   }, () => {
     if (theme.pendingLink !== newlink) return;
     entries.forEach(entry => { if (!entry.loaded) { entry.users.clear(); entry.pending.clear(); } });
     cancelPendingFsmTheme(board);
+    revealNewBoard(board);
     console.warn('Scoreboard theme stylesheet failed to load:', href);
     if (boards.includes(board)) withBoard(board, () => window.fsmBoardRender());
+  });
+}
+
+/** 첫 테마와 글꼴이 준비된 새 점수판을 스테이지에 넣고 같은 프레임에 배치한다. 글꼴이 늦으면 NEW_BOARD_FONT_WAIT_MS만 기다린다. */
+const NEW_BOARD_FONT_WAIT_MS = 400;
+function revealNewBoard(board) {
+  if (!board.root.classList.contains('is-awaiting-theme')) return;
+  void board.root.offsetWidth; // 테마 글꼴 요청을 시작한다.
+  Promise.race([document.fonts?.ready, new Promise(resolve => setTimeout(resolve, NEW_BOARD_FONT_WAIT_MS))]).then(() => {
+    // 기다리는 동안 다른 테마로 바뀌었으면 그 테마가 적용될 때 다시 부른다.
+    if (board.theme.pendingLink || !board.root.classList.contains('is-awaiting-theme')) return;
+    board.root.classList.remove('is-awaiting-theme');
+    if (boards.includes(board)) window.relayoutBoardsNow();
   });
 }
 
@@ -775,6 +804,7 @@ function swapThemeLink(newlink, requestedTheme) {
         const target = frames[frames.length - 1]?.backgroundColor;
         if (target === 'transparent' || target === 'rgba(0, 0, 0, 0)') animation.finish();
       }));
+    revealNewBoard(owner);
     // 실제 글꼴 로딩 완료는 공통 loadingdone 처리에서 다시 그린다.
     // 이미 준비된 fonts.ready로 같은 전환을 한 번 더 갱신하지 않는다.
   }));
@@ -1169,9 +1199,13 @@ function applyTheme(theme, logoUrl) {
  */
 function setFsmTeamName(side, id) {
   const text = currentBoardPart(id);
-  if (!text) return;
+  if (text) writeFsmTeamName(text, scoreboardTeamLabel(side));
+}
+
+/** 팀명 요소에 이름을 쓰고 글꼴을 고른다. 너비 계산(adjustScoreboardWidth)이 다른 이름을 잠깐 넣어 잴 때도 쓴다. */
+function writeFsmTeamName(text, label) {
   // 조합형 A + 악센트도 Á와 동일하게 처리한다. 저장된 팀명이나 닉네임은 바꾸지 않는다.
-  const name = scoreboardTeamDisplayName(side).normalize('NFC');
+  const name = label.normalize('NFC');
   if (text.textContent !== name) text.textContent = name;
   const latin = /[µÀ-ÅÇ-ÏÑ-ÖÙ-Ýà-äç-ïñ-öù-ýÿ-ĐĒ-ĥĨ-İĴ-ķĹ-ľŃ-ňŌ-őŔ-ťŨ-ɏʒʼˆˉẀ-ẅỲỳﬀ-ﬄ]/u;
   const greek = /[ΆΈ-ΊΌΎ-ΐΪ-ΰςϊ-ώἀ-ἕἘ-Ἕἠ-ὅὈ-Ὅὐ-ὗὙὛὝὟ-ώᾀ-ᾴᾶ-ᾼιῂ-ῄῆ-ῌῐ-ΐῖ-Ίῠ-Ῥῲ-ῴῶ-ῼ]/u;
@@ -1447,42 +1481,93 @@ function syncFsmTimerInk(board) {
 }
 window.syncFsmTimerInk = syncFsmTimerInk;
 
-/** 팀명 글자가 실제로 그려진 픽셀의 상하 경계로 세로 보정값을 구한다. 같은 글꼴·문자열·배율은 다시 그리지 않는다. */
-const fsmNameInkOffsetCache = new Map();
-function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
-  const key = `${font}|${renderScale}|${value}`;
-  if (fsmNameInkOffsetCache.has(key)) return fsmNameInkOffsetCache.get(key);
-  const context = document.createElement('canvas').getContext('2d');
+/**
+ * 팀명 글자가 화면에 그려진 픽셀의 세로 가운데가 기준선에서 얼마나 위에 있는지(화면 픽셀) 잰다.
+ * 글꼴 수치는 실제로 그려진 픽셀과 최대 1px쯤 달라 같은 크기로 직접 그려 본다. 같은 글꼴·문자열은 다시 그리지 않는다.
+ */
+const fsmNameInkCache = new Map();
+function measureFsmNameInk(font, value, size) {
+  const key = `${font}|${value}`;
+  if (fsmNameInkCache.has(key)) return fsmNameInkCache.get(key);
+  const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
   context.font = font;
-  const metrics = context.measureText(value);
-  let offset = null;
-  if (value && Number.isFinite(metrics.fontBoundingBoxAscent)) {
-    const baseline = Math.ceil(parseFloat(fontSize) * 2);
-    context.canvas.width = Math.ceil((metrics.width + 16) * renderScale);
-    context.canvas.height = Math.ceil(baseline * 2 * renderScale);
-    context.font = font;
-    context.scale(renderScale, renderScale);
-    context.fillText(value, 8, baseline);
-    const pixels = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
-    let top = pixels.height, bottom = -1;
-    for (let y = 0; y < pixels.height; y++) {
-      for (let x = 0; x < pixels.width; x++) {
-        if (pixels.data[(y * pixels.width + x) * 4 + 3] >= 192) {
-          top = Math.min(top, y);
-          bottom = Math.max(bottom, y);
-        }
-      }
-    }
-    if (bottom >= top) offset = baseline - (top + bottom + 1) / (2 * renderScale)
-      - (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
-  }
+  const baseline = Math.ceil(size * 1.5);
+  const width = context.canvas.width = Math.ceil(context.measureText(value).width + 16);
+  const height = context.canvas.height = baseline * 2;
+  context.font = font;
+  context.fillText(value, 8, baseline);
+  const { data } = context.getImageData(0, 0, width, height);
+  // 줄마다 가장 진한 픽셀. 맨 위와 아래 줄은 번진 정도만큼만 높이로 친다.
+  const rows = Array.from({ length: height }, (_, y) => {
+    let max = 0;
+    for (let x = 0; x < width; x++) max = Math.max(max, data[(y * width + x) * 4 + 3]);
+    return max / 255;
+  });
+  const top = rows.findIndex(cover => cover > .1), bottom = rows.findLastIndex(cover => cover > .1);
+  const ink = top < 0 ? null : baseline - (top + 1 - rows[top] + bottom + rows[bottom]) / 2;
   // 글꼴 로딩 전 측정값이 남지 않도록 결과가 있을 때만 보관한다.
-  if (offset !== null && document.fonts.status === 'loaded') {
-    if (fsmNameInkOffsetCache.size > 200) fsmNameInkOffsetCache.clear();
-    fsmNameInkOffsetCache.set(key, offset);
+  if (ink !== null && document.fonts.status === 'loaded') {
+    if (fsmNameInkCache.size > 200) fsmNameInkCache.clear();
+    fsmNameInkCache.set(key, ink);
   }
-  return offset;
+  return ink;
 }
+
+/**
+ * 팀명 글자를 팀 칸의 세로 가운데에 맞춘다. 글자가 그려지는 픽셀은 배율마다 달라서 배율이 바뀔 때도 다시 부른다(render.js applyBoardScale).
+ * @param {HTMLElement} board 점수판 요소.
+ */
+function syncFsmNameInk(board) {
+  const doc = board.ownerDocument;
+  const cards = ['.teams-left', '.teams-right'].map(selector => board.querySelector(selector));
+  const texts = cards.map(card => card?.querySelector('.team-name .text'));
+  if (!texts.every(Boolean)) return;
+  // 팀명마다 따로 가운데를 맞추면 '로디나'/'스파르타크'처럼 글자 높이가 거의 같아도 반올림 차이로 한쪽만 1px 올라가 보인다.
+  // 두 팀명의 글자 가운데 차이가 화면 0.6px 이내면 평균을 써서 홈/원정 기준선을 같게 둔다. 차이가 크면 팀명별 가운데를 우선한다.
+  texts.forEach((text, index) => {
+    // 글꼴의 줄 박스가 아니라 실제 글자 높이를 기준으로 가운데 정렬한다.
+    // 점수판 배율은 zoom이라 글자가 줄어든 실제 크기로 그려지고, 줄의 ascent와 글자 기준선은 정수 px로 반올림된다.
+    // 배율 전 크기로 재면 75%에서 1.5px 위로 뜨는 것처럼 배율마다 어긋나므로 실제 크기로 재고 기준선을 화면 픽셀에 맞춘다.
+    const textStyle = getComputedStyle(text);
+    const fontAt = px => `${textStyle.fontWeight} ${px}px ${textStyle.fontFamily}`;
+    const fontSize = parseFloat(textStyle.fontSize);
+    const cardStyle = getComputedStyle(cards[index]);
+    text.style.transform = 'none';
+    const cardRect = cards[index].getBoundingClientRect();
+    const range = doc.createRange();
+    range.selectNodeContents(text);
+    const lineTop = range.getBoundingClientRect().top;
+    const layoutScale = cardRect.height / cards[index].offsetHeight || 1;
+    // 팀컬러 띠와 팀명 칸 사이의 1px 경계선도 빼고 남은 높이에서 가운데를 맞춥니다.
+    // K리그(하단)와 체코·엑스트라클라사(상단)는 경계선을 가상 요소로 그려 box-shadow로는 판별되지 않는다.
+    const colorEdge = board.dataset.fsmColorEdge;
+    const stripEdge = colorEdge === 'strip' && (cardStyle.boxShadow !== 'none' || _currentTheme === 'kleague') ? 1 : 0;
+    const topStripEdge = colorEdge === 'strip-top' ? 1 : 0;
+    const topInset = (parseFloat(cardStyle.borderTopWidth) || 0) + (parseFloat(cardStyle.paddingTop) || 0) + topStripEdge;
+    const bottomInset = (parseFloat(cardStyle.borderBottomWidth) || 0) + (parseFloat(cardStyle.paddingBottom) || 0) + stripEdge;
+    const contentCenter = cardRect.top + (cardRect.height + (topInset - bottomInset) * layoutScale) / 2;
+    const dpr = (doc.defaultView || window).devicePixelRatio || 1;
+    const zoom = text.currentCSSZoom || 1;
+    const drawnSize = fontSize * layoutScale * dpr;
+    const context = doc.createElement('canvas').getContext('2d');
+    context.font = fontAt(fontSize * zoom);
+    const ascent = Math.round(context.measureText(text.textContent).fontBoundingBoxAscent) / zoom * layoutScale;
+    const ink = measureFsmNameInk(fontAt(drawnSize), text.textContent, drawnSize);
+    if (ink === null || !Number.isFinite(ascent)) { text.style.transform = ''; return; }
+    const other = measureFsmNameInk(fontAt(drawnSize), texts[1 - index]?.textContent, drawnSize) ?? ink;
+    const baseline = Math.round(contentCenter * dpr + (Math.abs(other - ink) <= .6 ? (ink + other) / 2 : ink)) / dpr;
+    // 브라우저는 transform이 있는 요소의 원래 위치를 화면 픽셀로 반올림한 뒤 옮긴다. 줄 윗변도 같게 반올림하고 뺀다.
+    const stageTop = board.parentElement.getBoundingClientRect().top; // 점수판 영역 자체의 1px 미만 이동(벨기에)은 반올림에서 뺀다.
+    const drawnTop = stageTop + Math.round((lineTop - stageTop) * dpr) / dpr;
+    text.style.transform = `translateY(${(baseline - drawnTop - ascent) / layoutScale}px)`;
+  });
+}
+window.syncFsmNameInk = syncFsmNameInk;
+// 창 크기가 바뀌면 화면 배율(display-scale.js)도 바뀌어 글자가 그려지는 픽셀이 달라진다.
+window.addEventListener('resize', () => requestAnimationFrame(() => forEachStagedBoard(() => {
+  const board = currentFsmBoard();
+  if (board?.classList.contains('fsm-board')) { syncFsmTimerInk(board); syncFsmNameInk(board); }
+})));
 
 // ━━━ [교체 장수 점] 팀명 영역 바로 바깥쪽에 덧붙이는 세로 점 기둥 ━━━
 // 팀명 칸에 바깥쪽 여백을 더하고 같은 폭만큼 팀 칸·점수판을 넓혀(합계 칸처럼 최대 너비에 더함) 팀명 영역은 그대로 둔다.
@@ -1867,7 +1952,7 @@ function repaintFsmSubs() {
  * 로고가 팀 칸 밖에 있는 대부분의 테마에서 팀 칸 가운데보다 점수 쪽으로 치우쳐 보였다(챔피언십 등).
  * 눈에 보이는 팀 칸 영역 = 팀 칸 바깥 끝(로고·바깥쪽 팀컬러 칩이 덮으면 그 안쪽)부터
  * 점수 쪽 끝(안쪽 팀컬러 칩이 있으면 그 앞)까지이고, 기둥은 이 영역 안에 포함해 가운데를 잡는다.
- * 프리미어리그처럼 점수 칸이 팀 칸 위로 겹치는 테마는 옮기지 않는다(0).
+ * 프리미어리그처럼 점수 칸이 팀 칸 위로 겹치고 팀컬러 세로줄이 없는 테마는 옮기지 않는다(0).
  * 바깥쪽으로만 옮기고, 늘린 폭의 절반과 팀명이 팀명 칸 끝(기둥과 바깥 여백만큼 떨어진 자리)에 닿는 거리를 넘지 않는다.
  */
 function fsmSubsVisibleCenterShift(card, index, name, text, column, scale) {
@@ -1890,8 +1975,10 @@ function fsmSubsVisibleCenterShift(card, index, name, text, column, scale) {
     if ((chipCenter - middle) * sign < 0) outer = sign > 0 ? Math.max(outer, outerEdge(chip)) : Math.min(outer, outerEdge(chip));
     else inner = sign > 0 ? Math.min(inner, innerEdge(chip)) : Math.max(inner, innerEdge(chip));
   }
-  // 프리미어리그·세리에 A·루마니아처럼 점수 칸이 팀 칸 위로 겹치는 테마는 팀명이 이미 점을 포함한 보이는 영역 가운데 근처라 옮기지 않는다.
-  if (overlaps(score)) return 0;
+  // 프리미어리그·세리에 A·루마니아처럼 점수 칸이 팀 칸 위로 겹치는 테마는 옮기지 않는다(사용자 결정 2026-12-26).
+  // 벨기에·러시아처럼 점수 칸 앞에 팀컬러 세로줄이 있으면 팀 칸이 그 줄에서 반듯하게 끝나므로 가운데를 맞춘다.
+  const innerBar = overlaps(chip) && chip.height > rect.height * .9 && ((chip.left + chip.right) / 2 - middle) * sign > 0;
+  if (overlaps(score) && !innerBar) return 0;
   const box = text.getBoundingClientRect();
   const want = ((box.left + box.right) / 2 - (outer + inner) / 2) * sign / scale;
   const value = property => parseFloat(column.style.getPropertyValue(property)) || 0;
@@ -1999,6 +2086,15 @@ function adjustScoreboardWidth(doc = document) {
     text.style.width = 'max-content';
   });
   const widths = texts.map(text => text.scrollWidth);
+  // 점수판이 여러 개면 긴 이름과 짧은 이름일 때의 폭을 모두 재 둔다. 자동 배율이 화면을 바꾸지 않고 비교한다(render.js fitBoards).
+  const levelWidths = doc === document && boards.length > 1 ? [0, 1].map(level => texts.map((text, index) => {
+    const side = index ? 'away' : 'home', shown = scoreboardTeamLabel(side), label = scoreboardTeamLabel(side, level);
+    if (label === shown) return widths[index];
+    writeFsmTeamName(text, label);
+    const width = text.scrollWidth;
+    writeFsmTeamName(text, shown);
+    return width;
+  })) : null;
   texts.forEach(text => { text.style.width = ''; });
   if (_currentTheme === 'jleague') {
     // 글자의 실제 높이에서 원호가 차지하는 최대 폭을 구해 최소한의 여백만 확보한다.
@@ -2070,7 +2166,7 @@ function adjustScoreboardWidth(doc = document) {
     board.style.setProperty('--fsm-name-reserved-width', reserved + 'px');
   }
   const reservedWidth = parseFloat(getComputedStyle(board).getPropertyValue('--fsm-name-reserved-width')) || 0;
-  const requestedTeam = Math.max(limits.minTeam, ...widths.map((width, index) => {
+  const requestedTeamFor = nameWidths => Math.max(limits.minTeam, ...nameWidths.map((width, index) => {
     const style = getComputedStyle(names[index]);
     const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
     // 점수 영역을 위해 이미 확보한 여백은 중복해서 더하지 않는다.
@@ -2078,7 +2174,6 @@ function adjustScoreboardWidth(doc = document) {
       (parseFloat(style.marginLeft) || 0) + (parseFloat(style.marginRight) || 0) - reservedWidth);
     return width + Math.max(_currentTheme === 'jleague' ? 32 : limits.teamPadding, padding + margin) + reservedWidth;
   })) + subsWidth;
-  const requestedBoard = Math.max(limits.minBoard + 2 * subsWidth, fixedWidth + 2 * requestedTeam);
   // 합계 칸이 추가되어도 기존 팀명 공간을 유지하도록 최대 너비에 표시 폭을 더한다.
   const aggregateWidth = board.dataset.fsmAggregate === 'true'
     ? Array.from(board.querySelectorAll('.total-score')).reduce((sum, node) => sum + node.offsetWidth, 0)
@@ -2087,11 +2182,16 @@ function adjustScoreboardWidth(doc = document) {
   const centerBackgroundWidth = Array.from(board.querySelectorAll('.team-score, .score-div'))
     .reduce((sum, node) => sum + node.offsetWidth, aggregateWidth);
   board.style.setProperty('--fsm-center-background-width', `${centerBackgroundWidth}px`);
-  const boardWidth = Math.min(limits.maxBoard + aggregateWidth + 2 * subsWidth, requestedBoard, fixedWidth + 2 * (limits.maxTeam + subsWidth));
+  const boardWidthFor = nameWidths => Math.min(limits.maxBoard + aggregateWidth + 2 * subsWidth,
+    Math.max(limits.minBoard + 2 * subsWidth, fixedWidth + 2 * requestedTeamFor(nameWidths)), fixedWidth + 2 * (limits.maxTeam + subsWidth));
+  const boardWidth = boardWidthFor(widths);
+  // 아래에서 여백과 폭을 바꾸면 계산 기준이 달라지므로 같은 자리에서 함께 구한다.
+  const nameBoardWidths = levelWidths?.map(boardWidthFor) ?? null;
   const teamWidth = Math.max(0, (boardWidth - fixedWidth) / 2);
   applyFsmSubsMargins(names, subsWidth);
   cards.forEach(card => { card.style.width = teamWidth + 'px'; });
   scoreboard.style.width = boardWidth + 'px';
+  if (doc === document) setBoardNameWidths(nameBoardWidths);
   // 브라우저·점수판 배율이 달라도 합계 이음새의 겹침은 실제 화면 2px로 유지한다.
   const paintScale = scoreboard.getBoundingClientRect().width / scoreboard.offsetWidth;
   if (paintScale > 0) board.style.setProperty('--fsm-aggregate-join-bleed', `${2 / paintScale / (window.devicePixelRatio || 1)}px`);
@@ -2116,10 +2216,6 @@ function adjustScoreboardWidth(doc = document) {
   }
   const background = board.querySelector('.div-background');
   if (background) background.style.width = boardWidth + 'px';
-  // 팀명마다 따로 가운데를 맞추면 '로디나'/'스파르타크'처럼 글자 높이가 같아도 반 픽셀 반올림
-  // 차이로 한쪽만 1px 올라가 보인다. 양쪽 글자를 합친 높이로 맞춘 값이 팀명별 값과
-  // 0.5px 이내면 그 값을 써서 홈/원정 기준선을 같게 둡니다. 차이가 크면 팀명별 가운데를 우선한다.
-  const sharedInkText = texts.map(text => text.textContent).join('');
   // 양쪽 팀 영역에 동일한 최종 너비를 적용한 뒤 글자를 맞춥니다.
   texts.forEach((text, index) => {
     const style = getComputedStyle(names[index]);
@@ -2134,42 +2230,8 @@ function adjustScoreboardWidth(doc = document) {
     while (text.scrollWidth > available && size > limits.minFont) text.style.fontSize = --size + 'px';
     if (text.scrollWidth > available && available > 0) text.style.fontSize = (size * available / text.scrollWidth) + 'px';
     text.style.width = '';
-    // 글꼴의 줄 박스가 아니라 실제 글자 높이를 기준으로 가운데 정렬한다.
-    // Gmarket 글꼴의 비대칭 상하 높이와 팀 카드의 테두리 높이 차이를 반영한다.
-    const textStyle = getComputedStyle(text);
-    const context = doc.createElement('canvas').getContext('2d');
-    context.font = `${textStyle.fontWeight} ${textStyle.fontSize} ${textStyle.fontFamily}`;
-    const metrics = context.measureText(text.textContent);
-    const sharedMetrics = context.measureText(sharedInkText);
-    const cardStyle = getComputedStyle(cards[index]);
-    text.style.transform = 'none';
-    const cardRect = cards[index].getBoundingClientRect();
-    const textRect = text.getBoundingClientRect();
-    const layoutScale = cardRect.height / cards[index].offsetHeight || 1;
-    // 팀컬러 띠와 팀명 칸 사이의 1px 경계선도 빼고 남은 높이에서 가운데를 맞춥니다.
-    // K리그(하단)와 체코·엑스트라클라사(상단)는 경계선을 가상 요소로 그려 box-shadow로는 판별되지 않는다.
-    const colorEdge = board.dataset.fsmColorEdge;
-    const stripEdge = colorEdge === 'strip' && (cardStyle.boxShadow !== 'none' || _currentTheme === 'kleague') ? 1 : 0;
-    const topStripEdge = colorEdge === 'strip-top' ? 1 : 0;
-    const topInset = (parseFloat(cardStyle.borderTopWidth) || 0) + (parseFloat(cardStyle.paddingTop) || 0) + topStripEdge;
-    const bottomInset = (parseFloat(cardStyle.borderBottomWidth) || 0) + (parseFloat(cardStyle.paddingBottom) || 0) + stripEdge;
-    const contentCenter = cardRect.top + (cardRect.height + (topInset - bottomInset) * layoutScale) / 2;
-    const layoutOffset = (contentCenter - (textRect.top + textRect.bottom) / 2) / layoutScale;
-    const renderScale = cards[index].getBoundingClientRect().width / cards[index].offsetWidth || 1;
-    const metricOffset = value => Number.isFinite(value.fontBoundingBoxAscent)
-      ? (value.actualBoundingBoxAscent - value.actualBoundingBoxDescent - value.fontBoundingBoxAscent + value.fontBoundingBoxDescent) / 2
-      : 0;
-    let inkOffset = metricOffset(metrics);
-    const sharedOffset = metricOffset(sharedMetrics);
-    if (Math.abs(sharedOffset - inkOffset) <= .5) inkOffset = sharedOffset;
-    // 글꼴 측정값은 실제로 그려진 픽셀과 최대 0.5px 차이가 날 수 있다.
-    // 프리미어리그는 합성 굵기 때문에 팀명별 실제 픽셀 높이로 다시 보정한다.
-    // 유로는 축소 시 캔버스 픽셀 반올림으로 글자가 위로 치우치므로 기본 크기 이상에서만 양 팀의 픽셀 높이로 보정한다.
-    // 다른 점수판에 일괄 적용하면 50% 배율에서 오히려 0.5px 어긋나는 경우가 많아 두 테마로 한정한다.
-    if (_currentTheme === 'pl') inkOffset = measureFsmNameInkOffset(context.font, text.textContent, textStyle.fontSize, renderScale) ?? inkOffset;
-    if (_currentTheme === 'er24' && renderScale >= 1) inkOffset = measureFsmNameInkOffset(context.font, sharedInkText, textStyle.fontSize, renderScale) ?? inkOffset;
-    text.style.transform = `translateY(${inkOffset + layoutOffset}px)`;
   });
+  syncFsmNameInk(board);
   syncFsmSubsColors(cards, texts);
 }
 
@@ -2641,10 +2703,48 @@ function adjustScoreboardWidth(doc = document) {
     return middle.offsetWidth + parseFloat(style.marginLeft) + parseFloat(style.marginRight);
   }
 
-  /** PSO 띠 아래의 빠른 입력과 기존 테마 입력 버튼을 연결한다. */
+  // 승부차기 띠와 점수 영역에 메뉴 열기를 붙인 점수판. 점수판마다 한 번만 붙인다.
+  const psoWiredBoards = new WeakSet();
+  const aggWiredBoards = new WeakSet();
+  /** 승부차기·합계 점수 메뉴는 하나를 같이 쓴다. 메뉴가 붙을 선택된 점수판의 .fsm-board. */
+  const quickMenuBoard = () => boardPartIn(selectedBoard().root, 'board');
+  const quickMenuPsoMain = () => quickMenuBoard().querySelector('.pso-main');
+  const AGG_MENU_TARGETS = '.team-score, .score-div, .total-score';
+
+  /** 승부차기 빠른 입력을 열거나 닫고 선택된 점수판의 띠에 열림 상태를 적는다. */
+  function setPsoMenuOpen(open) {
+    const panel = document.getElementById('boardPsoControls');
+    if (!panel) return;
+    panel.hidden = !open;
+    quickMenuPsoMain()?.setAttribute('aria-expanded', String(open));
+    if (open) window.syncBoardFloatingMenus();
+  }
+
+  /** 합계 점수 메뉴를 열거나 닫고 점수 칸의 aria-expanded와 함께 맞춘다(승부차기 빠른 입력과 같은 방식). */
+  function setAggMenuOpen(open) {
+    const panel = document.getElementById('boardAggControls');
+    if (!panel) return;
+    panel.hidden = !open;
+    const board = quickMenuBoard();
+    if (board.dataset.fsmAggregateMenu === 'true') {
+      board.querySelectorAll(AGG_MENU_TARGETS).forEach(node => node.setAttribute('aria-expanded', String(open)));
+    }
+    if (open) syncAggQuickControls(board);
+  }
+  // 다른 점수판을 선택하면 이전 점수판에 붙은 메뉴를 닫고, 둘러보기도 원래 테마로 돌려놓고 멈춘다.
+  document.addEventListener('board:will-select', () => {
+    setPsoMenuOpen(false);
+    setAggMenuOpen(false);
+    stopFsmThemeTour();
+  });
+  document.addEventListener('board:selected', () => {
+    const select = document.getElementById('fsmThemeSelect');
+    if (select) select.value = state.fsmTheme;
+    syncFsmThemeLinkId();
+  });
+
+  /** PSO 띠 아래의 빠른 입력과 기존 테마 입력 버튼을 연결한다. board는 선택된 점수판이다. */
   function initPsoQuickControls(board) {
-    const status = board.querySelector('.pso-status');
-    const main = status.querySelector('.pso-main');
     let panel = document.getElementById('boardPsoControls');
     if (!panel) {
       panel = document.createElement('div');
@@ -2652,32 +2752,33 @@ function adjustScoreboardWidth(doc = document) {
       panel.hidden = true;
       panel.innerHTML = `<div class="pso-quick-row"><div class="pso-quick-team"><button type="button" data-pso-action="pkHomeGoal" aria-label="홈 성공">S</button><button type="button" data-pso-action="pkHomeMiss" aria-label="홈 실패">F</button></div><div class="pso-quick-middle"><button type="button" data-pso-action="pkUndo" aria-label="되돌리기" title="되돌리기">↶</button><button type="button" data-pso-action="pkReset" aria-label="초기화" title="초기화">×</button></div><div class="pso-quick-team"><button type="button" data-pso-action="pkAwayGoal" aria-label="원정 성공">S</button><button type="button" data-pso-action="pkAwayMiss" aria-label="원정 실패">F</button></div></div><div class="pso-quick-hint"></div>`;
       // 배율로 축소되는 점수판 레이어 밖(점수판 메뉴 레이어)에서 승부차기 띠 바로 아래·같은 폭으로 띄운다.
-      floatBoardMenu(panel, () => ({ anchor: status, y: status.offsetHeight, width: status.offsetWidth, stretch: true }));
-      /** 클릭·포커스 이동·Esc가 같은 닫힘 상태와 접근성 속성을 사용한다. */
-      const close = () => { panel.hidden = true; main.setAttribute('aria-expanded', 'false'); };
-      const toggle = () => {
-        panel.hidden = !panel.hidden;
-        main.setAttribute('aria-expanded', String(!panel.hidden));
-        window.syncBoardFloatingMenus();
-      };
-      main.tabIndex = 0;
-      main.setAttribute('role', 'button');
-      main.setAttribute('aria-label', '승부차기 입력 열기');
-      main.setAttribute('aria-controls', panel.id);
-      main.setAttribute('aria-expanded', 'false');
-      main.addEventListener('click', toggle);
-      main.addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); }
+      floatBoardMenu(panel, () => {
+        const status = quickMenuBoard().querySelector('.pso-status');
+        return { anchor: status, y: status.offsetHeight, width: status.offsetWidth, stretch: true };
       });
       panel.addEventListener('click', event => {
         const action = event.target.closest('[data-pso-action]')?.dataset.psoAction;
         if (action && state.half === 'PK') document.getElementById(action)?.click();
       });
-      const inside = target => status.contains(target) || panel.contains(target);
-      document.addEventListener('pointerdown', event => { if (!inside(event.target)) close(); });
-      document.addEventListener('focusin', event => { if (!inside(event.target)) close(); });
+      // 클릭·포커스 이동·Esc가 같은 닫힘 상태와 접근성 속성을 사용한다.
+      const inside = target => quickMenuBoard().querySelector('.pso-status').contains(target) || panel.contains(target);
+      document.addEventListener('pointerdown', event => { if (!inside(event.target)) setPsoMenuOpen(false); });
+      document.addEventListener('focusin', event => { if (!inside(event.target)) setPsoMenuOpen(false); });
       document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !panel.hidden) { close(); main.focus({preventScroll: true}); }
+        if (event.key === 'Escape' && !panel.hidden) { setPsoMenuOpen(false); quickMenuPsoMain().focus({preventScroll: true}); }
+      });
+    }
+    if (!psoWiredBoards.has(board)) {
+      psoWiredBoards.add(board);
+      const main = board.querySelector('.pso-main');
+      main.tabIndex = 0;
+      main.setAttribute('role', 'button');
+      main.setAttribute('aria-label', '승부차기 입력 열기');
+      main.setAttribute('aria-controls', panel.id);
+      main.setAttribute('aria-expanded', 'false');
+      main.addEventListener('click', () => setPsoMenuOpen(panel.hidden));
+      main.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPsoMenuOpen(panel.hidden); }
       });
     }
     // 가운데 글자의 여백까지 공유해 버튼과 공 영역의 경계를 맞춥니다.
@@ -2765,35 +2866,11 @@ function adjustScoreboardWidth(doc = document) {
       });
       // 배율로 축소되는 점수판 레이어 밖(점수판 메뉴 레이어)에 띄우고 위치는 아래에서 계산한 aggPlace를 따른다.
       floatBoardMenu(panel, () => aggPlace);
-      const targets = '.team-score, .score-div, .total-score';
-      /** 클릭·Esc·바깥 클릭이 같은 닫힘 상태를 사용한다. */
-      const scoreNodes = [...main.querySelectorAll(targets)];
-      // 열림 상태를 점수 칸의 aria-expanded와 함께 맞춘다(승부차기 빠른 입력과 같은 방식).
-      const setOpen = open => {
-        panel.hidden = !open;
-        if (board.dataset.fsmAggregateMenu === 'true') scoreNodes.forEach(node => node.setAttribute('aria-expanded', String(open)));
-        if (open) syncAggQuickControls(board);
-      };
-      const close = () => setOpen(false);
       const commit = () => { render(); persist(); };
       const setBase = (side, value) => {
         state[side === 'home' ? 'aggHomeBase' : 'aggAwayBase'] = Math.max(0, Math.floor(Number(value) || 0));
         commit();
       };
-      main.addEventListener('click', event => {
-        // 합계 표시 지원 여부와 관계없이 숫자 크기는 직접 조절할 수 있다.
-        if (!event.target.closest(targets) || board.dataset.fsmAggregateMenu !== 'true') return;
-        setOpen(panel.hidden);
-      });
-      // 키보드로도 열 수 있게 점수 칸을 버튼처럼 노출한다(Enter/Space). 버튼 속성은 아래에서 테마별로 켜고 끈다.
-      scoreNodes.forEach(node => {
-        node.addEventListener('keydown', event => {
-          if (event.key !== 'Enter' && event.key !== ' ') return;
-          if (board.dataset.fsmAggregateMenu !== 'true') return;
-          event.preventDefault();
-          setOpen(panel.hidden);
-        });
-      });
       panel.addEventListener('click', event => {
         const action = event.target.closest('[data-agg-action]')?.dataset.aggAction;
         if (!action) return;
@@ -2807,15 +2884,32 @@ function adjustScoreboardWidth(doc = document) {
         if (side && event.target.value !== '') setBase(side, event.target.value);
       });
       // 입력 중 칸을 비웠다가 나가면 저장된 값으로 다시 채웁니다.
-      panel.addEventListener('focusout', () => requestAnimationFrame(() => syncAggQuickControls(board)));
+      panel.addEventListener('focusout', () => requestAnimationFrame(() => syncAggQuickControls(currentFsmBoard())));
       panel.addEventListener('keydown', event => {
         if (event.key === 'Enter' && event.target.matches('input')) { event.preventDefault(); event.target.blur(); }
       });
       document.addEventListener('pointerdown', event => {
-        if (!panel.contains(event.target) && !event.target.closest?.('.fsm-board .scoreboard-main :is(.team-score, .score-div, .total-score)')) close();
+        if (!panel.contains(event.target) && !event.target.closest?.('.fsm-board .scoreboard-main :is(.team-score, .score-div, .total-score)')) setAggMenuOpen(false);
       });
       document.addEventListener('keydown', event => {
-        if (event.key === 'Escape' && !panel.hidden) close();
+        if (event.key === 'Escape' && !panel.hidden) setAggMenuOpen(false);
+      });
+    }
+    if (!aggWiredBoards.has(board)) {
+      aggWiredBoards.add(board);
+      main.addEventListener('click', event => {
+        // 합계 표시 지원 여부와 관계없이 숫자 크기는 직접 조절할 수 있다.
+        if (!event.target.closest(AGG_MENU_TARGETS) || board.dataset.fsmAggregateMenu !== 'true') return;
+        setAggMenuOpen(panel.hidden);
+      });
+      // 키보드로도 열 수 있게 점수 칸을 버튼처럼 노출한다(Enter/Space). 버튼 속성은 아래에서 테마별로 켜고 끈다.
+      main.querySelectorAll(AGG_MENU_TARGETS).forEach(node => {
+        node.addEventListener('keydown', event => {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          if (board.dataset.fsmAggregateMenu !== 'true') return;
+          event.preventDefault();
+          setAggMenuOpen(panel.hidden);
+        });
       });
     }
     const [background, ink] = FSM_PSO_PALETTES[_currentTheme] || FSM_PSO_PALETTES.default;
@@ -3120,7 +3214,12 @@ function createScoreboardScaleControl(key, label) {
   control.querySelector('input').addEventListener('lostpointercapture', finishScoreboardScaleDrag);
   control.querySelector('input').addEventListener('change', () => persist());
   control.querySelector('button').addEventListener('click', () => {
-    update(scoreboardScaleUsesWatch() ? SETTINGS_DEFAULTS.watchBoardScale : getBoardScaleDefault());
+    if (scoreboardScaleUsesWatch()) update(SETTINGS_DEFAULTS.watchBoardScale);
+    else {
+      resetBoardScale();
+      syncAggQuickControls(currentFsmBoard());
+      syncScoreboardScaleControl(control.parentElement, key);
+    }
     persist();
   });
   const wrapper = document.createElement('div');

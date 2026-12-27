@@ -16,6 +16,24 @@
   // 저장돼 있지만 이 창에 화면이 없는 점수판. 다음 저장에서 사라지지 않도록 읽은 그대로 다시 적는다.
   let unopenedBoards = [];
 
+  // 이 탭의 임의 번호(sessionStorage). 처음 연 탭이면 비어 있어 새로고침과 구분된다. 이 탭이 연 별도 창은
+  // 브라우저가 sessionStorage를 복사해 주므로 같은 값을 갖는다.
+  const BOARDS_TAB_KEY = 'obs.boards.tab';
+  function currentBoardsTab(){
+    try { return sessionStorage.getItem(BOARDS_TAB_KEY); } catch { return null; }
+  }
+  // 점수판을 지우거나 되돌려 번호가 바뀌면 메인 창이 별도 창에 알리는 키 { tab, ids: { 이전 번호: 새 번호 또는 null } }
+  const BOARDS_RENUMBER_KEY = 'obs.boards.renumber';
+
+  document.addEventListener('boards:change', event => {
+    const ids = event.detail?.renumbered;
+    if (window.__POPOUT_MODE__ || !ids || !Object.keys(ids).length) return;
+    // 같은 값을 다시 쓰면 storage 이벤트가 나지 않으므로 시각을 같이 적는다.
+    try {
+      localStorage.setItem(BOARDS_RENUMBER_KEY, JSON.stringify({ tab: currentBoardsTab(), ids, at: Date.now() + Math.random() }));
+    } catch {}
+  });
+
   /** 저장된 경기 ID를 숫자 문자열로만 받아들인다. 그 외는 null. */
   function normalizeSavedFixtureId(value){
     const id = String(value ?? '').trim();
@@ -26,7 +44,7 @@
   function boardOnlyState(source){
     const result = {};
     Object.keys(source).forEach(key => {
-      if (key !== 'boardId' && key !== 'fromPopout' && !SHARED_BOARD_STATE_KEYS.includes(key)) result[key] = source[key];
+      if (!['boardId', 'tab', 'fromPopout'].includes(key) && !SHARED_BOARD_STATE_KEYS.includes(key)) result[key] = source[key];
     });
     if (source.colors && typeof source.colors === 'object') {
       result.colors = Object.fromEntries(Object.entries(source.colors).filter(([key]) => !SHARED_BOARD_COLOR_KEYS.includes(key)));

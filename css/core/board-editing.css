@@ -1,0 +1,142 @@
+/* ========== 점수판 여러 개 편집 표시 (js/core/board-editing.js) ==========
+   점수판 바깥(#boardStageWrap)에 겹쳐 놓는다. 점수판이 하나이거나 메뉴를 숨긴 화면에는 요소 자체가 없다. */
+.board-stage-inner[hidden] { display: none; }
+/* 새 점수판은 첫 테마가 준비될 때까지 자리를 차지하지 않는다(fsm-board.js revealNewBoard). 글꼴 로딩과 크기 측정을 위해 배치는 유지한다. */
+#boardStageWrap > .board-stage-inner.is-awaiting-theme { position: absolute; top: 0; left: 0; width: max-content; visibility: hidden; pointer-events: none; }
+
+/* 빈 자리: 점수판은 자리만 차지하고 보이지 않는다. 점선 상자는 .board-mark에 그린다. */
+.board-stage-inner.is-empty-slot > * , .board-stage-inner.is-empty-slot > * * { visibility: hidden !important; }
+.board-stage-inner.is-empty-slot .note-side { display: none !important; }
+
+.board-mark { position: absolute; z-index: 6; pointer-events: none; }
+.board-mark::before {
+  content: ''; position: absolute; inset: -4px; border: 2px solid #4f8cff; border-radius: 6px;
+  box-shadow: 0 0 0 3px rgba(79,140,255,.18); opacity: 0;
+}
+.board-mark.is-multi-selected::before,
+.board-mark.is-hovered.is-selected::before { opacity: 1; }
+.board-mark.is-hovered:not(.is-selected, .is-multi-selected)::before { opacity: .45; }
+/* 일정 확인에서는 불러온 경기가 어느 점수판에 들어갈지 알 수 있게 선택된 점수판의 테두리와 이름표를 계속 보인다. */
+body:has(#page-schedule.active) .board-mark.is-selected::before { opacity: 1; }
+/* 이미 일정 확인에 있으면 이 버튼은 할 일이 없고, Details의 '경기 불러오기'와 헷갈린다. */
+body:has(#page-schedule.active) .board-slot-btn.is-schedule { display: none; }
+
+.board-mark-tag {
+  position: absolute; top: calc(100% + 6px); left: -4px; padding: 3px 8px; border-radius: 5px;
+  background: #4f8cff; color: #fff; font: 600 11px/1.4 var(--ui-font-family, sans-serif); white-space: nowrap; opacity: 0;
+}
+.board-mark.is-multi-selected .board-mark-tag,
+.board-mark.is-hovered.is-selected .board-mark-tag,
+body:has(#page-schedule.active) .board-mark.is-selected .board-mark-tag { opacity: 1; }
+
+.board-mark-remove {
+  position: absolute; top: -13px; right: -13px; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  border: 1px solid #ffffff40; background: #1e293b; color: #fff; font: 700 14px/1 sans-serif; cursor: pointer;
+  opacity: 0; pointer-events: none;
+}
+.board-mark.is-hovered .board-mark-remove,
+.board-mark.is-slot .board-mark-remove,
+.board-mark-remove:focus-visible { opacity: 1; pointer-events: auto; }
+.board-mark-remove:hover { background: #dc2626; }
+
+.board-slot, .board-slot-time { display: none; position: absolute; border: 2px dashed #cbd5e1cc; border-radius: 4px; background: rgba(15,23,42,.35); }
+.board-mark.is-slot :is(.board-slot, .board-slot-time):not([hidden]) { display: flex; pointer-events: auto; cursor: pointer; }
+.board-mark.is-slot .board-slot { align-items: center; justify-content: center; gap: 8px; }
+.board-slot-btn {
+  flex: none; padding: 6px 12px; border: 1px solid #ffffff30; border-radius: 8px; background: #1e293b; color: #e2e8f0;
+  font: 600 14px/1.3 var(--ui-font-family, sans-serif); white-space: nowrap; cursor: pointer;
+}
+.board-slot-btn:hover { border-color: #4f8cff; color: #fff; }
+
+.board-marquee { position: absolute; z-index: 7; border: 1px solid #4f8cff; background: rgba(79,140,255,.16); pointer-events: none; }
+body.board-marquee-active { user-select: none; }
+
+.board-toast {
+  position: fixed; bottom: 28px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
+  padding: 11px 18px; border: 1px solid #ffffff26; border-radius: 10px; background: #111827f2; color: #f1f5f9; font-size: 14px; font-weight: 600;
+  box-shadow: 0 8px 24px #00000055; opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .2s, transform .2s, visibility .2s;
+}
+.board-toast.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.board-toast-undo { flex: none; padding: 0; border: 0; background: none; color: #9cc0ff; font: inherit; cursor: pointer; white-space: nowrap; }
+.board-toast-undo:hover { text-decoration: underline; }
+
+/* 메뉴의 점수판 목록 (js/core/board-list.js) */
+.board-list-card:has(.board-list:not([hidden])) {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
+  border-radius: 10px; background: rgba(var(--ui-ink-rgb, 255, 255, 255),.03);
+}
+.board-list-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px 6px 16px; font-size: 13px; font-weight: 700; color: var(--ui-text, #e2e8f0); }
+.board-list-card:has(.board-list:not([hidden])) .board-list-head { padding: 0 2px 2px; }
+.board-list-head span span { margin-left: 5px; opacity: .7; font-weight: 600; }
+.board-add-btn {
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.25);
+  border-radius: 7px; background: transparent; color: inherit; cursor: pointer;
+}
+.board-add-btn:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.1); }
+.board-list { display: flex; flex-direction: column; gap: 6px; }
+.board-list[hidden], .board-picker[hidden] { display: none; }
+
+.board-row { position: relative; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.1); border-radius: 8px; background: rgba(var(--ui-ink-rgb, 255, 255, 255),.03); }
+.board-row:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.08); }
+.board-row.is-multi-selected { border-color: #4f8cff99; }
+.board-row.is-selected { border-color: #4f8cff; background: rgba(79,140,255,.2); }
+.board-row-main {
+  display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 4px 7px; width: 100%; padding: 8px 8px 3px; border: 0; background: none;
+  color: var(--ui-text, #e2e8f0); font: inherit; text-align: left; cursor: pointer;
+}
+.board-row-number { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; background: rgba(var(--ui-ink-rgb, 255, 255, 255),.16); font-size: 11px; font-weight: 700; }
+.is-selected > .board-row-main .board-row-number, .board-pick.is-selected .board-row-number { background: #4f8cff; color: #fff; }
+.board-row-title { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 700; line-height: 18px; }
+.board-row-team { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-row-score { flex: none; font-variant-numeric: tabular-nums; }
+/* 줄 어디를 눌러도 선택되도록 선택 버튼의 클릭 영역을 줄 전체로 넓히고, 복사/삭제/조회 상태만 그 위에 올린다. */
+.board-row-main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.board-row :is(.fixture-id-copy, .board-row-remove), .board-row > .fixture-inline { z-index: 1; }
+.board-row .fixture-id-copy, .board-row > .fixture-inline { position: relative; }
+/* 선택하지 않은 줄의 새로고침. 위의 X와 같은 세로선에 두고, 대기 중에는 아이콘 자리에 남은 초를 보여 준다. */
+.board-row .board-row-refresh {
+  position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 20px; margin: 0 -3px 0 auto; padding: 0;
+  border: 0; border-radius: 5px; background: none; color: inherit; font-size: 11px; font-weight: 700; opacity: .8;
+}
+.board-row .board-row-refresh:hover:not(:disabled) { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.16); opacity: 1; }
+.board-row .board-row-refresh:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.board-row-refresh .lp-force-refresh-label, .board-row-refresh.is-cooldown svg { display: none; }
+.board-row-sub { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 22px; padding: 0 8px 6px 33px; font-size: 12px; color: var(--ui-text, #e2e8f0); }
+.board-row.is-slot { padding-bottom: 5px; }
+.board-row-sub .is-live { color: #22c55e; font-weight: 700; }
+:root[data-ui-mode="light"] .board-row-sub .is-live { color: #15803d; }
+/* 선택된 줄 안의 조회 상태 (hamburger-nav.css의 한 줄 배치를 줄 안에 맞춘다) */
+.sidebar-body .board-row > .fixture-inline { padding: 6px 7px 7px 8px; border: 0; border-top: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.14); border-radius: 0; background: none; }
+/* 목록이 늘어난 만큼 메뉴 버튼을 조금 낮춰 스크롤 없이 한 화면에 담는다. */
+body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sidebar-tab.tab, .sidebar-action-btn) { padding-block: 8px !important; }
+.board-row-remove {
+  position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; padding: 0; border: 1px solid #ffffff40; border-radius: 6px;
+  background: #1e293b; color: #fff; font: 700 13px/1 sans-serif; cursor: pointer; opacity: 0;
+}
+.board-row:hover .board-row-remove, .board-row-remove:focus-visible { opacity: 1; }
+.board-row:is(:hover, :has(.board-row-remove:focus-visible)) .board-row-title { padding-right: 24px; }
+.board-row-remove:hover { background: #dc2626; }
+@media (hover: none) { .board-row.is-selected .board-row-remove { opacity: 1; } .board-row.is-selected .board-row-title { padding-right: 26px; } }
+.board-row-main:focus-visible, .board-pick:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+
+/* 경기 ID 입력 창의 점수판 고르기 */
+.board-picker { margin-bottom: 12px; }
+.board-picker-title { margin-bottom: 6px; font-size: 13px; font-weight: 700; }
+.board-picker-cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.board-pick {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; box-sizing: border-box; width: 250px; height: 92px; padding: 8px 10px;
+  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.18); border-radius: 9px; background: rgba(var(--ui-ink-rgb, 255, 255, 255),.03);
+  color: inherit; font: 600 13px/1.3 var(--ui-font-family, sans-serif); cursor: pointer;
+}
+.board-pick:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.09); }
+.board-pick.is-slot { justify-content: center; border-style: dashed; border-color: rgba(var(--ui-ink-rgb, 255, 255, 255),.35); }
+.board-pick.is-selected { border-color: #4f8cff; box-shadow: 0 0 0 1px #4f8cff; }
+.board-pick > .board-row-number { position: absolute; top: 6px; left: 7px; z-index: 1; }
+.board-pick-preview { position: relative; flex: none; width: 100%; height: 46px; overflow: hidden; pointer-events: none; }
+.board-pick-preview > * { position: absolute !important; top: 0 !important; left: 0 !important; width: max-content !important; transform-origin: 0 0 !important; }
+.board-pick-preview, .board-pick-preview * { animation: none !important; transition: none !important; }
+.board-pick-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 같이보기에는 목록 카드가 없으므로 안의 경기 카드만 원래 자리에 놓는다. */
+body.watch-active .sidebar-body .board-list-card:has(.board-list) { display: contents; }
+body.watch-active :is(.board-list-head, .board-list, .board-picker) { display: none; }

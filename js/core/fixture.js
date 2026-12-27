@@ -17,7 +17,6 @@
  */
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   const selectedEls = Array.from(document.querySelectorAll('[data-selected-fixture-id]'));
-  const statusEl = $('fixture-status');
   const fixtureInlineWraps = Array.from(document.querySelectorAll('[data-fixture-inline-wrap]'));
   const copyToast = $('copy-toast');
   const gameTarget = document.querySelector('#game-content');
@@ -64,6 +63,8 @@
     status.textContent = poll?.status || '대기';
     status.dataset.status = poll ? ({ '조회 중': 'loading', '성공': 'ok', '실패': 'error' }[poll.status] || 'idle') : 'idle';
     el.title = poll ? `경기 ${poll.fixtureId} · 마지막 조회 시작 시각과 결과` : '현재 경기의 마지막 조회 시작 시각과 결과';
+    // 메뉴에서는 오늘이 아닌 날에 조회했을 때만 날짜를 보여 준다(hamburger-nav.css).
+    el.dataset.day = !date ? 'none' : date.toDateString() === new Date().toDateString() ? 'today' : 'other';
     if (poll) el.setAttribute('datetime', new Date(poll.at).toISOString());
     else el.removeAttribute('datetime');
   }
@@ -118,7 +119,24 @@
     }
   });
 
-  /** 현재 선택된 경기 ID를 전역 변수에 저장하고 UI(표시 텍스트, 인라인 래퍼)를 갱신 */
+  /**
+   * 메뉴에 보이는 경기 ID. 점수판이 여러 개면 선택된 점수판의 줄 안에 있으므로 그 점수판에 불러온 경기를 쓴다.
+   * 일정 위젯은 자동으로 새로 그려질 때마다 보고 있던 경기를 다시 알려 주므로 currentFixtureId는 다른 경기일 수 있다.
+   */
+  function menuFixtureId() {
+    return boards.length > 1 ? selectedBoard().poll.activeId || selectedBoard().poll.cacheId : currentFixtureId;
+  }
+  function syncMenuFixtureId() {
+    const id = menuFixtureId();
+    const label = $('selected-fixture-id');
+    if (label) label.textContent = id || '-';
+    fixtureInlineWraps.forEach(wrap => {
+      wrap.style.display = id ? '' : 'none';
+      // 인라인 스타일 속성을 CSS에서 검색하면 선수 이름 폭을 바꿀 때마다 스타일을 재계산한다.
+      wrap.classList.toggle('is-empty', !id);
+    });
+  }
+
   /**
    * 현재 선택된 경기 ID를 전역 변수에 저장하고 UI(표시 텍스트, 인라인 래퍼)를 갱신.
    * persist=true(기본값)면 id가 truthy일 때 last_fixture_id로 영속화 →
@@ -137,11 +155,8 @@
     renderLastFixturePoll();
     if (currentFixtureId) lastSeenFixtureId = currentFixtureId;
     selectedEls.forEach(selectedEl => { selectedEl.textContent = currentFixtureId ?? '-'; });
-    fixtureInlineWraps.forEach(wrap => {
-      wrap.style.display = currentFixtureId ? '' : 'none';
-      // 인라인 스타일 속성을 CSS에서 검색하면 선수 이름 폭을 바꿀 때마다 스타일을 재계산한다.
-      wrap.classList.toggle('is-empty', !currentFixtureId);
-    });
+    syncMenuFixtureId();
+    window.syncBoardList?.();
     if (panelFixtureLoadBtn && !_mainShowBtnBusy) {
       panelFixtureLoadBtn.disabled = !currentFixtureId;
     }
@@ -187,23 +202,23 @@
     }
     return null;
   }
-  /** 경기 상태 텍스트를 statusEl에 표시 */
-  function setStatus(msg){ if(!statusEl) return; statusEl.textContent=msg?`(${msg})`:''; }
   /** 컨테이너 엘리먼트에서 api-sports-widget의 data-game-id 속성을 읽어 반환 */
   function readFixtureIdFromTarget(targetEl){ const w=targetEl.querySelector('api-sports-widget[data-type="game"]'); if(w){ const id=w.getAttribute('data-game-id'); if(id) return id; } return null; }
 
   // [이벤트 등록] 경기 ID 텍스트 클릭 → 클립보드 복사 + 토스트 알림
+  async function copyFixtureId(id) {
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+      showToast(`경기 ID ${id} 복사되었습니다!`);
+    } catch {
+      showToast('복사 실패 (브라우저 권한 확인)');
+    }
+  }
   selectedEls.forEach(selectedEl => {
-    selectedEl.addEventListener('click', async () => {
-      if (!currentFixtureId) return;
-      try {
-        await navigator.clipboard.writeText(currentFixtureId);
-        showToast('복사되었습니다!');
-      } catch {
-        showToast('복사 실패 (브라우저 권한 확인)');
-      }
-    });
+    selectedEl.addEventListener('click', () => copyFixtureId(selectedEl.id === 'selected-fixture-id' ? menuFixtureId() : currentFixtureId));
   });
+  $('fixture-copy-btn')?.addEventListener('click', () => copyFixtureId(menuFixtureId()));
 
 
   if(gameTarget){
@@ -212,7 +227,6 @@
       const id = w ? w.getAttribute('data-game-id') : null;
       if(id && id !== currentFixtureId){
         setFixtureId(id, { persist: false });
-        setStatus('클릭으로 복사');
         autoClickStandings(id);
       }
     });
@@ -464,6 +478,7 @@
     overlay.classList.add('open');
     overlay.setAttribute('aria-hidden','false');
     renderRecentFixtureList();
+    window.syncBoardList?.();
     setTimeout(()=>mainInput?.focus(),0);
   }
   /** 경기 ID 입력 오버레이 패널을 닫음 */
@@ -1022,6 +1037,7 @@
   function resetFixtureDrivenState({ clearFixtureId = false, clearCache = false, statusMessage = '' } = {}) {
     // 지금 다루는 점수판(withBoard 대상)을 비운다. 패널·경기 ID 입력·캐시·상태 표시는 선택된 점수판일 때만 바꾼다.
     const isSelected = currentBoard() === selectedBoard();
+    const hadFixture = !!_lastFixtureData;
     clearPolling();
     lastFixturePoll = null;
     renderLastFixturePoll();
@@ -1081,7 +1097,8 @@
     state.psoModeFixtureId = null;
     setMatchHalf('1');
 
-    if (isSelected) {
+    // 점수판이 여럿이면 경기가 없던 점수판을 비울 때 직전 점수판의 패널을 그대로 둔다(A-13).
+    if (isSelected && (hadFixture || boards.length < 2)) {
       if (typeof applyLineupPanels === 'function') applyLineupPanels(null);
       if (typeof applyEventsPanel === 'function') applyEventsPanel(null);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(null);
@@ -1106,12 +1123,12 @@
   // 2초 안에 있었으면 이 요청을 그만큼 미룬다. 한 점수판의 다음 조회 계산(schedulePoll)은 바꾸지 않는다.
   // 선택된 점수판에서 사용자가 직접 불러오거나 새로고침한 요청은 기다리게 하지 않는다.
   const POLL_GATE_MS = 2000;
-  let _pollGate = { boardId: null, at: 0 };
+  let _pollGate = { board: null, at: 0 };
   function pollGateDelay(board, userRequest) {
     const now = Date.now();
-    const wait = userRequest || _pollGate.boardId === board.id ? 0
+    const wait = userRequest || _pollGate.board === board ? 0
       : Math.max(0, _pollGate.at + POLL_GATE_MS - now);
-    _pollGate = { boardId: board.id, at: now + wait };
+    _pollGate = { board, at: now + wait };
     return wait;
   }
 
@@ -1152,6 +1169,12 @@
       try { return applyFixtureResponse(request, data); }
       catch (e) { return failFixtureRequest(request, e); }
     });
+    // 조회 중 다른 점수판을 선택했거나 점수판을 지웠으면 응답 처리가 로딩 화면을 건드리지 않으므로 여기서 닫는다.
+    if (!request.silent && board !== selectedBoard()) {
+      const m = selectedBoard().poll.data?.matchInfo;
+      if (m) setApiStatus('ok', `${pickMatchTeamName(m, 'home')} vs ${pickMatchTeamName(m, 'away')}`);
+      else setApiStatus('idle', '경기 선택 대기');
+    }
     return result ?? null;
   }
 
@@ -1269,6 +1292,8 @@
     }
     activeFixtureId = normalizedFixtureId;
     board.poll.cacheId = normalizedFixtureId; // 아래 persist가 점수판 목록에 같이 적는다
+    syncMenuFixtureId();
+    window.syncBoardList?.();
     const leagueId = extractLeagueIdFromFixtureData(data);
     state.leagueId = leagueId;
     state.leagueLogoUrl = data.matchInfo?.leagueLogoUrl || null;
@@ -1661,8 +1686,9 @@
     return trimmed;
   }
 
+  let shortScorerNames = false;   // boardNoteText가 짧은 이름으로 다시 만드는 동안만 true
   function getEventPlayerDisplayName(event, fallback = '') {
-    const rawName = (typeof pickName === 'function') ? pickName(event, 'scorer') : (event?.playerName || '');
+    const rawName = (typeof pickName === 'function') ? pickName(event, 'scorer', { forceShort: shortScorerNames }) : (event?.playerName || '');
     return normalizeScorerDisplayName(rawName, fallback);
   }
 
@@ -1747,6 +1773,20 @@
       .sort((a, b) => (a.sortKey - b.sortKey) || (a.order - b.order))
       .map(entry => entry.text)
       .join('\n');
+  }
+
+  /**
+   * 지금 다루는 점수판의 득점자 칸에 보일 글. 점수판이 여러 개라 자리가 모자라면(render.js boardNameLevel) 선수 이름을 짧게 쓴다.
+   * state.notes는 그대로 두며, 직접 고친 글은 경기 응답으로 만든 글과 다르므로 줄이지 않는다.
+   * @param {'home'|'away'} side
+   * @param {number} [level] 이름을 줄이는 단계. 2부터 득점자 이름을 줄인다
+   * @returns {string}
+   */
+  function boardNoteText(side, level = boardNameLevel) {
+    const text = state.notes?.[side] ?? '', events = _lastFixtureData?.events;
+    if (level < 2 || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
+    shortScorerNames = true;
+    try { return buildScorers(events, side); } finally { shortScorerNames = false; }
   }
 
   // 설정 예시도 운영 화면과 같은 득점 시간·이벤트 표기 규칙을 사용한다.
@@ -1864,7 +1904,11 @@
    * 선택은 저장 위치(SKEY, cached_fixture_data)도 정하므로 캐시와 점수판 목록을 같이 다시 쓴다. 별도 창은
    * SKEY 변경을 보고 따라오면서 캐시를 읽으므로 캐시를 먼저 쓴다.
    */
-  document.addEventListener('board:selected', () => {
+  document.addEventListener('board:selected', event => {
+    // 일정 탭에서 다른 경기를 고르는 중이면 그 선택을 유지하고, 아니면 새로 선택한 점수판의 경기 ID를 보여 준다.
+    const { board, previous } = event.detail;
+    if ((currentFixtureId || null) === (previous.poll.activeId || null)) setFixtureId(board.poll.activeId, { persist: false });
+    syncMenuFixtureId();
     writeFixtureCaches();
     persist();
     renderLastFixturePoll();
@@ -1878,13 +1922,36 @@
     setApiStatus('ok', `${pickMatchTeamName(m, 'home')} vs ${pickMatchTeamName(m, 'away')}`, { noOverlay: true });
   });
 
+  // 지운 점수판의 경기는 더 조회하지 않는다. 되돌리면 board-editing.js가 다시 예약한다.
+  document.addEventListener('boards:change', event => {
+    if (event.detail?.removed) cancelPollingWake(event.detail.removed.poll);
+    syncMenuFixtureId();
+  });
+
+  /** 새 탭에서는 경기를 되살리지 않으므로 빈 점수판을 정리하고 수동 점수판만 남긴다. 새로고침이면 빈 자리도 그대로 둔다. */
+  function dropEmptyBoardsInNewTab() {
+    if (window.__POPOUT_MODE__) return;
+    let sameTab = true;
+    try {
+      sameTab = !!sessionStorage.getItem(BOARDS_TAB_KEY);
+      if (!sameTab) sessionStorage.setItem(BOARDS_TAB_KEY, `${Date.now()}-${Math.random()}`);
+    } catch {}
+    if (sameTab) return;
+    const dropped = boards.filter(board => !board.state.manualMode && !board.poll.data && !board.poll.cacheId)
+      .filter(board => removeBoard(board));
+    if (!dropped.length) return;
+    dropped.forEach(releaseBoardTheme);
+    writeFixtureCaches();
+    persist();
+  }
+
   /**
    * DOMContentLoaded 시 같은 탭 내 새로고침 캐시 복원 — API 호출 없이 모든 점수판을 즉시 표시.
    *
    * 1) 점수판별 경기 캐시를 읽는다(loadFixtureCaches). 수동 모드 점수판은 건드리지 않는다.
    * 2) 캐시가 있으면 restoreBoardFixture로 점수판과(선택된 점수판이면) 패널을 채우고 폴링을 다시 시작한다.
    * 3) 같은 탭 새로고침인데 용량 문제로 그 경기 캐시만 빠졌으면 그 경기만 새로 조회한다.
-   * 4) 그 외(새 탭, 손상된 값)는 빈 점수판으로 되돌린다.
+   * 4) 그 외(새 탭, 손상된 값)는 빈 점수판으로 되돌린다. 새 탭이면 빈 점수판은 하나만 남기고 없앤다.
    *
    * 탭/브라우저를 완전히 닫고 다시 열면 sessionStorage가 비어있어 빈 화면으로 시작한다.
    */
@@ -1913,6 +1980,7 @@
       if (id && canRefetch) refetchRestoredBoard(board, id);
       else resetFixtureDrivenState({ clearFixtureId: true, clearCache: true, statusMessage: '경기 선택 대기' });
     }));
+    dropEmptyBoardsInNewTab();
   });
 
   /** 캐시에서 되살린 경기 응답을 지금 다루는 점수판에 반영한다. 선택된 점수판이면 패널까지 채운다. */
@@ -1994,18 +2062,28 @@
    * 강제 새로고침 — 탭 비활성화로 setTimeout 폴링 체인이 지연될 때, 사용자가 즉시 1회 재조회.
    * 캠 큼(.lp-stat-refresh-btn)/캠 작음(.lp-bench-refresh-btn) 두 버튼이 같은 쿨다운을 공유.
    * 클릭 시 5초간 비활성화 + 아이콘 대신 카운트다운 숫자(5→1) 표시.
+   * 선택된 점수판의 경기만 다시 조회하며, 쿨다운도 점수판마다 따로 센다(board.poll.refreshUntil).
+   * 메뉴 목록의 줄마다 있는 버튼(data-board-id)은 선택을 바꾸지 않고 그 점수판의 경기를 조회한다.
    */
   const FORCE_REFRESH_COOLDOWN_SEC = 5;
   const FORCE_REFRESH_ICON_HTML = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7A5 5 0 1 1 10.4 3.4"/><path d="M12 2.2v3.6H8.4"/></svg>';
-  let _forceRefreshCooldownTimer = null;
-  // 현재 쿨다운 남은 초(null=쉬는 중) — 교체 명단 버튼은 fixture 갱신마다 setPanelTitle()이 DOM을 새로 그려
+  let _forceRefreshTimer = null;
+  // 선택된 점수판의 쿨다운 남은 초(null=쉬는 중) — 교체 명단 버튼은 fixture 갱신마다 setPanelTitle()이 DOM을 새로 그려
   // 쿨다운 도중 새 버튼 노드로 교체되면 idle 모양으로 보였다가 다음 tick에야 따라잡던 문제가 있어,
   // 새로 그려진 직후 lineup-render.js가 syncForceRefreshButtons()를 호출해 즉시 현재 상태를 재적용한다.
-  let _forceRefreshSecondsLeft = null;
+  function forceRefreshSecondsLeft(board = selectedBoard()) {
+    const left = Math.ceil(((board.poll.refreshUntil || 0) - Date.now()) / 1000);
+    return left > 0 ? Math.min(left, FORCE_REFRESH_COOLDOWN_SEC) : null;
+  }
 
-  function updateForceRefreshButtons(secondsLeft) {
-    _forceRefreshSecondsLeft = secondsLeft;
+  /** 버튼이 조회할 점수판. 번호가 적혀 있지 않으면 선택된 점수판이다. */
+  const refreshButtonBoard = btn => btn.dataset.boardId ? boards.find(board => String(board.id) === btn.dataset.boardId) : selectedBoard();
+
+  function syncForceRefreshButtons() {
     document.querySelectorAll('.lp-force-refresh-btn').forEach(btn => {
+      const board = refreshButtonBoard(btn);
+      if (!board) return;
+      const secondsLeft = forceRefreshSecondsLeft(board);
       if (secondsLeft == null) {
         btn.disabled = false;
         btn.classList.remove('is-cooldown');
@@ -2021,38 +2099,32 @@
     });
   }
 
-  function syncForceRefreshButtons() {
-    updateForceRefreshButtons(_forceRefreshSecondsLeft);
-  }
-
-  function forceRefreshCurrentFixture() {
-    if (_forceRefreshCooldownTimer || _mainShowBtnBusy) return;
-    if (state.manualMode || !activeFixtureId) {
+  function forceRefreshCurrentFixture(board = selectedBoard()) {
+    if (forceRefreshSecondsLeft(board) || _mainShowBtnBusy) return;
+    const fixtureId = board.poll.activeId || board.poll.cacheId;
+    if (board.state.manualMode || !fixtureId) {
       showToast('연동된 경기가 없습니다');
       return;
     }
-    let secondsLeft = FORCE_REFRESH_COOLDOWN_SEC;
-    updateForceRefreshButtons(secondsLeft);
-    _forceRefreshCooldownTimer = setInterval(() => {
-      secondsLeft -= 1;
-      if (secondsLeft <= 0) {
-        clearInterval(_forceRefreshCooldownTimer);
-        _forceRefreshCooldownTimer = null;
-        updateForceRefreshButtons(null);
-      } else {
-        updateForceRefreshButtons(secondsLeft);
-      }
+    board.poll.refreshUntil = Date.now() + FORCE_REFRESH_COOLDOWN_SEC * 1000;
+    syncForceRefreshButtons();
+    clearInterval(_forceRefreshTimer);
+    _forceRefreshTimer = setInterval(() => {
+      syncForceRefreshButtons();
+      if (boards.every(board => !forceRefreshSecondsLeft(board))) clearInterval(_forceRefreshTimer);
     }, 1000);
-    fetchAndApplyFixtureData(activeFixtureId, { silent: true, cache: 'reload' })
+    fetchAndApplyFixtureData(fixtureId, { silent: true, cache: 'reload', board })
       .catch(err => console.error('Force refresh failed:', err));
   }
 
   // 교체 명단(.lp-bench-refresh-btn)은 fixture 갱신마다 setPanelTitle()이 새로 그려 DOM 노드가 교체되므로
   // 위임 방식으로 바인딩 — 캠 큼(.lp-stat-refresh-btn)은 정적 마크업이라 상관없이 동작.
   document.addEventListener('click', e => {
-    if (e.target.closest('.lp-force-refresh-btn')) forceRefreshCurrentFixture();
+    const btn = e.target.closest('.lp-force-refresh-btn');
+    if (btn) forceRefreshCurrentFixture(refreshButtonBoard(btn));
   });
 
+  document.addEventListener('board:selected', syncForceRefreshButtons);
   window.syncForceRefreshButtons = syncForceRefreshButtons;
 
   window.forceRefreshCurrentFixture = forceRefreshCurrentFixture;

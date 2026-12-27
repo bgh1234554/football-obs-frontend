@@ -279,13 +279,161 @@ async function verifyBoardRestore(browser,base,errors){
  await page.waitForFunction(()=>boards[0].state.aggHomeBase===6&&JSON.parse(localStorage.getItem(SKEY)).boardId===3);
  assert.deepEqual(await page.evaluate(()=>[boards[2].state.aggHomeBase,boards[2].state.homeName]),[0,'수동 홈']);
  assert.equal(await popup.evaluate(()=>boards[0].id),1);
- await popup.close();
+ // 점수판을 지우거나 되돌려 번호가 바뀌면 열려 있는 입력창의 번호도 따라 바뀌고, 지운 점수판의 창은 어디에도 반영되지 않는다.
+ const popupId=id=>popup.waitForFunction(id=>boards[0].id===id,id);
+ await popup.evaluate(()=>{boards[0].id=2;});await page.bringToFront();
+ await page.keyboard.press('Alt+1');await page.keyboard.press('Backspace');await popupId(1);
+ await page.keyboard.press('Control+z');await popupId(2);
+ await page.keyboard.press('Alt+2');await page.keyboard.press('Backspace');await popupId(0);
+ await popup.evaluate(()=>{state.aggHomeBase=9;persist();});
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem(SKEY)).boardId===1);
+ assert.deepEqual(await page.evaluate(()=>boards.map(b=>b.state.aggHomeBase)),[6,0]);
+ await page.keyboard.press('Control+z');await popup.close();
 
- // 새 탭은 경기 캐시가 없으므로 경기 점수판은 비우고 수동 점수판만 남긴다.
+ // 새 탭은 경기 캐시가 없으므로 빈 점수판을 정리하고 수동 점수판만 남긴다.
  const fresh=await context.newPage();fresh.on('pageerror',e=>errors.push(e.message));requests.length=0;
  await fresh.goto('http://localhost/');await pageDelay(fresh,100);
- assert.deepEqual(await fresh.evaluate(()=>boards.map(b=>[b.id,b.state.homeName,b.poll.cacheId])),[[1,'HOME',null],[2,'HOME',null],[3,'수동 홈',null]]);
+ assert.deepEqual(await fresh.evaluate(()=>boards.map(b=>[b.id,b.state.homeName,b.poll.cacheId])),[[1,'수동 홈',null]]);
  assert.deepEqual(requests,[]);
+ await fresh.close();
+ await verifyBoardEditing(page,requests);
  await context.close();
  console.log('PASS board storage: single-board values migrate, reload restores every board without requests, missing caches refetch, popouts follow or stay on their board');
+}
+
+/**
+ * 점수판 추가, 선택, 삭제, 되돌리기(Iter 12 D-5b). 점수판 3개(990001, 990002, 수동)가 있는 화면에서 실제 마우스와 키보드로 조작한다.
+ */
+async function verifyBoardEditing(page,requests){
+ page.on('dialog',dialog=>dialog.accept());
+ const read=()=>page.evaluate(()=>({ids:boards.map(b=>b.id),fixtures:boards.map(b=>b.poll.cacheId),selected:selectedBoard().id,
+  slots:boards.filter(b=>b.root.classList.contains('is-empty-slot')).map(b=>b.id),hidden:boards.filter(b=>b.root.hidden).map(b=>b.id),
+  targets:boardEditing.targets().map(b=>b.id).sort(),marks:document.querySelectorAll('.board-mark').length,
+  panel:document.querySelector('.page.active [data-events-panel]')?.dataset.evFixtureId,
+  idOwner:boards.findIndex(b=>b.root.id==='boardStageInner'),
+  repeatedIds:[...document.querySelectorAll('#boardStageWrap [id]')].map(n=>n.id).filter((id,i,all)=>all.indexOf(id)!==i)}));
+ const center=(index,part)=>page.evaluate(([index,part])=>{const r=boardPartIn(boards[index].root,part).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];},[index,part]);
+ const click=async(index,part)=>page.mouse.click(...await center(index,part));
+ const frame=()=>pageDelay(page,60);
+ await page.bringToFront();await page.keyboard.press('Alt+1');await frame();
+ let now=await read();
+ assert.deepEqual([now.ids,now.fixtures,now.selected,now.panel],[[1,2,3],['990001','990002',null],1,'990001']);
+
+ // 선택되지 않은 점수판의 클릭은 선택만 하고, 선택된 뒤에는 그 점수판의 편집창이 열린다.
+ const menuOpen=()=>page.locator('#scoreboardTeamEditMenu').isVisible();
+ await click(1,'homeName');await frame();now=await read();
+ assert.deepEqual([now.selected,now.panel,await menuOpen()],[2,'990002',false]);
+ await click(1,'homeName');await frame();assert.ok(await menuOpen());await page.keyboard.press('Escape');
+ await page.mouse.dblclick(...await center(1,'clock'));
+ await page.evaluate(()=>{const {root}=boards[1];boardPartIn(root,'ceMin').value=33;boardPartIn(root,'ceSec').value=0;});
+ await page.keyboard.press('Enter');
+ const minutes=await page.evaluate(()=>boards.map(b=>Math.floor(b.state.seconds/60)));
+ assert.ok(minutes[1]===33&&minutes[0]!==33,`시계 편집은 그 점수판에만 적용된다 ${minutes}`);
+
+ // 새로고침 버튼은 선택된 점수판의 경기만 조회하고, 대기 시간도 점수판마다 따로 센다.
+ const refreshBusy=()=>page.evaluate(()=>[...document.querySelectorAll('.lp-force-refresh-btn:not(.board-row-refresh)')].some(button=>button.disabled));
+ await page.keyboard.press('Alt+1');requests.length=0;await page.evaluate(()=>forceRefreshCurrentFixture());
+ const busy=[await refreshBusy()];await page.keyboard.press('Alt+2');busy.push(await refreshBusy());await page.keyboard.press('Alt+1');busy.push(await refreshBusy());
+ assert.deepEqual([busy,requests.map(url=>String(url).match(/\d{6}/)?.[0])],[[true,false,true],['990001']]);
+ await page.keyboard.press('Alt+2');
+
+ // 함께 선택하면 단축키가 모두에 적용되고, 시계는 선택된 점수판을 기준으로 같은 상태가 된다.
+ await page.keyboard.down('Control');await click(0,'homeName');await page.keyboard.up('Control');
+ assert.deepEqual((await read()).targets,[1,2]);
+ const running=()=>page.evaluate(()=>boards.map(b=>b.state.running));
+ const before=(await running())[0];await page.keyboard.press('Space');
+ assert.deepEqual((await running()).slice(0,2),[!before,!before]);
+ await page.keyboard.press('Escape');assert.deepEqual((await read()).targets,[1]);
+ // 드래그한 영역에 걸친 점수판을 함께 선택한다.
+ const from=await center(0,'homeName'),to=await center(1,'homeName');
+ await page.mouse.move(...from);await page.mouse.down();await page.mouse.move(...to,{steps:5});await page.mouse.up();await frame();
+ now=await read();assert.deepEqual([now.targets,await menuOpen()],[[1,2],false]);
+
+ // 여러 개를 한 번에 지우고 한 번에 되돌린다. 번호는 다시 매기고 ID는 첫 점수판으로 옮긴다.
+ requests.length=0;await page.keyboard.press('Backspace');await frame();now=await read();
+ assert.deepEqual([now.ids,now.selected,now.idOwner,now.repeatedIds],[[1],1,0,[]]);
+ assert.equal(await page.evaluate(()=>state.homeName),'수동 홈');
+ assert.notEqual(now.panel,'990001','지운 경기를 패널에 남기지 않는다');
+ await page.keyboard.press('Control+z');await frame();now=await read();
+ assert.deepEqual([now.ids,now.fixtures,now.selected,now.panel,now.idOwner,now.repeatedIds],[[1,2,3],['990001','990002',null],1,'990001',0,[]]);
+ assert.ok(await page.evaluate(()=>boards.slice(0,2).every(b=>b.poll.wake)),'되돌린 경기는 폴링을 다시 예약한다');
+ assert.deepEqual(requests,[],'되돌리기는 경기를 다시 요청하지 않는다');
+
+ // (+)는 빈 자리를 하나만 만든다. 직전 경기 패널은 유지하고, 메뉴를 숨기면 자리와 편집 표시가 없어진다.
+ // 새 점수판은 테마가 준비된 뒤 한 번에 들어온다. 그 전 모습의 크기로 스테이지가 커졌다 줄어들지 않는다.
+ const heights=await page.evaluate(()=>new Promise(resolve=>{
+  const seen=[],height=()=>Math.round(boardStageWrap.offsetHeight);seen.push(height());
+  boardEditing.add();boardEditing.pickNumber(1);boardEditing.add();
+  let calm=0;const tick=()=>{const now=height();if(now!==seen.at(-1))seen.push(now);calm=stagedBoards().length===4?calm+1:0;if(calm>20)resolve(seen);else requestAnimationFrame(tick);};
+  requestAnimationFrame(tick);
+ }));
+ assert.ok(heights.length<=2,`스테이지 높이는 한 번만 바뀐다 ${heights}`);
+ await frame();now=await read();
+ assert.deepEqual([now.ids,now.selected,now.slots,now.panel,now.marks],[[1,2,3,4],4,[4],'990001',4]);
+ await page.keyboard.press('KeyH');await frame();now=await read();
+ assert.deepEqual([now.hidden,now.marks],[[4],0]);
+ await page.keyboard.press('Backspace');assert.equal((await read()).ids.length,4,'메뉴를 숨긴 화면에서는 지우지 않는다');
+ await page.keyboard.press('KeyH');await frame();now=await read();assert.deepEqual([now.hidden,now.marks],[[],4]);
+ await page.getByRole('button',{name:'수동 입력',exact:true}).click();await frame();
+ assert.deepEqual([(await read()).slots,await page.evaluate(()=>[selectedBoard().id,state.manualMode,document.getElementById('sidebarManualMirror').checked])],[[],[4,true,true]]);
+
+ // 모두 지우면 빈 점수판 하나가 남고, 되돌리면 4개가 돌아온다.
+ await page.keyboard.down('Control');for(const index of [0,1,2])await click(index,'homeName');await page.keyboard.up('Control');
+ await page.keyboard.press('Backspace');await frame();now=await read();
+ assert.deepEqual([now.ids,now.fixtures,now.slots,now.idOwner,now.repeatedIds],[[1],[null],[],0,[]]);
+ await page.keyboard.press('Control+z');await frame();now=await read();
+ assert.deepEqual([now.ids,now.fixtures,now.selected,now.repeatedIds],[[1,2,3,4],['990001','990002',null,null],3,[]]);
+
+ // 메뉴 목록: 줄을 누르면 선택, Ctrl+클릭은 함께 선택, X는 그 점수판만 지운다. 하나만 남으면 목록과 고르기 줄을 숨긴다.
+ const row=(index,name)=>page.locator('.board-row').nth(index).locator(name);
+ await page.locator('#tabsBar').click();await row(1,'.board-row-main').click();await frame();
+ assert.deepEqual([(await read()).selected,await page.locator('#selected-fixture-id').textContent(),await page.locator('.board-row.is-selected').count()],[2,'990002',1]);
+ // 경기 ID 복사는 어느 줄에서든 되고 선택을 바꾸지 않는다.
+ await page.evaluate(()=>{window.copied=[];navigator.clipboard.writeText=async text=>{copied.push(text);};});
+ await row(0,'.fixture-id-copy').click();await row(1,'.fixture-copy-btn').click();
+ assert.deepEqual([await page.evaluate(()=>copied),(await read()).selected],[['990001','990002'],2]);
+ // 줄의 새로고침은 선택을 바꾸지 않고 그 경기만 조회하며 그 줄만 대기한다.
+ requests.length=0;await row(0,'.board-row-refresh').click();await frame();
+ assert.deepEqual([(await read()).selected,requests.map(url=>String(url).match(/\d{6}/)?.[0]),await row(0,'.board-row-refresh').isDisabled(),await row(1,'.fixture-poll-refresh').isDisabled()],[2,['990001'],true,false]);
+ // 일정 위젯이 다른 경기를 보여 주고 있어도 메뉴에는 그 점수판에 불러온 경기 ID가 남는다.
+ await page.evaluate(()=>setFixtureId('990009',{persist:false}));
+ assert.equal(await page.locator('#selected-fixture-id').textContent(),'990002');
+ await page.evaluate(()=>setFixtureId('990002',{persist:false}));
+ // 새로고침 대기 숫자는 버튼 안에 들어가고, 버튼과 시각의 자리를 밀지 않는다.
+ const refreshBoxes=await page.evaluate(()=>{const read=()=>['.fixture-poll-refresh','#fixture-poll-clock'].map(name=>{const {x,y,width,height}=document.querySelector(name).getBoundingClientRect();return [x,y,width,height];});const poll=selectedBoard().poll,before=poll.refreshUntil;poll.refreshUntil=0;syncForceRefreshButtons();const idle=read();poll.refreshUntil=Date.now()+5000;syncForceRefreshButtons();const waiting=read(),button=document.querySelector('.fixture-poll-refresh').getBoundingClientRect(),count=document.querySelector('.fixture-poll-refresh .lp-force-refresh-count').getBoundingClientRect();poll.refreshUntil=before;syncForceRefreshButtons();return {idle,waiting,inside:count.height>0&&count.top>=button.top&&count.bottom<=button.bottom&&Math.abs(count.top+count.bottom-button.top-button.bottom)<=2};});
+ assert.deepEqual(refreshBoxes.waiting,refreshBoxes.idle);assert.ok(refreshBoxes.inside);
+ // 일정 확인에서는 마우스를 올리지 않아도 선택된 점수판에만 테두리와 이름표가 보이고, 카메라 뷰에서는 숨는다.
+ const borders=()=>page.evaluate(()=>['.is-selected',':not(.is-selected)'].flatMap(name=>{const mark=document.querySelector('.board-mark'+name);return [getComputedStyle(mark,'::before').opacity,getComputedStyle(mark.querySelector('.board-mark-tag')).opacity];}));
+ await page.evaluate(()=>activatePage('schedule'));await frame();assert.deepEqual(await borders(),['1','1','0','0']);
+ await page.evaluate(()=>activatePage('main-big'));await frame();assert.deepEqual(await borders(),['0','0','0','0']);
+ // 마지막 조회 상태와 새로고침 버튼은 선택된 줄을 따라다니고, 목록을 숨기는 같이보기와 점수판 하나에서는 원래 자리로 돌아온다.
+ const strip=()=>page.evaluate(()=>{const wrap=document.getElementById('fixture-inline-wrap');const home=wrap.closest('.board-row');return [home?[...boardList.children].indexOf(home)+1:0,document.querySelectorAll('#fixture-inline-wrap').length];});
+ assert.deepEqual(await strip(),[2,1]);
+ await page.evaluate(()=>activatePage('watch'));assert.deepEqual(await strip(),[0,1]);
+ assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.board-list-card')).display),'contents','같이보기 메뉴에서는 목록 카드가 칸을 차지하지 않는다.');
+ await page.evaluate(()=>activatePage('main-big'));assert.deepEqual(await strip(),[2,1]);
+ if(!await page.evaluate(()=>document.body.classList.contains('sidebar-open')))await page.locator('#tabsBar').click();
+ await page.keyboard.down('Control');await row(0,'.board-row-main').click();await page.keyboard.up('Control');
+ assert.deepEqual((await read()).targets,[1,2]);
+ for(const index of [3,2]){await page.locator('.board-row').nth(index).hover();await row(index,'.board-row-remove').click();await frame();}
+ assert.deepEqual((await read()).fixtures,['990001','990002']);
+ // 메뉴의 (+)는 빈 점수판을 선택한 채 일정 확인으로 옮기고 메뉴를 닫는다.
+ await page.locator('#boardAddBtn').click();await frame();now=await read();
+ assert.deepEqual([now.ids.length,now.selected,...await page.evaluate(()=>[document.querySelector('.page.active').id,document.body.classList.contains('sidebar-open')])],[3,3,'page-schedule',false]);
+ await page.keyboard.press('Backspace');await page.evaluate(()=>activatePage('main-big'));await frame();assert.equal((await read()).ids.length,2);
+
+ // 경기 ID 입력 창: 고른 점수판에 불러오고, 새 점수판 추가 칸은 빈 자리를 만들어 고른다.
+ await page.keyboard.press('Digit7');await page.locator('.board-pick').nth(0).click();
+ assert.equal((await read()).selected,1);
+ await page.locator('.board-pick.is-add').click();await frame();now=await read();
+ assert.deepEqual([now.selected,now.slots,await page.locator('.board-pick').count(),await page.locator('.board-pick.is-add').count(),now.repeatedIds],[3,[3],3,0,[]]);
+ await page.waitForFunction(()=>stagedBoards().length===3);await page.locator('.board-pick').nth(1).click();
+ await page.locator('#main-fixture-input').fill('990001');await page.keyboard.press('Enter');
+ await page.waitForFunction(()=>boards[1].poll.cacheId==='990001');
+ assert.deepEqual((await read()).fixtures,['990001','990001',null]);
+ await page.evaluate(()=>{while(boards.length>1)removeBoard(boards.at(-1));});await frame();
+ assert.deepEqual(await page.evaluate(()=>[boardList.hidden,boardPicker.hidden]),[true,true]);
+ assert.deepEqual(await strip(),[0,1]);
+ console.log('PASS board list and fixture picker: select, multi-select, remove, load into the picked board');
+ console.log('PASS board editing: select-only clicks, per-board editors, multi-select shortcuts, delete/undo, empty slots hidden with menus');
 }

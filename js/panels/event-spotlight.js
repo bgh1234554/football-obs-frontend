@@ -19,7 +19,7 @@
  * - 여러 이벤트가 한 번에 들어오면 오래된 것부터 하나씩 보여 준다.
  * - 메인 화면(캠 큼/캠 작음)이 아닐 때는 표시하지 않는다.
  * - 점수판이 여러 개면(Iter 12) 점수판마다 확인 상태를 따로 둔다. 서브 점수판 경기는 이벤트 패널이 없으므로
- *   events-panel.js가 화면 밖에서 만든 목록으로 비교하고, 알림 위에 "N번 · 홈 vs 원정" 줄을 붙인다.
+ *   events-panel.js가 화면 밖에서 만든 목록으로 비교하고, 알림 위에 "홈 vs 원정" 줄을 붙인다.
  */
 (() => {
   const SHOW_MS = 5000;   // 한 이벤트를 보여 주는 시간 (캠 큰 패널 새 이벤트 유지 시간과 같음)
@@ -28,6 +28,7 @@
   const MISSED_ORDINARY_COUNT = 3;
   const SPOTLIGHT_FONT_SIZE = 15; // 패널 글씨 크기와 분리한 알림 전용 기준 크기
   const SPOTLIGHT_BASE_SCALE = 1.25; // 설정 100%일 때의 실제 배율(이벤트 패널 칼럼 너비 기준)
+  const SPOTLIGHT_ROW_MIN_SCALE = 0.8; // 점수판 두 줄 사이에 맞춰 줄일 때의 하한(설정 100% 대비)
   const SPOTLIGHT_BOARD_GAP = 6; // 점수판 아래 위치에서 점수판과의 간격(px)
   // 중복 판정 상태와 표시 대기열은 역할이 다르다. 알림이 꺼져 있어도 렌더 후 확인 키는
   // 갱신해 두며, 다시 켰을 때 이미 지나간 이벤트를 새로운 이벤트로 취급하지 않는다.
@@ -38,18 +39,19 @@
   //   seenIdentities 마지막 렌더의 이벤트 키 -> [팀/종류/분, 팀/종류/선수 ID]
   //   seenMarkerKeys 같은 경기에서 이미 확인한 구간은 재조회로 다시 알리지 않는다.
   //   pendingNew     fixture.js가 "새 이벤트 수신"을 알린 뒤 다음 렌더에서만 표시
-  const memories = new Map();
-  const memoryFor = boardId => {
-    if (!memories.has(boardId)) {
-      memories.set(boardId, { fixtureId: '', seenKeys: null, previousGoals: new Map(), seenIdentities: new Map(), seenMarkerKeys: new Set(), pendingNew: false });
+  // 점수판을 지우면 번호가 바뀌므로 번호가 아니라 점수판 객체로 기억한다.
+  const memories = new WeakMap();
+  const memoryFor = board => {
+    if (!memories.has(board)) {
+      memories.set(board, { fixtureId: '', seenKeys: null, previousGoals: new Map(), seenIdentities: new Map(), seenMarkerKeys: new Set(), pendingNew: false });
     }
-    return memories.get(boardId);
+    return memories.get(board);
   };
-  const boardIdOf = board => (board || (typeof currentBoard === 'function' ? currentBoard() : null))?.id ?? 1;
-  // 대기열 항목: { row, boardId }. 점수판 하나가 다른 경기로 바뀌면 그 점수판 항목만 지운다.
+  const boardOf = board => board || currentBoard();
+  // 대기열 항목: { row, board, label }. 점수판 하나가 다른 경기로 바뀌면 그 점수판 항목만 지운다.
   let queue = [];
   let showing = false;
-  let showingBoardId = null; // 보이는 중인 알림의 점수판
+  let showingBoard = null; // 보이는 중인 알림의 점수판
   let showFrame = null;
   let host = null;
   let hideTimer = null;    // 표시 시간(SHOW_MS)이 끝나면 사라지기 시작
@@ -81,9 +83,9 @@
   }
 
   /** 한 점수판의 대기 중인 알림만 치운다. 그 점수판 알림이 보이는 중이면 같이 치운다. */
-  function resetBoard(boardId) {
-    queue = queue.filter(item => item.boardId !== boardId);
-    if (showingBoardId === boardId) clearDisplay();
+  function resetBoard(board) {
+    queue = queue.filter(item => item.board !== board);
+    if (showingBoard === board) clearDisplay();
   }
 
   const watching = () => document.body.classList.contains('watch-active');
@@ -134,8 +136,17 @@
   const layoutRect = element => typeof getDisplayLayoutRect === 'function'
     ? getDisplayLayoutRect(element) : element.getBoundingClientRect();
 
+  /** 점수판이 두 줄이면 첫 줄 띠 아랫변과 둘째 줄 띠 윗변 사이(시계 줄 높이)를, 한 줄이면 null을 돌려준다. */
+  function boardRowGap() {
+    const bands = stagedBoards().map(({ root }) => ({ row: Number(root.dataset.boardRow) || 0, main: root.querySelector('.scoreboard-main') }))
+      .filter(({ main }) => main?.offsetWidth).map(({ row, main }) => ({ row, rect: layoutRect(main) }));
+    const upper = bands.filter(band => band.row === 0), lower = bands.filter(band => band.row > 0);
+    if (!upper.length || !lower.length) return null;
+    return { top: Math.max(...upper.map(({ rect }) => rect.bottom)), bottom: Math.min(...lower.map(({ rect }) => rect.top)) };
+  }
+
   /** 기본 너비·배율·아랫변 위치를 현재 레이아웃에 맞춘다. */
-  function place(target, element = host, boardId = showingBoardId) {
+  function place(target, element = host) {
     // 실제 알림과 크기 견본이 공유하는 배치 계산이다. body 화면 배율과 알림 배율을
     // 분리해 처리하며, 모드마다 기준 변을 정해 확대해도 점수판/패널의 기준선에서 멀어지지 않게 한다.
     const host = element;
@@ -159,21 +170,27 @@
       : { x: window.innerWidth, y: window.innerHeight };
     const panelBottom = Math.max(...panels.map(rect => rect.bottom), columnRect.bottom);
     // 설정 100%는 이벤트 패널 칼럼 너비의 1.25배(SPOTLIGHT_BASE_SCALE). 칼럼 너비 그대로는 화면에서 너무 작았다.
-    const scale = SPOTLIGHT_BASE_SCALE * Math.max(100, Math.min(250, Number(getSetting('eventSpotlightScale')) || SETTINGS_DEFAULTS.eventSpotlightScale)) / 100;
+    let scale = SPOTLIGHT_BASE_SCALE * Math.max(100, Math.min(250, Number(getSetting('eventSpotlightScale')) || SETTINGS_DEFAULTS.eventSpotlightScale)) / 100;
     host.style.width = `${columnRect.width}px`;
     host.classList.toggle('is-board', mode() === 'board');
     if (mode() === 'board') {
       // 위: 윗변을 패널 윗선(그 페이지 .lp들의 맨 위)에 맞춰 양옆 패널과 한 줄로 잇고 아래로 커진다.
       // 점수판 배율을 키워 점수판이 패널 윗선보다 내려오면 점수판(시계 포함) 밑으로 물러나 점수판을 가리지 않는다.
       // body에 붙은 고정 레이어라 점수판 영역 높이 계산(캠 작음 패널 배치)에는 들어가지 않는다.
-      // 알림이 난 경기의 점수판 아래에 둔다. 점수판 정보가 없으면(크기 견본 등) 1번 점수판 기준.
-      const ownerBoard = typeof boards !== 'undefined' ? boards.find(board => board.id === boardId) : null;
-      const boardElement = ownerBoard?.root?.querySelector('[data-fsm-part="board"]') || document.getElementById('board');
-      const board = boardElement ? layoutRect(boardElement) : null;
+      // 점수판이 여러 개면 어느 경기의 알림이든 화면 가운데, 같은 자리에 띄운다. 경기는 위의 "홈 vs 원정" 줄로 구분한다.
+      // 한 줄이면 점수판 아래, 두 줄이면 첫 줄 띠와 둘째 줄 띠 사이 가운데 높이다.
+      const rects = stagedBoards().map(({ root }) => boardPartIn(root, 'board')).filter(node => node?.offsetWidth).map(layoutRect);
+      const boardBottom = Math.max(0, ...rects.map(rect => rect.bottom + SPOTLIGHT_BOARD_GAP));
       const panelTop = Math.min(...panels.map(rect => rect.top), columnRect.top);
       host.style.bottom = '';
-      host.style.top = `${Math.max(panelTop, board ? board.bottom + SPOTLIGHT_BOARD_GAP : 0)}px`;
-      host.style.left = `${board ? (board.left + board.right) / 2 : viewport.x / 2}px`;
+      const gap = boardRowGap();
+      if (gap) {
+        // 두 줄 사이에 들어가는 크기까지만 줄인다. 읽을 수 있는 최소 크기에서도 넘치면 가운데 높이를 지킨다.
+        const height = Math.max(1, host.offsetHeight);
+        scale = Math.max(SPOTLIGHT_BASE_SCALE * SPOTLIGHT_ROW_MIN_SCALE, Math.min(scale, (gap.bottom - gap.top) / height));
+        host.style.top = `${(gap.top + gap.bottom - height * scale) / 2}px`;
+      } else host.style.top = `${Math.max(panelTop, boardBottom)}px`;
+      host.style.left = `${rects.length === 1 ? (rects[0].left + rects[0].right) / 2 : viewport.x / 2}px`;
     } else {
       // 하단: 화면 가운데에서 아랫변을 패널 하단선(그 페이지에서 가장 아래 있는 패널)에 고정하고 위로 커진다.
       host.style.top = '';
@@ -220,8 +237,8 @@
     const target = enabled() ? activeLayout() : null;
     if (!target) { queue.length = 0; return; }
     showing = true;
-    const { row: source, boardId, label } = queue.shift();
-    showingBoardId = boardId;
+    const { row: source, board, label } = queue.shift();
+    showingBoard = board;
     const row = source.cloneNode(true);
     row.classList.remove('ev-row-new', 'ev-row-glow-held', 'is-editable', 'has-hide-btn');
     row.removeAttribute('style');
@@ -237,10 +254,10 @@
     list.className = 'ev-list';
     list.append(row);
     // 점수판이 둘 이상이면 어느 점수판 경기인지 한 줄 붙인다(B-4). 팀 이름은 textContent로만 넣는다.
-    if (label && typeof boards !== 'undefined' && boards.length > 1) {
+    if (boards.length > 1) {
       const heading = document.createElement('div');
       heading.className = 'ev-spotlight-board';
-      heading.textContent = label;
+      fillBoardHeading(heading, label ?? spotlightBoardLabel(board), board);
       host.replaceChildren(heading, list);
     } else {
       host.replaceChildren(list);
@@ -263,7 +280,7 @@
         host.hidden = true;
         host.replaceChildren();
         showing = false;
-        showingBoardId = null;
+        showingBoard = null;
         showNext();
       }, FADE_MS);
     }, SHOW_MS);
@@ -273,13 +290,13 @@
    * 새 이벤트 행을 오래된 것부터 대기열에 넣고, 실제 표시 시점에 최신 행을 복제한다.
    * 실제 이벤트가 오면 크기 견본을 먼저 치워 겹치지 않게 한다.
    * @param {HTMLElement[]} rows 원본 이벤트 패널에서 새로 추가된 행.
-   * @param {number} boardId 이벤트가 난 경기의 점수판
-   * @param {string} label 점수판이 여럿일 때 알림 위에 붙일 "N번 · 홈 vs 원정"
+   * @param {object} board 이벤트가 난 경기의 점수판
+   * @param {string} [label] 점수판이 여럿일 때 알림 위에 붙일 줄. 없으면 표시할 때의 팀 이름으로 만든다
    */
-  function enqueue(rows, boardId, label) {
+  function enqueue(rows, board, label) {
     window.evSpotlightStopPreview();
     // 패널은 최신순이지만 알림은 발생 순서대로 보여야 하므로 순서를 뒤집는다.
-    rows.reverse().forEach(row => queue.push({ row, boardId, label }));
+    rows.reverse().forEach(row => queue.push({ row, board, label }));
     showNext();
   }
 
@@ -356,7 +373,7 @@
    * 즉시 행을 표시하지 않고 다음 AfterRender 한 번에만 쓸 표식을 남긴다. 실제 DOM 행과
    * 중복 키 비교는 렌더 완료 후에 가능하므로, 수신 시점과 표시 판정 시점을 분리한다.
    */
-  window.evSpotlightMarkNewEvents = board => { memoryFor(boardIdOf(board)).pendingNew = true; };
+  window.evSpotlightMarkNewEvents = board => { memoryFor(boardOf(board)).pendingNew = true; };
 
   /**
    * events-panel.js가 렌더한 결과를 이전 키 집합과 비교해 새 이벤트와 구간 알림을 추린다.
@@ -366,11 +383,11 @@
    * @param {string|number} fixtureId 렌더한 경기 ID.
    * @param {Iterable<HTMLElement>} containers 같은 경기의 이벤트 패널 컨테이너들.
    * @param {{board?:object, label?:string}} [options] board: 경기의 점수판(기본은 지금 다루는 점수판),
-   *   label: 알림 위에 붙일 점수판 줄(없으면 점수판 번호와 팀 이름으로 만든다)
+   *   label: 알림 위에 붙일 점수판 줄(없으면 팀 이름으로 만든다)
    */
   window.evSpotlightAfterRender = (fixtureId, containers, options = {}) => {
-    const boardId = boardIdOf(options.board);
-    const memory = memoryFor(boardId);
+    const board = boardOf(options.board);
+    const memory = memoryFor(board);
     let { seenKeys, previousGoals, seenIdentities } = memory;
     // 캠 큼/캠 작음 등 여러 패널이 같은 이벤트를 그려도 한 목록만 기준으로 삼는다.
     // 일반 이벤트와 구간 종료 행은 서로 다른 키/갱신 조건을 사용한다.
@@ -380,7 +397,7 @@
     const markers = allRows.filter(row => row.dataset.evMarkerKey);
     const keys = new Set(rows.map(row => row.dataset.evKey));
     // 다른 경기로 바뀌면 이 점수판 이전 경기의 대기 중·표시 중인 이벤트를 치운다.
-    if (fixtureId !== memory.fixtureId) { resetBoard(boardId); memory.seenMarkerKeys = new Set(); }
+    if (fixtureId !== memory.fixtureId) { resetBoard(board); memory.seenMarkerKeys = new Set(); }
     const seenMarkerKeys = memory.seenMarkerKeys;
     const sameFixture = fixtureId && fixtureId === memory.fixtureId && seenKeys;
     const latestByKey = new Map(rows.map(row => [row.dataset.evKey, row]));
@@ -435,7 +452,7 @@
       // 구간 마커는 이벤트 키가 없으므로 마커 키로 따로 대조한다.
       const latestMarkers = new Map(markers.map(row => [row.dataset.evMarkerKey, row]));
       queue = queue.map(item => {
-        if (item.boardId !== boardId) return item;
+        if (item.board !== board) return item;
         const row = item.row.dataset.evMarkerKey
           ? latestMarkers.get(item.row.dataset.evMarkerKey)
           : latestByKey.get(item.row.dataset.evKey);
@@ -457,15 +474,52 @@
       [row.dataset.evIdentity || '', row.dataset.evPlayerIdentity || '']]));
     markers.forEach(row => seenMarkerKeys.add(row.dataset.evMarkerKey));
     memory.pendingNew = false;
-    if (fresh.length) enqueue(fresh, boardId, options.label ?? spotlightBoardLabel(options.board));
+    if (fresh.length) enqueue(fresh, board, options.label);
   };
 
-  /** 점수판이 여럿일 때 알림 위에 붙일 "N번 · 홈 vs 원정". 팀 이름은 그 점수판에 표시된 이름(닉네임 포함)이다. */
-  function spotlightBoardLabel(board) {
-    const target = board || (typeof currentBoard === 'function' ? currentBoard() : null);
-    if (!target?.state || typeof withBoard !== 'function') return '';
-    return withBoard(target, () => `${target.id}번 · ${scoreboardTeamDisplayName('home')} vs ${scoreboardTeamDisplayName('away')}`);
+  /**
+   * 경기 탭을 채운다. 두 팀의 로고와 이름을 넣고, 탭 윗변의 두 팀 색은 CSS 변수로 넘긴다.
+   * 그사이 점수판이 다른 경기로 바뀌어 적어 둔 이름과 다르면 로고와 팀 색 없이 글자만 보여 준다.
+   */
+  function fillBoardHeading(heading, label, board) {
+    if (!boards.includes(board) || label !== spotlightBoardLabel(board)) { heading.textContent = label; return; }
+    const team = side => {
+      const node = document.createElement('span');
+      const name = document.createElement('b');
+      name.textContent = withBoard(board, () => scoreboardTeamDisplayName(side));
+      node.append(name);
+      heading.style.setProperty(`--${side}-line`, board.state.colors[`${side}Bg`]);
+      heading.style.setProperty(`--${side}-edge`, board.state.colors[`${side}Text`]);
+      const url = board.state[`${side}Logo`];
+      if (url) {
+        // 이벤트 행의 팀 로고와 같은 상자라 로고 여백 보정(logo-trim.js)도 같게 받는다.
+        const box = document.createElement('span');
+        box.className = 'ev-team-logo-box';
+        const img = document.createElement('img');
+        img.className = 'ev-team-logo';
+        img.alt = '';
+        box.append(img);
+        if (side === 'home') node.prepend(box); else node.append(box);
+        LogoTrim.render(img, url);
+      }
+      return node;
+    };
+    const versus = document.createElement('i');
+    versus.textContent = ' vs ';
+    heading.append(team('home'), versus, team('away'));
   }
+
+  /** 점수판이 여럿일 때 알림에 붙일 "홈 vs 원정". 팀 이름은 그 점수판에 표시된 이름(닉네임 포함)이다. */
+  function spotlightBoardLabel(board) {
+    return withBoard(board, () => `${scoreboardTeamDisplayName('home')} vs ${scoreboardTeamDisplayName('away')}`);
+  }
+
+  // 지운 점수판의 대기 중인 알림은 띄우지 않는다. 이미 본 이벤트 기록은 남아 되돌려도 다시 알리지 않는다.
+  document.addEventListener('boards:change', event => {
+    if (!event.detail?.removed) return;
+    resetBoard(event.detail.removed);
+    showNext();
+  });
 
   // 설정을 끄면 대기 중인 표시도 바로 치운다. 배율을 바꾸면 보이는 중인 표시에도 바로 반영한다.
   document.addEventListener('settings:change', event => {

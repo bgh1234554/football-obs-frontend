@@ -86,6 +86,8 @@
     boardScale: BOARD_SCALE_DEFAULTS.windowed,
     boardScaleFullscreen: BOARD_SCALE_DEFAULTS.fullscreen,
     boardScaleDefaults: { ...BOARD_SCALE_DEFAULTS },
+    // 점수판이 여러 개일 때 배율을 슬라이더로 직접 정했는지. 아니면 한 줄에 들어가도록 자동으로 줄인다(render.js fitBoards).
+    boardScalePinned: { windowed: false, fullscreen: false },
     boardScaleDefault85Migrated: true,
     boardPosition: 'center',
     homeLogoScale: 1, awayLogoScale: 1,
@@ -137,15 +139,15 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [점수판별 state와 공통 설정] Iter 12 점수판 여러 개
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  // 아래 필드는 모든 점수판이 같은 값을 쓴다(배율, 위치, 모서리, 글꼴, 득점자 표시 설정 등).
+  // 아래 필드는 모든 점수판이 같은 값을 쓴다(배율, 위치, 모서리, 글꼴, 득점자 글자 설정 등).
   // 점수판마다 state 객체는 따로 있지만 이 필드는 접근자(get/set)로 boardSettings 하나를
   // 읽고 쓰므로, state.boardScale = 90처럼 쓰는 기존 코드가 그대로 동작하고 점수판끼리
-  // 값이 어긋나지 않는다. 팀 컬러(homeBg 등)와 점수/시계/테마는 점수판별 값이다.
+  // 값이 어긋나지 않는다. 팀 컬러(homeBg 등)와 점수/시계/테마, 득점자 박스 표시(noteEnabled)는 점수판별 값이다.
   const SHARED_BOARD_STATE_KEYS = Object.freeze([
     'logoAlign', 'radiusMode',
-    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardPosition',
+    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardScalePinned', 'boardPosition',
     'fontFamily', 'rcSize', 'teamColorsByFixture',
-    'noteEnabled', 'noteFontSize', 'noteStrokeWidth', 'noteBorderWidth', 'noteMinHeight',
+    'noteFontSize', 'noteStrokeWidth', 'noteBorderWidth', 'noteMinHeight',
   ]);
   const SHARED_BOARD_COLOR_KEYS = Object.freeze(['meta', 'pkGoal', 'pkMiss', 'noteText', 'noteStroke']);
   const boardSettings = { colors: {} };
@@ -290,7 +292,7 @@
       return snap;
     };
     const write = () => {
-      localStorage.setItem(SKEY, JSON.stringify({ ...snapshot(selected), boardId: selected.id, ...(fromPopout ? { fromPopout } : {}) }));
+      localStorage.setItem(SKEY, JSON.stringify({ ...snapshot(selected), boardId: selected.id, tab: typeof currentBoardsTab === 'function' ? currentBoardsTab() : null, ...(fromPopout ? { fromPopout } : {}) }));
       if (saveList) localStorage.setItem(BOARDS_KEY, serializeBoardList(snapshot));
     };
     // 저장에 성공하면 true, 용량 초과면 false. 다른 오류는 그대로 던진다.
@@ -341,7 +343,7 @@
   function restore(createRoot = null){
     try{
       const saved = JSON.parse(localStorage.getItem(SKEY)||'null');
-      if (saved) { delete saved.boardId; delete saved.fromPopout; }
+      if (saved) { delete saved.boardId; delete saved.tab; delete saved.fromPopout; }
       const migrated = applySavedBoardState(saved, { shared: true });
       if (typeof restoreBoards === 'function') restoreBoards(createRoot);
       if (migrated) persist();
@@ -365,6 +367,7 @@
     state.boardScale = previousWindowed === previousScaleDefaults.windowed ? BOARD_SCALE_DEFAULTS.windowed : previousWindowed;
     state.boardScaleFullscreen = previousFullscreen === previousScaleDefaults.fullscreen ? BOARD_SCALE_DEFAULTS.fullscreen : previousFullscreen;
     state.boardScaleDefaults = { ...BOARD_SCALE_DEFAULTS };
+    state.boardScalePinned = { windowed: saved?.boardScalePinned?.windowed === true, fullscreen: saved?.boardScalePinned?.fullscreen === true };
     const migrateScaleDefaults = saved && JSON.stringify(saved.boardScaleDefaults) !== JSON.stringify(BOARD_SCALE_DEFAULTS);
     state.fontFamily = sanitizeFontFamily(state.fontFamily) || DEFAULT_FONT_FAMILY;
     state.noteFontSize = clampNum(state.noteFontSize, 10, 60, 18);

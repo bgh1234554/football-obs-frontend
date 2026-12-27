@@ -375,15 +375,15 @@ const draftRoot = path.resolve(process.argv[2] || root);
     assert.equal(await page.evaluate(() => getSetting('eventSpotlightScale')), 125);
     assert.equal(await preview.count(), 1);
     await page.clock.runFor(5200);
-    // 점수판 여러 개(Iter 12 D-3): 서브 점수판 경기의 새 골도 알리고 "N번 · 홈 vs 원정" 줄을 붙인다.
+    // 점수판 여러 개(Iter 12 D-3): 서브 점수판 경기의 새 골도 알리고 "홈 vs 원정" 줄을 붙인다.
     // 두 경기의 새 이벤트는 들어온 순서대로 하나씩 보여 준다.
     await page.evaluate(({ fixture }) => {
       activatePage('main-big'); setSetting('statCycleAuto', 'off'); setSetting('eventSpotlight', 'board');
-      const make = id => { const d = structuredClone(fixture); Object.assign(d.matchInfo, { fixtureId: id, status: '2H', elapsed: 60, homePenaltyScore: null, awayPenaltyScore: null }); d.events = []; return d; };
+      const make = id => { const d = structuredClone(fixture); Object.assign(d.matchInfo, { fixtureId: id, homeTeamName: `${id} 홈`, homeTeamNameShort: `${id} 홈`, awayTeamName: `${id} 원정`, awayTeamNameShort: `${id} 원정`, status: '2H', elapsed: 60, homePenaltyScore: null, awayPenaltyScore: null }); d.events = []; return d; };
       window.multiFixtures = { 'mb-1': make('mb-1'), 'mb-2': make('mb-2') };
       fetchFixture = async id => structuredClone(window.multiFixtures[String(id)]);
       window.multiGoal = (id, name, elapsed) => window.multiFixtures[id].events.push({ elapsed, side: 'home', teamId: window.multiFixtures[id].matchInfo.homeTeamId, playerId: 990000 + elapsed, playerName: name, type: 'Goal', detail: 'Normal Goal' });
-      window.multiPoll = async (id, board) => { _pollGate = { boardId: null, at: 0 }; await fetchAndApplyFixtureData(id, { silent: true, board }); cancelPollingWake(board.poll); };
+      window.multiPoll = async (id, board) => { _pollGate = { board: null, at: 0 }; await fetchAndApplyFixtureData(id, { silent: true, board }); cancelPollingWake(board.poll); };
       window.multiSub = addBoard(createBoardRoot());
     }, { fixture: baseFixture });
     await page.evaluate(async () => { await multiPoll('mb-1', boards[0]); await multiPoll('mb-2', multiSub); });
@@ -392,7 +392,9 @@ const draftRoot = path.resolve(process.argv[2] || root);
     await page.evaluate(async () => { multiGoal('mb-2', '서브경기득점자', 61); await multiPoll('mb-2', multiSub); });
     await page.clock.runFor(100);
     const subNotice = await notice().evaluate(host => ({ board: host.querySelector('.ev-spotlight-board')?.textContent || '', text: host.querySelector('.ev-row')?.innerText || '' }));
-    assert.match(subNotice.board, /^2번 · .+ vs .+/, JSON.stringify(subNotice));
+    const spot = await notice().evaluate(host => { const r = host.getBoundingClientRect(); return { center: (r.left + r.right) / 2 - innerWidth / 2, gap: r.top - Math.max(...stagedBoards().map(({ root }) => boardPartIn(root, 'board').getBoundingClientRect().bottom)) }; });
+    assert(Math.abs(spot.center) < 2 && spot.gap > -20, `점수판이 여러 개면 알림은 화면 가운데, 점수판들 아래에 뜬다 ${JSON.stringify(spot)}`);
+    assert.equal(subNotice.board, 'mb-2 홈 vs mb-2 원정', JSON.stringify(subNotice));
     assert(subNotice.text.includes('서브경기득점자'), JSON.stringify(subNotice));
     assert.equal(await page.evaluate(() => document.querySelector('.page.active [data-events-panel]').dataset.evFixtureId), 'mb-1', '패널은 선택된 점수판 경기를 유지한다.');
     await page.clock.runFor(5400);
@@ -403,10 +405,28 @@ const draftRoot = path.resolve(process.argv[2] || root);
     await page.clock.runFor(100);
     const order = [];
     for (let i = 0; i < 2; i++) {
-      order.push(await notice().evaluate(host => `${host.querySelector('.ev-spotlight-board')?.textContent.slice(0, 2)}|${host.querySelector('.ev-row').innerText}`));
+      order.push(await notice().evaluate(host => `${host.querySelector('.ev-spotlight-board')?.textContent.slice(0, 4)}|${host.querySelector('.ev-row').innerText}`));
       await page.clock.runFor(5400);
     }
-    assert(order[0].startsWith('1번') && order[0].includes('첫째경기득점자') && order[1].startsWith('2번') && order[1].includes('둘째경기득점자'), JSON.stringify(order));
+    assert(order[0].startsWith('mb-1') && order[0].includes('첫째경기득점자') && order[1].startsWith('mb-2') && order[1].includes('둘째경기득점자'), JSON.stringify(order));
+    // 점수판이 두 줄이면 첫 줄 띠와 둘째 줄 띠 사이 가운데 높이에 뜬다.
+    await page.evaluate(async () => {
+      window.multiExtra = [addBoard(createBoardRoot()), addBoard(createBoardRoot())];
+      document.dispatchEvent(new CustomEvent('boards:change'));
+    });
+    await page.clock.runFor(1000);
+    await page.evaluate(async () => { multiGoal('mb-2', '두줄득점자', 64); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    const between = await notice().evaluate(host => {
+      host.getAnimations().forEach(animation => animation.finish()); // 나타나는 동안의 세로 이동을 끝낸다.
+      const bands = stagedBoards().map(({ root }) => ({ row: root.dataset.boardRow, rect: root.querySelector('.scoreboard-main').getBoundingClientRect() }));
+      const r = host.getBoundingClientRect(), upper = Math.max(...bands.filter(b => b.row === '0').map(b => b.rect.bottom)), lower = Math.min(...bands.filter(b => b.row === '1').map(b => b.rect.top));
+      return { rows: bands.map(b => b.row).join(''), middle: (r.top + r.bottom - upper - lower) / 2, center: (r.left + r.right) / 2 - innerWidth / 2 };
+    });
+    assert.equal(between.rows, '0011', JSON.stringify(between));
+    assert(Math.abs(between.middle) < 2 && Math.abs(between.center) < 2, `두 줄 사이 가운데에 뜬다 ${JSON.stringify(between)}`);
+    await page.clock.runFor(5400);
+    await page.evaluate(() => { for (const board of multiExtra) { boards.splice(boards.indexOf(board), 1); board.root.remove(); } });
     await page.evaluate(() => { boards.splice(boards.indexOf(multiSub), 1); multiSub.root.remove(); document.dispatchEvent(new CustomEvent('boards:change')); clearPolling(); });
     console.log('PASS: multiple boards alert sub-board events with a board line and show two fixtures in arrival order.');
     assert.deepEqual(errors, []);

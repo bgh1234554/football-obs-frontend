@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="css/core/variables.css"/>
   <link rel="stylesheet" href="css/core/board.css"/>
   <link rel="stylesheet" href="css/core/layout.css"/>
+  <link rel="stylesheet" href="css/core/board-editing.css"/>
   <link rel="stylesheet" href="css/tactics/tactics-timeline.css"/>
   <link rel="stylesheet" href="css/tactics/tactics-bench.css"/>
   <link rel="stylesheet" href="css/panels/events-panel.css"/>
@@ -211,11 +212,15 @@
       <button class="tab sidebar-tab" data-page="tactics">전술판 <span class="tab-key">5</span></button>
       <button class="tab sidebar-tab" data-page="about">About <span class="tab-key">6</span></button>
       <div class="sidebar-divider"></div>
+      <!-- 점수판 목록 (js/core/board-list.js, 추가 버튼은 board-editing.js). 2개 이상일 때만 목록이 보인다. -->
+      <div class="board-list-card">
+      <div class="board-list-head"><span>점수판<span id="boardCount">1/4</span></span><button id="boardAddBtn" class="board-add-btn" type="button" title="점수판 추가" aria-label="점수판 추가"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div>
+      <div id="boardList" class="board-list" role="group" aria-label="점수판 목록" hidden></div>
       <!-- 선택된 경기 ID -->
       <div class="fixture-inline" id="fixture-inline-wrap" data-fixture-inline-wrap style="display:none">
         <span class="fixture-inline-label">경기 ID</span>
         <span id="selected-fixture-id" data-selected-fixture-id class="fixture-inline-id" title="클릭해서 복사">-</span>
-        <span id="fixture-status" class="fixture-inline-status"></span>
+        <button id="fixture-copy-btn" class="fixture-copy-btn" type="button" title="경기 ID 복사" aria-label="경기 ID 복사"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
         <div class="fixture-poll-card">
           <div class="fixture-poll-header">
             <span class="fixture-inline-label">마지막 폴링 시각</span>
@@ -226,6 +231,7 @@
             <span class="fixture-poll-result"><span id="fixture-poll-clock" class="fixture-poll-clock">--:--:--</span><span id="fixture-poll-status" class="fixture-poll-status" data-status="idle">대기</span></span>
           </time>
         </div>
+      </div>
       </div>
       <div class="sidebar-divider"></div>
       <div id="manual-toggle-tabbar" style="display:none;"></div>
@@ -1729,6 +1735,11 @@
       <button id="close-fixture-overlay" class="overlay-close">닫기</button>
     </div>
     <div class="overlay-body">
+      <!-- 불러올 점수판 고르기 (js/core/board-list.js). 점수판이 하나면 숨긴다. -->
+      <div id="boardPicker" class="board-picker" hidden>
+        <div class="board-picker-title">불러올 점수판</div>
+        <div class="board-picker-cards"></div>
+      </div>
       <div class="fixture-search-box">
         <div class="input-group">
           <input id="main-fixture-input" class="form-control" placeholder="경기 ID (예: 1537578)" autocomplete="off" />
@@ -1813,6 +1824,8 @@
 <script src="js/tactics/tactics-timeline.js"></script>
 <script src="js/tactics/tactics-bench.js"></script>
 <script src="js/core/fsm-board.js"></script>
+<script src="js/core/board-editing.js"></script>
+<script src="js/core/board-list.js"></script>
 <script src="js/core/support-buttons.js"></script>
 <script src="js/core/init.js"></script>
 <script src="js/watch/layout.js"></script>

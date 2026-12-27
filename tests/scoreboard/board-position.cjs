@@ -153,7 +153,7 @@ const root = path.resolve(__dirname, '../..');
     });
     assert(renders.visible&&renders.count<=20,JSON.stringify(renders));
 
-    // 점수판 여러 개(Iter 12 D-5a): 배율은 그대로 두고 최대 두 줄(윗줄 절반 올림)로 나누며, 서로 겹치거나 화면을 넘지 않는다.
+    // 점수판 여러 개(Iter 12 D-5a): 직접 정한 배율은 그대로 두고 최대 두 줄(윗줄 절반 올림)로 나누며, 서로 겹치거나 화면을 넘지 않는다.
     await page.evaluate(()=>{state.boardPosition='center';state.noteFontSize=18;render();});
     const themes=['pl','bundesliga','jleague','cl'];
     const layout=()=>page.evaluate(async()=>{
@@ -174,6 +174,8 @@ const root = path.resolve(__dirname, '../..');
     for (const count of [2,3,4]) {
       await page.evaluate(({count,themes})=>{
         while(boards.length<count)addBoard(createBoardRoot());
+        // 경기나 수동 입력이 없는 점수판은 빈 자리가 되므로 경기가 있는 것처럼 표시한다.
+        boards.forEach((board,index)=>{board.poll.cacheId=String(index+1);});
         boards.forEach((board,index)=>withBoard(board,()=>{
           state.homeName='홈 팀 '+(index+1);state.awayName='원정';state.notes={home:"12' 홈 득점자",away:"65' 원정 득점자"};
           applyTheme(themes[index],null);render();
@@ -181,10 +183,10 @@ const root = path.resolve(__dirname, '../..');
       },{count,themes});
       assert.equal(await page.evaluate(()=>document.querySelectorAll('#board').length),1,'추가한 점수판에는 ID가 없다');
       for (const scale of [50,85]) for (const position of ['left','center','right']) {
-        await page.evaluate(({scale,position})=>{state.boardScale=scale;state.boardPosition=position;applyBoardScale(scale);render();},{scale,position});
+        await page.evaluate(({scale,position})=>{state.boardScalePinned={windowed:true,fullscreen:true};state.boardScale=scale;state.boardPosition=position;applyBoardScale(scale);render();},{scale,position});
         const r=await settle(),label=JSON.stringify({count,scale,position,r});
         const rows=[0,1].map(row=>r.units.filter(unit=>unit.row===row));
-        assert(r.units.every(unit=>Math.abs(unit.zoom-scale/100)<.001),`여러 개여도 배율은 그대로다 ${label}`);
+        assert(r.units.every(unit=>Math.abs(unit.zoom-scale/100)<.001),`직접 정한 배율은 여러 개여도 그대로다 ${label}`);
         if(rows[1].length)assert.equal(rows[0].length,Math.ceil(count/2),`윗줄에 절반을 둔다 ${label}`);
         for(const row of rows)row.forEach((unit,index)=>{
           assert(unit.left>=r.wrap.left+7&&unit.right<=r.wrap.right-7,`화면 안에 있다 ${label}`);
@@ -209,19 +211,123 @@ const root = path.resolve(__dirname, '../..');
         assert(alone>shared,`옆 점수판에 득점자가 없으면 더 크게 표시한다 ${alone} ${shared}`);
         await page.evaluate(()=>boards.forEach((board,index)=>withBoard(board,()=>{state.homeName='홈 팀 '+(index+1);state.notes={home:"12' 홈 득점자",away:"65' 원정 득점자"};render();})));
       }
+      // 배율을 직접 정하지 않았으면 두 경기가 한 줄에 들어가는 가장 큰 배율로 줄인다. 득점자 글자는 점수판과 같은 비율로 줄되 화면에서 읽히는 최소 크기를 지키고, 최소 배율에도 안 들어가면 두 줄로 놓는다.
+      if(count===2){
+        const pair=async length=>{
+          await page.evaluate(length=>boards.forEach(board=>withBoard(board,()=>{
+            state.manualMode=true;state.homeName=state.awayName='팀 이름';state.notes={home:`12' ${'가'.repeat(length)}\n13' 나`,away:"65' 득점자"};render();
+          })),length);
+          return settle();
+        };
+        const zooms=r=>r.units.map(unit=>Math.round(unit.zoom*100)),rowsOf=r=>r.units.map(unit=>unit.row);
+        await page.evaluate(()=>{state.boardPosition='center';resetBoardScale();});
+        const [max,BOARD_SCALE_MIN,minText]=await page.evaluate(()=>[state.boardScale,window.eval('BOARD_SCALE_MIN'),window.eval('NOTE_MIN_SCREEN_PX')]);
+        let r=await pair(1);
+        assert.deepEqual([zooms(r),rowsOf(r)],[[max,max],[0,0]],'들어가면 기본 배율을 쓴다');
+        let previous=max;
+        for(const length of [20,30]){
+          r=await pair(length);const [zoom,other]=zooms(r),label=JSON.stringify({length,r});
+          assert(zoom===other&&zoom<previous&&zoom>=BOARD_SCALE_MIN,`이름이 길수록 배율을 낮춘다 ${label}`);
+          assert(r.units.every(unit=>unit.row===0&&Math.abs(unit.font*unit.zoom-Math.max(18*unit.zoom,minText))<.1),`한 줄이고 득점자 글자는 점수판과 같은 비율이되 최소 크기를 지킨다 ${label}`);
+          assert(r.units[0].left>=r.wrap.left+7&&r.units[1].right<=r.wrap.right-7&&r.units[1].left>r.units[0].right,`한 줄 안에서 겹치지 않는다 ${label}`);
+          previous=zoom;
+        }
+        const offset=await page.evaluate(()=>{
+          const middle=node=>{const r=node.getBoundingClientRect();return (r.top+r.bottom)/2;};
+          return middle(boardPartIn(boards[1].root,'awayNote').querySelector('.note-row'))-middle(boardPartIn(boards[1].root,'board').querySelector('.scoreboard-main'));
+        });
+        assert(Math.abs(offset)<2,`한 줄 득점자는 점수판 띠의 세로 가운데에 온다 ${offset}`);
+        // 슬라이더로 정한 배율은 두 줄이 되어도 지키고, 초기화하면 한 줄에 들어가는 배율로 돌아온다.
+        await page.evaluate(()=>{boardScaleRange.value='100';boardScaleRange.dispatchEvent(new Event('input',{bubbles:true}));boardScaleRange.dispatchEvent(new Event('change',{bubbles:true}));});
+        r=await settle();assert.deepEqual([zooms(r),rowsOf(r)],[[100,100],[0,1]],JSON.stringify(r));
+        await page.evaluate(()=>resetBoardScale());
+        r=await settle();assert.deepEqual([zooms(r),rowsOf(r)],[[previous,previous],[0,0]],JSON.stringify(r));
+        // 교체 점을 표시하면 배율을 바꿀 때 점수판도 다시 그린다. 그 안에서 배율을 또 정해 끝없이 되풀이하지 않아야 한다.
+        const redraws=await page.evaluate(async()=>{
+          // 다시 그릴 때마다 필요한 폭이 달라지는 경우(배율에 따른 반올림 차이)를 크게 흉내 낸다.
+          setSetting('scoreboardSubs','on');
+          boards.forEach(board=>withBoard(board,()=>{state.manualMode=false;state.subsLinked=true;state.notes={home:"12' 가",away:"65' 득점자"};render();}));
+          for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
+          let draws=0;const draw=fsmBoardRender;
+          window.fsmBoardRender=()=>{if(++draws>200)throw new Error('점수판을 끝없이 다시 그림');state.notes={home:`12' ${'가'.repeat(draws%2?34:24)}`,away:"65' 득점자"};draw();};
+          boardStageWrap.style.maxWidth='1700px';reapplyBoardScale();
+          for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);
+          boardStageWrap.style.maxWidth='';
+          state.notes={home:`12' ${'가'.repeat(30)}`,away:"65' 득점자"};render();
+          for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);
+          const visible=fsmSubsVisible();window.fsmBoardRender=draw;setSetting('scoreboardSubs','off');boards.forEach(board=>{board.state.subsLinked=false;});
+          return {visible,draws};
+        });
+        assert(redraws.visible&&redraws.draws>0,JSON.stringify(redraws));
+        r=await pair(200);
+        assert.deepEqual([zooms(r),rowsOf(r)],[[BOARD_SCALE_MIN,BOARD_SCALE_MIN],[0,1]],`두 줄도 최소 배율에 안 들어가면 최소 배율로 둔다 ${JSON.stringify(r)}`);
+        await page.evaluate(()=>boards.forEach((board,index)=>withBoard(board,()=>{state.manualMode=false;state.homeName='홈 팀 '+(index+1);state.awayName='원정';state.notes={home:"12' 홈 득점자",away:"65' 원정 득점자"};render();})));
+      }
+      // 세 경기도 배율을 줄여서라도 한 줄에 놓고, 득점자가 늘어 최소 배율에도 안 들어가면 같은 배율의 두 줄로 나눴다가 줄면 한 줄로 돌아온다.
+      if(count===3){
+        const trio=async(name,notes)=>{
+          await page.evaluate(({name,notes})=>boards.forEach(board=>withBoard(board,()=>{state.manualMode=true;state.homeName=state.awayName=name;state.notes={home:notes,away:''};render();})),{name,notes});
+          const r=await settle();return {r,zooms:[...new Set(r.units.map(unit=>unit.zoom))],rows:r.units.map(unit=>unit.row)};
+        };
+        await page.evaluate(()=>{state.boardPosition='center';state.boardScale=100;resetBoardScale();state.boardScale=100;reapplyBoardScale();});
+        const one=await trio('팀 이름','');
+        assert(one.zooms.length===1&&one.zooms[0]<1&&one.zooms[0]>=.6,JSON.stringify(one));assert.deepEqual(one.rows,[0,0,0],JSON.stringify(one));
+        const two=await trio('팀 이름',`12' ${'가'.repeat(30)}`);
+        assert(two.zooms.length===1&&two.zooms[0]>=.6,JSON.stringify(two));assert.deepEqual(two.rows,[0,0,1],JSON.stringify(two));
+        assert.deepEqual((await trio('팀 이름','')).rows,[0,0,0]);
+        // 최소 배율에도 한 줄에 안 들어가면 팀 이름, 득점자 이름 순서로 짧은 이름을 쓰고, 그래도 안 되면 같은 배율의 두 줄로 놓는다. 저장된 이름은 그대로다.
+        const named=async(long,scorerLong,scorerShort)=>{
+          await page.evaluate(([long,scorerLong,scorerShort])=>boards.forEach((board,index)=>withBoard(board,()=>{
+            state.manualMode=false;
+            board.poll.data={matchInfo:{fixtureId:index+1,status:'1H',elapsed:20,homeTeamId:index*2+1,awayTeamId:index*2+2,homeTeamName:long,awayTeamName:long,homeTeamNameShort:'짧은',awayTeamNameShort:'짧은',homeScore:0,awayScore:0},
+              events:scorerLong?[{elapsed:12,side:'home',type:'Goal',detail:'Normal Goal',playerId:9000+index,playerName:scorerShort,playerNameKoLong:scorerLong}]:[]};
+            applyFixtureToState(board.poll.data,{resetRunning:false});
+          })),[long,scorerLong,scorerShort]);
+          const r=await settle(),text=await page.evaluate(()=>({team:boards.map(board=>boardPartIn(board.root,'homeName').textContent.trim()),
+            note:boards.map(board=>boardPartIn(board.root,'homeNote').textContent.trim()),px:boards.map(board=>{const node=boardPartIn(board.root,'homeNote');return parseFloat(getComputedStyle(node).fontSize)*Number(getComputedStyle(board.root).zoom);}),saved:boards.map(board=>[board.state.homeName,board.state.notes.home])}));
+          return {zooms:[...new Set(r.units.map(unit=>unit.zoom))],rows:r.units.map(unit=>unit.row),inside:r.units.every(unit=>unit.left>=r.wrap.left+7&&unit.right<=r.wrap.right-7),...text,margins:[Math.min(...r.units.map(unit=>unit.left))-r.wrap.left,r.wrap.right-Math.max(...r.units.map(unit=>unit.right))]};
+        };
+        const longTeam='이름이 아주 길고 긴 축구 팀',longScorer='아주'.repeat(20);
+        for(const [args,rows,team,note] of [
+          [['팀 이름'],[0,0,0],'팀 이름',''],
+          [[longTeam],[0,0,0],'짧은',''],
+          [[longTeam,longScorer,'득점자'],[0,0,0],'짧은',"12' 득점자"],
+          [[longTeam,'아주 긴 이름의 득점자 선수와 친구들','아주'.repeat(30)],[0,0,1],null,null],
+          [['팀 이름'],[0,0,0],'팀 이름',''],
+        ]){
+          const r=await named(...args),label=JSON.stringify({args,r});
+          assert.deepEqual(r.rows,rows,label);assert(r.zooms.length===1&&r.zooms[0]>=.6&&r.inside,label);
+          if(team!==null)assert(r.team.every(text=>text===team)&&r.note.every(text=>note?text.startsWith(note):!text),label);
+          assert(r.saved.every(([name,scorers])=>name===args[0]&&(!args[1]||scorers.includes(args[1]))),label);
+          if(!rows.includes(1))assert(Math.abs(r.margins[0]-r.margins[1])<=2,`한 줄이면 양 끝 여백이 같다 ${label}`);
+        }
+        // 득점자 이름이 조금씩 길어지면 글자를 먼저 작게 하고, 그다음 짧은 이름, 두 줄 순서로 넘어간다.
+        const steps=[];
+        for(let length=2;length<=60;length+=2){
+          const r=await named(longTeam,'가'.repeat(length),'나'.repeat(Math.ceil(length/2)));
+          const step=r.rows.includes(1)?3:r.note[0].includes('나')?2:Math.min(...r.px)<12.9?1:0;
+          assert(r.inside&&(step===3||Math.min(...r.px)>=11.9),JSON.stringify({length,r}));
+          if(steps.at(-1)!==step)steps.push(step);
+          if(step===3)break;
+        }
+        assert.deepEqual(steps,[0,1,2,3],'글자 작게, 짧은 이름, 두 줄 순서');
+        await page.evaluate(()=>boards.forEach(board=>{board.poll.data=null;}));
+        await page.evaluate(()=>boards.forEach((board,index)=>withBoard(board,()=>{state.manualMode=false;state.homeName='홈 팀 '+(index+1);state.awayName='원정';state.notes={home:"12' 홈 득점자",away:"65' 원정 득점자"};render();})));
+      }
       console.log('PASS multi board layout',count);
     }
-    // 공통 설정은 모든 점수판에, 팀 이름은 그 점수판에만 적용된다. 선택을 바꾸면 테마 탭 입력이 따라간다.
+    // 공통 설정은 모든 점수판에, 팀 이름과 득점자 박스 표시는 그 점수판에만 적용된다. 선택을 바꾸면 테마 탭 입력이 따라간다.
     const shared=await page.evaluate(async()=>{
       state.noteEnabled=false;state.homeName='선택된 팀';render();
       for(let i=0;i<4;i++)await new Promise(requestAnimationFrame);
-      const hidden=stagedBoards().every(({root})=>['homeNoteSide','awayNoteSide'].every(part=>getComputedStyle(boardPartIn(root,part)).display==='none'));
+      state.radiusMode='sharp';
+      const hidden=stagedBoards().map(({root})=>['homeNoteSide','awayNoteSide'].every(part=>getComputedStyle(boardPartIn(root,part)).display==='none'));
       const names=stagedBoards().map(({root})=>boardPartIn(root,'homeName').textContent.trim());
       boards[1].state.colors.homeBg='#123456';selectBoard(1);
       const input=el.inHomeBg?.value;selectBoard(0);
-      return {hidden,names,input};
+      return {hidden,names,input,common:boards.every(board=>board.state.radiusMode==='sharp')};
     });
-    assert(shared.hidden,'득점자 숨기기는 모든 점수판에 적용된다');
+    assert.deepEqual([shared.hidden,shared.common],[[true,false,false,false],true]);
     assert.deepEqual(shared.names,['선택된 팀','홈 팀 2','홈 팀 3','홈 팀 4']);
     assert.equal(shared.input,'#123456');
     // 하나로 돌아오면 원래 배치와 높이가 된다.

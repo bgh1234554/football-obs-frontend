@@ -5,14 +5,26 @@
 // 전체 설정의 설명과 하단 조작은 같은 설정 키와 변경 알림을 사용한다.
 ((view) => {
   const { page, drawer, gear } = view;
-  const groups = [
-    ['화면 배치','크기는 전체 너비 기준이다. 모서리는 비율을 유지하며, 캠 경계를 끌면 영상 위치가 유지된다.'],
-    ['라인업','기본은 양 팀을 한 피치에 표시한다. 한 팀씩 자동 전환은 패널 전환 간격을 사용한다. 채팅 공간이 필요하면 하단 순환을 선택한다.'],
-    ['패널','데이터가 있는 패널만 순환한다. 선발은 라인업 위치에 따라 포함된다.'],
-    ['글씨 크기','1920px 기준 글씨 크기. 공간이 좁으면 저장값을 유지하고 표시 크기만 조정한다.'],
-    ['점수판','점수판이 꺼지면 알림과 소리도 멈춘다.'],
-    ['배경','다른 화면과 같은 배경을 영상 자리에 깐다. 배경을 바꾸면 다른 화면에도 함께 적용되고, 투명도만 따로 정한다.']
-  ];
+  const groups = ['화면 배치','라인업','패널','글씨 크기','점수판','배경'];
+  // 전체 설정에서는 항목 이름 아래에 적는다. 영상 아래 빠른 설정은 자리가 좁아 helpKeys 항목만 마우스를 올렸을 때 보여 준다.
+  const hints = {
+    watchSize:'전체 너비를 기준으로 영상 크기를 정합니다. 영상 모서리를 끌면 비율을 유지한 채 크기가 바뀝니다.',
+    watchUp:'기본 높이는 오른쪽 열의 폭에 맞춥니다. 높이 경계를 두 번 클릭하면 자동으로 돌아갑니다.',
+    watchLeft:'하단 패널 너비를 줄여 오른쪽에 캠 공간을 확보합니다.',
+    watchLocation:'오른쪽에 채팅을 놓을 공간이 필요하면 하단 순환을 선택하세요.',
+    watchPitchTeams:'두 팀을 함께 표시할 공간이 부족하면 한 팀씩 보여 줍니다. 한 팀씩 볼 때는 패널 전환 간격에 맞춰 바뀝니다.',
+    watchMarks:'명단에서 득점, 도움, 카드 아이콘을 작게 하면 긴 선수명이 들어갈 공간이 늘어납니다.',
+    watchAuto:'데이터가 있는 패널만 차례로 표시합니다. 선발 라인업은 하단에 표시하도록 선택했을 때만 포함됩니다.',
+    watchShare:'기존 카메라 뷰의 패널 색상과 투명도를 같이 사용합니다.',
+    watchRightFont:'글씨 크기는 모두 1920px 화면 기준입니다. 공간이 좁으면 설정한 값보다 작게 표시됩니다.',
+    watchBoard:'점수판을 끄면 경기 알림과 소리도 함께 꺼집니다.',
+    watchVideoBg:'영상 자리에 다른 화면과 같은 배경을 표시합니다.',
+    bgPreset:'다른 화면의 배경과 함께 바뀝니다.',
+    bgTeamDirection:'다른 화면의 배경과 함께 바뀝니다.',
+    bgColor:'다른 화면의 배경과 함께 바뀝니다.',
+    watchVideoAlpha:'영상 자리에만 적용됩니다. 100%면 배경 없이 비워 두어 OBS의 영상 소스가 그대로 보입니다.'
+  };
+  const helpKeys = new Set(['watchMarks','watchPitchTeams','watchUp','watchLeft','watchShare','watchVideoAlpha','bgPreset','bgTeamDirection','bgColor']);
   // 기존 공통 설정을 바로 조정한다. 같이보기 전용 저장 및 초기화 대상에는 포함하지 않는다.
   // 전체 설정의 문구와 선택값을 공유한다. 득점자 표기는 점수판 메뉴에서 관리한다.
   const shared = {};
@@ -92,28 +104,16 @@
     row.className = compact ? 'wt-field' : 'sp-row';
     row.innerHTML = '<span class="sp-row-label"><span class="sp-label-main"></span></span>';
     row.querySelector('.sp-label-main').textContent = label;
-    const hints = {
-      watchMarks:'명단에서 득점, 도움, 카드 아이콘을 작게 하면 긴 선수명이 들어갈 공간이 늘어납니다.',
-      watchPitchTeams:'두 팀을 함께 표시할 공간이 부족하면 한 팀씩 전환합니다.',
-      watchUp:'기본 높이는 오른쪽 열의 폭에 맞춥니다. 높이 경계를 두 번 클릭하면 자동으로 돌아갑니다.',
-      watchLeft:'하단 패널 너비를 줄여 오른쪽에 캠 공간을 확보합니다.',
-      watchShare:'기존 카메라 뷰의 패널 색상과 투명도를 같이 사용합니다.',
-      bgPreset:'다른 화면의 배경과 함께 바뀝니다.',
-      bgTeamDirection:'다른 화면의 배경과 함께 바뀝니다.',
-      bgColor:'다른 화면의 배경과 함께 바뀝니다.',
-      watchVideoAlpha:'영상 자리에만 적용됩니다. 100%면 배경 없이 비워 두어 OBS의 영상 소스가 그대로 보입니다.'
-    };
-    if (hints[key]) {
+    if (hints[key] && !compact) {
+      const hint = document.createElement('span');
+      hint.className = 'sp-label-sub';
+      hint.textContent = hints[key];
+      row.firstChild.append(hint);
+    } else if (helpKeys.has(key)) {
       row.title=hints[key];
       row.firstChild.setAttribute('aria-description',hints[key]);
       row.firstChild.tabIndex=0;
       row.firstChild.classList.add('wt-help');
-    }
-    if (!compact && specs.find(([,v]) => v[0] === group)[0] === key) {
-      const hint = document.createElement('span');
-      hint.className = 'sp-label-sub';
-      hint.textContent = groups[group][1];
-      row.firstChild.append(hint);
     }
     // 배경 이미지: 배경 탭과 같은 현재 이미지 표시 + 변경/지우기 버튼. 같은 배경 선택 창을 연다.
     if (choices === 'image') {
@@ -224,18 +224,18 @@
   // 상위 선택에 따라 지금 적용할 수 없는 이유를 반환한다. 값을 지우지 않아 라인업이나 점수판을 다시 켜면 이전 선택을 그대로 쓸 수 있다.
   function disabledReason(key) {
     const board=getSetting('watchBoard')==='on';
-    if (!board && ['watchBoardScale','watchAlert','watchAlertScale'].includes(key)) return '점수판을 켜면 사용할 수 있어요.';
+    if (!board && ['watchBoardScale','watchAlert','watchAlertScale'].includes(key)) return '점수판을 켜면 사용할 수 있습니다.';
     if (getSetting('watchVideoBg')==='off' && [...backgroundKeys,'watchVideoAlpha'].includes(key))
-      return '영상 자리 배경을 켜면 사용할 수 있어요.';
+      return '영상 자리 배경을 켜면 사용할 수 있습니다.';
     if (key==='watchAlertScale' && getSetting('watchAlert')==='off') return '경기 알림 위치를 먼저 선택하세요.';
     if (key==='lineupHideInitial' && getSetting('lineup')==='long' || key==='eventHideInitial' && getSetting('event')==='long')
-      return '단축명을 선택하면 이니셜 표시를 바꿀 수 있어요.';
+      return '단축명을 선택하면 이니셜 표시를 바꿀 수 있습니다.';
     const right=view.lineupAt('right'), bottom=view.lineupAt('bottom');
     if (!right && ['watchPitch','watchPitchTeams','watchPitchAlpha','watchRightFont','watchPitchFont'].includes(key))
       return '표시 위치에서 오른쪽 또는 양쪽을 선택하세요.';
     if (!bottom && key==='watchBottomFont')
       return '표시 위치에서 하단 또는 양쪽을 선택하세요.';
-    if (!right && !bottom && key==='watchMarks') return '선발 라인업을 표시하면 사용할 수 있어요.';
+    if (!right && !bottom && key==='watchMarks') return '선발 라인업을 표시하면 사용할 수 있습니다.';
     if (getSetting('watchPitch')==='list' && ['watchPitchTeams','watchPitchAlpha','watchPitchFont'].includes(key))
       return '오른쪽 라인업 형식을 자동 또는 피치로 변경하세요.';
     if (getSetting('watchPitch')==='pitch' && key==='watchRightFont') return '오른쪽 목록에서 사용하는 글씨 크기입니다.';
@@ -360,23 +360,34 @@
     for (const key of keys) setSetting(key, SETTINGS_DEFAULTS[key]);
     sync();
   };
-  groups.forEach(([title],i) => {
+  groups.forEach((title,i) => {
     const heading = document.createElement('div');
     heading.className = 'sp-section-title';
     heading.textContent = title;
     full.append(heading);
     full.append(...groupFields(i,false));
   });
-  const restoreAll=button('같이보기 설정 초기화',()=>{
-    restoreAll.hidden=true;
-    confirmReset.hidden=false;
-  });
-  const confirmReset=document.createElement('div');
-  confirmReset.hidden=true;
-  confirmReset.append('같이보기 설정을 모두 초기화할까요? ',
-    button('취소',cancelReset),button('모두 초기화',()=>{reset(Object.keys(WATCH_SETTINGS)); cancelReset();}));
-  function cancelReset() { confirmReset.hidden=true; restoreAll.hidden=false; }
-  full.append(restoreAll,confirmReset);
+  // 전체 초기화: 다른 초기화 행과 같은 모양. 누르면 같은 자리에서 한 번 더 확인한다.
+  const resetHeading=document.createElement('div');
+  resetHeading.className='sp-section-title';
+  resetHeading.textContent='초기화';
+  const resetRow=document.createElement('div');
+  resetRow.className='sp-row';
+  resetRow.innerHTML='<div class="sp-row-label"><span class="sp-label-main">같이보기 설정 초기화</span><span class="sp-label-sub"></span></div><div class="sp-watch-reset"></div>';
+  const resetButton=(label,danger,action)=>{
+    const b=button(label,action);
+    b.className='sp-secondary-btn'+(danger?' sp-secondary-btn-danger':'');
+    return b;
+  };
+  function askReset(asking) {
+    resetRow.querySelector('.sp-label-sub').textContent=asking ? '같이보기 설정을 모두 초기화할까요?'
+      : '이 탭의 설정을 기본값으로 되돌립니다. 다른 화면과 함께 쓰는 배경 이미지와 색은 그대로 둡니다.';
+    resetRow.lastChild.replaceChildren(...(asking
+      ? [resetButton('취소',false,()=>askReset(false)),resetButton('모두 초기화',true,()=>{ reset(Object.keys(WATCH_SETTINGS)); askReset(false); })]
+      : [resetButton('초기화',true,()=>askReset(true))]));
+  }
+  askReset(false);
+  full.append(resetHeading,resetRow);
   initSettingsColorEditors(full);
 
   let group = 1, index = 0, fields, pager, grid;
@@ -455,7 +466,7 @@
     const title = document.createElement('b');
     title.innerHTML = '<span>같이보기 설정</span>';
     head.append(title);
-    [...groups,['이름/로고']].forEach(([name],n) => {
+    [...groups,'이름/로고'].forEach((name,n) => {
       if (n===0) return;
       const b = button(name, () => show(n));
       b.dataset.watchGroup=n;

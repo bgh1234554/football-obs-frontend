@@ -6,6 +6,10 @@
       box-sizing: border-box;
       min-height: 44px;
       cursor: text;
+      /* 한 줄만 있어도 점수판 띠의 세로 가운데에 오게 한다. */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .note.manual-editable:hover { background: rgba(255,255,255,.08); }
     .note-inline-editor {

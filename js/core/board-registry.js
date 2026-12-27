@@ -10,6 +10,8 @@
  *     라인업/스탯/전술판/테마 탭/단축키처럼 "선택된 점수판"을 보는 코드는 고치지 않는다.
  *  4. withBoard는 선택되지 않은 점수판을 잠시 현재 점수판으로 두고 동기 함수를 실행한다.
  *     렌더처럼 점수판 하나를 다루는 기존 함수를 서브 점수판에도 그대로 쓰기 위한 통로다.
+ *  5. addBoard/removeBoard/insertBoard가 목록을 바꾸고 번호를 1부터 다시 매긴 뒤 boards:change로 알린다.
+ *     저장, 알림, 되돌리기는 board-editing.js가 맡는다.
  *
  * withBoard 안에서는 await나 타이머로 나중에 실행되는 코드를 두지 않는다. 나중에 실행되는
  * 코드는 그 시점의 선택된 점수판을 보므로, 필요한 점수판을 미리 잡아 두고 다시 withBoard로 감싼다.
@@ -48,10 +50,28 @@
     return root;
   }
 
-  /** @returns {object[]} 스테이지에 놓인 점수판. 순서는 boards와 같다. */
+  /** @returns {object[]} 스테이지에 보이는 점수판(메뉴를 숨겼을 때의 빈 자리와 첫 테마를 기다리는 점수판은 뺌). 순서는 boards와 같다. */
   function stagedBoards(){
     const wrap = document.getElementById('boardStageWrap');
-    return boards.filter(board => board.root?.parentElement === wrap);
+    return boards.filter(board => board.root?.parentElement === wrap && !board.root.hidden && !board.root.classList.contains('is-awaiting-theme'));
+  }
+
+  /**
+   * 모든 점수판 화면 요소에 클릭 처리를 붙인다. 지금 있는 점수판과 나중에 추가되는 점수판에 root마다 한 번만
+   * 실행하므로, 지웠다가 되돌린 점수판에 같은 처리가 두 번 붙지 않는다.
+   * 선택되지 않은 점수판의 클릭은 board-editing.js가 먼저 받아 선택만 하고 끝낸다. 그래서 붙인 처리는
+   * 언제나 선택된 점수판에서만 실행되고 전역 state/el을 그대로 쓸 수 있다.
+   * @param {(root:HTMLElement) => void} fn
+   */
+  function onBoardRoot(fn){
+    const wired = new WeakSet();
+    const wire = board => {
+      if (!board?.root || wired.has(board.root)) return;
+      wired.add(board.root);
+      withBoard(board, () => fn(board.root));
+    };
+    boards.forEach(wire);
+    document.addEventListener('boards:change', event => wire(event.detail?.added));
   }
 
   /** 스테이지의 점수판마다 fn을 그 점수판을 현재 점수판으로 두고 실행한다. */
@@ -145,6 +165,7 @@
 
   /**
    * 점수판을 선택한다. 전역 state와 el이 그 점수판을 가리키게 된다.
+   * 바꾸기 전에 board:will-select를 보내 이전 점수판에 열린 편집창과 메뉴를 닫게 한다.
    * 패널 다시 그리기와 저장은 board:selected를 받는 fixture.js가 맡는다.
    * @param {number} index boards 배열 순서
    * @returns {boolean} 선택이 바뀌었으면 true
@@ -152,6 +173,8 @@
   function selectBoard(index){
     if (activeBoardOverride) throw new Error('selectBoard cannot run inside withBoard');
     if (!Number.isInteger(index) || !boards[index] || index === selectedBoardIndex) return false;
+    const previous = selectedBoard();
+    document.dispatchEvent(new CustomEvent('board:will-select', { detail: { board: boards[index], previous } }));
     selectedBoardIndex = index;
     bindBoardGlobals(boards[index]);
     // 패널·전술판이 읽는 :root의 점수판별 변수(팀 컬러 등)를 새로 선택한 점수판 값으로 맞춘다.
@@ -160,7 +183,7 @@
       if (value) document.documentElement.style.setProperty(name, value);
     });
     // 패널을 그 점수판의 마지막 경기 응답으로 다시 그리게 알린다(fixture.js, 네트워크 요청 없음).
-    document.dispatchEvent(new CustomEvent('board:selected', { detail: { board: boards[index] } }));
+    document.dispatchEvent(new CustomEvent('board:selected', { detail: { board: boards[index], previous } }));
     return true;
   }
 
@@ -212,6 +235,76 @@
     // render.js가 스테이지 배치와 크기 감지에 새 점수판을 넣는다.
     document.dispatchEvent(new CustomEvent('boards:change', { detail: { added: board } }));
     return board;
+  }
+
+  /**
+   * 점수판 요소의 ID를 다른 점수판 root로 옮긴다. ID는 한 점수판에만 있고 그 점수판을 지울 때 쓴다.
+   * 점수판 안의 ID는 모두 data-fsm-part와 같은 이름이라 이름만으로 짝을 찾을 수 있다.
+   */
+  function moveBoardIds(from, to){
+    if (!from.id || from === to) return;
+    to.id = from.id;
+    from.removeAttribute('id');
+    from.querySelectorAll('[id]').forEach(node => {
+      const target = boardPartIn(to, node.id);
+      if (!target) return;
+      target.id = node.id;
+      node.removeAttribute('id');
+    });
+  }
+
+  /** 번호를 순서대로 1부터 다시 매긴다. @returns {Object<number, number>} 바뀐 번호 { 이전: 새 번호 } */
+  function renumberBoards(){
+    const changed = {};
+    boards.forEach((board, index) => {
+      if (board.id === index + 1) return;
+      changed[board.id] = index + 1;
+      board.id = index + 1;
+    });
+    return changed;
+  }
+
+  /**
+   * 점수판을 목록과 화면에서 뺀다. 선택된 점수판이면 바로 앞 번호(1번이면 다음 점수판)를 먼저 선택한다.
+   * 점수판 객체와 화면 요소는 그대로라 insertBoard로 되돌릴 수 있다. 마지막 하나는 뺄 수 없다.
+   * @returns {boolean}
+   */
+  function removeBoard(board){
+    const index = boards.indexOf(board);
+    if (index < 0 || boards.length < 2) return false;
+    if (board === selectedBoard()) selectBoard(index ? index - 1 : 1);
+    const selected = selectedBoard();
+    const removedId = board.id;
+    boards.splice(index, 1);
+    selectedBoardIndex = boards.indexOf(selected);
+    moveBoardIds(board.root, boards[0].root);
+    board.root.remove();
+    const renumbered = { ...renumberBoards(), [removedId]: null };
+    // 뒤 점수판이 지운 번호를 이어받아도 지운 번호 자체는 없어진 것으로 알린다.
+    document.dispatchEvent(new CustomEvent('boards:change', { detail: { removed: board, renumbered } }));
+    return true;
+  }
+
+  /**
+   * removeBoard로 뺀 점수판을 원래 순서에 다시 넣는다.
+   * @param {object} board 뺐던 점수판
+   * @param {number} index boards 배열 순서
+   * @returns {boolean} 이미 있거나 최대 개수면 false
+   */
+  function insertBoard(board, index){
+    if (boards.includes(board) || boards.length >= MAX_BOARDS) return false;
+    const selected = selectedBoard();
+    const next = boards[index];
+    if (next) next.root.before(board.root);
+    else boards.at(-1).root.after(board.root);
+    boards.splice(index, 0, board);
+    selectedBoardIndex = boards.indexOf(selected);
+    moveBoardIds(boards.find(item => item.root.id).root, boards[0].root); // ID는 언제나 첫 점수판에 둔다
+    board.id = 0; // 번호를 다시 매기는 동안 다른 점수판 번호와 겹치지 않게 한다
+    const renumbered = renumberBoards();
+    delete renumbered[0];
+    document.dispatchEvent(new CustomEvent('boards:change', { detail: { added: board, renumbered } }));
+    return true;
   }
 
   boards.push(createBoardInstance(1, document.getElementById('boardStageInner'), state));

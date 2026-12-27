@@ -338,6 +338,30 @@ async function fullscreenDefaultSize(browser) {
     near(back.width, regular.width, 'first fullscreen load returns to the regular default width');
     near(back.height, regular.height, 'first fullscreen load returns to the regular default height');
     near((await viewport(page, 1, 1080)).height, regular.height, 'fullscreen default follows the recorded regular screen');
+    // 점수판이 두 줄일 때 처음 연 피치도 점수판을 지워 한 줄이 되면 기본 크기로 돌아온다(일반 화면, 전체화면).
+    const addRow = async () => {
+      await page.evaluate(() => {
+        boards[0].poll.cacheId = '1';
+        state.boardScalePinned = { windowed: true, fullscreen: true }; // 자동 배율이 한 줄로 맞추지 않게 한다.
+        const board = addBoard(createBoardRoot());
+        board.poll.cacheId = '2';
+        boards.forEach(item => withBoard(item, () => { state.notes = { home: `12' ${'가'.repeat(60)}`, away: '' }; render(); }));
+      });
+      await settle(page);
+      assert.equal(await page.evaluate(() => boards[1].root.dataset.boardRow), '1', 'long scorers need a second row');
+    };
+    const removeRow = async () => { await page.evaluate(() => removeBoard(boards[1])); await settle(page); return check(page); };
+    for (const height of [960, 1080]) {
+      await viewport(page, 1, 960);
+      await addRow();
+      await page.evaluate(() => { localStorage.removeItem(LINEUP_WINDOWED_BASIS_KEY); _lineupClearHeightOverride(document.querySelector('.layout-big .lp-lineup')); });
+      await settle(page);
+      assert((await check(page)).height < regular.height - 20, 'second scoreboard row shrinks the pitch');
+      await viewport(page, 1, height);
+      const single = await removeRow();
+      near(single.height, regular.height, `pitch grows back after the second row is removed (${height})`);
+      near(single.width, regular.width, `pitch width grows back after the second row is removed (${height})`);
+    }
     console.log('PASS: fullscreen default and reset keep the regular pitch size');
   } finally { await page.close(); }
 }

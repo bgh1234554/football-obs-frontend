@@ -291,6 +291,7 @@
   border-color: rgba(211,47,47,.55);
   color: #ff8a80;
 }
+.sp-watch-reset { display: flex; flex-shrink: 0; gap: 8px; }
 .sp-secondary-btn-danger:hover {
   background: rgba(211,47,47,.18);
   border-color: #e53935;

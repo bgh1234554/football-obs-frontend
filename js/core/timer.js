@@ -69,10 +69,11 @@
     updateClockToggleButtons();
   }
 
-  /** 마우스와 단축키 조작에 동일한 타이머 실행 상태를 표시한다. 버튼은 선택된 점수판 시계를 다룬다. */
+  /** 마우스와 단축키 조작에 동일한 타이머 실행 상태를 표시한다. 버튼마다 그 점수판 시계의 상태를 보여 준다. */
   function updateClockToggleButtons() {
-    const state = selectedBoard().state;
-    document.querySelectorAll('.clock-toggle').forEach(button => {
+    boards.forEach(({ root, state }) => {
+      const button = boardPartIn(root, 'clockToggle');
+      if (!button) return;
       const label = state.running ? '타이머 일시정지' : '타이머 시작';
       if (button.getAttribute('aria-label') !== label) {
         button.textContent = state.running ? '⏸' : '▶';
@@ -98,7 +99,7 @@
   function tick(){
     syncAllRunningClocks();
     updateClockToggleButtons();
-    if ($('clockToggle')?.parentElement.parentElement.matches(':hover')) positionClockToggle();
+    stagedBoards().forEach(({ root }) => { if (clockHostOf(root)?.matches(':hover')) positionClockToggle(root); });
   }
   // 200ms 인터벌로 tick 호출 (1초당 5회 → secPerTick 배율로 속도 조절)
   let timer = setInterval(tick, 200);
@@ -127,13 +128,20 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // [타이머 - 인라인 시간 편집기] 시계를 더블클릭하면 분/초를 직접 입력할 수 있는 인라인 편집 UI
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-  const clockEl      = $('clock');
-  const clockEditor  = $('clockEditor');
-  const ceMin        = $('ceMin');
-  const ceSec        = $('ceSec');
-  const ceConfirm    = $('ceConfirm');
-  const ceColon      = $('ceColon');
-  const cePresets    = $('cePresets');
+  // 편집기는 점수판마다 마크업이 있고 선택된 점수판에서만 연다. 아래 이름은 편집 중인 점수판의 요소를 가리킨다.
+  let clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets, extraEl;
+  /** 시계·추가시간 편집기가 다룰 요소를 선택된 점수판 것으로 맞춘다. 편집기를 열 때마다 부른다. */
+  function bindClockParts() {
+    const { root } = selectedBoard();
+    [clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets, extraEl] =
+      ['clock', 'clockEditor', 'ceMin', 'ceSec', 'ceConfirm', 'ceColon', 'cePresets', 'extra'].map(part => boardPartIn(root, part));
+  }
+  bindClockParts();
+  /** 열려 있는 시계 또는 추가시간 편집기를 저장하지 않고 닫는 함수. 닫혀 있으면 null이다. */
+  let closeClockSession = null;
+  // 다른 점수판을 선택하면 입력을 취소한다. 편집기를 둔 채 바꾸면 확인할 때 새로 선택한 점수판에 적용된다.
+  document.addEventListener('board:will-select', () => closeClockSession?.());
+  document.addEventListener('board:selected', bindClockParts);
 
   /** 분 입력칸 폭은 유지하고 입력한 숫자가 넘칠 때만 글자 크기를 줄인다. */
   function fitClockMinuteInput() {
@@ -149,23 +157,23 @@
     }
     ceMin.scrollLeft = 0;
   }
-  ceMin.addEventListener('input', fitClockMinuteInput);
-  clockEditor.addEventListener('click', event => {
-    if (event.target.closest('.ce-arrow')) fitClockMinuteInput();
-  });
-  clockEditor.addEventListener('wheel', fitClockMinuteInput, { passive: true });
+
+  /** 시계 시작/정지 버튼이 뜨는 시계 영역 */
+  function clockHostOf(root) {
+    return boardPartIn(root, 'clockToggle')?.parentElement.parentElement;
+  }
 
   /** 호버 버튼을 추가시간 뒤가 아닌 실제 시계 숫자 바로 오른쪽에 붙인다. */
-  function positionClockToggle() {
-    const button = $('clockToggle');
-    if (!button || !clockEl) return;
-    const host = button.parentElement.parentElement;
+  function positionClockToggle(root = selectedBoard().root) {
+    const host = clockHostOf(root);
+    const clockEl = boardPartIn(root, 'clock');
+    if (!host || !clockEl) return;
     const clockRect = clockEl.getBoundingClientRect();
     const scale = clockRect.width / clockEl.offsetWidth;
     const textRange = document.createRange();
     textRange.selectNodeContents(clockEl);
     const textRight = (textRange.getBoundingClientRect().right - clockRect.left) / scale;
-    const extra = $('extra');
+    const extra = boardPartIn(root, 'extra');
     // 숨긴 추가시간도 클릭해서 다시 켤 수 있도록 자리가 보이는 테마가 있으므로, 화면에 자리가 있으면 피해서 배치한다.
     const hasExtra = extra && extra.getBoundingClientRect().width > 0 && getComputedStyle(extra).visibility !== 'hidden';
     let gapEnd = clockEl.offsetWidth * 2 - textRight;
@@ -183,15 +191,6 @@
     host.style.setProperty('--clock-toggle-left', (clockEl.offsetLeft + center) + 'px');
     host.style.setProperty('--clock-toggle-top', (clockEl.offsetTop + clockEl.offsetHeight / 2) + 'px');
   }
-  $('clockToggle')?.parentElement.parentElement.addEventListener('mouseenter', positionClockToggle);
-  // 추가시간에 마우스를 올리면 버튼을 숨겨 더블클릭 수정과 겹치지 않게 한다. 시계 숫자로 돌아오거나
-  // 시계 영역을 벗어날 때까지 유지해, 버튼이 사라지며 추가시간이 움직여도 숨김/표시가 반복되지 않는다.
-  const clockHost = $('clockToggle')?.parentElement.parentElement;
-  if (clockHost) {
-    $('extra')?.addEventListener('pointerenter', () => clockHost.classList.add('clock-controls-suppressed'));
-    clockEl?.addEventListener('pointerenter', () => clockHost.classList.remove('clock-controls-suppressed'));
-    clockHost.addEventListener('pointerleave', () => clockHost.classList.remove('clock-controls-suppressed'));
-  }
 
   /** 편집기에 표시된 분·초를 실제 적용할 시간으로 읽는다. */
   function clockEditorSeconds() {
@@ -200,20 +199,32 @@
     return mm * 60 + ss;
   }
 
-  document.querySelectorAll('.clock-hover-controls button').forEach(button => {
-    button.addEventListener('focus', positionClockToggle);
-    button.addEventListener('keydown', event => {
-      // 버튼의 기본 키보드 클릭을 편집 확정이나 전역 단축키로 중복 처리하지 않는다.
-      if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
-    });
-    button.addEventListener('click', () => {
-      if (button.id === 'clockStop') {
-        pauseClockTimer();
-        const checkpoint = [6300, 5400, 2700, 0].find(seconds => seconds <= state.seconds);
-        setClockSeconds(checkpoint);
-      } else toggleClockRunning();
-      render();
-      persist();
+  // 시계 영역에 마우스를 올렸을 때 뜨는 시작/정지 버튼. 점수판마다 붙인다.
+  onBoardRoot(root => {
+    const clockHost = clockHostOf(root);
+    clockHost?.addEventListener('mouseenter', () => positionClockToggle(root));
+    // 추가시간에 마우스를 올리면 버튼을 숨겨 더블클릭 수정과 겹치지 않게 한다. 시계 숫자로 돌아오거나
+    // 시계 영역을 벗어날 때까지 유지해, 버튼이 사라지며 추가시간이 움직여도 숨김/표시가 반복되지 않는다.
+    if (clockHost) {
+      boardPartIn(root, 'extra')?.addEventListener('pointerenter', () => clockHost.classList.add('clock-controls-suppressed'));
+      boardPartIn(root, 'clock')?.addEventListener('pointerenter', () => clockHost.classList.remove('clock-controls-suppressed'));
+      clockHost.addEventListener('pointerleave', () => clockHost.classList.remove('clock-controls-suppressed'));
+    }
+    root.querySelectorAll('.clock-hover-controls button').forEach(button => {
+      button.addEventListener('focus', () => positionClockToggle(root));
+      button.addEventListener('keydown', event => {
+        // 버튼의 기본 키보드 클릭을 편집 확정이나 전역 단축키로 중복 처리하지 않는다.
+        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+      });
+      button.addEventListener('click', () => {
+        if (button.dataset.fsmPart === 'clockStop') {
+          pauseClockTimer();
+          const checkpoint = [6300, 5400, 2700, 0].find(seconds => seconds <= state.seconds);
+          setClockSeconds(checkpoint);
+        } else toggleClockRunning();
+        render();
+        persist();
+      });
     });
   });
   updateClockToggleButtons();
@@ -315,10 +326,10 @@
     cePresets?.classList.remove('open');
     ceStopSafeZoneTracking();
   }
-  ceColon?.addEventListener('mouseenter', ceShowPresets);
-  ceColon?.addEventListener('mouseleave', ceScheduleHidePresets);
-  cePresets?.addEventListener('mouseenter', ceShowPresets);
-  cePresets?.addEventListener('mouseleave', ceScheduleHidePresets);
+  onBoardRoot(root => ['ceColon', 'cePresets'].forEach(part => {
+    boardPartIn(root, part)?.addEventListener('mouseenter', ceShowPresets);
+    boardPartIn(root, part)?.addEventListener('mouseleave', ceScheduleHidePresets);
+  }));
 
   /**
    * 시계 숫자의 숨김 상태를 색상 전환 없이 바로 바꾼다. FSM 테마 전환용 color 전환(.9s)이 그대로 적용되면
@@ -337,6 +348,7 @@
    * 편집 중에도 실행 상태를 유지하며, 확인 후 입력된 시각으로 재개됨.
    */
   function openClockEditor() {
+    bindClockParts();
     if (clockEditor.classList.contains('active')) return;
     // 1. 실행 상태를 유지한 채 현재 시간 분/초 분해
     syncRunningClockToNow();
@@ -458,55 +470,63 @@
 
     /** 편집 세션의 키보드 리스너를 제거하고 현재 클릭 처리가 끝난 뒤 외부 클릭 리스너를 해제한다. */
     function cleanup() {
+      closeClockSession = null;
       document.removeEventListener('keydown', onKeyDown);
       setTimeout(() => document.removeEventListener('mousedown', onOutsideClick), 0);
     }
 
+    closeClockSession = () => { closeClockEditor(); cleanup(); };
     document.addEventListener('keydown', onKeyDown);
     setTimeout(() => document.addEventListener('mousedown', onOutsideClick), 0);
   }
 
-  // [이벤트 등록] 시간 편집기 — 분/초 위아래 버튼 및 마우스 휠
-  $('ceMinUp')?.addEventListener('click',   () => { ceMin.value = Math.max(0, (parseInt(ceMin.value)||0) + 1); });
-  $('ceMinDown')?.addEventListener('click', () => { ceMin.value = Math.max(0, (parseInt(ceMin.value)||0) - 1); });
-  $('ceSecUp')?.addEventListener('click',   () => {
-    let s = (parseInt(ceSec.value)||0) + 1;
-    if (s > 59) { s = 0; ceMin.value = (parseInt(ceMin.value)||0) + 1; }
-    ceSec.value = s;
-  });
-  $('ceSecDown')?.addEventListener('click', () => {
-    let s = (parseInt(ceSec.value)||0) - 1;
-    const m = parseInt(ceMin.value)||0;
-    // 00:00 미만으로 내려가면 wrap이 아닌 clamp — 분이 남아있으면 빌려씀
-    if (s < 0) { if (m > 0) { s = 59; ceMin.value = m - 1; } else { s = 0; } }
-    ceSec.value = s;
-  });
-
-  // 마우스 휠로도 분/초 조정 가능 (passive:false로 스크롤 기본 동작 방지)
-  ceMin?.addEventListener('wheel', e => { e.preventDefault(); ceMin.value = Math.max(0, (parseInt(ceMin.value)||0) + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
-  ceSec?.addEventListener('wheel', e => {
-    e.preventDefault();
-    let s = (parseInt(ceSec.value)||0) + (e.deltaY < 0 ? 1 : -1);
+  /** 편집 중인 분을 1분 올리거나 내린다. 0분 아래로는 내려가지 않는다. */
+  function stepClockMinute(delta) {
+    ceMin.value = Math.max(0, (parseInt(ceMin.value)||0) + delta);
+  }
+  /** 편집 중인 초를 1초 올리거나 내린다. 59초를 넘으면 분을 올리고, 00:00 아래로는 내려가지 않는다(분이 남아 있으면 빌려 씀). */
+  function stepClockSecond(delta) {
+    let s = (parseInt(ceSec.value)||0) + delta;
     const m = parseInt(ceMin.value)||0;
     if (s > 59) { s = 0; ceMin.value = m + 1; }
-    // 00:00 미만: wrap 대신 clamp
     else if (s < 0) { if (m > 0) { s = 59; ceMin.value = m - 1; } else { s = 0; } }
     ceSec.value = s;
-  }, { passive: false });
+  }
 
-  // [이벤트 등록] 시계 더블클릭 → 인라인 편집기 열기
-  clockEl?.addEventListener('dblclick', openClockEditor);
-  clockEl?.setAttribute('title', '더블클릭하여 경기 시간 수정');
+  // [이벤트 등록] 점수판마다 분/초 위아래 버튼, 마우스 휠, 시계·추가시간 편집 진입을 붙인다.
+  onBoardRoot(root => {
+    const part = name => boardPartIn(root, name);
+    [['ceMinUp', stepClockMinute, 1], ['ceMinDown', stepClockMinute, -1], ['ceSecUp', stepClockSecond, 1], ['ceSecDown', stepClockSecond, -1]]
+      .forEach(([name, step, delta]) => part(name)?.addEventListener('click', () => step(delta)));
+    // 마우스 휠로도 분/초 조정 가능 (passive:false로 스크롤 기본 동작 방지)
+    [['ceMin', stepClockMinute], ['ceSec', stepClockSecond]].forEach(([name, step]) =>
+      part(name)?.addEventListener('wheel', e => { e.preventDefault(); step(e.deltaY < 0 ? 1 : -1); }, { passive: false }));
+    part('ceMin')?.addEventListener('input', fitClockMinuteInput);
+    // 위 버튼·휠 처리로 값이 바뀐 뒤 편집기까지 올라온 이벤트에서 글자 크기를 맞춘다.
+    part('clockEditor')?.addEventListener('click', event => {
+      if (event.target.closest('.ce-arrow')) fitClockMinuteInput();
+    });
+    part('clockEditor')?.addEventListener('wheel', fitClockMinuteInput, { passive: true });
+
+    part('clock')?.addEventListener('dblclick', openClockEditor);
+    part('clock')?.setAttribute('title', '더블클릭하여 경기 시간 수정');
+    part('extra')?.setAttribute('title', '더블클릭하여 추가시간 수정');
+    part('extra')?.addEventListener('dblclick', openExtraEditor);
+    part('extra')?.addEventListener('click', () => {
+      if (state.extraShown && state.extra > 0) return;
+      setManualExtra(1);
+      openExtraEditor();
+    });
+  });
 
   // 추가시간 편집은 시계를 정지하지 않고 기존 수동 추가시간 적용 경로를 사용한다.
-  const extraEl = $('extra');
-  extraEl?.setAttribute('title', '더블클릭하여 추가시간 수정');
   /**
    * 추가시간 배지 위에 분 입력 편집기를 연다(이미 열려 있으면 무시).
    * ✓/Enter는 적용, Esc나 바깥 클릭은 닫기. 배지 색상을 그대로 따라 그린다.
    */
   function openExtraEditor() {
     if (document.getElementById('extraEditor')) return;
+    bindClockParts();
     // 숨김 해제 직후에도 전환 중인 투명색 대신 최종 테마 색상을 읽는다.
     extraEl.classList.add('has-extra-editor');
     const editor = document.createElement('div');
@@ -528,6 +548,7 @@
     extraEl.classList.add('is-editing-extra');
     /** 편집기를 제거하고 배지 상태와 전역 리스너를 원래대로 되돌린다. */
     function close() {
+      closeClockSession = null;
       editor.remove();
       extraEl.classList.remove('is-editing-extra');
       extraEl.classList.remove('has-extra-editor');
@@ -546,13 +567,8 @@
     confirm.addEventListener('click', apply);
     document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', keydown);
+    closeClockSession = close;
     input.focus(); input.select();
   }
-  extraEl?.addEventListener('dblclick', openExtraEditor);
-  extraEl?.addEventListener('click', () => {
-    if (state.extraShown && state.extra > 0) return;
-    setManualExtra(1);
-    openExtraEditor();
-  });
 
 

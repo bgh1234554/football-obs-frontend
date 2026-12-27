@@ -1440,6 +1440,14 @@ function _lineupGetMaxHeight(panel) {
   return Math.max(LINEUP_EDGE_MIN_H, available);
 }
 
+/**
+ * 점수판이 한 줄일 때 라인업이 쓸 수 있는 높이. 기본 크기와 저장 기준은 이 값으로 정한다.
+ * 점수판이 두 줄일 때의 줄어든 높이를 기준으로 삼으면, 점수판을 지워 한 줄이 돼도 피치가 작은 채로 남는다.
+ */
+function _lineupOneRowHeight(panel) {
+  return _lineupGetMaxHeight(panel) + (Number(document.getElementById('boardStageWrap')?.dataset.extraRowsHeight) || 0);
+}
+
 /** 라인업 패널 너비 오버라이드의 상한 — 소속 layout-wrap(또는 body) 너비의 80%. */
 function _lineupGetMaxWidth(panel) {
   const layout = panel?.closest('.layout-wrap') || document.body;
@@ -1548,6 +1556,7 @@ function applyStoredLineupEdgeOverrides() {
     if (!panel.getClientRects().length || panel.closest('.layout-wrap').clientHeight <= 0) return;
     _lineupSyncSizeMode(panel);
     const available = _lineupGetMaxHeight(panel);
+    const oneRow = _lineupOneRowHeight(panel);
     const rect = getDisplayLayoutRect(panel);
     let reference = lineupHeightReferences.get(panel);
     let freshDefault = false;
@@ -1565,7 +1574,7 @@ function applyStoredLineupEdgeOverrides() {
         const legacy = _lineupEdgeLoad(LINEUP_EDGE_H_KEY, LINEUP_EDGE_MIN_H);
         // 기본 크기와 비율 설정은 일반 화면 높이를 기준으로 한다. 전체화면에서 처음 열거나 초기화해도
         // 일반 화면 기본 크기에서 전체화면에 들어온 것과 같은 픽셀 크기가 된다.
-        const basis = _lineupWindowedBasis(available);
+        const basis = _lineupWindowedBasis(oneRow);
         const height = fraction != null ? Math.min(1, fraction) * basis.available
           : (legacy ?? rect.height / available * basis.available);
         reference = { height: Math.max(basis.available * LINEUP_RESIZE_MIN / 100, Math.min(basis.available, height)),
@@ -1577,7 +1586,7 @@ function applyStoredLineupEdgeOverrides() {
       }
       if (!reference.provisional) lineupHeightReferences.set(panel, reference);
     }
-    if (!_lineupIsFullscreen()) _lineupSaveWindowedBasis(available);
+    if (!_lineupIsFullscreen()) _lineupSaveWindowedBasis(oneRow);
     // 선발 라인업 피치는 일반 화면과 전체화면에서 같은 픽셀 크기를 사용한다(전체화면의 남는 공간은 캠이 사용).
     // 일반 화면 창 크기 자체가 바뀐 경우에만 그 일반 화면의 높이 비율로 환산한다.
     const windowResized = !_lineupIsFullscreen() && !reference.fullscreen
@@ -1585,9 +1594,11 @@ function applyStoredLineupEdgeOverrides() {
     // 전체화면은 직전 일반 화면에 실제로 보이던 높이를 그대로 쓴다. 일반 창 크기를 바꿔 환산된 높이가
     // 원본(reference.height)으로 되돌아가지 않게 한다. 원본 자체는 환산 오차가 쌓이지 않도록 그대로 둔다.
     const windowed = panel._lineupWindowedHeight?.reference === reference ? panel._lineupWindowedHeight.height : null;
-    const height = Math.min(available, windowResized ? reference.height * available / reference.available
+    // 전체화면에서 점수판을 지워 한 줄이 돼도 원래 크기로 돌아오도록, 두 줄이라 줄이기 전 높이를 남긴다.
+    const oneRowHeight = Math.min(oneRow, windowResized ? reference.height * oneRow / reference.available
       : (_lineupIsFullscreen() && !reference.fullscreen && windowed) || reference.height);
-    if (!_lineupIsFullscreen()) panel._lineupWindowedHeight = { reference, height };
+    const height = Math.min(available, oneRowHeight);
+    if (!_lineupIsFullscreen()) panel._lineupWindowedHeight = { reference, height: oneRowHeight };
     // 폭은 항상 높이와 같은 비율로 바꿔 피치 모양을 유지한다. 위 가장자리로 직접 바꾼 비율도 그대로 간다.
     const storedW = _lineupEdgeLoad(LINEUP_EDGE_W_KEY, LINEUP_EDGE_MIN_W);
     // 새로 계산한 기본 크기는 이전 화면에서 고정해 둔 폭을 이어받지 않고 기본 피치 비율을 쓴다.
@@ -1636,7 +1647,7 @@ function _lineupMigrateBothSize() {
   localStorage.setItem(ratioVersion, '1');
 }
 
-/** 일반 화면의 가용 높이를 기록해 전체화면에서도 같은 크기를 복원한다. */
+/** 일반 화면의 가용 높이(점수판 한 줄 기준)를 기록해 전체화면에서도 같은 크기를 복원한다. */
 function _lineupSaveWindowedBasis(available) {
   const value = JSON.stringify({ available: Math.round(available), viewportHeight: window.innerHeight });
   try { if (localStorage.getItem(LINEUP_WINDOWED_BASIS_KEY) !== value) localStorage.setItem(LINEUP_WINDOWED_BASIS_KEY, value); } catch {}
@@ -1659,7 +1670,7 @@ function _lineupWindowedBasis(available) {
 
 /** 사용자 조작이 끝난 경우에만 저장한다. 숨겨진 페이지나 창 전환은 저장 경로에 들어오지 않는다. */
 function _lineupSaveHeightReference(panel, height) {
-  const reference = { height, available: _lineupGetMaxHeight(panel), fullscreen: _lineupIsFullscreen(), viewportHeight: window.innerHeight };
+  const reference = { height, available: _lineupOneRowHeight(panel), fullscreen: _lineupIsFullscreen(), viewportHeight: window.innerHeight };
   lineupHeightReferences.set(panel, reference);
   try { localStorage.setItem(_lineupSizeKey(LINEUP_HEIGHT_REFERENCE_KEY), JSON.stringify(reference)); } catch {}
   _lineupEdgeClear(LINEUP_HEIGHT_FRACTION_KEY);
@@ -1720,8 +1731,11 @@ function startLineupWidthDrag(event, panel) {
       _lineupApplyWidthOverride(panel, lastW, startH);
     }
     if (lastW !== startW) {
-      _lineupEdgeSave(LINEUP_EDGE_W_KEY, lastW);
-      _lineupSaveHeightReference(panel, startH);
+      // 점수판이 두 줄이라 줄어든 피치의 폭을 바꿨으면 줄기 전 크기로 되돌린 값을 저장한다.
+      const fullH = lineupHeightReferences.get(panel)?.height || 0;
+      const isShrunk = _lineupOneRowHeight(panel) > _lineupGetMaxHeight(panel) && fullH > startH;
+      _lineupEdgeSave(LINEUP_EDGE_W_KEY, isShrunk ? lastW * fullH / startH : lastW);
+      _lineupSaveHeightReference(panel, isShrunk ? fullH : startH);
     }
     requestAnimationFrame(() => window.fitLineupNamePills?.());
   };
@@ -1830,7 +1844,7 @@ function resetLineupWidthOnly(event, panel) {
   // 현재 높이에 비율을 곱하면 줄어든 너비로 돌아가므로 높이와 독립해서 복원한다.
   // 전체화면에서도 일반 화면 기본 피치 폭으로 돌아간다(두 화면이 같은 픽셀 크기를 쓰므로).
   // 공간이 모자라 전체 초기화가 피치를 줄여 맞추는 경우와 같은 폭이 되도록 현재 가용 높이로 제한한다.
-  const available = _lineupGetMaxHeight(panel);
+  const available = _lineupOneRowHeight(panel);
   const defaultHeight = Math.min(available, _lineupWindowedBasis(available).available * _lineupResetScalePct(panel) / 100);
   const defaultWidth = Math.min(_lineupGetMaxWidth(panel), defaultHeight * _lineupNaturalAspectRatio(panel));
   panel.dataset.lineupWindowWidth = String(defaultWidth);
