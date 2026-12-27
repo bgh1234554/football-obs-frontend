@@ -2938,6 +2938,8 @@ function adjustScoreboardWidth(doc = document) {
   // 프리미어리그 지그재그 바깥 경계색. 등번호 색이 유채색이면 그 색(맨유 노랑, 토트넘 남색 등),
   // 흰색/검은색 같은 무채색이면 대표색을 어둡게 섞고(40%: 중계 화면 아스널 지그재그 안쪽이 팀 칸 빨강의
   // 밝기 38~41%로 측정됨), 대표색이 거의 검정이면 밝게 섞는다.
+  // 단, 등번호가 검정이고 대표색이 어둡지 않으면(리즈 노랑+검정 등) 유채색처럼 검정을 그대로 쓴다.
+  // 대표색 40% + 검정은 밝은 대표색에서 탁한 중간색이 되어 지그재그 바깥이 연하게 보였다.
   function plZigzagAccentColor(bg, num) {
     const hsl = color => {
       const rgb = parseAnyColor(color);
@@ -2950,6 +2952,7 @@ function adjustScoreboardWidth(doc = document) {
     if (n && n.s >= 0.25 && n.l > 0.08 && n.l < 0.92) return num;
     const base = hsl(bg);
     if (!base) return '#ffffff';
+    if (n && n.l <= 0.08 && base.l >= 0.12) return num;
     return base.l < 0.12 ? `color-mix(in srgb, ${bg} 30%, #fff)` : `color-mix(in srgb, ${bg} 40%, #000)`;
   }
 
