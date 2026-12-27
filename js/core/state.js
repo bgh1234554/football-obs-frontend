@@ -265,6 +265,10 @@
    * 변경사항은 계속 저장되고, 반대편 로고도(예전처럼 둘 다 비우지 않고) 그대로 유지된다.
    */
   function persist(){
+    // D-4에서 점수판별 저장으로 바꾸기 전까지는 선택된 점수판만 저장한다. 서브 점수판의 폴링 응답이
+    // withBoard 안에서 persist를 불러도 1번 점수판 저장값(SKEY)을 덮지 않게 한다.
+    if (typeof currentBoard === 'function' && typeof selectedBoard === 'function'
+      && currentBoard() !== selectedBoard()) return;
     try{
       try{
         localStorage.setItem(SKEY, JSON.stringify(state));

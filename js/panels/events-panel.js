@@ -1813,8 +1813,42 @@ function applyEventsPanel(fixtureData, options = {}) {
   if (typeof window.lpStatUpdateBtn === 'function') window.lpStatUpdateBtn();
 }
 
+/**
+ * 서브 점수판 경기의 새 이벤트 알림용 목록을 화면 밖에서 만든다(Iter 12 B-3).
+ * 서브 점수판은 이벤트 패널을 그리지 않으므로, applyEventsPanel과 같은 가공·필터·행 생성으로 떼어 둔
+ * 컨테이너에 목록만 만들어 evSpotlightAfterRender에 넘긴다. 고쳐진 이벤트 무시와 구간 종료 마커 비교가
+ * 패널과 똑같이 적용된다. 패널 상태(_eventsLastData, 필터 팝업, 같이보기 행)는 건드리지 않는다.
+ * 호출은 그 점수판을 현재 점수판으로 둔 채(fixture.js runForBoard 안) 동기로 한다.
+ * @param {object} fixtureData buildEffectiveFixtureData를 거친 경기 응답
+ * @param {object} board 경기의 점수판
+ */
+function evSpotlightRenderOffscreen(fixtureData, board) {
+  if (typeof window.evSpotlightAfterRender !== 'function') return;
+  const previousCollisions = evNameCollisions;
+  try {
+    // 행 생성이 보는 동명이인 표기를 이 경기 기준으로 잠시 바꾼다(선택된 점수판 패널 값은 되돌림).
+    evNameCollisions = evBuildNameCollisions(fixtureData);
+    const timeContext = evBuildTimeContext(fixtureData);
+    const fixtureId = String(fixtureData?.matchInfo?.fixtureId ?? '').trim();
+    const processedEvents = evProcess(fixtureData?.events);
+    const periodMarkers = evBuildPeriodMarkers(fixtureData?.matchInfo, processedEvents);
+    evAttachMarkerScores(periodMarkers, processedEvents, timeContext);
+    const renderItems = evMergeWithPeriodMarkers(evFilterEvents(processedEvents), periodMarkers, timeContext.active, timeContext.observations);
+    const container = document.createElement('div');
+    const list = document.createElement('div');
+    list.className = 'ev-list';
+    renderItems.forEach(item => list.appendChild(item.kind === 'marker' ? evCreateMarkerRow(item.marker)
+      : evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext)));
+    container.appendChild(list);
+    window.evSpotlightAfterRender(fixtureId, [container], { board });
+  } finally {
+    evNameCollisions = previousCollisions;
+  }
+}
+
 // 전역 노출 (fixture.js에서 호출)
 window.applyEventsPanel = applyEventsPanel;
+window.evSpotlightRenderOffscreen = evSpotlightRenderOffscreen;
 window.evRefitPanelRows = evRefitPanelRows;
 
 // settings 변경(이벤트 풀네임 토글 + 폰트 크기 + 팀 로고 모드) 시 즉시 다시 그림.

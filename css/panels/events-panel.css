@@ -920,6 +920,8 @@
 .ev-spotlight.is-board.is-visible { transform: translateX(-50%) scale(var(--ev-spotlight-scale, 1)) translateY(0); }
 .ev-spotlight[hidden] { display: none; }
 .ev-spotlight .ev-list { overflow: visible; padding: 0; margin: 0; }
+/* 점수판이 여럿일 때 알림 위의 "N번 · 홈 vs 원정" 줄(event-spotlight.js, Iter 12). */
+.ev-spotlight .ev-spotlight-board { padding: 4px 10px 2px; font-size: 12px; font-weight: 700; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ev-spotlight.is-visible { pointer-events: auto; }
 .ev-spotlight.ev-spotlight-preview { z-index: 11001; pointer-events: none; }
 .ev-spotlight .ev-row { cursor: pointer; }

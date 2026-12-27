@@ -69,8 +69,9 @@
     updateClockToggleButtons();
   }
 
-  /** 마우스와 단축키 조작에 동일한 타이머 실행 상태를 표시한다. */
+  /** 마우스와 단축키 조작에 동일한 타이머 실행 상태를 표시한다. 버튼은 선택된 점수판 시계를 다룬다. */
   function updateClockToggleButtons() {
+    const state = selectedBoard().state;
     document.querySelectorAll('.clock-toggle').forEach(button => {
       const label = state.running ? '타이머 일시정지' : '타이머 시작';
       if (button.getAttribute('aria-label') !== label) {
@@ -87,9 +88,15 @@
   window.toggleClockRunning = toggleClockRunning;
   window.setClockSeconds = setClockSeconds;
 
+  /** 실행 중인 모든 점수판 시계를 현재 시각까지 당겨온다(Iter 12 D-3). 인터벌은 하나만 둔다. */
+  function syncAllRunningClocks() {
+    const nowWall = Date.now();
+    boards.forEach(board => { if (board.state.running) withBoard(board, () => syncRunningClockToNow(nowWall)); });
+  }
+
   /** 200ms마다 호출되는 타이머 틱 — 실제 경과 시간(delta)을 계산해 seconds에 반영 */
   function tick(){
-    syncRunningClockToNow();
+    syncAllRunningClocks();
     updateClockToggleButtons();
     if ($('clockToggle')?.parentElement.parentElement.matches(':hover')) positionClockToggle();
   }
@@ -100,8 +107,8 @@
   // restore에서 이 값과 현재 Date.now() 차이만큼 state.seconds에 더해줘서 끊김 없이 이어감.
   /** 실행 중인 타이머를 현재 시각까지 동기화하고 저장해 페이지 이탈 후에도 경과 시간을 복원하게 한다. */
   function _saveTimerCheckpoint() {
-    if (state.running) {
-      syncRunningClockToNow();
+    if (boards.some(board => board.state.running)) {
+      syncAllRunningClocks();
       try { persist(); } catch {}
     }
   }

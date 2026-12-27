@@ -41,12 +41,28 @@
   }
 
   /**
+   * 점수판 하나의 경기 조회 상태를 만든다(D-3). fixture.js가 예전 모듈 변수 이름으로 읽고 쓴다.
+   * 경기마다 다음 조회 시각, 늦게 온 응답 비교, FT/INT/ABD 판단이 따로라서 점수판에 둔다.
+   * @returns {object}
+   */
+  function createBoardPoll(){
+    return {
+      timer: null, wake: null, dueAt: 0, wakeToken: 0, // 다음 조회 예약
+      fetchId: null, seq: 0,                           // 마지막 요청 경기 ID와 순번(늦게 온 응답 버리기)
+      data: null, flash: null,                         // 마지막 응답, 점수/득점자 깜빡임 비교값
+      ftFirstDetectedAt: null, intFirstDetectedAt: null, intAlertShown: false, abdAlertShown: false,
+      activeId: null, last: null,                      // 실제 적용한 경기 ID, 사이드바 "마지막 조회" 기록
+    };
+  }
+
+  /**
    * 점수판 객체를 만든다. el은 그 root 안의 점수판 요소만 담는다.
    * @param {number} id 점수판 번호(1부터)
    * @param {Element} root 점수판 단위 컨테이너
    * @param {object} boardState createBoardState()로 만든 state
    * theme은 fsm-board.js가 쓰는 점수판별 테마 상태다(지금 테마 키, 대기 중인 CSS link 등).
-   * @returns {{id:number, root:Element, el:object, state:object, theme:object}}
+   * poll은 그 점수판 경기의 조회 상태다(createBoardPoll).
+   * @returns {{id:number, root:Element, el:object, state:object, theme:object, poll:object}}
    */
   function createBoardInstance(id, root, boardState){
     const boardEl = {};
@@ -55,7 +71,7 @@
       current: 'default', type: 'club', timerMargin: 'none',
       link: null, chain: [], pendingLink: null, pendingChain: null, entranceEndListener: null,
     };
-    return { id, root, el: boardEl, state: boardState, theme };
+    return { id, root, el: boardEl, state: boardState, theme, poll: createBoardPoll() };
   }
 
   /** @returns {object} 선택된 점수판 */
@@ -105,6 +121,8 @@
       const value = boards[index].root?.style.getPropertyValue(name);
       if (value) document.documentElement.style.setProperty(name, value);
     });
+    // 패널을 그 점수판의 마지막 경기 응답으로 다시 그리게 알린다(fixture.js, 네트워크 요청 없음).
+    document.dispatchEvent(new CustomEvent('board:selected', { detail: { board: boards[index] } }));
     return true;
   }
 
@@ -140,6 +158,20 @@
   function runForBoard(board, fn){
     if (boards.includes(board)) return withBoard(board, fn);
     return undefined;
+  }
+
+  /**
+   * 점수판을 하나 더 등록한다. 화면에 띄우는 마크업(root)은 호출하는 쪽이 만든다(D-5).
+   * state는 새로 만들고 공통 설정은 boardSettings를 같이 쓴다. 번호는 비어 있는 가장 작은 수다.
+   * @param {Element} root data-fsm-part 요소를 담은 점수판 단위 컨테이너
+   * @returns {object|null} 등록한 점수판. 이미 최대 개수면 null
+   */
+  function addBoard(root){
+    if (!root || boards.length >= MAX_BOARDS) return null;
+    const id = [1, 2, 3, 4].find(n => !boards.some(board => board.id === n));
+    const board = createBoardInstance(id, root, createBoardState());
+    boards.push(board);
+    return board;
   }
 
   boards.push(createBoardInstance(1, document.getElementById('boardStageInner'), state));
