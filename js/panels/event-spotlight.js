@@ -226,6 +226,8 @@
     row.classList.remove('ev-row-new', 'ev-row-glow-held', 'is-editable', 'has-hide-btn');
     row.removeAttribute('style');
     row.querySelectorAll('.ev-marker-label').forEach(label => { label.style.fontSize = `${SPOTLIGHT_FONT_SIZE}px`; });
+    // 구간 종료 알림은 "하프타임", "풀타임"처럼 이름만 보여준다. 그 시점 점수는 이벤트 패널 목록에만 둔다.
+    row.querySelectorAll('.ev-marker-score').forEach(node => node.remove());
     row.querySelectorAll('.ev-hide-btn, .ev-row-menu, button').forEach(node => {
       if (node.matches('.ev-hide-btn, .ev-row-menu')) node.remove();
       else node.setAttribute('tabindex', '-1');
