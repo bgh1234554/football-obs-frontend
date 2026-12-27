@@ -1,3 +1,4 @@
+const { pageDelay } = require('../helpers');
 // 실행: node tests/lineup/lineup-fit-reuse.cjs
 // 라인업 이름 피팅 재사용 계약: 같은 DOM/같은 크기에서는 다시 맞추지 않고, 팀 컬러만 바뀌면
 // DOM을 유지한 채 색만 바꾸며, 그 결과는 처음부터 다시 그려 맞춘 결과와 같아야 한다.
@@ -19,7 +20,7 @@ const fixtureFiles = ['juveparma.json', 'womensleague.json'];
         await page.route('**/*', route => {
           const url = new URL(route.request().url());
           if (url.hostname === 'football-obs-backend.onrender.com' && url.pathname.startsWith('/api/fixtures/')) {
-            return route.fulfill({ body: fs.readFileSync(path.join(root, 'json', file)), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
+            return route.fulfill({ body: fs.readFileSync(path.join(root, 'tests/fixtures', file)), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
           }
           if (url.hostname !== 'localhost') return route.abort();
           const local = path.join(root, decodeURIComponent(url.pathname === '/' ? '/overlay_dashboard.html' : url.pathname));
@@ -28,9 +29,9 @@ const fixtureFiles = ['juveparma.json', 'womensleague.json'];
         });
         await page.goto('http://localhost/', { waitUntil: 'load' });
         await page.evaluate(name => activatePage(name), pageName);
-        const fixtureId = JSON.parse(fs.readFileSync(path.join(root, 'json', file), 'utf8').replace(/^﻿/, '')).matchInfo.fixtureId;
+        const fixtureId = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures', file), 'utf8').replace(/^﻿/, '')).matchInfo.fixtureId;
         await page.evaluate(id => fetchAndApplyFixtureData(String(id)), fixtureId);
-        await page.waitForTimeout(2500);
+        await pageDelay(page, 2500);
 
         // 같은 경기 폴링(silent 갱신)으로 라인업을 다시 그려도, 맞추기 전 기본 폭의 라벨이 화면에 그려지면 안 된다.
         // (2026-10-17) 피팅 예약이 두 프레임 뒤로 통합되며 폴링 15초마다 라벨이 한 프레임 2줄로 줄었다 펴졌다.

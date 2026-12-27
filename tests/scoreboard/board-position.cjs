@@ -1,4 +1,5 @@
-require('../tactics/helpers');
+const { pageDelay } = require('../helpers');
+const { fsmTestThemes } = require('../fsm-themes');
 ﻿const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,7 +24,7 @@ const root = path.resolve(__dirname, '../..');
     });
     await page.goto('http://localhost/');
 
-    for (const theme of await page.evaluate(() => Object.keys(FSM_THEMES))) {
+    for (const theme of fsmTestThemes()) {
       await page.evaluate(theme=>applyTheme(theme,null),theme);
       await page.waitForFunction(()=>!pendingThemeLink);
       for(const scale of [50,75,100]) for(const position of ['left','center','right']) for(const home of ['',"12' Home player"]) for(const away of ['',"65' Away player"]) for(const enabled of [true,false]) {
@@ -42,7 +43,7 @@ const root = path.resolve(__dirname, '../..');
 
     for (const position of ['left','right']) {
       await page.evaluate(position=>{state.boardPosition=position;state.boardScale=75;state.noteEnabled=true;state.notes={home:'',away:''};render();fsmBoardRender();},position);
-      await page.waitForTimeout(300);
+      await pageDelay(page, 300);
       const original=await page.evaluate(()=>document.getElementById('board').getBoundingClientRect().left);
       const side=position==='left'?'home':'away';
       await page.evaluate(side=>{state.notes[side]="12' New scorer";render();flashNote(side);},side);
@@ -93,7 +94,7 @@ const root = path.resolve(__dirname, '../..');
       await page.setViewportSize({width,height:900});
       for (const position of ['left','center','right']) {
         await page.evaluate(position=>{state.boardPosition=position;state.boardScale=25;state.manualMode=true;state.noteEnabled=true;state.notes={home:"12' Home player with a very long name",away:"65' Away player with a very long name"};render();fsmBoardRender();},position);
-        await page.waitForTimeout(300);
+        await pageDelay(page, 300);
         const r=await page.evaluate(()=>{
           const wrap=document.getElementById('boardStageWrap').getBoundingClientRect();
           const boxes=['board','homeNoteSide','awayNoteSide'].map(id=>document.getElementById(id).getBoundingClientRect());
@@ -139,8 +140,7 @@ const root = path.resolve(__dirname, '../..');
     assert.deepEqual([menuSide.after,menuSide.select],[['center'],'center']);
     await page.evaluate(()=>document.querySelector('[data-board-position-value="left"]').click());
     await page.evaluate(()=>{state.noteEnabled=true;state.notes={home:"12' Home scorer",away:"65' Away scorer"};render();fsmBoardRender();});
-    await page.waitForTimeout(300);
-    await page.screenshot({path:'screenshots/board-position-left.png'});
+    await pageDelay(page, 300);
     assert.deepEqual(errors,[]);
     console.log('PASS whole-board flash');
   } finally {await browser.close();}

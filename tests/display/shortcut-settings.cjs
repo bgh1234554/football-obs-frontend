@@ -1,10 +1,10 @@
-require('../tactics/helpers');
+const { pageDelay } = require('../helpers');
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true});try{
 const page=await browser.newPage({viewport:{width:1280,height:720}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!=='http://localhost')return route.abort();const f=path.join(root,u.pathname==='/'?'overlay_dashboard.html':decodeURIComponent(u.pathname));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.ttf':'font/ttf','.woff':'font/woff'}[path.extname(f)]||'application/octet-stream'});});
-await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(200);
+await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await pageDelay(page, 200);
 // 화면 이동 안내는 실제 사이드바 메뉴 이름을 그대로 사용한다.
 const pageNames=await page.evaluate(()=>['main-big','main-small','theme','schedule','tactics','about'].map((page,index)=>({
  menu:document.querySelector(`[data-page="${page}"]`).firstChild.textContent.trim(),
@@ -65,7 +65,7 @@ await page.locator('#shortcutSearch').fill('Space');
 assert.equal(await page.locator('.sc-key').count(),0);
 await page.evaluate(original=>{shortcutActions[0].splice(0,4,...original.slice(0,4));document.getElementById('shortcutSearch').value='';renderShortcutSettings();},originalAction);
 async function verifySearchHeight(){
-  await page.waitForTimeout(150);
+  await pageDelay(page, 150);
   const modal=page.locator('.sp-modal');const baseline=await modal.boundingBox();
   for(const query of ['점수','105:00','없는기능','']){
     await page.locator('#shortcutSearch').fill(query);
@@ -90,8 +90,7 @@ await page.setViewportSize({width:390,height:844});
 assert(await page.locator('#shortcutBackBtn').isVisible());
 await verifySearchHeight();
 const overflow=await page.locator('.sp-body').evaluate(n=>n.scrollWidth>n.clientWidth+1);assert.equal(overflow,false);
-await page.screenshot({path:'screenshots/tests/shortcut-settings-mobile.png'});
-await page.setViewportSize({width:1920,height:1080});await verifySearchHeight();await page.screenshot({path:'screenshots/tests/shortcut-settings-desktop.png'});
+await page.setViewportSize({width:1920,height:1080});await verifySearchHeight();
 page.on('dialog',d=>d.accept());await page.locator('#shortcutResetBtn').click();assert.equal(await page.locator('.sc-key').first().textContent(),'Space');
 await page.locator('#shortcutUndoBtn').click();assert.equal(await page.locator('.sc-key').first().textContent(),'Ctrl + K');
 await page.locator('#shortcutBackBtn').click();assert(await page.locator('[data-sp-tab-section="general"]').isVisible());

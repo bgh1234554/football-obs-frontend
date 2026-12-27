@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -42,7 +42,6 @@ const { openPage } = require('../tactics/helpers');
       const label = frame?.contentDocument?.querySelector('.dp-lineup-name');
       return label && label.getBoundingClientRect().bottom <= frame.clientHeight;
     });
-    await page.locator('.sp-modal').screenshot({ path: 'screenshots/tests/settings-real-camera.png' });
     await page.evaluate(() => applySettingsTab('names'));
     await page.waitForFunction(() => ['scorer', 'roster'].every(category => {
       const frame = document.querySelector(`.sp-row:has([data-settings-cat="${category}"]) iframe`);
@@ -127,7 +126,6 @@ const { openPage } = require('../tactics/helpers');
       const element = document.querySelector('[data-example-group="notes"] iframe')?.contentDocument?.querySelector('.note-line-pk-miss');
       return element && element.ownerDocument.defaultView.getComputedStyle(element).color === 'rgb(251, 146, 60)';
     });
-    await page.locator('.sp-modal').screenshot({ path: 'screenshots/tests/settings-real-names.png' });
     for (const width of [1280, 430]) {
       await page.setViewportSize({ width, height: 1000 });
       for (const tab of ['names', 'lineup']) {
@@ -216,7 +214,6 @@ const { openPage } = require('../tactics/helpers');
     }
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    await page.locator('.sp-modal').screenshot({ path: 'screenshots/tests/settings-loaded-board.png' });
     for (const category of ['teamName', 'event']) {
       assert.equal(await page.evaluate(async category => {
         const container = document.querySelector(category === 'event'

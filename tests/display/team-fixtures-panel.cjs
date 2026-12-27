@@ -1,7 +1,6 @@
-require('../tactics/helpers');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage, pageDelay } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -72,7 +71,6 @@ const { openPage } = require('../tactics/helpers');
     assert.equal(await panel.locator('.tf-opponent').first().innerText(), '울브스 (H)');
     await page.evaluate(() => setSetting('teamName', 'long'));
     assert.equal(await panel.locator('.dp-side-name').first().innerText(), '크리스탈 팰리스');
-    await page.screenshot({ path: 'screenshots/tests/team-fixtures-preview.png' });
     await panel.getByTitle('다음 페이지', { exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.lp-events-s .tf-card').length === 10 && document.querySelectorAll('.lp-events-s .tf-result').length === 0);
     assert.equal(await panel.locator('.tf-result').count(), 0);
@@ -93,7 +91,6 @@ const { openPage } = require('../tactics/helpers');
     assert.match(await page.locator('.lp-stat-cycle-btn').getAttribute('title'), /최근·예정 경기/);
     assert.equal(await bigPanel.locator('.tf-result').count(), 0);
     await checkHalves(bigPanel);
-    await page.screenshot({ path: 'screenshots/tests/team-fixtures-big-preview.png' });
     // 확대해도 두 뷰의 5경기와 이전/다음 페이지 조작을 모두 유지한다.
     for (const view of ['main-big', 'main-small']) {
       await page.evaluate(view => {
@@ -134,7 +131,6 @@ const { openPage } = require('../tactics/helpers');
       assert.equal(await current.locator('.tf-card').count(), 10);
       assert(await current.locator('.tf-content').evaluateAll(areas => areas.every(area => getComputedStyle(area).overflow === 'visible')),
         'team sections must not create independent scroll areas');
-      await page.screenshot({ path: `screenshots/tests/team-fixtures-font-${view}.png` });
       const scrolling = await current.locator('.tf-body').evaluateAll(areas => areas.map(area => {
         area.scrollTop = area.scrollHeight;
         area.scrollLeft = area.scrollWidth;
@@ -185,7 +181,7 @@ const { openPage } = require('../tactics/helpers');
     await panel.locator('[data-small-panel-mode="events"]').click();
     assert.equal(await panel.isVisible(), false);
     await page.evaluate(() => { teamFixturesShow(testFixture); applyEventsPanel(null); });
-    await page.waitForTimeout(50);
+    await pageDelay(page, 50);
     assert.equal(await panel.locator('.tf-card').count(), 0);
     const shared = await page.evaluate(async () => {
       const resolvers = [];

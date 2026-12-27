@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle, pageDelay } = require('../helpers');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -287,7 +287,7 @@ const assert = require('node:assert/strict');
     }
     await click('.wt-panel-pause');
     await p.mouse.move(10,10);
-    await p.waitForTimeout(3500);
+    await pageDelay(p, 3500);
     assert.equal(await selected(),'lineup_home');
     assert.equal(await p.locator('#wt-content .dp-item').count(),11);
     assert.equal(await p.locator('#wt-content .dp-item .dp-grid-slot-label').count(),11);
@@ -311,7 +311,7 @@ const assert = require('node:assert/strict');
     await click('.wt-page-pause');
     assert.equal(await p.locator('.wt-page-pause').getAttribute('aria-pressed'),'true');
     const pinned = await p.locator('.wt-pages.wt-solo span').innerText();
-    await p.waitForTimeout(3500);
+    await pageDelay(p, 3500);
     assert.equal(await p.locator('.wt-pages.wt-solo span').innerText(),pinned);
     assert.equal(await selected(),'fixtures');
     await click('.wt-page-pause');
@@ -509,7 +509,7 @@ const assert = require('node:assert/strict');
       return tag?.dataset.number ?? null;
     });
     assert.equal(ownGoalNumber,'77');
-    await p.waitForTimeout(1900);
+    await pageDelay(p, 1900);
     // 이벤트 종류 색 막대는 행 왼쪽 끝을 행 높이만큼 채운다.
     const bar = await p.locator('#wt-content>.ev-row').first().evaluate(row => {
       const a = row.querySelector('.ev-bar').getBoundingClientRect(), b = row.getBoundingClientRect();
@@ -517,7 +517,7 @@ const assert = require('node:assert/strict');
     });
     assert(bar.left < 1 && bar.height > .9);
     await goal();
-    await p.waitForTimeout(2800);
+    await pageDelay(p, 2800);
     assert.equal(await p.locator('#wt-content').getAttribute('data-mode'),'events');
     // 새 이벤트 표시 중에는 카메라 뷰와 같은 글로우가 새 행에만 유지된다.
     assert.equal(await p.locator('#wt-content .ev-row-new').count(),1);

@@ -1,4 +1,5 @@
-require('../tactics/helpers');
+const { pageDelay } = require('../helpers');
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -21,8 +22,7 @@ const root = path.resolve(__dirname, '../..');
     });
     await page.goto('http://localhost/');
     await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; }' });
-    const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
-    fs.mkdirSync(path.join(root, 'screenshots/red-cards'), { recursive: true });
+    const themes = fsmTestThemes(['cnl', 'thirdliga']);
     for (const theme of themes) for (const scale of [60, 100, 150]) {
       await page.evaluate(({ theme, scale }) => {
         state.fsmTheme = theme;
@@ -36,7 +36,7 @@ const root = path.resolve(__dirname, '../..');
         fsmBoardRender();
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       });
-      await page.waitForTimeout(100);
+      await pageDelay(page, 100);
       const cards = await page.locator('.div-rc .rc-card').evaluateAll(nodes => nodes.map(node => {
         const r = node.getBoundingClientRect();
         const team = node.closest('.teams-left, .teams-right').getBoundingClientRect();
@@ -51,7 +51,6 @@ const root = path.resolve(__dirname, '../..');
         return { sideCorrect, height: r.height, above: team.top - r.top, clippedAtTeam: Math.abs(clippedBottom - team.top) < .6, visible: exposedY > r.top &&
           document.elementsFromPoint(r.x + r.width / 2, exposedY).some(hit => node.contains(hit)) };
       }));
-      if (scale === 100) await page.locator('#boardStageInner').screenshot({ path: path.join(root, 'screenshots/red-cards', `${theme}.png`) });
       if (!process.env.RC_AUDIT) {
         assert.equal(cards.length, 5);
         // 모든 테마에서 카드 높이의 55%만 팀 칸 위로 드러난다.

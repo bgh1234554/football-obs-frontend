@@ -13,7 +13,7 @@ const root = path.resolve(__dirname, '../..');
     const widgetRequests = [];
     const fixtureRequests = [];
     const widgetUrl = 'https://obs-scoreline-overlay.b-cdn.net/fixtures?date=2026-10-23&timezone=Asia%2FSeoul';
-    const loadedFixture = JSON.parse(fs.readFileSync(path.join(root, 'json/juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const loadedFixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
     loadedFixture.matchInfo = { ...loadedFixture.matchInfo, fixtureId: '1581547', status: 'FT', kickoffAt: '2020-01-01T00:00:00Z' };
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', route => {

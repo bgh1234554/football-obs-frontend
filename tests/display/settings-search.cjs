@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -55,7 +55,6 @@ const { openPage } = require('../tactics/helpers');
     assert.equal(await search.inputValue(), '');
     assert(await page.locator('[data-sp-tab-section="lineup"]').isVisible());
     await search.fill('사이즈');
-    await page.screenshot({ path: 'screenshots/tests/settings-search-size.png' });
     for (const viewport of [{ width: 1280, height: 1000 }, { width: 600, height: 860 }]) {
       await page.setViewportSize(viewport);
       for (const mode of ['dark', 'light']) {
@@ -71,7 +70,6 @@ const { openPage } = require('../tactics/helpers');
         await search.fill('알림음');
         const field = await search.boundingBox(), clear = await page.locator('#settingsSearchClear').boundingBox();
         assert(field.x + field.width <= clear.x, '좁은 화면에서도 검색창과 지우기 버튼이 겹치지 않음');
-        await modal.screenshot({ path: `screenshots/tests/settings-search-${mode}-${viewport.width}.png` });
       }
     }
     assert.deepEqual(errors, []);

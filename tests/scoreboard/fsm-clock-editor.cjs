@@ -1,3 +1,5 @@
+const { pageDelay } = require('../helpers');
+const { fsmTestThemes } = require('../fsm-themes');
 const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true});try{
@@ -5,11 +7,11 @@ const page=await browser.newPage({viewport:{width:1280,height:720}});const error
 await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!=='http://localhost')return route.abort();const f=path.join(root,u.pathname==='/'?'overlay_dashboard.html':decodeURIComponent(u.pathname));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.ttf':'font/ttf','.woff':'font/woff'}[path.extname(f)]||'application/octet-stream'});});
 /** 시계 hover 버튼이 실제로 보이고 누를 수 있는지. 평소에는 Tab 이동을 위해 투명도로만 숨긴다. */
 const clockControlShown=id=>page.locator('#'+id).evaluate(e=>{const c=getComputedStyle(e.parentElement);return c.visibility==='visible'&&c.opacity==='1'&&c.pointerEvents!=='none';});
-await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(200);
+await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await pageDelay(page, 200);
 
-for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
+for(const theme of fsmTestThemes(['seriea', 'default', 'eliteserien', 'danish'])) {
  await page.evaluate(theme=>applyTheme(theme,null),theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);
- await page.evaluate(()=>{state.half='2H';state.seconds=123;state.running=false;render();fsmBoardRender();});await page.waitForTimeout(100);
+ await page.evaluate(()=>{state.half='2H';state.seconds=123;state.running=false;render();fsmBoardRender();});await pageDelay(page, 100);
  const before=await page.locator('#board').boundingBox();
  const stageHeight=await page.locator('#boardStageWrap').evaluate(e=>e.getBoundingClientRect().height);
  const originalColon=await page.locator('#clock').evaluate(e=>{const t=e.firstChild;const i=t.textContent.indexOf(':');const r=document.createRange();r.setStart(t,i);r.setEnd(t,i+1);const b=r.getBoundingClientRect();return b.x+b.width/2;});
@@ -22,7 +24,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
   await page.locator('#ceMin').fill(value);
   const fit=await page.locator('#ceMin').evaluate(e=>{const s=getComputedStyle(e);const c=document.createElement('canvas').getContext('2d');c.font=s.font;const text=c.measureText(e.value).width;const available=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight);return {fits:text<=available,scroll:e.scrollLeft};});
   assert(fit.fits&&fit.scroll===0,`${theme}: all three minute digits are visible for ${value}`);
-  if(theme==='seriea'&&value==='105'){fs.mkdirSync(path.join(root,'screenshots','fsm-clock-editor'),{recursive:true});await page.screenshot({path:path.join(root,'screenshots','fsm-clock-editor','seriea-three-digit-input.png')});}
   assert(Math.abs((await page.locator('#ceMin').boundingBox()).width-minuteWidth)<1,`${theme}: minute input width stays fixed`);
   const colon=await page.locator('#ceColon').evaluate(e=>{const b=e.getBoundingClientRect();return b.x+b.width/2;});
   assert(Math.abs(originalColon-colon)<1,`${theme}: typing three digits keeps colon fixed`);
@@ -37,7 +38,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
  assert(Math.abs(editorRect.height-clockRect.height)<1&&Math.abs(editorRect.y-clockRect.y)<1,`${theme}: editing keeps original clock height and vertical position`);
  for(const arrow of await page.locator('#clockEditor .ce-arrow').all()){const rect=await arrow.boundingBox();assert(rect.y>=editorRect.y-1&&rect.y+rect.height<=editorRect.y+editorRect.height+1,`${theme}: arrows remain inside clock height`);}
  for(const rect of [confirmRect])assert(rect.x>=editorRect.x&&rect.x+rect.width<=editorRect.x+editorRect.width+1&&rect.y>=editorRect.y&&rect.y+rect.height<=editorRect.y+editorRect.height+1,`${theme}: both controls stay inside editor background`);
- if(theme==='seriea'){fs.mkdirSync(path.join(root,'screenshots','fsm-clock-editor'),{recursive:true});await page.screenshot({path:path.join(root,'screenshots','fsm-clock-editor','seriea-controls.png')});}
  const accent=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--control-accent)';document.body.append(e);const color=getComputedStyle(e).color;e.remove();return color;});
  const accentText=await page.evaluate(()=>{const e=document.createElement('span');e.style.color='var(--control-accent-text)';document.body.append(e);const color=getComputedStyle(e).color;e.remove();return color;});
  await page.mouse.move(0,0);assert.equal(await page.locator('#ceConfirm').evaluate(e=>getComputedStyle(e).color),accent);
@@ -65,7 +65,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
  await page.evaluate(()=>applyBoardScale(state.boardScale || 100));
  assert.equal(await page.locator('#boardStageWrap').evaluate(e=>e.getBoundingClientRect().height),stageHeight,`${theme}: timer menu must not grow board area`);
  if(['eliteserien','danish'].includes(theme))assert.equal(await page.locator('#cePresets').evaluate(n=>getComputedStyle(n).backgroundColor),theme==='danish'?'rgb(189, 229, 94)':'rgb(251, 248, 253)');
- if(theme==='result_style_CL.css'){fs.mkdirSync(path.join(root,'screenshots','fsm-clock-editor'),{recursive:true});await page.screenshot({path:path.join(root,'screenshots','fsm-clock-editor','cl-editing.png')});}
  await page.locator('.ce-preset-btn[data-min="45"]').click();
  assert.equal(await page.evaluate(()=>Math.floor(state.seconds)),2700);assert(await page.evaluate(()=>state.running));assert(!await page.locator('#clockEditor').isVisible());
  for(const min of [0,90,105]){await page.evaluate(()=>pauseClockTimer());await page.locator('#clock').dblclick();await page.locator('#ceColon').hover();await page.locator('.ce-preset-btn[data-min="'+min+'"]').click();assert.equal(await page.evaluate(()=>Math.floor(state.seconds)),min*60);}
@@ -86,7 +85,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
  const clockBox=await page.locator('#clock').boundingBox();
  const hoverBox=await page.locator('#clockToggle').boundingBox();
  assert(await clockControlShown('clockStop'),`${theme}: stop appears beside playback`);
- if(theme==='seriea')await page.screenshot({path:path.join(root,'screenshots','fsm-clock-editor','seriea-hover-controls.png')});
  await page.locator('#clockToggle').click();assert(!await page.evaluate(()=>state.running));
  await page.mouse.move(0,0);assert(!await clockControlShown('clockToggle'),`${theme}: mouse click does not leave playback stuck visible`);
  await page.locator('#clock').hover();
@@ -113,7 +111,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))) {
   await page.locator('#clock').hover();
   const fit=await page.evaluate(()=>{positionClockToggle();const textRect=e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect();};const time=textRect(document.querySelector('#clock'));const extra=textRect(document.querySelector('#extra'));const play=document.querySelector('#clockToggle').getBoundingClientRect();const stop=document.querySelector('#clockStop').getBoundingClientRect();return {inside:play.left>=time.right-1&&stop.right<=extra.left+1,paired:Math.abs(play.width-stop.width)<1&&Math.abs(play.top-stop.top)<1};});
   assert(fit.inside&&fit.paired,`${theme}: paired buttons fit between time and + at ${seconds}`);
-  if(theme==='seriea'&&seconds===7200)await page.screenshot({path:path.join(root,'screenshots','fsm-clock-editor','seriea-stop-controls.png')});
   await page.locator('#clockStop').click();
   assert.equal(await page.evaluate(()=>state.seconds),seconds<6300?2700:6300);assert(!await page.evaluate(()=>state.running));
  }

@@ -5,6 +5,7 @@ const path = require('node:path');
 const root = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '../..');
 const override = process.argv[3] ? path.resolve(process.argv[3]) : root;
 const { chromium } = require('playwright');
+const { isAuditRun } = require('../fsm-themes');
 
 (async () => {
   const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'] });
@@ -403,8 +404,6 @@ const { chromium } = require('playwright');
     });
     assert(formationName.font >= 12, JSON.stringify(formationName));
     assert(formationName.fits && !formationName.overlap, JSON.stringify(formationName));
-    fs.mkdirSync(path.join(root, 'screenshots'), { recursive: true });
-    await page.screenshot({ path: path.join(root, 'screenshots/lineup-multipart-name.png') });
     // 이웃 한 줄 이름의 줄바꿈으로 두 선수의 기본 글자 크기를 함께 확보해야 한다.
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.evaluate(() => {
@@ -576,7 +575,7 @@ const { chromium } = require('playwright');
       const { mode } = config;
       await page.evaluate(mode => activatePage(mode), mode);
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      const audit = await page.evaluate(config => {
+      const audit = await page.evaluate(({ config, fullPairs }) => {
         const panel = document.querySelector('.page.active [data-dp-role="lineup"]');
         const originalStyle = panel.getAttribute('style');
         if (config.width) panel.style.cssText += `;width:${config.width}px;height:${config.height}px;flex:none`;
@@ -634,7 +633,10 @@ const { chromium } = require('playwright');
           count++;
         };
         try {
-          for (const home of Object.keys(TACTICS_FM)) for (const away of Object.keys(TACTICS_FM)) check(home, away);
+          // 기본 실행은 모든 포메이션이 홈·원정으로 여러 상대와 만나는 조합만, 전체 검사(TEST_AUDIT)는 홈x원정 전체를 돈다.
+          const formations = Object.keys(TACTICS_FM), n = formations.length;
+          if (fullPairs) for (const home of formations) for (const away of formations) check(home, away);
+          else for (const shift of new Set([0, 1, 2, n >> 1])) formations.forEach((home, i) => check(home, formations[(i + shift) % n]));
           check('3-4-2-1', '3-4-2-1', true);
           check('4-4-1-1', '3-4-2-1', true);
         } finally {
@@ -642,7 +644,7 @@ const { chromium } = require('playwright');
           settingsState.lineupShowNumber = 'on';
         }
         return { count, failures, width: size.width, height: size.height };
-      }, config);
+      }, { config, fullPairs: isAuditRun() });
       assert.equal(audit.failures.length, 0, config.label + ': ' + JSON.stringify(audit.failures.slice(0, 12)));
       console.log('PASS: ' + config.label + ' (' + Math.round(audit.width) + 'x' + Math.round(audit.height) + ') combined lineup name clearance, ' + audit.count + ' formation/name cases.');
     }
@@ -666,7 +668,6 @@ const { chromium } = require('playwright');
       modal.appendChild(columns);
       mount();
     });
-    await page.locator('.ev-subst-cluster-modal').screenshot({ path: path.join(root, 'screenshots/substitution-scrollbars.png') });
     assert.deepEqual(errors, []);
     console.log(`PASS: Everton #2 full name renders in three lines at ${fullNames.long.font}px (without the surname hint: ${fullNames.beforeFix.font}px).`);
     console.log('PASS: short/full names, larger-font selection, two-line ties, collision rejection, hidden initials, photo numbers, resize reset and 22-player big/small formations.');

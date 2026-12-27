@@ -1,8 +1,10 @@
+const { pageDelay } = require('../helpers');
 // 실행: node tests/display/big-pitch-transitions.cjs (Playwright 필요).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { isAuditRun } = require('../fsm-themes');
 const root = path.resolve(__dirname, '../..');
 const frames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const near = (actual, expected, label, tolerance = 1.5) => assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
@@ -46,7 +48,16 @@ async function fillLineups(page) {
   await page.evaluate(() => { applyStoredBigPanelHeights(); fitLineupNamePills(); });
 }
 
-const settle = page => page.waitForTimeout(220);
+// 창 크기 변경은 lineup-resize.js가 200ms 뒤 패널 높이를 다시 맞춘다(ResizeObserver 경로는 60/150ms).
+// 두 프레임 뒤(resize 이벤트와 ResizeObserver가 예약을 마친 뒤) 페이지 안에서 220ms 타이머를 걸면
+// 먼저 걸린 짧은 예약이 항상 먼저 실행되므로, 동시 실행으로 느려져도 재계산이 끝난 뒤에 잰다.
+const settle = page => page.evaluate(async () => {
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  await frame(); await frame();
+  await new Promise(resolve => setTimeout(resolve, 220));
+  await frame(); await frame();
+});
+// 드래그는 창 크기를 바꾸지 않고 드래그 종료 경로에서 바로 맞추므로 두 프레임이면 된다.
 async function geometry(page) {
   return page.evaluate(() => {
     const panel = document.querySelector('.layout-big .lp-lineup');
@@ -80,7 +91,7 @@ async function drag(page, edge, dy, dx = 0) {
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.mouse.up();
-  await settle(page);
+  await frames(page);
   return check(page);
 }
 async function viewport(page, dpr, height) {
@@ -93,7 +104,6 @@ async function roundTrip(page, dpr, base, other) {
   const before = await check(page);
   const changed = await viewport(page, dpr, other);
   if (dpr === 1 && base === 960 && before.stored[1] == null) {
-    await page.screenshot({ path: 'screenshots/big-pitch-entry.png' });
   }
   // 선발 라인업 피치는 일반 화면과 전체화면에서 같은 픽셀 크기를 쓰고, 공간이 모자라면 모양을 유지한 채 줄인다.
   near(changed.height, Math.min(before.height, changed.maxHeight), 'transition preserves pixel height');
@@ -358,7 +368,7 @@ async function cameraLineupCycle(browser) {
     await page.getByRole('button', { name: '라인업 전환 주기 감소' }).click();
     assert.equal(await interval.inputValue(), '2.5');
     await page.evaluate(() => closeSettingsPopup());
-    await page.waitForTimeout(1200);
+    await pageDelay(page, 1200);
     await fillLineups(page);
     await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 2100 });
     assert.equal(await side(), 'away');
@@ -366,7 +376,7 @@ async function cameraLineupCycle(browser) {
     await page.locator('.layout-big .dp-lineup-switch-team').click();
     assert.equal(await side(), 'home');
     await page.evaluate(() => activatePage('main-small'));
-    await page.waitForTimeout(2700);
+    await pageDelay(page, 2700);
     assert.equal(await side(), 'home');
     await page.evaluate(() => activatePage('main-big'));
     await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 4000 });
@@ -374,7 +384,7 @@ async function cameraLineupCycle(browser) {
     await page.locator('[data-sp-tab="events"]').click();
     await auto.locator('..').click();
     assert(await interval.isVisible() && await interval.isDisabled());
-    await page.waitForTimeout(2700);
+    await pageDelay(page, 2700);
     assert.equal(await side(), 'away');
     await auto.locator('..').click();
     await page.locator('#bigLineupPosition').selectOption('both');
@@ -552,7 +562,8 @@ async function cameraLineupPositions(browser) {
     await legacy(browser);
     await fullscreenApi(browser);
     if (process.argv.includes('--legacy-only')) return;
-    for (const dpr of [1, 1.5, 2]) {
+    // 기본 실행은 정수·소수 배율 하나씩(100%, 150%), 전체 검사(TEST_AUDIT)는 200%까지.
+    for (const dpr of isAuditRun() ? [1, 1.5, 2] : [1, 1.5]) {
       const { page } = await openPage(browser, dpr);
       await page.evaluate(() => activatePage('main-big'));
       await fillLineups(page);
@@ -584,7 +595,6 @@ async function cameraLineupPositions(browser) {
         await page.evaluate(() => activatePage('main-small')); await settle(page);
         await page.evaluate(() => activatePage('main-big')); await settle(page);
         near((await check(page)).height, before.height, 'hidden page preserves height');
-        if (dpr === 1) await page.screenshot({ path: 'screenshots/big-pitch-' + split + '.png' });
       }
       const before = await check(page);
       await page.reload({ waitUntil: 'load' });

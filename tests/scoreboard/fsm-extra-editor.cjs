@@ -1,21 +1,21 @@
-require('../tactics/helpers');
-const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');
+const { fsmTestThemes } = require('../fsm-themes');
+const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');const {chromium}=require('playwright');const {settle,waitForAnimations, pageDelay }=require('../helpers');
 const root=path.resolve(__dirname,'../..');
 (async()=>{const browser=await chromium.launch({headless:true});try{
 const page=await browser.newPage({viewport:{width:1280,height:720}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!=='http://localhost')return route.abort();const f=path.join(root,u.pathname==='/'?'overlay_dashboard.html':decodeURIComponent(u.pathname));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.ttf':'font/ttf','.woff':'font/woff'}[path.extname(f)]||'application/octet-stream'});});
-await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(200);
+await page.goto('http://localhost/');await page.addStyleTag({content:'* { transition: none !important; animation: none !important; }'});await page.evaluate(()=>document.fonts.ready);await pageDelay(page, 200);
 
 
 
 
 
 
-for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
+for(const theme of fsmTestThemes()){
  await page.evaluate(theme=>{applyTheme(theme,null);state.half='2H';state.seconds=5400;state.running=false;setManualExtra(3);fsmBoardRender();},theme);
- await page.waitForTimeout(600);
+ await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);
  await page.evaluate(()=>fsmBoardRender());
- await page.waitForTimeout(150);
+ await settle(page);
  // 실제 전환을 켜고 숨김 해제 직후와 표시 중에 연 편집기의 모양을 비교한다.
  await page.addStyleTag({content:'#extra { transition: background-color .9s, color .9s !important; }'});
  await page.evaluate(()=>{state.extraShown=false;render();});
@@ -29,7 +29,7 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
  const fromHidden=await editorStyle();
  assert.notEqual(fromHidden.color,'rgba(0, 0, 0, 0)');
  await page.keyboard.press('Escape');
- await page.waitForTimeout(950);
+ await waitForAnimations(page,'#extra');
  await extra.dblclick();
  assert.deepEqual(await editorStyle(),fromHidden);
  await page.locator('#extraEditor input').fill('4');
@@ -40,7 +40,6 @@ for(const theme of await page.evaluate(()=>Object.keys(FSM_THEMES))){
  const before=await page.locator('#board').boundingBox();
  for(const id of ['clock','extra'])assert.equal(await page.locator('#'+id).evaluate(e=>getComputedStyle(e).cursor),'pointer');
  await page.locator('#extra').dblclick();
- if(theme==='cl')await page.locator('#board').screenshot({path:'screenshots/tests/fsm-extra-editor.png'});
  const during=await page.locator('#board').boundingBox();assert(Math.abs(before.height-during.height)<1);assert(Math.abs(before.width-during.width)<1);
  await page.locator('#extraEditor input').fill('7');await page.evaluate(()=>render());await page.keyboard.press('Enter');
  assert.equal(await page.evaluate(()=>state.extra),7);assert(await page.evaluate(()=>state.extraManualOverride));assert.equal(await page.evaluate(()=>state.running),false);

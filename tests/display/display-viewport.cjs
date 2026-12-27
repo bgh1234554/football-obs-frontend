@@ -4,8 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..');
-const screenshotDir = path.join(root, 'screenshots', 'display-viewport');
-fs.mkdirSync(screenshotDir, { recursive: true });
 const near = (actual, expected, label, tolerance = 2) =>
   assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
 const settle = page => page.evaluate(() => new Promise(resolve =>
@@ -170,7 +168,6 @@ async function testTouchScrolling(page) {
           near(text.width, baseline[name].text[i].width, `Windows ${dpr} ${name} text width ${i}`, tolerance);
           near(text.height, baseline[name].text[i].height, `Windows ${dpr} ${name} text height ${i}`, tolerance);
         });
-        await page.screenshot({ path: path.join(screenshotDir, `windows-${dpr}-${name}.png`), scale: 'device' });
       }
       await page.locator('#btn-tactics-fullscreen').click();
       await page.waitForFunction(() => !!document.fullscreenElement);
@@ -193,7 +190,6 @@ async function testTouchScrolling(page) {
       }));
       panels.forEach(m => near(m.height, m.viewportHeight, `Windows ${dpr} fullscreen panel height`));
       await page.mouse.move(0, 0);
-      await page.screenshot({ path: path.join(screenshotDir, `windows-${dpr}-fullscreen.png`), scale: 'device' });
       await testPen(page);
       await page.evaluate(() => document.exitFullscreen());
       await settle(page);
@@ -257,7 +253,6 @@ async function testTouchScrolling(page) {
           });
         }
         if (m.pitch) near(m.pitch.width / m.pitch.height, 105 / 68, 'pitch aspect ratio preserved', 0.002);
-        if (viewport.width === 3840) await page.screenshot({ path: path.join(screenshotDir, `4k-${name}.png`) });
       }
       await page.close();
       console.log(`PASS ${viewport.width}x${viewport.height}: proportional UI, viewport filled, pitch aspect preserved`);
@@ -301,7 +296,6 @@ async function testTouchScrolling(page) {
         assert(full.ratio < 0.05, `${device.label} fullscreen player tokens are oversized: ${full.ratio}`);
         assert.equal(full.wrappedControls, 0, `${device.label} toolbar labels wrap internally`);
         await page.mouse.move(0, 0);
-        await page.screenshot({ path: path.join(screenshotDir, `${device.label.replaceAll(' ', '-')}-fullscreen.png`) });
         await testPen(page);
       }
       await page.close();

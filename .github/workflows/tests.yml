@@ -1,0 +1,28 @@
+# develop, master에 올릴 때 모든 테마를 도는 전체 검사(test:audit)를 실행한다.
+# 화면 배치·픽셀 검사는 개발 환경(Windows Chromium)의 글꼴 렌더링 기준으로 맞춰져 있어 Windows에서 돌린다.
+name: tests
+
+on:
+  push:
+    branches: [develop, master]
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install chromium
+      - run: npm run test:audit

@@ -1,6 +1,7 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -13,7 +14,7 @@ const { openPage, settle } = require('../tactics/helpers');
     await page.waitForFunction(() => !pendingThemeLink);
     await page.evaluate(() => document.fonts.ready);
     const measuredThemes = new Set();
-    for (const theme of await page.evaluate(() => Object.keys(FSM_THEMES))) {
+    for (const theme of fsmTestThemes(['unl'])) {
       await page.evaluate(theme => applyTheme(theme, null), theme);
       await page.waitForFunction(() => !pendingThemeLink);
       await page.evaluate(() => document.fonts.ready);

@@ -1,7 +1,8 @@
+const { fsmTestThemes } = require('../fsm-themes');
 // 점수 영역 클릭 시 열리는 합계 점수 빠른 입력이 테마 탭 입력과 같은 state를 바꾸는지 확인한다.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -45,7 +46,6 @@ const { openPage, settle } = require('../tactics/helpers');
       await settle(page);
       assert.equal(await page.evaluate(() => state.boardScale), 125);
       assert.equal(await page.locator('#boardScaleRange').inputValue(), '125');
-      await page.screenshot({ path: `screenshots/tests/score-scale-${theme}.png` });
       await panel.locator('.fsm-scale-control button').click();
       assert.equal(await scoreRange.inputValue(), '85');
       // 실제 포인터 드래그 중 메뉴가 움직이거나 숨겨져 range 조작이 끊기면 안 됩니다.
@@ -176,7 +176,6 @@ const { openPage, settle } = require('../tactics/helpers');
       assert(Math.abs(geometry.panelCenter - geometry.scoreCenter) < 40, `${theme}: centered ${JSON.stringify(geometry)}`);
       assert(geometry.left >= 0 && geometry.right <= 1920, `${theme}: inside viewport`);
       const stage = await page.locator('#boardStageInner').boundingBox();
-      await page.screenshot({ path: `screenshots/tests/aggregate-quick-${theme}.png`, clip: { x: stage.x, y: stage.y, width: stage.width, height: 260 } });
 
       // 입력칸에서 숫자를 쳐도 단축키(탭 전환 등)가 동작하지 않는다.
       const before = await page.evaluate(() => document.querySelector('.page.active')?.id);
@@ -220,7 +219,6 @@ const { openPage, settle } = require('../tactics/helpers');
         assert.equal(await panel.locator(`[data-score-action="${action}"]`).isVisible(), true, `${theme}: actual score button visible`);
       }
       assert.equal(await panel.getByRole('checkbox', { name: '승부차기 (PSO)' }).isVisible(), true);
-      await page.screenshot({ path: `screenshots/tests/score-manual-${theme}.png` });
       assert.equal(blocked.role, 'button', `${theme}: size control accessible`);
       assert.equal(blocked.tabIndex, '0');
       assert.equal(blocked.totalShown, false, `${theme}: aggregate hidden even when enabled`);
@@ -255,7 +253,6 @@ const { openPage, settle } = require('../tactics/helpers');
       assert(await page.locator('#board').evaluate((node, before) => node.getBoundingClientRect().width < before, before));
       assert.equal(await page.locator('#boardScaleRange').inputValue(), '70');
       assert.equal(await menu.locator('output').textContent(), '70%');
-      await page.screenshot({ path: `screenshots/tests/team-scale-${side}.png` });
       await menu.locator('.fsm-scale-control button').click();
       assert.equal(await menu.locator('input[type="range"]').inputValue(), '85');
       await page.keyboard.press('Escape');
@@ -411,7 +408,7 @@ const { openPage, settle } = require('../tactics/helpers');
       window.testBoardFullscreen = false;
       Object.defineProperty(boardFullscreenMedia, 'matches', { configurable: true, get: () => window.testBoardFullscreen });
     });
-    for (const theme of await modes.evaluate(() => Object.keys(FSM_THEMES))) {
+    for (const theme of fsmTestThemes()) {
       await modes.evaluate(theme => applyTheme(theme, null), theme);
       await modes.waitForFunction(() => !pendingThemeLink);
       const { contrast, foreign, boardPair } = await modes.evaluate(() => {

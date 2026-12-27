@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle, pageDelay } = require('../helpers');
 const root = path.resolve(__dirname, '../..');
 
 (async () => {
@@ -77,7 +77,6 @@ const root = path.resolve(__dirname, '../..');
     await nameHighlight.locator('..').click();
     assert.equal(await page.evaluate(() => getSetting('lineupSubNameHighlight')), 'on');
     await nameHighlight.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: 'screenshots/tests/substitution-name-highlight-setting.png' });
     await nameHighlight.locator('..').click();
     await page.evaluate(() => closeSettingsPopup());
     const popup = page.getByRole('dialog', { name: '패널 글자 크기' });
@@ -397,17 +396,18 @@ const root = path.resolve(__dirname, '../..');
         const menu = await popup.boundingBox();
         assert(Math.abs(menu.y - (box.y + position.y)) < 15, 'menu opens near the clicked point on a long boundary');
       }
-      if (side === 'left') await popup.screenshot({ path: path.join(root, 'screenshots/tests/lineup-name-menu-small.png') });
       await close();
     }
     // F11처럼 너비는 같고 높이만 달라져도 네 칼럼이 화면 너비를 모두 채운다.
     await page.setViewportSize({ width: 1920, height: 950 });
-    await page.waitForTimeout(350);
-    const gap = await page.evaluate(() => {
+    const rightGap = () => {
       const layout = document.querySelector('.layout-small');
       const last = layout.querySelector('.lp-cam-chat');
       return layout.getBoundingClientRect().right - last.getBoundingClientRect().right - (parseFloat(getComputedStyle(layout).paddingRight) || 0);
-    });
+    };
+    // 창 크기 변경 뒤 칼럼 재계산은 예약 작업이라 끝날 때까지 기다린다(시간 초과면 아래 검사가 실제 값을 보여 준다).
+    await page.waitForFunction(`Math.abs((${rightGap})()) < 2`, null, { timeout: 3000 }).catch(() => {});
+    const gap = await page.evaluate(rightGap);
     assert(Math.abs(gap) < 2, `height-only resize must not leave an unused right margin: ${gap}`);
     await page.evaluate(() => activatePage('main-big'));
     await settle(page);
@@ -428,7 +428,6 @@ const root = path.resolve(__dirname, '../..');
       const box = await line.boundingBox();
       await line.click({ position: ['top', 'bottom'].includes(side) ? { x: box.width / 2, y: 6 } : { x: 6, y: 35 } });
       assert(await popup.isVisible());
-      if (side === 'left') await popup.screenshot({ path: path.join(root, 'screenshots/tests/lineup-name-menu-big.png') });
       await close();
     }
     // 분할을 끈 큰 캠에서도 같은 하프라인 편집기를 사용한다.
@@ -675,7 +674,6 @@ const root = path.resolve(__dirname, '../..');
           if (width === 460) assert(words.every(lines => lines === 1), JSON.stringify(words));
         }
       }
-      await page.screenshot({ path: `screenshots/tests/panel-font-${mode}.png` });
       if (mode === 'hth') {
         const fallback = await page.evaluate(async () => {
           setSetting('teamName', 'long');
@@ -718,7 +716,7 @@ const root = path.resolve(__dirname, '../..');
         const cycleButton = page.locator('.layout-big .lp-stat-cycle-btn').first();
         await cycleButton.hover();
         const choices = page.locator('.lp-stat-mode-choices');
-        await page.waitForTimeout(200);
+        await pageDelay(page, 200);
         assert.equal(await choices.count(), 0, '0.5초 전에 목록이 나타나면 안 된다');
         await choices.waitFor({ state: 'visible' });
         const centerX = async locator => locator.evaluate(el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
@@ -731,13 +729,12 @@ const root = path.resolve(__dirname, '../..');
         assert.deepEqual(await page.locator('.sp-panel-mode-toggles input').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
           ['statCycleModeStats', 'statCycleModeEvents', 'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeInjuries', 'statCycleModeHth', 'statCycleModeTeamFixtures', 'statCycleModeMatchInfo']);
         assert.equal(await choices.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
-        await page.screenshot({ path: 'screenshots/tests/panel-mode-hover.png' });
         await choices.getByRole('button', { name: '이벤트', exact: true }).click();
         assert.equal(await page.evaluate(() => _lpStatCycle.mode), 'events');
         assert.equal(await choices.count(), 0);
         await page.evaluate(() => { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); });
         await page.mouse.move(900, 20);
-        await page.waitForTimeout(250);
+        await choices.waitFor({ state: 'hidden' });
         const originalZoom = await page.evaluate(() => { const value = document.documentElement.style.zoom; document.documentElement.style.zoom = '1.25'; return value; });
         await page.mouse.move(1, 1);
         await settle(page);
@@ -746,7 +743,7 @@ const root = path.resolve(__dirname, '../..');
         const scaledCenters = [await centerX(cycleButton.locator('svg')), await centerX(choices.locator('svg').first())];
         assert(Math.abs(scaledCenters[0] - scaledCenters[1]) < 1, JSON.stringify(scaledCenters));
         await page.mouse.move(900, 20);
-        await page.waitForTimeout(250);
+        await settle(page);
         await page.evaluate(value => { document.documentElement.style.zoom = value; }, originalZoom);
         const widths = await page.evaluate(() => {
           const list = document.querySelector('.layout-big .hth-list');
@@ -821,7 +818,6 @@ const root = path.resolve(__dirname, '../..');
       if (view === 'main-big') { assert(scroll.pages>1); continue; }
       assert(scroll.top > 0 && scroll.total > scroll.height, JSON.stringify({ view, ...scroll }));
       assert.equal(scroll.overflow, 'auto');
-      await page.screenshot({ path: `screenshots/tests/hth-font-scroll-${view}.png` });
     }
     // 긴 상대전적도 행마다 강제 레이아웃을 만들지 않고 이름/메타정보를 함께 측정한다.
     await page.evaluate(() => {
@@ -878,7 +874,6 @@ const root = path.resolve(__dirname, '../..');
       assert.deepEqual(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, getSetting(key)])), Object.keys(untouched)), untouched);
     }
     await page.locator('[data-sp-tab="events"]').click();
-    await page.screenshot({ path: 'screenshots/tests/settings-slider-resets.png' });
     await page.evaluate(() => closeSettingsPopup());
     // 양쪽 뷰의 팬 반응 닫기는 기존 설정과 토스트를 사용하고 설정에서 다시 켤 수 있다.
     for (const view of ['main-big', 'main-small']) {
@@ -886,11 +881,12 @@ const root = path.resolve(__dirname, '../..');
       await settle(page);
       const fan = page.locator(view === 'main-big' ? '.layout-big .lp-chat-big' : '.layout-small .lp-cam-chat');
       const closeFan = fan.locator('.fan-reaction-close');
+      const closeOpacity = async opacity => { await closeFan.evaluate((button, opacity) => new Promise(resolve => { const check = () => getComputedStyle(button).opacity === opacity ? resolve() : requestAnimationFrame(check); check(); setTimeout(resolve, 3000); }), opacity); };
       await page.mouse.move(0, 0);
-      await page.waitForTimeout(150);
+      await closeOpacity('0');
       assert.equal(await closeFan.evaluate(button => getComputedStyle(button).opacity), '0');
       await fan.hover();
-      await page.waitForTimeout(150);
+      await closeOpacity('1');
       assert.equal(await closeFan.evaluate(button => getComputedStyle(button).opacity), '1');
       await closeFan.click();
       assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'off');
@@ -964,7 +960,6 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(tacticsPreview.label, `${tacticsPreview.value}%`, '전술판 투명도 라벨은 드래그 중 갱신');
     assert.equal(Number(tacticsPreview.alpha), (100 - Number(tacticsPreview.value)) / 100);
     assert(tacticsPreview.unchanged, '드래그 미리보기는 설정 저장을 지연');
-    await page.screenshot({ path: 'screenshots/tests/bench-large-font-rows.png' });
     console.log('PASS panel font controls, proportional injury reasons, fixed stats reset heights, new font settings and multiline roster rows');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

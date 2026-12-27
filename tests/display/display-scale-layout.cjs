@@ -1,8 +1,10 @@
+const { pageDelay } = require('../helpers');
 // 실행: node tests/display/display-scale-layout.cjs (Playwright 필요).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { isAuditRun } = require('../fsm-themes');
 const root = path.resolve(__dirname, '../..');
 const frames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const near = (actual, expected, label, tolerance = 1.5) => assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
@@ -28,6 +30,8 @@ async function openPage(browser, dpr) {
     return route.fulfill({ body: fs.readFileSync(file), contentType: ({ '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' })[path.extname(file)] || 'application/octet-stream' });
   });
   await page.goto('http://localhost/', { waitUntil: 'load' });
+  // 알림은 최종 크기·위치만 검사하므로 나타나는 전환을 끈다(고정 시간 대기 대신).
+  await page.addStyleTag({ content: '.ev-spotlight, .ev-spotlight * { transition: none !important; animation: none !important; }' });
   await frames(page);
   return { page, errors };
 }
@@ -210,8 +214,6 @@ async function testSmallBenchHeight(page, dpr) {
 }
 
 async function testResolutionPersistence(page) {
-  const directory = path.join(root, 'screenshots', 'display-persistence');
-  fs.mkdirSync(directory, { recursive: true });
   const cdp = await page.context().newCDPSession(page);
   const read = () => page.evaluate(() => ({
     saved: localStorage.getItem('obs.bigLayout.colWidth.v1'),
@@ -235,9 +237,10 @@ async function testResolutionPersistence(page) {
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: Math.round(width / dpr), height: Math.round(height / dpr), deviceScaleFactor: dpr, mobile: false
     });
-    for (let reload = 0; reload < 3; reload++) {
+    // 거듭된 새로고침에도 값이 밀리지 않는지: 기본 실행 2회, 전체 검사(TEST_AUDIT) 3회.
+    for (let reload = 0; reload < (isAuditRun() ? 3 : 2); reload++) {
       await page.reload({ waitUntil: 'load' });
-      await testTacticsEvents(page, dpr, { screenshot: false });
+      await testTacticsEvents(page, dpr);
       await page.evaluate(() => { setSetting('eventNameSize', 15); activatePage('main-big'); });
       await fillLineups(page);
       const current = await read();
@@ -258,10 +261,6 @@ async function testResolutionPersistence(page) {
         near(label.width / (width / 1920), reference.labels[i].width, 'proportional player label', 0.15);
         near(label.font, reference.labels[i].font, 'unchanged logical font', 0.01);
       });
-      // CDP로 화면 크기를 변경하면 Playwright의 page.screenshot이
-      // 원래 화면 크기로 복원하므로, 이 경우에는 직접 캡처하여 설정을 유지합니다.
-      const capture = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, captureBeyondViewport: false });
-      fs.writeFileSync(path.join(directory, `${width}-${dpr}.png`), Buffer.from(capture.data, 'base64'));
     }
   }
   // 실제 더블클릭으로 모든 너비 덮어쓰기를 해제하고, 새로고침 후에도 이전 값이 복원되지 않아야 합니다.
@@ -279,7 +278,7 @@ async function testResolutionPersistence(page) {
     near(current.width, reset.width, 'default panel width stays stable', 0.1);
   }
   await cdp.send('Emulation.clearDeviceMetricsOverride');
-  console.log('PASS: FHD/QHD/4K/tablet aspect ratios, combined DPI changes, 30 reloads, double-click reset persistence');
+  console.log('PASS: FHD/QHD/4K/tablet aspect ratios, combined DPI changes, repeated reloads, double-click reset persistence');
 }
 
 // 글꼴과 가용 높이가 바뀌어도 스탯은 잘리지 않는 최대 행 수를 사용한다.
@@ -355,7 +354,7 @@ async function testStatsCapacity(page) {
   }
 
   // 같은 프레임의 여러 크기 보정 요청은 한 번만 렌더하고 페이지 내용은 유지한다.
-  const fixture = JSON.parse(fs.readFileSync(path.join(root, 'json', 'juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
+  const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
   await page.evaluate(data => {
     _lpStatCycle.mode = 'stats';
     applyStatsPanel(data);
@@ -438,7 +437,7 @@ async function testStatsCapacity(page) {
   assert.notEqual(await activePage(), firstPage, 'next button changes stats page');
   await statsPanel.locator('.st-arrow-prev').click();
   assert.equal(await activePage(), firstPage, 'previous button restores stats page');
-  await page.waitForTimeout(2800);
+  await pageDelay(page, 2800);
   assert.equal(await activePage(), firstPage, 'paused stats page stays still');
   await statsPanel.locator('.st-pause').click();
   await page.waitForFunction(() => {
@@ -460,7 +459,7 @@ async function testSpotlightFontIndependence(page) {
           activatePage(view); setSetting('eventSpotlight', 'off'); setSetting('eventSpotlight', 'board');
           setSetting('eventSpotlightScale', 100); setSetting('eventNameSize', size);
         }, { view, type, size });
-        await frames(page); await page.waitForTimeout(350);
+        await frames(page);
         await page.evaluate(({ view, type, size }) => {
           const source = document.createElement('div');
           source.innerHTML = '<div class="ev-list"></div>';
@@ -473,7 +472,7 @@ async function testSpotlightFontIndependence(page) {
           evRefitPanelRows(source);
           evSpotlightMarkNewEvents(); evSpotlightAfterRender(id, [source]);
         }, { view, type, size });
-        await frames(page); await page.waitForTimeout(350);
+        await frames(page);
         const metrics = await page.evaluate(() => {
           const host = document.querySelector('.ev-spotlight');
           const rect = host.getBoundingClientRect();
@@ -484,7 +483,7 @@ async function testSpotlightFontIndependence(page) {
         if (baseline) assert.deepEqual(metrics, baseline, `${view} ${type}: spotlight size is independent of panel px`);
         else baseline = metrics;
         await page.evaluate(() => setSetting('eventSpotlightScale', 150));
-        await frames(page); await page.waitForTimeout(350);
+        await frames(page);
         const scaled = await page.locator('.ev-spotlight').boundingBox();
         near(scaled.width, metrics.width * 1.5, 'spotlight percentage scales its own content');
         near(scaled.height, metrics.height * 1.5, 'spotlight percentage scales font and icons together');
@@ -498,7 +497,7 @@ async function testSpotlightPosition(page) {
   for (const view of ['main-big', 'main-small']) {
     for (const mode of ['board', 'bottom']) {
       await page.evaluate(view => activatePage(view), view);
-      await page.waitForTimeout(350);
+      await frames(page);
       await page.evaluate(({ view, mode }) => {
         setSetting('eventSpotlight', 'off');
         setSetting('eventSpotlight', mode);
@@ -510,7 +509,7 @@ async function testSpotlightPosition(page) {
         evSpotlightMarkNewEvents();
         evSpotlightAfterRender(id, [source]);
       }, { view, mode });
-      await page.waitForTimeout(380);
+      await frames(page);
       const metrics = await page.evaluate(mode => {
         const host = document.querySelector('.ev-spotlight').getBoundingClientRect();
         const board = document.getElementById('board').getBoundingClientRect();
@@ -530,7 +529,7 @@ async function testSpotlightPosition(page) {
   await page.evaluate(() => setSetting('eventSpotlight', 'off'));
 }
 
-async function testTacticsEvents(page, dpr, { screenshot = true } = {}) {
+async function testTacticsEvents(page, dpr) {
   const data = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/1637598-lineup.json'), 'utf8'));
   data.matchInfo.status = '1H';
   data.events = [
@@ -564,8 +563,6 @@ async function testTacticsEvents(page, dpr, { screenshot = true } = {}) {
       assert(row.scroll <= row.height + 1, 'player text is not clipped');
     });
   }
-  // page.screenshot은 CDP로 바꾼 화면 크기를 원래대로 되돌리므로 해상도 검사 중에는 찍지 않는다.
-  if (screenshot) await page.screenshot({ path: path.join(root, `screenshots/tests/tactics-events-scale-${dpr}.png`) });
 }
 
 (async () => {
@@ -599,7 +596,7 @@ async function testTacticsEvents(page, dpr, { screenshot = true } = {}) {
       await page.evaluate(() => activatePage('main-big'));
       // 페이지 전환 뒤 예약된 이름 피팅이 끝난 다음 잰다. 바로 재면 피팅 전/후 중 어느 쪽이 잡힐지 실행마다 달라진다.
       await frames(page);
-      await page.waitForTimeout(300);
+      await pageDelay(page, 300);
       const current = await measure(page);
       assert.equal(current.labels.length, 22, 'both teams render');
       near(current.body.width, 1920, 'physical width');

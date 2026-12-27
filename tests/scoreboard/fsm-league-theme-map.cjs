@@ -2,7 +2,7 @@
 // (예전 테마별 테스트의 "auto/manual theme" 확인을 테마가 늘어나도 그대로 쓰는 형태로 합침)
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();

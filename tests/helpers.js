@@ -1,9 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const root = path.resolve(__dirname, '../..');
-// 테스트 이미지 저장 위치를 준비해 실행 코드 폴더에 결과물이 쌓이지 않게 한다.
-fs.mkdirSync(path.join(root, 'screenshots/tests'), { recursive: true });
+const root = path.resolve(__dirname, '..');
 const near = (actual, expected, label, tolerance = 2) =>
   assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
 const settle = page => page.evaluate(() => new Promise(resolve =>
@@ -61,4 +59,32 @@ async function measurePage(page, name) {
   }, name);
 }
 
-module.exports = { near, settle, openPage, measurePage };
+/**
+ * 점수판(없으면 문서 전체)의 끝이 있는 애니메이션·전환이 모두 끝날 때까지 기다린다.
+ * 고정 시간 대기 대신 쓴다. 전환이 늦게 시작될 수 있어 두 프레임을 먼저 넘긴다.
+ * @param {import('playwright').Page} page
+ * @param {string} [selector] 기다릴 범위. 기본은 첫 점수판.
+ */
+const waitForAnimations = (page, selector = '.fsm-board') => page.evaluate(async selector => {
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  for (let round = 0; round < 5; round++) {
+    const scope = document.querySelector(selector);
+    const running = (scope ? scope.getAnimations({ subtree: true }) : document.getAnimations())
+      .filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    if (!running.length) return;
+    await Promise.allSettled(running.map(animation => animation.finished));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+}, selector);
+
+/**
+ * 페이지 안의 타이머로 ms만큼 기다린다. page.waitForTimeout 대신 쓴다.
+ * Node 쪽에서 시간을 재면 동시 실행으로 브라우저가 느려졌을 때 앱이 먼저 걸어 둔 타이머(디바운스, 자동 전환 등)보다
+ * 측정이 먼저 일어날 수 있다. 페이지 타이머는 먼저 걸리고 먼저 끝나는 예약을 항상 먼저 실행하므로 순서가 보장된다.
+ * 상태로 기다릴 수 있으면 waitForFunction이나 waitForAnimations를 먼저 쓴다.
+ * @param {import('playwright').Page} page
+ * @param {number} ms
+ */
+const pageDelay = (page, ms) => page.evaluate(ms => new Promise(resolve => setTimeout(resolve, ms)), ms);
+
+module.exports = { near, settle, openPage, measurePage, waitForAnimations, pageDelay };

@@ -1,4 +1,3 @@
-require('../tactics/helpers');
 // 초안 실행: node tests/events/event-time-controls.cjs tools/event-timing-draft
 // 현재 코드 실행: node tests/events/event-time-controls.cjs
 const assert = require('node:assert/strict');
@@ -93,8 +92,6 @@ const fixture = {
       return button.clientHeight >= parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.fontSize);
     }));
     assert(labelsFit, 'period labels must not be clipped vertically');
-    fs.mkdirSync(path.join(root, 'screenshots'), { recursive: true });
-    await page.locator('.ev-period-modal').screenshot({ path: path.join(root, 'screenshots/event-time-period-draft.png') });
     await page.locator('.ev-period-modal').getByRole('button', { name: '취소', exact: true }).click();
     assert.equal((await read()).period, '2H');
     await choose('1H');

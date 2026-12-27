@@ -1,7 +1,8 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -9,7 +10,7 @@ const { openPage, settle } = require('../tactics/helpers');
     const page = await openPage(browser, { dpr: 1, platform: 'Win32', viewport: { width: 1920, height: 1080 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+    const themes = fsmTestThemes(['rpl', 'ligaportugal', 'romanian', 'czech', 'mls', 'seriea', 'ligamx', 'cnl', 'thirdliga', 'jleague', 'ukrainianfirst', 'kleague', 'belarus']);
     const nativeBaselines = new Map();
     // 승인한 리그 포맷 목록을 고정해 클럽 전체로 지원 범위가 넓어지는 회귀를 막습니다.
     const supportedThemes = new Set([
@@ -143,7 +144,6 @@ const { openPage, settle } = require('../tactics/helpers');
             }
             if (['romanian', 'belarus'].includes(theme)) assert(m.central[1].fontSize < m.central[0].fontSize, context);
             assert(m.boxes.every(box => box.width > 0 && box.height > 0 && box.separate && box.visible), context);
-            if (scale === 100) await page.locator('#boardStageInner').screenshot({ path: path.resolve(`screenshots/tests/aggregate-${theme}.png`) });
           }
           assert(m.fits, context);
         }
@@ -170,7 +170,6 @@ const { openPage, settle } = require('../tactics/helpers');
         });
         boxes.forEach((box, i) => ['x', 'width', 'y'].forEach(key => assert(Math.abs(box[key] - nativeBaselines.get(theme).boxes[i][key]) < .2, `${theme} asymmetric aggregate: ${JSON.stringify(boxes)}`)));
       }
-      await page.locator('#boardStageInner').screenshot({ path: path.resolve(`screenshots/tests/aggregate-${theme}-large.png`) });
     }
     // UNL의 장식 이미지는 다른 모든 테마로 전환할 때 원래 팀 로고로 돌아와야 합니다.
     for (const theme of themes.filter(theme => theme !== 'unl')) {

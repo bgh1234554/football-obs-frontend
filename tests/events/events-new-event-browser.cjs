@@ -1,4 +1,5 @@
-﻿const assert = require('node:assert/strict');
+﻿const { pageDelay } = require('../helpers');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -26,7 +27,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
       const data={matchInfo:{fixtureId:'scroll-test',status:'1H',elapsed:40,homeTeamId:1,awayTeamId:2},events:Array.from({length:20},(_,i)=>({side:'home',teamId:1,type:'Goal',detail:'Normal Goal',elapsed:i+1,playerId:i+1,playerName:'Player '+i}))};
       applyEventsPanel(data,{animate:false}); _lpAutoClear(); window._lpStatMatchInfoAvailable=true; _lpStatCycle.mode='match_info'; lpStatUpdateVisibility();
     });
-    await page.waitForTimeout(100);
+    await pageDelay(page, 100);
     await page.evaluate(()=>{
       const data=structuredClone(window._eventsLastData);
       data.events.push({side:'home',teamId:1,type:'Goal',detail:'Normal Goal',elapsed:40,playerId:999,playerName:'NEW TEST'});
@@ -40,7 +41,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
         held:row.classList.contains('ev-row-glow-held'),shadow:getComputedStyle(row).boxShadow,
         transition:getComputedStyle(row).transitionProperty,visible:row.getBoundingClientRect().bottom>el.getBoundingClientRect().top && row.getBoundingClientRect().top<el.getBoundingClientRect().bottom};
     });
-    await page.waitForTimeout(100);
+    await pageDelay(page, 100);
     let state=await snapshot();
     assert.equal(state.mode,'events'); assert.equal(state.top,0);
     assert(state.visible && state.held); assert(state.transition.includes('transform'));
@@ -48,7 +49,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const pager=page.locator('.layout-big [data-events-panel] .lp-page-nav span');
     const last=Number((await pager.innerText()).split('/')[1]);
     assert(last>=3);
-    await page.waitForTimeout(4300);
+    await pageDelay(page, 4300);
     assert.equal(await pager.innerText(),'1 / '+last);
     for (let n=last;n>=1;n--) {
       await page.waitForFunction(n=>_lpPages.events.index===n-1,n,{timeout:4000});
@@ -342,10 +343,6 @@ const draftRoot = path.resolve(process.argv[2] || root);
       assert(Math.abs(enlarged.width / first.width - 200 / 150) < .01, '실제 선택 배율대로 확대한다.');
       assert.equal(await page.evaluate(() => getSetting('eventSpotlight')), 'off', 'OFF 상태도 임시 견본만 표시한다.');
       assert.equal(await page.evaluate(() => JSON.stringify(window._eventsLastData)), fixtureBefore);
-      if (layout === 'main-small') {
-        fs.mkdirSync(path.join(root, 'screenshots/tests'), { recursive: true });
-        await page.screenshot({ path: path.join(root, 'screenshots/tests/event-size-preview.png') });
-      }
       await page.clock.runFor(5200);
       assert.equal(await preview.count(), 0, '견본은 자동으로 사라진다.');
     }
@@ -375,6 +372,43 @@ const draftRoot = path.resolve(process.argv[2] || root);
     assert.equal(await page.evaluate(() => getSetting('eventSpotlightScale')), 125);
     assert.equal(await preview.count(), 1);
     await page.clock.runFor(5200);
+    // 점수판 여러 개(Iter 12 D-3): 서브 점수판 경기의 새 골도 알리고 "N번 · 홈 vs 원정" 줄을 붙인다.
+    // 두 경기의 새 이벤트는 들어온 순서대로 하나씩 보여 준다.
+    await page.evaluate(({ fixture }) => {
+      activatePage('main-big'); setSetting('statCycleAuto', 'off'); setSetting('eventSpotlight', 'board');
+      const make = id => { const d = structuredClone(fixture); Object.assign(d.matchInfo, { fixtureId: id, status: '2H', elapsed: 60, homePenaltyScore: null, awayPenaltyScore: null }); d.events = []; return d; };
+      window.multiFixtures = { 'mb-1': make('mb-1'), 'mb-2': make('mb-2') };
+      fetchFixture = async id => structuredClone(window.multiFixtures[String(id)]);
+      window.multiGoal = (id, name, elapsed) => window.multiFixtures[id].events.push({ elapsed, side: 'home', teamId: window.multiFixtures[id].matchInfo.homeTeamId, playerId: 990000 + elapsed, playerName: name, type: 'Goal', detail: 'Normal Goal' });
+      window.multiPoll = async (id, board) => { _pollGate = { boardId: null, at: 0 }; await fetchAndApplyFixtureData(id, { silent: true, board }); cancelPollingWake(board.poll); };
+      const subRoot = document.getElementById('boardStageInner').cloneNode(true);
+      subRoot.querySelectorAll('[id]').forEach(node => node.removeAttribute('id')); subRoot.removeAttribute('id');
+      Object.assign(subRoot.style, { position: 'fixed', left: '-5000px', top: '0' }); document.body.append(subRoot);
+      window.multiSub = addBoard(subRoot);
+    }, { fixture: baseFixture });
+    await page.evaluate(async () => { await multiPoll('mb-1', boards[0]); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    assert.equal(await notice().count(), 0, '서브 점수판 첫 조회도 과거 이벤트를 알리지 않는다.');
+    await page.evaluate(async () => { multiGoal('mb-2', '서브경기득점자', 61); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    const subNotice = await notice().evaluate(host => ({ board: host.querySelector('.ev-spotlight-board')?.textContent || '', text: host.querySelector('.ev-row')?.innerText || '' }));
+    assert.match(subNotice.board, /^2번 · .+ vs .+/, JSON.stringify(subNotice));
+    assert(subNotice.text.includes('서브경기득점자'), JSON.stringify(subNotice));
+    assert.equal(await page.evaluate(() => document.querySelector('.page.active [data-events-panel]').dataset.evFixtureId), 'mb-1', '패널은 선택된 점수판 경기를 유지한다.');
+    await page.clock.runFor(5400);
+    await page.evaluate(async () => {
+      multiGoal('mb-1', '첫째경기득점자', 62); multiGoal('mb-2', '둘째경기득점자', 63);
+      await multiPoll('mb-1', boards[0]); await multiPoll('mb-2', multiSub);
+    });
+    await page.clock.runFor(100);
+    const order = [];
+    for (let i = 0; i < 2; i++) {
+      order.push(await notice().evaluate(host => `${host.querySelector('.ev-spotlight-board')?.textContent.slice(0, 2)}|${host.querySelector('.ev-row').innerText}`));
+      await page.clock.runFor(5400);
+    }
+    assert(order[0].startsWith('1번') && order[0].includes('첫째경기득점자') && order[1].startsWith('2번') && order[1].includes('둘째경기득점자'), JSON.stringify(order));
+    await page.evaluate(() => { boards.splice(boards.indexOf(multiSub), 1); multiSub.root.remove(); clearPolling(); });
+    console.log('PASS: multiple boards alert sub-board events with a board line and show two fixtures in arrival order.');
     assert.deepEqual(errors, []);
     console.log('PASS: event lifecycle and size previews in both camera layouts, settings/schedule, quick menu, actual scale, cleanup and real-event priority.');
   } finally { await browser.close(); }

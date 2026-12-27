@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 (async () => {
  const browser=await chromium.launch();
  try {
