@@ -16,9 +16,14 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   // 1. LocalStorage에서 상태 복원
-  restore();
+  //    점수판이 여러 개면 createBoardRoot로 나머지 점수판 화면을 만든다. 그 함수가 없는 동안(D-5a 전)과
+  //    별도 창에서는 선택된 점수판 하나만 띄우고 나머지 저장값은 그대로 둔다.
+  restore(!window.__POPOUT_MODE__ && typeof createBoardRoot === 'function' ? createBoardRoot : null);
   initFsmThemeSelect();
-  window.autoApplyTemplateByLeagueId(state.leagueId, state.leagueLogoUrl || null);
+  boards.forEach(board => withBoard(board, () => {
+    if (!Object.hasOwn(FSM_THEMES, state.fsmTheme)) state.fsmTheme = 'auto';
+    window.autoApplyTemplateByLeagueId(state.leagueId, state.leagueLogoUrl || null);
+  }));
   // 폰트 완료 콜백이 init.js 로딩보다 빨라도 저장 상태 복원 전에는 표시하지 않는다.
   fsmInitialStateReady = true;
   // 1-1. 수동 모드 상태 UI 반영
@@ -28,8 +33,10 @@
     syncManualInputs();
   }
   // 3. 시계 텍스트 초기화 및 전체 렌더
-  el.clock.textContent = fmtClock(state.seconds);
-  render();
+  boards.forEach(board => withBoard(board, () => {
+    el.clock.textContent = fmtClock(state.seconds);
+    render();
+  }));
   // 4. 배율은 DOM이 렌더된 뒤 적용해야 scrollHeight가 정확함
   requestAnimationFrame(initBoardScale);
 

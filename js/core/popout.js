@@ -125,6 +125,52 @@ function syncSettingsFromStorage(newValue) {
     : [];
 }
 
+// 별도 창 중 특정 경기의 입력창이 아니라 "선택된 점수판"을 다루는 것. 메인 창에서 선택이 바뀌면 따라간다.
+// 라인업/이벤트 입력창은 열 때의 경기를 계속 편집한다(입력 중인 내용이 다른 경기로 넘어가지 않게).
+const POPOUT_FOLLOW_SELECTION = ['theme', 'settings', 'schedule'];
+
+/**
+ * 메인 창이 다른 점수판을 선택했으면 이 별도 창을 그 점수판으로 다시 연다. 점수판 값은 SKEY에서,
+ * 경기 응답은 메인 창의 sessionStorage에서 가져온다. 다시 여는 동안 이전 점수판을 저장하지 않게 막는다.
+ * @param {number} boardId SKEY에 새로 적힌 점수판 번호
+ */
+function popoutFollowSelection(boardId) {
+  if (!POPOUT_FOLLOW_SELECTION.includes(window.__POPOUT_PARAMS__?.popout)) return;
+  try {
+    const opener = window.opener && !window.opener.closed ? window.opener : null;
+    if (opener) {
+      // 앱을 연 탭이 여러 개면 이 창을 연 탭의 선택만 따라간다.
+      if (opener.selectedBoard?.().id !== boardId) return;
+      const cache = opener.sessionStorage.getItem('cached_fixture_data');
+      if (cache) sessionStorage.setItem('cached_fixture_data', cache);
+      else sessionStorage.removeItem('cached_fixture_data');
+    }
+  } catch {}
+  window.__POPOUT_SWITCHING__ = true;
+  window.location.reload();
+}
+
+/**
+ * SKEY storage 이벤트를 저장값에 적힌 점수판(boardId)으로 보낸다. 별도 창이 고치는 사이 메인 창에서
+ * 선택을 바꿔도 다른 점수판을 덮지 않는다. boardId가 없는 값(이전 버전 탭)은 선택된 점수판으로 본다.
+ */
+function receiveScoreboardStorage(newValue) {
+  let saved = null;
+  try { saved = JSON.parse(newValue || 'null'); } catch {}
+  if (!saved) return;
+  const boardId = saved.boardId ?? selectedBoard().id;
+  const board = boards.find(item => item.id === boardId);
+  if (window.__POPOUT_MODE__) {
+    if (board) syncScoreboardStateFromStorage(newValue);
+    else if (!saved.fromPopout) popoutFollowSelection(boardId);
+    return;
+  }
+  if (board) withBoard(board, () => syncScoreboardStateFromStorage(newValue));
+  // 별도 창이 선택되지 않은 점수판을 SKEY에 적었으면 선택된 점수판으로 되돌려 적는다. 메인 창끼리는
+  // 서로 되돌려 쓰기를 반복할 수 있어 별도 창이 쓴 값에만 한다.
+  if (saved.fromPopout && board !== selectedBoard()) persist();
+}
+
 /**
  * obs-scoreboard-state-v2(state.js SKEY) storage 이벤트 공통 처리 — 메인 창과 팝업 둘 다
  * 이 창의 로컬 state를 최신으로 맞추는 데 써야 한다. 이 함수를 메인 창에서만 등록해두면,
@@ -135,11 +181,13 @@ function syncSettingsFromStorage(newValue) {
  * event.oldValue와 비교해 "무엇이 바뀌었는지" 추정하지 않는다 — 오히려 그러면 이 창이 이미
  * 알고 있던 값과 반영해야 할 값이 어긋날 수 있다. 그 대신 저장된 최신 스냅샷(saved)을
  * 이 창의 현재 state와 직접 비교해 필드 단위로만 반영한다(항상 정확, 순서 무관).
+ * 지금 다루는 점수판(receiveScoreboardStorage의 withBoard)에 반영하고, 테마 탭 입력 요소는 선택된 점수판일 때만 맞춘다.
  */
 function syncScoreboardStateFromStorage(newValue) {
   try {
     const saved = JSON.parse(newValue || 'null');
     if (!saved) return;
+    const isSelected = currentBoard() === selectedBoard();
     let changed = false;
     const previousFsmTheme = state.fsmTheme;
     const previousLeagueId = state.leagueId;
@@ -151,10 +199,12 @@ function syncScoreboardStateFromStorage(newValue) {
     // 1) 수동 모드 ON/OFF — theme.js:toggleManualMode()의 부수효과를 확인창 없이 재현.
     if (typeof saved.manualMode === 'boolean' && saved.manualMode !== state.manualMode) {
       apply('manualMode', saved.manualMode);
-      if (el.manualModeToggle) el.manualModeToggle.checked = saved.manualMode;
-      const sidebarMirror = document.getElementById('sidebarManualMirror');
-      if (sidebarMirror) sidebarMirror.checked = saved.manualMode;
-      if (el.manualSection) el.manualSection.classList.toggle('visible', saved.manualMode);
+      if (isSelected) {
+        if (el.manualModeToggle) el.manualModeToggle.checked = saved.manualMode;
+        const sidebarMirror = document.getElementById('sidebarManualMirror');
+        if (sidebarMirror) sidebarMirror.checked = saved.manualMode;
+        if (el.manualSection) el.manualSection.classList.toggle('visible', saved.manualMode);
+      }
       if (!saved.manualMode) { apply('homeLogo', ''); apply('awayLogo', ''); }
     }
 
@@ -210,10 +260,10 @@ function syncScoreboardStateFromStorage(newValue) {
         state.leagueId !== previousLeagueId || state.leagueLogoUrl !== previousLeagueLogoUrl
         || state.leagueThemeApplyVersion !== previousLeagueThemeApplyVersion))) {
         const themeSelect = document.getElementById('fsmThemeSelect');
-        if (themeSelect) themeSelect.value = state.fsmTheme;
+        if (themeSelect && isSelected) themeSelect.value = state.fsmTheme;
         window.autoApplyTemplateByLeagueId?.(state.leagueId, state.leagueLogoUrl);
       }
-      if (state.manualMode && typeof syncManualInputs === 'function') syncManualInputs();
+      if (isSelected && state.manualMode && typeof syncManualInputs === 'function') syncManualInputs();
       if (typeof render === 'function') render();
     }
   } catch {}
@@ -327,7 +377,7 @@ if (window.__POPOUT_MODE__) {
       // 쪽에서 아무 필드나 하나 바꾸면, persist()가 이 팝업의 오래된 state 전체를 다시
       // 저장하면서 메인 창의 변경사항을 되돌려버린다. 메인 창과 동일한 필드별 규칙으로
       // 동기화한다(syncScoreboardStateFromStorage 참고).
-      if (event.key === 'obs-scoreboard-state-v2') syncScoreboardStateFromStorage(event.newValue);
+      if (event.key === SKEY) receiveScoreboardStorage(event.newValue);
     });
   })();
 } else {
@@ -378,10 +428,12 @@ if (window.__POPOUT_MODE__) {
     // 테마 탭 컨트롤은 obs.settings.v3가 아니라 점수판 전체 state(state.js:
     // SKEY='obs-scoreboard-state-v2')에 실려 저장된다 — 필드별 동기화 규칙은
     // syncScoreboardStateFromStorage 참고(메인 창/팝업 공용).
-    if (event.key === 'obs-scoreboard-state-v2') {
-      syncScoreboardStateFromStorage(event.newValue);
+    if (event.key === SKEY) {
+      receiveScoreboardStorage(event.newValue);
       return;
     }
+    // 점수판 목록은 메인 창만 쓰고 시작할 때만 읽는다.
+    if (event.key === BOARDS_KEY) return;
     // 그 외(라인업 수동 입력, 교체 override, 선수 ID/닉네임 연결 등)는 전부 라인업/이벤트/전술판
     // 재렌더로 처리된다. rerenderLineupPanels가 없으면(예: 아직 fixture 미로딩) 조용히 무시.
     if (typeof rerenderLineupPanels === 'function') rerenderLineupPanels();

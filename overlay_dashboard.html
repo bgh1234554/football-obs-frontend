@@ -1755,6 +1755,7 @@
 <script src="js/core/event-icons.js"></script>
 <script src="js/core/state.js"></script>
 <script src="js/core/board-registry.js"></script>
+<script src="js/core/board-storage.js"></script>
 <!-- 점수판 render가 LogoTrim을 사용하므로 로고 경계 분석·캐시 모듈을 먼저 로드한다. -->
 <script src="js/data/logo-fill-exceptions.js"></script>
 <!-- 로고 픽셀 분석 공용 함수. logo-trim.js와 Web Worker(logo-trim-worker.js)가 함께 쓴다. -->
@@ -1851,6 +1852,7 @@
   js/core/event-icons.js           — 이벤트 아이콘 이미지 정의 (원본을 렌더 시 잘라서 사용)
   js/core/state.js                 — 전역 state 객체, DOM el 참조, LocalStorage 저장/복원
   js/core/board-registry.js        — 점수판 목록과 선택(Iter 12), 선택된 점수판으로 state/el 전환, withBoard
+  js/core/board-storage.js         — 점수판 목록 저장/복원 형식과 검증 (Iter 12, obs.boards.v1)
   js/data/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록
   js/core/logo-trim-analysis.js    — 로고 픽셀 분석 공용 함수 (메인 스레드와 워커 공용)
   js/core/logo-trim.js             — 점수판 홈·원정 로고 바깥 투명 여백 자동 보정

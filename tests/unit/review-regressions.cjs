@@ -394,13 +394,40 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
   assert(slugs.has(decodeURIComponent(anchor)), `README의 about.md 링크 대상 제목이 없습니다: ${anchor}`);
  }
 }
-// 저장 용량 초과 시 직렬화 크기가 큰 로고부터 제외하고, 양쪽 제외는 마지막에 시도합니다.
+// 저장 용량 초과 시 직렬화 크기가 큰 로고부터 하나씩 더 제외합니다.
 const persist=extract('js/core/state.js','persist','  /**');
 for(const larger of ['home','away'])for(const combined of [false,true]){
  const state={homeLogo:'h',homeLogoManual:'',awayLogo:'a',awayLogoManual:'',score:3};state[larger+'LogoManual']='x'.repeat(100);
- const attempts=[];const c={state,SKEY:'state',console:{warn(){}},localStorage:{setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?4:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
+ const attempts=[];const c={state,SKEY:'state',isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
  vm.runInNewContext(persist+';persist()',c);assert.equal(attempts[1][larger+'Logo'],'');assert.equal(attempts[1].score,3);assert.equal(state[larger+'LogoManual'].length,100);
- if(combined){const smaller=larger==='home'?'away':'home';assert.equal(attempts[2][smaller+'Logo'],'');assert.equal(attempts[3].homeLogo,'');assert.equal(attempts[3].awayLogo,'');}
+ if(combined){assert.equal(attempts[2].homeLogo,'');assert.equal(attempts[2].awayLogo,'');}
+}
+// 점수판이 여러 개면 선택된 점수판은 SKEY에만, 나머지는 목록에만 저장하고(로고 이중 저장 없음),
+// 용량이 모자라면 선택 여부와 관계없이 가장 큰 로고부터 뺍니다. 메모리의 로고는 그대로 둡니다.
+{
+ const store=new Map();let budget=Infinity;
+ const localStorage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem(k,v){
+  const used=[...store].reduce((sum,[key,value])=>sum+(key===k?0:value.length),0);
+  if(used+v.length>budget)throw Object.assign(new Error(),{name:'QuotaExceededError'});store.set(k,v);}};
+ const c={console:{warn(){}},$:()=>null,window:{},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4};
+ vm.createContext(c);vm.runInContext(read('js/core/state.js')+read('js/core/board-storage.js')+`
+  const make=(id,home,away)=>{const s=createBoardState();s.homeLogo=home;s.awayLogo=away;s.homeScore=id;return {id,state:s,poll:{cacheId:String(id)}};};
+  const boards=[make(1,'a'.repeat(3000),'b'.repeat(2000)),make(2,'c'.repeat(6000),'d'.repeat(1000))];let picked=0;
+  const selectedBoard=()=>boards[picked];const pick=i=>{picked=i;};globalThis.api={boards,pick,persist,SKEY,BOARDS_KEY,readSavedBoards};`,c);
+ const {api}=c;const main=()=>JSON.parse(store.get(api.SKEY)),list=()=>JSON.parse(store.get(api.BOARDS_KEY)).boards;
+ api.persist();
+ assert.equal(main().boardId,1);assert.equal(list()[0].state,undefined);assert.equal(list()[1].state.homeLogo.length,6000);
+ assert.equal('boardScale' in list()[1].state,false);assert.equal('noteText' in list()[1].state.colors,false);
+ // 선택을 바꾸면 큰 점수판이 자리를 옮길 뿐이므로 용량이 빠듯해도 로고를 빼지 않습니다.
+ budget=[...store.values()].join('').length+200;api.pick(1);api.persist();
+ assert.equal(main().boardId,2);assert.equal(main().homeLogo.length,6000);assert.equal(list()[0].state.homeLogo.length,3000);
+ api.pick(0);budget-=4000;api.persist();
+ assert.equal(list()[1].state.homeLogo,'');assert.equal(main().homeLogo.length,3000);assert.equal(main().awayLogo.length,2000);assert.equal(list()[1].state.homeScore,2);
+ assert.equal(api.boards[1].state.homeLogo.length,6000);
+ // 손상되거나 조작된 목록은 유효한 번호와 숫자 경기 ID만 받아들입니다.
+ budget=Infinity;store.set(api.BOARDS_KEY,JSON.stringify({boards:[{id:3,fixtureId:'../x',state:{homeScore:1,boardScale:5}},{id:3},{id:9},{id:'1'},null,{id:1,fixtureId:12,state:[]}]}));
+ assert.deepEqual(JSON.parse(JSON.stringify(api.readSavedBoards())),[{id:1,fixtureId:'12',state:null},{id:3,fixtureId:null,state:{homeScore:1}}]);
+ store.set(api.BOARDS_KEY,'{broken');assert.equal(api.readSavedBoards().length,0);
 }
 // 닉네임 삭제 표시가 있으면 두 localStorage 맵을 모두 변경하지 않습니다.
 const demote=extract('js/player/player-menu.js','demotePromotedNickname','window.demotePromotedNickname');

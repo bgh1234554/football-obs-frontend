@@ -206,5 +206,94 @@ const multi=await page.evaluate(async base=>{
 },fixture);
 assert.ok(Object.entries(multi).every(([key,value])=>key==='gate'||value),JSON.stringify(multi));
 console.log('PASS multiple boards: sub-board polling stays on its board, late responses keep their board, selection redraws panels without requests, shared clock, request spacing and merged alerts');
+await verifyBoardRestore(browser,fixture,errors);
 assert.deepEqual(errors,[]);console.log('PASS polling recovery, duplicate prevention, selection/manual/terminal/popout guards and stalled response body timeout');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
+/**
+ * 점수판 저장과 이전(Iter 12 D-4): 단일 저장값은 1번 점수판이 되고, 새로고침하면 점수판 목록/선택/시계/수동 모드가
+ * 요청 없이 돌아온다. 별도 창은 선택된 점수판을 따라가며 다른 점수판을 덮지 않는다.
+ */
+async function verifyBoardRestore(browser,base,errors){
+ const context=await browser.newContext({viewport:{width:1280,height:720}});const requests=[];
+ const make=(id,home,away)=>({...base,matchInfo:{...base.matchInfo,fixtureId:Number(id),status:'2H',elapsed:60,homeScore:home,awayScore:away}});
+ const responses={990001:make('990001',1,0),990002:make('990002',3,2)};
+ await context.route('**/*',route=>{
+  const u=new URL(route.request().url());const id=u.pathname.match(/\/api\/fixtures\/(\d+)$/)?.[1];
+  if(id){const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};
+   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+   requests.push(id);return route.fulfill({headers,contentType:'application/json',body:JSON.stringify(responses[id]||{})});}
+  if(u.origin!=='http://localhost')return route.abort();
+  const f=path.join(root,u.pathname==='/'?'overlay_dashboard.html':decodeURIComponent(u.pathname));
+  if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});
+  return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json'}[path.extname(f)]||'application/octet-stream'});
+ });
+ // D-5a 전까지는 점수판을 더 그리는 화면이 없어, 1번 점수판을 ID 없이 복제해 화면 밖에 둔다.
+ await context.addInitScript(()=>{window.createBoardRoot=()=>{
+  const node=document.getElementById('boardStageInner').cloneNode(true);node.removeAttribute('id');
+  node.querySelectorAll('[id]').forEach(item=>item.removeAttribute('id'));
+  Object.assign(node.style,{position:'fixed',left:'-5000px',top:'0'});document.body.append(node);return node;};});
+ const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+ const read=()=>page.evaluate(()=>({ids:boards.map(b=>b.id),selected:selectedBoard().id,
+  boards:Object.fromEntries(boards.map(b=>[b.id,{score:[b.state.homeScore,b.state.awayScore],shown:b.el.homeScore.textContent.trim(),name:b.state.homeName,
+   manual:b.state.manualMode,running:b.state.running,seconds:b.state.seconds,polling:!!b.poll.wake,fixture:b.poll.activeId,scale:b.state.boardScale}])),
+  panel:document.querySelector('.page.active [data-events-panel]')?.dataset.evFixtureId}));
+ const reload=async()=>{await page.reload();await pageDelay(page,100);};
+ await page.goto('http://localhost/');
+ // 이전 버전 저장값(점수판 목록 없음, boardId 없음)
+ await page.evaluate(()=>{const old={...state,manualMode:true,homeName:'이전 홈',homeScore:4,boardScale:90};
+  localStorage.clear();localStorage.setItem(SKEY,JSON.stringify(old));});
+ await reload();
+ let now=await read();
+ assert.deepEqual([now.ids,now.selected],[[1],1]);
+ assert.deepEqual([now.boards[1].name,now.boards[1].score[0],now.boards[1].shown,now.boards[1].scale],['이전 홈',4,'4',90],'이전 저장값은 1번 점수판이 된다');
+
+ await page.evaluate(async()=>{
+  state.manualMode=false;activatePage('main-small');
+  await fetchAndApplyFixtureData('990001');setClockSeconds(100,{autoStart:true});
+  const sub=addBoard(createBoardRoot()),manual=addBoard(createBoardRoot());
+  await fetchAndApplyFixtureData('990002',{board:sub});
+  withBoard(manual,()=>{state.manualMode=true;state.homeName='수동 홈';state.homeScore=7;});
+  selectBoard(1);
+ });
+ const verifyRestored=(state,label)=>{
+  assert.deepEqual([state.ids,state.selected,state.panel],[[1,2,3],2,'990002'],label);
+  const [one,two,three]=[state.boards[1],state.boards[2],state.boards[3]];
+  assert.deepEqual([one.score,one.shown,one.fixture,one.polling],[[1,0],'1','990001',true],label);
+  assert.ok(one.running&&one.seconds>=100&&one.seconds<200,`${label}: 선택되지 않은 점수판 시계도 이어진다 ${one.seconds}`);
+  assert.deepEqual([two.score,two.shown,two.fixture,two.polling],[[3,2],'3','990002',true],label);
+  assert.deepEqual([three.manual,three.name,three.shown,three.polling],[true,'수동 홈','7',false],label);
+  assert.ok([one,two,three].every(board=>board.scale===90),label);
+ };
+ requests.length=0;await reload();
+ verifyRestored(await read(),'새로고침');assert.deepEqual(requests,[],'새로고침은 경기를 다시 요청하지 않는다');
+
+ // 용량 문제로 빠진 경기 캐시만 새로 조회하고 시계는 유지한다.
+ await page.evaluate(()=>sessionStorage.setItem('obs.boards.fixtureCache.v1','{}'));
+ await page.reload();await page.waitForFunction(()=>boards[0].poll.activeId==='990001');await pageDelay(page,100);
+ verifyRestored(await read(),'캐시가 빠진 경기');assert.deepEqual(requests,['990001']);
+
+ // 별도 창: 선택된 점수판으로 열리고, 메인 창에서 선택을 바꾸면 따라온다.
+ const [popup]=await Promise.all([page.waitForEvent('popup'),page.evaluate(()=>{Popout.open('theme',{});})]);
+ popup.on('pageerror',e=>errors.push(e.message));
+ const popupOn=id=>popup.waitForFunction(id=>document.readyState==='complete'&&boards.length===1&&boards[0].id===id&&String(_lastFixtureData?.matchInfo?.fixtureId)===(id===1?'990001':'990002'),id);
+ await popupOn(2);await page.evaluate(()=>{selectBoard(0);});await popupOn(1);
+ await popup.evaluate(()=>{state.aggHomeBase=5;persist();});
+ await page.waitForFunction(()=>boards[0].state.aggHomeBase===5&&boards[1].state.aggHomeBase!==5);
+ // 특정 경기 입력창은 따라가지 않으며, 그 사이 저장해도 원래 점수판에만 반영되고 선택된 점수판 저장값이 유지된다.
+ await popup.evaluate(()=>{window.__POPOUT_PARAMS__={popout:'manual'};});
+ await page.evaluate(()=>{selectBoard(2);});
+ await popup.evaluate(()=>{state.aggHomeBase=6;persist();});
+ await page.waitForFunction(()=>boards[0].state.aggHomeBase===6&&JSON.parse(localStorage.getItem(SKEY)).boardId===3);
+ assert.deepEqual(await page.evaluate(()=>[boards[2].state.aggHomeBase,boards[2].state.homeName]),[0,'수동 홈']);
+ assert.equal(await popup.evaluate(()=>boards[0].id),1);
+ await popup.close();
+
+ // 새 탭은 경기 캐시가 없으므로 경기 점수판은 비우고 수동 점수판만 남긴다.
+ const fresh=await context.newPage();fresh.on('pageerror',e=>errors.push(e.message));requests.length=0;
+ await fresh.goto('http://localhost/');await pageDelay(fresh,100);
+ assert.deepEqual(await fresh.evaluate(()=>boards.map(b=>[b.id,b.state.homeName,b.poll.cacheId])),[[1,'HOME',null],[2,'HOME',null],[3,'수동 홈',null]]);
+ assert.deepEqual(requests,[]);
+ await context.close();
+ console.log('PASS board storage: single-board values migrate, reload restores every board without requests, missing caches refetch, popouts follow or stay on their board');
+}

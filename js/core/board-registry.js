@@ -52,6 +52,8 @@
       data: null, flash: null,                         // 마지막 응답, 점수/득점자 깜빡임 비교값
       ftFirstDetectedAt: null, intFirstDetectedAt: null, intAlertShown: false, abdAlertShown: false,
       activeId: null, last: null,                      // 실제 적용한 경기 ID, 사이드바 "마지막 조회" 기록
+      cacheId: null,                                   // 새로고침용 응답 캐시와 점수판 목록에 적는 경기 ID
+      restoredId: '',                                  // 저장값에서 되살린 시계가 어느 경기 것인지
     };
   }
 
@@ -107,7 +109,7 @@
 
   /**
    * 점수판을 선택한다. 전역 state와 el이 그 점수판을 가리키게 된다.
-   * 화면 갱신(라인업·스탯 등 패널 다시 그리기)은 호출하는 쪽이 맡는다.
+   * 패널 다시 그리기와 저장은 board:selected를 받는 fixture.js가 맡는다.
    * @param {number} index boards 배열 순서
    * @returns {boolean} 선택이 바뀌었으면 true
    */
