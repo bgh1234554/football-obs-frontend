@@ -217,6 +217,10 @@ function hthFillRecord(record,data) {
   const team=document.createElement('b');
   team.textContent=getTeamName(data,'home') || '홈팀';
   team.title=team.textContent+' (홈팀) 기준';
+  // 카메라 뷰의 좁은 줄에서 전체 이름이 넘치면 hthCheckMetaWrap()이 단축명으로 바꾼다.
+  const info=data?.matchInfo;
+  team.dataset.longName=teamNicknameDisplay(info,'home',info?.homeTeamName || team.textContent);
+  team.dataset.shortName=teamNicknameDisplay(info,'home',info?.homeTeamNameShort || team.textContent);
   const colors=getLineupSideColors(data,'home');
   team.style.background=colors.bg;
   team.style.color=colors.text;
@@ -450,6 +454,9 @@ function hthCreateTitleBar(container) {
  * 배치할 수 없을 때 두 줄 가운데 정렬로 바꾼다. 숨겨진 패널은 폭을 측정할 수 없으므로
  * 제외하며, 해당 패널이 표시될 때 hthScheduleMetaWrap()이 다시 측정을 예약한다.
  *
+ * 카메라 뷰(.lp-stat)는 글씨가 커서 팀명을 두 줄, 단어 단위 줄바꿈까지만 허용한다. 넘치면 전체 이름을
+ * 설정 크기의 80%(최소 13px)까지 줄여 보고, 그래도 넘칠 때만 단축명으로 바꾼다. 메타정보와 기록 줄의 팀 라벨도 한 줄에 맞춘다.
+ *
  * 중요한 것은 DOM 쓰기와 읽기의 순서다. 선수나 경기 행마다 글자를 바꾸고 즉시 크기를
  * 읽으면 매번 강제 레이아웃이 발생해 긴 목록을 스크롤하는 프레임이 막힌다. 같은 단계의
  * 변경을 모든 행에 먼저 적용한 뒤 결과를 일괄 측정하는 순서를 유지해야 한다.
@@ -482,10 +489,51 @@ function hthCheckMetaWrap() {
   });
   // 전체 이름을 선호하되 세 줄 이상이면 단축명을 시험한다. 단축명도 세 줄 이상이면
   // 줄 수 제한에 실질적인 이점이 없으므로 전체 이름을 복원한 뒤 글씨 크기로 해결한다.
-  const shortened = useLong ? labels.filter(label => lineCount(label) >= 3) : [];
+  const camera = new Set(labels.filter(label => label.closest('.lp-stat')));
+  // 카메라 뷰는 단어 수보다 줄 수가 많으면 단어 중간에서 끊긴 것이므로 두 줄이어도 넘친 것으로 본다.
+  const overflows = label => camera.has(label)
+    ? lineCount(label) > Math.min(2, label.textContent.trim().split(/\s+/).length) : lineCount(label) >= 3;
+  /** 카메라 뷰 팀명을 minimum(px)까지 단계별로 함께 줄이고, 그래도 넘치는 라벨을 돌려준다. */
+  const shrinkNames = (targets, minimum) => {
+    let left = targets.filter(overflows).map(label => ({ label, size: parseFloat(getComputedStyle(label).fontSize) }));
+    const failed = [];
+    for (const ratio of [.9, .82, .75, .66, .58]) {
+      left = left.filter(item => item.size * ratio >= minimum(item.size) || (failed.push(item.label), false));
+      if (!left.length) break;
+      left.forEach(({ label, size }) => { label.style.fontSize = `${size * ratio}px`; });
+      left = left.filter(({ label }) => overflows(label));
+    }
+    return [...failed, ...left.map(item => item.label)];
+  };
+  const shortened = useLong ? [...shrinkNames([...camera], size => Math.max(13, size * .8)),
+    ...labels.filter(label => !camera.has(label) && overflows(label))] : [];
+  shortened.forEach(label => { label.style.fontSize = ''; });
   shortened.forEach(label => { label.textContent = label.dataset.shortName; });
-  const fallback = shortened.filter(label => lineCount(label) >= 3);
+  const fallback = shortened.filter(label => !camera.has(label) && lineCount(label) >= 3);
   fallback.forEach(label => { label.textContent = label.dataset.longName; });
+  // 카메라 뷰의 한 줄짜리 글자(경기 정보, 기록 줄의 팀 라벨)는 넘친 폭만큼 한 번에 줄인다.
+  const bigPanels = panels.filter(panel => panel.closest('.lp-stat'));
+  const records = bigPanels.flatMap(panel => [...panel.querySelectorAll('.lp-hth-record b[data-long-name]')]);
+  const lines = [...bigPanels.flatMap(panel => [...panel.querySelectorAll('.hth-meta')]), ...records];
+  records.forEach(label => { label.textContent = useLong ? label.dataset.longName : label.dataset.shortName; });
+  lines.forEach(line => { line.style.fontSize = ''; line.style.whiteSpace = 'nowrap'; });
+  const wide = label => label.scrollWidth > label.clientWidth + 1;
+  // 라벨의 안쪽 여백은 글씨를 줄여도 그대로라 글자가 쓰는 폭끼리만 비교한다.
+  const widthRatio = line => {
+    const css = getComputedStyle(line), padding = parseFloat(css.paddingLeft) + parseFloat(css.paddingRight);
+    return (line.clientWidth - padding - 1) / (line.scrollWidth - padding);
+  };
+  const shortRecords = records.filter(label => wide(label) && widthRatio(label) < .8);
+  shortRecords.forEach(label => { label.textContent = label.dataset.shortName; });
+  const narrowed = lines.filter(wide).map(line => ({ line,
+    size: parseFloat(getComputedStyle(line).fontSize), ratio: widthRatio(line) }));
+  // 85%보다 더 줄여야 하는 경기 정보는 글씨를 유지하고 두 줄로 넘긴다.
+  narrowed.forEach(({ line, size, ratio }) => {
+    if (ratio < .85 && line.matches('.hth-meta')) line.style.whiteSpace = '';
+    else line.style.fontSize = `${Math.floor(size * Math.max(.75, ratio) * 10) / 10}px`;
+  });
+  // 단축명도 넘치면 12px까지 줄인다.
+  shrinkNames(useLong ? shortened.filter(label => camera.has(label)) : [...camera], () => 12);
   // 세 줄은 그대로 허용하며 네 줄부터만 0.5px씩 줄인다. 매 반복에서도 모든 대상의
   // 크기를 먼저 쓰고 줄 수를 함께 읽어, 이름마다 별도 레이아웃을 강제하지 않는다.
   // 최소 1px에서 멈추므로 극단적으로 좁은 영역에서도 반복이 끝난다.
@@ -527,9 +575,7 @@ function hthScheduleMetaWrap() {
     hthCheckMetaWrap();
   });
 }
-window.addEventListener('resize', () => {
-  if (_hthState.mode === 'hth') hthScheduleMetaWrap();
-});
+window.addEventListener('resize', hthScheduleMetaWrap);
 // 패널을 드래그해 폭을 바꾸는 경우에도 현재 글씨 크기로 메타 행을 다시 배치한다.
 document.addEventListener('DOMContentLoaded', () => {
   const widths = new WeakMap();
@@ -641,8 +687,8 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
   });
 
   // 3) 표시 후 줄바꿈을 측정하고, 패널 전환 버튼에 새 데이터의 가용 상태를 반영한다.
-  // 패널이 보이는 상태면 wrap 체크
-  if (_hthState.mode === 'hth') hthScheduleMetaWrap();
+  // _hthState.mode는 대시보드 뷰의 상태라 카메라 뷰에서는 확인하지 않는다. 숨은 패널은 측정에서 빠진다.
+  hthScheduleMetaWrap();
 
   // lp-stat cycle 버튼 상태 갱신 (Iter 7)
   if (typeof window.lpStatUpdateBtn === 'function') window.lpStatUpdateBtn();

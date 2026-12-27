@@ -1001,6 +1001,4 @@
 .lp-stat .lp-page-nav[hidden], .lp-stat .lp-inactive-team {display:none}
 .lp-stat .ic-team:not(.lp-inactive-team) + .ic-team {border-top-width:1px}
 .lp-stat .lp-inactive-team + .ic-team {border-top:0}
-/* 로고와 대회, 경기장 정보 두 줄을 그대로 두고 기본 높이에 네 경기를 배치한다. */
-.lp-stat .hth-list .hth-content {padding-block:calc(2px * var(--hth-ui-scale,1));gap:calc(1px * var(--hth-ui-scale,1))}
 .lp-stat .ev-list:has(+ .lp-page-nav) > .ev-row:not(.ev-period-marker) {min-height:calc(34px * var(--ev-ui-scale,1))}

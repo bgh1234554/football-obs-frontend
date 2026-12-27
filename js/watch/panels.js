@@ -102,6 +102,8 @@
     if (!el) return;
     anchor = document.createComment('같이보기에서 표시 중');
     borrowed = el;
+    // 카메라 뷰의 좁은 제목에 맞춰 줄인 팀 이름은 원래 이름으로 되돌린 뒤 이 화면의 폭에 맞춘다.
+    el.querySelectorAll('.bc-cycle-title [data-long-name]').forEach(label => { label.textContent = label.dataset.longName; });
     el.replaceWith(anchor);
     content.append(el);
   }

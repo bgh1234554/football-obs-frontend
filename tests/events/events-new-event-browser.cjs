@@ -109,6 +109,14 @@ const draftRoot = path.resolve(process.argv[2] || root);
         await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
         assert.equal(await nav.locator('span').innerText(),current);
         await nav.getByLabel('이전 페이지').click();
+        // 폴링으로 다시 그려도 긴 팀 이름은 잘리지 않고 짧은 이름으로 바뀐다.
+        await page.evaluate(()=>{
+          const info={...scrollFixture.matchInfo,homeTeamName:'아주 긴 홈팀 정식 전체 이름',homeTeamNameShort:'홈팀'};
+          applyHthPanel(scrollHth,{...scrollFixture,matchInfo:info});
+        });
+        await page.clock.runFor(100);
+        assert.equal(await page.locator('.layout-big .lp-hth-record b').innerText(),'홈팀');
+        await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
         continue;
       }
       await page.locator(selector).evaluate(list => { list.scrollTop = 200; });

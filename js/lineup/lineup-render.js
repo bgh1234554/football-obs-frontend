@@ -1219,6 +1219,7 @@ let _benchCycleResizeObs = null;
 const BENCH_CYCLE_OVERFLOW_EPSILON_PX = 2;
 const BC_CYCLE_TITLE_FONT_MAX = 12; // .st-title-bar 기본 font-size와 동일
 const BC_CYCLE_TITLE_FONT_MIN = 9;
+const BC_CYCLE_TITLE_LONG_MIN = 11; // 전체 이름이 이보다 작아져야 하면 단축명으로 바꾼다
 
 // 교체명단 타이틀과 겹칠 수 있는 .lp-stat 컨트롤 버튼들 — 왼쪽/오른쪽에 뜰 수 있는 것만 구분.
 // 개수/위치는 상태에 따라 달라지므로(순환 버튼만 있을 때 vs 새로고침·순위표 팝업까지 뜰 때)
@@ -1252,7 +1253,7 @@ function bcMeasureTitleWidth(text, fontSizePx, sampleEl) {
  * 교체명단 사이클 패널 타이틀(팀명 + "교체명단")이 길어서 .lp-stat 위에 절대좌표로 뜨는
  * 순환/새로고침/순위표팝업/일시정지 버튼과 겹칠 때, 잘라내는 대신 폰트를 한 줄 안에 들어올
  * 때까지 1px씩 점진적으로 줄인다 — events-panel.js의 evFitText와 동일한 정책(기본 크기로
- * 시도 → 넘치면 축소 → 하한 도달하면 그대로 둠), 다만 폭 측정은 canvas로(위 설명 참조).
+ * 시도 → 넘치면 축소 → 11px에도 안 들어가면 단축명으로 바꿔 처음부터 → 하한 도달하면 그대로 둠), 다만 폭 측정은 canvas로(위 설명 참조).
  *
  * 제목은 항상 정중앙 정렬(.st-title-bar의 justify-content:center)을 유지해야 하므로, 왼쪽/
  * 오른쪽에 실제로 보이는 버튼들의 폭 중 더 넓은 쪽을 기준으로 양쪽에 똑같이 안전 여백을 두고
@@ -1278,11 +1279,20 @@ function lpFitBenchCycleTitle(titleEl) {
   const sideMargin = Math.max(leftEdge, rightGap, 0) + BC_CYCLE_TITLE_SAFE_GAP_PX;
   const availableWidth = Math.max(20, panelRect.width - sideMargin * 2);
 
-  const text = [...titleEl.children].map(el=>el.textContent).join('');
+  // 패널이 넓어지면 전체 이름으로 돌아가도록 매번 원래 이름부터 잰다.
+  const name = titleEl.querySelector('[data-long-name]');
+  if (name) name.textContent = name.dataset.longName;
   const MEASURE_BUFFER_PX = 2; // canvas vs 실제 DOM 렌더 간 미세한 커닝 차이 대비
-  let size = BC_CYCLE_TITLE_FONT_MAX;
-  while (bcMeasureTitleWidth(text, size, titleEl) + size*.3 + MEASURE_BUFFER_PX > availableWidth && size > BC_CYCLE_TITLE_FONT_MIN) {
-    size--;
+  const fitSize = minimum => {
+    const text = [...titleEl.children].map(el=>el.textContent).join('');
+    let size = BC_CYCLE_TITLE_FONT_MAX;
+    while (bcMeasureTitleWidth(text, size, titleEl) + size*.3 + MEASURE_BUFFER_PX > availableWidth && size >= minimum) size--;
+    return size;
+  };
+  let size = fitSize(BC_CYCLE_TITLE_LONG_MIN);
+  if (size < BC_CYCLE_TITLE_LONG_MIN) {
+    if (name) name.textContent = name.dataset.shortName;
+    size = Math.max(BC_CYCLE_TITLE_FONT_MIN, fitSize(BC_CYCLE_TITLE_FONT_MIN));
   }
   titleEl.style.fontSize = size + 'px';
 }
@@ -1409,9 +1419,9 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
 }
 
 /** lp-stat 교체명단 사이클 패널 HTML 빌드. 선수 없으면 빈 상태 표시. */
-function buildBenchCyclePanelHtml(players, teamName, accentColor, side, lineup) {
+function buildBenchCyclePanelHtml(players, teamName, accentColor, side, lineup, shortName = teamName) {
   const accentStyle = accentColor ? ` style="--dp-team-accent:${dpEscape(accentColor)}"` : '';
-  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)}>${dpEscape(teamName)}</span> <span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
+  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)} data-long-name="${dpEscape(teamName)}" data-short-name="${dpEscape(shortName)}">${dpEscape(teamName)}</span> <span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
   if (!players || !players.length) {
     return `${title}<div class="st-empty">교체 선수 없음</div>`;
   }
@@ -1493,15 +1503,18 @@ function renderBenchCyclePanels(effectiveData) {
     away: awaySubs.length > 0 ? awaySubs : null,
   };
 
+  // 제목이 좁아 글씨가 너무 작아질 때 쓸 이름. 닉네임이 있으면 닉네임을 그대로 쓴다.
+  const shortName = side => teamNicknameDisplay(effectiveData?.matchInfo, side,
+    effectiveData?.matchInfo?.[`${side}TeamNameShort`] || getTeamName(effectiveData, side));
   document.querySelectorAll(':is(.lp-stat,#wt-content) [data-bench-home-panel]').forEach(el => {
-    el.innerHTML = buildBenchCyclePanelHtml(homeSubs, getTeamName(effectiveData, 'home'), homeColor, 'home', effectiveData.homeLineup);
+    el.innerHTML = buildBenchCyclePanelHtml(homeSubs, getTeamName(effectiveData, 'home'), homeColor, 'home', effectiveData.homeLineup, shortName('home'));
     // DOM 교체 직후 동기적으로 알린다. 다음 rAF의 배치 측정까지 기다리면, 분리된 이전
     // 목록의 scroll 이벤트가 먼저 도착해 자동 이동을 취소하거나 새 목록의 맨 위가 노출된다.
     // stat-cycle.js는 이 이벤트에서 새 .bc-body에 현재 위치와 중단 리스너를 즉시 넘긴다.
     el.dispatchEvent(new CustomEvent('bench-panel:rendered', { bubbles: true }));
   });
   document.querySelectorAll(':is(.lp-stat,#wt-content) [data-bench-away-panel]').forEach(el => {
-    el.innerHTML = buildBenchCyclePanelHtml(awaySubs, getTeamName(effectiveData, 'away'), awayColor, 'away', effectiveData.awayLineup);
+    el.innerHTML = buildBenchCyclePanelHtml(awaySubs, getTeamName(effectiveData, 'away'), awayColor, 'away', effectiveData.awayLineup, shortName('away'));
     el.dispatchEvent(new CustomEvent('bench-panel:rendered', { bubbles: true }));
   });
 

@@ -91,6 +91,23 @@ const { openPage, pageDelay } = require('../helpers');
     assert.match(await page.locator('.lp-stat-cycle-btn').getAttribute('title'), /최근·예정 경기/);
     assert.equal(await bigPanel.locator('.tf-result').count(), 0);
     await checkHalves(bigPanel);
+    // 카메라 뷰의 한 팀씩 보기: 보던 기간을 유지하고 네 페이지를 돌며, 같은 기간에서 팀만 바꾸면 다시 조회하지 않는다.
+    const pageLabel = () => bigPanel.locator('.st-count').innerText();
+    const requests = () => page.evaluate(() => calls.length);
+    const beforeToggle = await requests();
+    await bigPanel.locator('.tf-team-toggle').click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-card').count(), await bigPanel.locator('.tf-body').getAttribute('data-one-team')], ['3 / 4', 5, 'home']);
+    await bigPanel.getByTitle('다음 페이지', { exact: true }).click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-body').getAttribute('data-one-team')], ['4 / 4', 'away']);
+    assert.equal(await requests(), beforeToggle);
+    await bigPanel.getByTitle('다음 페이지', { exact: true }).click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-result').count()], ['1 / 4', 5]);
+    await page.waitForFunction(count => calls.length === count, beforeToggle + 2);
+    // 자동 전환도 네 페이지를 모두 지난다.
+    assert.deepEqual(await page.evaluate(() => [1, 2, 3].map(() => { _lpAdvanceAfterPanelScroll(); return _lpStatCycle.fixturesPage; })), [1, 2, 3]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('obs.teamFixtures.oneTeam.v1')), '1');
+    await bigPanel.locator('.tf-team-toggle').click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-card').count()], ['2 / 2', 10]);
     // 확대해도 두 뷰의 5경기와 이전/다음 페이지 조작을 모두 유지한다.
     for (const view of ['main-big', 'main-small']) {
       await page.evaluate(view => {
@@ -115,12 +132,14 @@ const { openPage, pageDelay } = require('../helpers');
         const name = card.querySelector('.tf-opponent');
         const score = card.querySelector('.tf-score');
         return { font: parseFloat(getComputedStyle(name).fontSize),
-          nameBottom: name.getBoundingClientRect().bottom, scoreTop: score.getBoundingClientRect().top,
+          // 대시보드 뷰는 이름 아래, 카메라 뷰는 이름 오른쪽에 점수가 있다.
+          separate: name.getBoundingClientRect().bottom <= score.getBoundingClientRect().top + 1
+            || name.getBoundingClientRect().right <= score.getBoundingClientRect().left + 1,
           reachable: card.offsetLeft + card.offsetWidth <= card.closest('.tf-content').scrollWidth + 1 };
       }));
       for (const card of cards) {
         assert(card.font > 13, JSON.stringify(card));
-        assert(card.nameBottom <= card.scoreTop + 1, JSON.stringify(card));
+        assert(card.separate, JSON.stringify(card));
         assert(card.reachable, JSON.stringify(card));
       }
       await current.getByTitle('다음 페이지', { exact: true }).click();

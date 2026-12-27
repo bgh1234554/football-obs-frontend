@@ -295,3 +295,19 @@
   color: var(--ui-text, #fff);
 }
 
+/* 카메라 뷰(.lp-stat)는 전체 화면에서 멀리 보므로 한 페이지의 경기 수를 줄이고 글씨와 대비를 키운다.
+   첫 줄은 팀과 점수, 다음 두 줄은 대회와 경기장·날짜다. 넘치는 글자는 hthCheckMetaWrap()이 맞춘다. */
+.lp-stat .hth-content { gap: calc(4px * var(--hth-ui-scale, 1)); padding: calc(4px * var(--hth-ui-scale, 1)) calc(6px * var(--hth-ui-scale, 1)); }
+.lp-stat .hth-bar { flex-basis: 5px; }
+.lp-stat .hth-team-side { grid-template-columns: min(calc(32px * var(--hth-ui-scale, 1)), 35%) minmax(0, 1fr); gap: calc(6px * var(--hth-ui-scale, 1)); padding: 0; }
+.lp-stat .hth-team-away { grid-template-columns: minmax(0, 1fr) min(calc(32px * var(--hth-ui-scale, 1)), 35%); }
+.lp-stat .hth-team-side:not(:has(.hth-logo-box)) { grid-template-columns: minmax(0, 1fr); }
+.lp-stat .hth-row .hth-logo-box { flex-basis: calc(32px * var(--hth-ui-scale, 1)); width: calc(32px * var(--hth-ui-scale, 1)); height: calc(32px * var(--hth-ui-scale, 1)); }
+.lp-stat .hth-team-name { font-size: calc(16px * var(--hth-ui-scale, 1)); font-weight: 700; line-height: 1.15; letter-spacing: -.03em; text-align: center; color: var(--ui-text, #f0f0f0); }
+.lp-stat .hth-row .hth-score-main { font-size: calc(28px * var(--hth-ui-scale, 1)); }
+.lp-stat .hth-score-draw { color: var(--ui-text, #ffffff); }
+.lp-stat :is(.hth-score-loss, .hth-score-sep) { color: rgba(var(--ui-ink-rgb, 255, 255, 255), max(var(--ui-min-text-alpha, 0), .6)); }
+.lp-stat .hth-pk-score { font-size: calc(13px * var(--hth-ui-scale, 1)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); }
+.lp-stat .hth-meta-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+.lp-stat .hth-meta-row .hth-meta { flex: none; margin: 0; text-align: center; font-size: calc(14px * var(--hth-ui-scale, 1)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); word-break: keep-all; overflow-wrap: anywhere; }
+.lp-stat .lp-hth-record:not([hidden]) { font-size: 15px; }

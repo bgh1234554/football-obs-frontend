@@ -235,7 +235,8 @@ function _lpAdvanceAfterPanelScroll() {
     }
   }
   if (_lpStatCycle.mode === 'fixtures') {
-    if (_lpStatCycle.fixturesPage === 0) { window.lpStatShowTeamFixturesPage(1); return; }
+    const next = _lpStatCycle.fixturesPage + 1;
+    if (next < (window.teamFixturesPageCount?.() || 2)) { window.lpStatShowTeamFixturesPage(next); return; }
     if (_lpLoopCurrentMode()) { window.lpStatShowTeamFixturesPage(0); return; }
   }
   lpStatAutoAdvance();
@@ -1279,7 +1280,7 @@ window.lpStatCycleNext = lpStatCycleNext;
 window.lpStatShowTeamFixturesPage = index => {
   _lpAutoClear();
   _lpStatCycle.mode = 'fixtures';
-  _lpStatCycle.fixturesPage = index === 1 ? 1 : 0;
+  _lpStatCycle.fixturesPage = Math.min(Math.max(0, Number(index) || 0), (window.teamFixturesPageCount?.() || 2) - 1);
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
 };

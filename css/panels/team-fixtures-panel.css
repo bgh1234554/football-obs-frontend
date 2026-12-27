@@ -42,3 +42,46 @@
   .tf-score { min-height: calc(20px * var(--tf-ui-scale, 1)); }
   .tf-result { padding: calc(2px * var(--tf-ui-scale, 1)) 0; font-size: calc(11px * var(--tf-ui-scale, 1)); line-height: calc(14px * var(--tf-ui-scale, 1)); }
 }
+
+/* 카메라 뷰(.lp-stat)는 한 경기를 한 줄(결과, 로고, 상대팀, 점수, 날짜)로 놓아 글씨를 키운다. */
+/* --tf-u는 글자 크기 설정을 따르는 1px이다. 한 줄이 패널보다 넓어져 점수나 날짜가 밀려나지 않는 크기에서 멈춘다. */
+.lp-stat .tf-grid { --tf-u: min(calc(1px * var(--tf-ui-scale, 1)), calc(100cqw / 280)); }
+.lp-stat [data-one-team] .tf-grid { --tf-u: min(calc(1px * var(--tf-ui-scale, 1)), calc(100cqw / 306)); }
+/* 팀 라벨 위아래 간격은 미출전 선수 명단(.ic-team)과 같게 둔다. */
+.lp-stat .tf-team { padding: 10px 0 2px; gap: 8px; }
+.lp-stat [data-team-fixtures-panel] .tf-team .dp-side-name { font-size: calc(14px * var(--tf-ui-scale, 1)); }
+.lp-stat .tf-grid { display: flex; flex-direction: column; gap: 1px; margin-top: 0; }
+.lp-stat .tf-card {
+  display: grid; align-items: center; text-align: left; gap: calc(8 * var(--tf-u));
+  grid-template-columns: calc(28 * var(--tf-u)) calc(22 * var(--tf-u)) minmax(calc(64 * var(--tf-u)), 1fr) auto calc(50 * var(--tf-u));
+}
+.lp-stat [data-period="next"] .tf-card { grid-template-columns: calc(22 * var(--tf-u)) minmax(calc(64 * var(--tf-u)), 1fr) auto calc(50 * var(--tf-u)); }
+.lp-stat .tf-result { padding: 0; font-size: calc(14 * var(--tf-u)); line-height: calc(21 * var(--tf-u)); text-align: center; }
+.lp-stat .tf-logo { width: calc(21 * var(--tf-u)); height: calc(21 * var(--tf-u)); }
+.lp-stat .tf-opponent { display: block; min-height: 0; font-size: calc(16 * var(--tf-u)); font-weight: 700; line-height: 1.3; letter-spacing: -.03em; white-space: nowrap; }
+/* 승부차기 점수는 점수 왼쪽에 붙여 모든 줄의 점수 위치를 맞춘다. */
+.lp-stat .tf-score { flex-direction: row-reverse; justify-content: flex-start; gap: calc(6 * var(--tf-u)); min-height: 0; font-size: calc(17 * var(--tf-u)); white-space: nowrap; }
+.lp-stat .tf-score .hth-score-main { font-size: calc(20 * var(--tf-u)); }
+.lp-stat .tf-score .hth-score { min-width: calc(12 * var(--tf-u)); }
+.lp-stat .tf-score .hth-score-sep { padding: 0 calc(2 * var(--tf-u)); }
+.lp-stat .tf-score .hth-pk-score { margin: 0; font-size: calc(12 * var(--tf-u)); }
+.lp-stat .tf-date { font-size: calc(14 * var(--tf-u)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); text-align: right; white-space: nowrap; }
+/* 한 팀씩 보기: 남는 높이만큼 다섯 경기를 더 크게 놓는다. */
+.tf-body[data-one-team] { grid-template-rows: minmax(var(--tf-team-min-height, 0px), 1fr); }
+.lp-stat [data-team-fixtures-panel] [data-one-team] .dp-side-name { font-size: calc(16px * var(--tf-ui-scale, 1)); }
+.lp-stat [data-one-team] .tf-grid { gap: calc(14 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-card { grid-template-columns: calc(36 * var(--tf-u)) calc(40 * var(--tf-u)) minmax(calc(64 * var(--tf-u)), 1fr) auto calc(58 * var(--tf-u)); }
+.lp-stat [data-one-team][data-period="next"] .tf-card { grid-template-columns: calc(40 * var(--tf-u)) minmax(calc(64 * var(--tf-u)), 1fr) auto calc(58 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-result { font-size: calc(18 * var(--tf-u)); line-height: calc(32 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-logo { width: calc(40 * var(--tf-u)); height: calc(40 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-opponent { font-size: calc(19 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-score { flex-direction: column; align-items: center; gap: calc(2 * var(--tf-u)); font-size: calc(22 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-score .hth-score-main { font-size: calc(27 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-score .hth-pk-score { font-size: calc(14 * var(--tf-u)); }
+.lp-stat [data-one-team] .tf-date { font-size: calc(16 * var(--tf-u)); }
+.tf-team-toggle {
+  position: absolute; left: 4px; top: calc(50% + 2px); transform: translateY(-50%); height: 26px; padding: 0 8px;
+  color: inherit; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer;
+  background: rgba(var(--ui-ink-rgb, 255, 255, 255), .07); border: 1px solid var(--line); border-radius: 6px;
+}
+.tf-team-toggle:hover { background: rgba(var(--control-accent-rgb), .22); }
