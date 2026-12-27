@@ -1492,6 +1492,8 @@ function measureFsmNameInkOffset(font, value, fontSize, renderScale) {
 /** 한 기둥에 넣는 최대 칸 수. 넘으면 기둥을 나눠 칸을 고르게 배분한다(7칸 -> 4+3, 8칸 -> 4+4, 13칸 -> 5+4+4).
  *  7칸 한 줄은 한눈에 세기 어려워 6칸까지만 한 줄로 둔다. */
 const FSM_SUBS_COLUMN_MAX = 6;
+/** 점이 들어갈 세로 공간이 좁아 한 기둥에 5칸까지만 넣는 테마(남미 대륙별 대항전). 연장 6칸부터 3+3 두 줄이 된다. */
+const FSM_SUBS_FIVE_ROW_THEMES = ['libertadores', 'sudamericana', 'recopa'];
 
 /**
  * 팀명이 팀 칸 전체의 가운데에 보여야 하는 테마. J리그는 팀 칸 양 끝이 같은 원호라 팀명이 칸 한가운데에 있는 디자인인데,
@@ -1570,9 +1572,10 @@ function syncFsmSubsColumns(cards, names) {
   const view = cards[0].ownerDocument.defaultView || window;
   const pixel = (cards[0].getBoundingClientRect().height / cards[0].offsetHeight || 1) * (view.devicePixelRatio || 1);
   const inset = Math.round(height * .2);
+  const columnMax = FSM_SUBS_FIVE_ROW_THEMES.includes(_currentTheme) ? 5 : FSM_SUBS_COLUMN_MAX;
   const layouts = ['home', 'away'].map(side => {
     const { total, used } = fsmSubsCounts(side);
-    const cols = Math.ceil(total / FSM_SUBS_COLUMN_MAX);
+    const cols = Math.ceil(total / columnMax);
     return { total, used, cols, rows: Math.ceil(total / cols) };
   });
   // 한 기둥이 6칸이 되어도 5칸일 때 칸 크기를 지킨다. 양 팀 칸 크기는 같게 둔다(많은 쪽 기준).
@@ -1733,6 +1736,27 @@ function fsmSubsGradientColorAt(image, rect, x, y) {
 }
 
 /**
+ * 팀 칸 색을 ::before/::after로 칠하는 테마(벨라루스)에서 기둥 자리를 덮는 의사 요소의 불투명 배경색. 없으면 null.
+ * 의사 요소는 화면 위치를 직접 잴 수 없어, 요소 안쪽 기준 배치 값(left/top/width/height)으로 계산한다.
+ */
+function fsmSubsPseudoBackground(node, dots) {
+  if (!dots?.width || !node.offsetWidth) return null;
+  const rect = node.getBoundingClientRect();
+  const scale = rect.width / node.offsetWidth || 1;
+  const x = (dots.left + dots.width / 2 - rect.left) / scale - node.clientLeft;
+  const y = (dots.top + dots.height / 2 - rect.top) / scale - node.clientTop;
+  for (const pseudo of ['::after', '::before']) {
+    const style = getComputedStyle(node, pseudo);
+    if (style.content === 'none' || style.display === 'none' || style.position !== 'absolute') continue;
+    const [left, top, width, height] = ['left', 'top', 'width', 'height'].map(key => parseFloat(style[key]));
+    if (!(x >= left && x <= left + width && y >= top && y <= top + height)) continue;
+    const color = parseAnyColor(style.backgroundColor);
+    if (color && color.a >= .99) return color;
+  }
+  return null;
+}
+
+/**
  * 기둥 뒤 팀 칸 배경색 — 팀 칸부터 점수판까지 올라가며 처음 만나는 불투명 배경색.
  * 그라데이션이면 기둥 가운데 자리의 색(에레디비시 to left, 엘리테세리엔 대각선처럼 방향이 테마마다 다르다).
  * 계산할 수 없는 그라데이션이면 바깥쪽 끝 색.
@@ -1741,6 +1765,8 @@ function fsmSubsBackground(card, side, column) {
   const board = card.closest('.fsm-board');
   const dots = column?.getBoundingClientRect();
   for (let node = card; node && board?.contains(node); node = node.parentElement) {
+    const painted = fsmSubsPseudoBackground(node, dots);
+    if (painted) return painted;
     const style = getComputedStyle(node);
     const color = parseAnyColor(fsmSubsTargetStyle(node, 'background-color'));
     if (color && color.a >= .99) return color;
@@ -2940,6 +2966,26 @@ function adjustScoreboardWidth(doc = document) {
   // 밝기 38~41%로 측정됨), 대표색이 거의 검정이면 밝게 섞는다.
   // 단, 등번호가 검정이고 대표색이 어둡지 않으면(리즈 노랑+검정 등) 유채색처럼 검정을 그대로 쓴다.
   // 대표색 40% + 검정은 밝은 대표색에서 탁한 중간색이 되어 지그재그 바깥이 연하게 보였다.
+  // 반대로 대표색이 거의 검정이고 등번호가 흰색이면(풀럼 등) 흰색을 그대로 쓴다. 섞으면 회색으로 보인다.
+  // 검정이 아니어도 40%로 어둡게 한 색이 팀 칸과 구분되지 않으면(스코틀랜드/밀월 남색 등) 역시 흰색을 쓴다.
+  // 명도로는 지그재그가 보이는 빌라 #480024(14.1%)가 스코틀랜드(13.9%)와 밀월(14.5%) 사이라 나눌 수 없어 OKLab 색 차이로 판단한다.
+  const PL_ZIGZAG_MIN_DARK_DIFF = 0.105;
+  function plZigzagDarkDiff(bg) {
+    const rgb = parseAnyColor(bg);
+    const oklab = scale => {
+      const [r, g, b] = [rgb.r, rgb.g, rgb.b].map(n => {
+        const v = n / 255 * scale;
+        return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+      });
+      const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b);
+      const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b);
+      const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.6300 * b);
+      return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.9780 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+    };
+    const [base, dark] = [oklab(1), oklab(0.4)];
+    return Math.hypot(...base.map((v, i) => v - dark[i]));
+  }
+
   function plZigzagAccentColor(bg, num) {
     const hsl = color => {
       const rgb = parseAnyColor(color);
@@ -2953,6 +2999,7 @@ function adjustScoreboardWidth(doc = document) {
     const base = hsl(bg);
     if (!base) return '#ffffff';
     if (n && n.l <= 0.08 && base.l >= 0.12) return num;
+    if (n && n.l >= 0.92 && (base.l < 0.12 || plZigzagDarkDiff(bg) < PL_ZIGZAG_MIN_DARK_DIFF)) return num;
     return base.l < 0.12 ? `color-mix(in srgb, ${bg} 30%, #fff)` : `color-mix(in srgb, ${bg} 40%, #000)`;
   }
 

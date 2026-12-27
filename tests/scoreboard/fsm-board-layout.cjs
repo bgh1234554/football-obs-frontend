@@ -7,7 +7,7 @@ const page=await browser.newPage({viewport:{width:1280,height:720}});const error
 await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!=='http://localhost')return route.abort();const f=path.join(root,u.pathname==='/'?'overlay_dashboard.html':decodeURIComponent(u.pathname));if(!fs.existsSync(f)||fs.statSync(f).isDirectory())return route.fulfill({status:404,body:''});return route.fulfill({body:fs.readFileSync(f),contentType:{'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.ttf':'font/ttf','.woff':'font/woff'}[path.extname(f)]||'application/octet-stream'});});
 await page.goto('http://localhost/');await page.evaluate(()=>document.fonts.ready);await pageDelay(page, 200);
 const limits=await page.evaluate(()=>FSM_WIDTH_LIMITS);
-for(const theme of fsmTestThemes(['kazakh', 'concacafcc', 'concacafcentral', 'concacafcaribbean'])){
+for(const theme of fsmTestThemes(['kazakh', 'concacafcc', 'concacafcentral', 'concacafcaribbean', 'belarus'])){
  await page.evaluate(theme=>applyTheme(theme,null),theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);
  for(const agg of [false,true])for(const names of [['A','B'],['Medium Football Club','B'],['Very Long Football Club Name That Needs To Shrink','B'],['본머스','리버풀'],['러시아','나이지리아'],['야기엘로니아 비아위스토크','맨체스터 유나이티드'],['야기엘로니아 비아위스토크','보되/글림트'],['FC 미트윌란','페렌츠바로시 TC'],['Jagiellonia Białystok','Manchester United'],['A Very Long Football Club Name','Another Long Football Club Name'],['A','B']]){
  const result=await page.evaluate(({names,agg})=>{state.homeName=names[0];state.awayName=names[1];state.aggEnabled=agg;state.homeScore=3;state.awayScore=2;render();fsmBoardRender();const board=document.querySelector('.scoreboard-main');return {width:board.offsetWidth,aggregateWidth:document.querySelector('.fsm-board').dataset.fsmAggregate==='true'?[...board.querySelectorAll('.total-score')].reduce((sum,n)=>sum+n.offsetWidth,0):0,cards:[el.homeCard.offsetWidth,el.awayCard.offsetWidth],fonts:[...document.querySelectorAll('.team-name .text')].map(e=>parseFloat(getComputedStyle(e).fontSize)),fits:[...document.querySelectorAll('.team-name')].map(e=>{const t=e.querySelector('.text'),s=getComputedStyle(e);return t.scrollWidth<=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1}),scores:[el.homeScore.textContent,el.awayScore.textContent]};},{names,agg});
@@ -47,6 +47,13 @@ for(const theme of fsmTestThemes(['kazakh', 'concacafcc', 'concacafcentral', 'co
    // 짧은 팀명은 기둥까지 포함한 팀 칸의 보이는 영역 가운데에 있다(더 옮길 거리가 남지 않거나, 늘린 폭의 절반까지 옮겼다).
    if(names[0]==='A')assert(s.centerLeft<=1,label);});
  }
+ // 연장 6칸은 한 줄, 세로 공간이 좁은 남미 대항전만 3+3 두 줄이다.
+ const extraTimeColumns=await page.evaluate(()=>{state.subsUsed={home:4,away:6};state.subsBench={home:12,away:12};state.subsExtraTime=true;render();fsmBoardRender();const groups=['home','away'].map(side=>[...document.querySelectorAll(`#${side}Card .fsm-subs-col`)].map(col=>col.children.length).join('+'));state.subsExtraTime=false;return groups;});
+ assert.deepEqual(extraTimeColumns,['libertadores','sudamericana','recopa'].includes(theme)?['3+3','3+3']:['6','6'],theme);
+ // 팀 칸 전체를 대표색으로 칠하는 테마는 기둥 자리 배경도 그 대표색으로 읽어야 한다(::before로 칠하는 벨라루스 포함). J리그는 팀 칸이 대표색이 아니라 제외한다.
+ const solidBackgrounds=await page.evaluate(theme=>theme!=='jleague'&&FSM_SOLID_TEAM_BACKGROUND_THEMES.includes(theme)?['home','away'].map(side=>{const card=document.getElementById(side+'Card'),bg=fsmSubsBackground(card,side,card.querySelector('.fsm-subs'));
+  return [bg&&rgbToHex(bg.r,bg.g,bg.b).toLowerCase(),normalizeTeamColorHex(card.closest('.fsm-board').style.getPropertyValue(`--fsm-${side}-primary-color`)).toLowerCase()];}):[],theme);
+ for(const [actual,expected] of solidBackgrounds)assert.equal(actual,expected,theme);
  await page.evaluate(manual=>{document.querySelectorAll('style').forEach(s=>{if(s.textContent.startsWith('*{transition:none!important'))s.remove();});settingsState.scoreboardSubs='on';state.subsLinked=false;state.manualMode=manual;render();fsmBoardRender();},manualBefore);
  console.log('PASS FSM width, equal cards, long-name fit, short-name recovery, scores, substitution dots:',theme);
 }
