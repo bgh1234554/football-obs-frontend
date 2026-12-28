@@ -105,6 +105,17 @@ const manualDuringRequest=await page.evaluate(async()=>{
   return (await request)===null&&_lastFixtureData===previous;
  }finally{fetchFixture=original;state.manualMode=false;clearPolling();}
 });assert.equal(manualDuringRequest,true);
+// 자동 갱신이 두 번 연달아 실패하면 메뉴 버튼에 표시하고, 성공하면 지운다. 점수판 값은 그대로 둔다.
+const pollFailures=await page.evaluate(async()=>{
+ const original=fetchFixture;const marks=[];const score=state.homeScore;
+ const refresh=async()=>{await fetchAndApplyFixtureData('123',{silent:true});clearPolling();marks.push(document.getElementById('tabsBar').classList.contains('is-poll-failed'));};
+ try{
+  fetchFixture=async()=>{throw Error('offline');};await refresh();await refresh();
+  const kept=state.homeScore===score;const label=document.getElementById('tabsBar').getAttribute('aria-label');
+  fetchFixture=async()=>({matchInfo:{fixtureId:'123',status:'1H'}});await refresh();
+  return {marks,kept,named:label.includes('갱신 실패')};
+ }finally{fetchFixture=original;clearPolling();}
+});assert.deepEqual(pollFailures,{marks:[false,true,false],kept:true,named:true});
 const retryHeader=await page.evaluate(()=>readRetryAfterMs({headers:new Headers({'Retry-After':'5'})}));
 assert.equal(retryHeader,5000);
 // 실제 폴링 예약이 silent 조회와 화면 렌더까지 연결되는 경로를 확인한다.
@@ -288,11 +299,13 @@ async function verifyBoardRestore(browser,base,errors){
  await page.waitForFunction(()=>boards[0].state.aggHomeBase===5&&boards[1].state.aggHomeBase!==5);
  // 특정 경기 입력창은 따라가지 않으며, 그 사이 저장해도 원래 점수판에만 반영되고 선택된 점수판 저장값이 유지된다.
  await popup.evaluate(()=>{window.__POPOUT_PARAMS__={popout:'manual'};});
- await page.evaluate(()=>{selectBoard(2);});
+ await page.evaluate(()=>{selectBoard(2);state.noteFontSize=31;state.colors.noteText='#123456';persist();});
+ await popup.waitForFunction(()=>state.noteFontSize===31&&state.colors.noteText==='#123456');
  await popup.evaluate(()=>{state.aggHomeBase=6;persist();});
  await page.waitForFunction(()=>boards[0].state.aggHomeBase===6&&JSON.parse(localStorage.getItem(SKEY)).boardId===3);
  assert.deepEqual(await page.evaluate(()=>[boards[2].state.aggHomeBase,boards[2].state.homeName]),[0,'수동 홈']);
  assert.equal(await popup.evaluate(()=>boards[0].id),1);
+ assert.deepEqual(await page.evaluate(()=>[state.noteFontSize,state.colors.noteText]),[31,'#123456']);
  // 점수판을 지우거나 되돌려 번호가 바뀌면 열려 있는 입력창의 번호도 따라 바뀌고, 지운 점수판의 창은 어디에도 반영되지 않는다.
  const popupId=id=>popup.waitForFunction(id=>boards[0].id===id,id);
  await popup.evaluate(()=>{boards[0].id=2;});await page.bringToFront();
@@ -340,7 +353,32 @@ async function verifyScheduleLoading(page,requests,read){
  // 있던 경기를 바꾸면 되돌릴 수 있고, 요청 없이 이전 경기와 시계로 돌아온다.
  await page.evaluate(()=>{removeBoard(boards[2]);boardEditing.pick(boards[0]);setClockSeconds(1000);});
  const shown=()=>page.evaluate(()=>[boards[0].poll.cacheId,boards[0].poll.activeId,state.homeScore,Math.floor(state.seconds)]);
- const before=await shown();await load('990003');assert.equal((await shown())[0],'990003');
+ const before=await shown();
+ // 응답 적용 도중 선택 ID 저장이 실패해도 이전 경기의 점수와 조회 대상이 함께 복원된다.
+ const recovered=await page.evaluate(async()=>{
+  const write=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(key==='last_fixture_id'&&value==='990003')throw new DOMException('full','QuotaExceededError');
+   return write.call(this,key,value);
+  };
+  try{await renderMainGame('990003');}finally{Storage.prototype.setItem=write;}
+  return [String(_lastFixtureData.matchInfo.fixtureId),currentFixtureId,el.homeScore.textContent.trim()];
+ });
+ assert.deepEqual(recovered,['990001','990001',String(before[2])]);
+ assert.deepEqual([await shown(),await poll()],[before,['990001','990001',true,'성공']]);
+ // 두 번 모두 캐시를 쓰지 못하면 이전 경기 응답을 제거하고 최신 경기 번호는 유지한다.
+ const cache=await page.evaluate(async()=>{
+  const write=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   if(this===sessionStorage&&key==='cached_fixture_data')throw new DOMException('full','QuotaExceededError');
+   return write.call(this,key,value);
+  };
+  try{await renderMainGame('990003');}finally{Storage.prototype.setItem=write;}
+  return [sessionStorage.getItem('cached_fixture_data'),selectedBoard().poll.cacheId,!!sessionStorage.getItem(SUB_FIXTURE_CACHE_KEY)];
+ });
+ assert.deepEqual(cache,[null,'990003',true]);
+ await page.evaluate(async()=>{await renderMainGame('990001');setClockSeconds(1000);});
+ await load('990003');assert.equal((await shown())[0],'990003');
  requests.length=0;await page.evaluate(()=>boardEditing.undo());
  assert.deepEqual([await shown(),(await poll())[2],requests],[before,true,[]]);
  await page.evaluate(()=>{boardEditing.add();boardEditing.pick(boards[0]);activatePage('main-big');});
@@ -453,6 +491,9 @@ async function verifyBoardEditing(page,requests){
  const borders=()=>page.evaluate(()=>['.is-selected',':not(.is-selected)'].flatMap(name=>{const mark=document.querySelector('.board-mark'+name);return [getComputedStyle(mark,'::before').opacity,getComputedStyle(mark.querySelector('.board-mark-tag')).opacity];}));
  await page.evaluate(()=>activatePage('schedule'));await frame();assert.deepEqual(await borders(),['1','1','0','0']);
  await page.evaluate(()=>activatePage('main-big'));await frame();assert.deepEqual(await borders(),['0','0','0','0']);
+ // 번호 단축키로 고르면 마우스를 올리지 않아도 선택된 점수판의 테두리와 이름표가 잠깐 보였다 사라진다.
+ await page.keyboard.press('Alt+Digit2');await frame();assert.deepEqual(await borders(),['1','1','0','0']);
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('.board-mark.is-selected'),'::before').opacity==='0');
  // 마지막 조회 상태와 새로고침 버튼은 선택된 줄을 따라다니고, 점수판 하나에서는 원래 자리로 돌아온다.
  const strip=()=>page.evaluate(()=>{const wrap=document.getElementById('fixture-inline-wrap');const home=wrap.closest('.board-row');return [home?[...boardList.children].indexOf(home)+1:0,document.querySelectorAll('#fixture-inline-wrap').length];});
  assert.deepEqual(await strip(),[2,1]);

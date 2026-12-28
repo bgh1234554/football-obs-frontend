@@ -91,6 +91,37 @@ assert.deepEqual(remoteErrors,[]);await remote.close();}
 const users={};for(const [theme,file] of Object.entries(map.files)){let f=file&&file.split('/').pop();while(f){(users[f]||=new Set()).add(theme);f=map.bases[f];}}
 assert(Object.keys(users).length>=60,`theme files resolved ${Object.keys(users).length}`);for(const f of fs.readdirSync(themeDir).filter(f=>f.endsWith('.css'))){const css=fs.readFileSync(path.join(themeDir,f),'utf8');assert(!/@import/.test(css),`${f} has no @import`);if(!users[f])continue;
 const keys=new Set([...css.matchAll(/data-fsm-theme="([\w-]+)"/g)].map(m=>m[1]));for(const k of users[f])assert(keys.has(k),`${f} scope includes ${k}`);}}
+// 한 테마가 실패해도 다른 점수판은 같은 기반 파일을 기다린다. 삭제 중 준비되면 되돌릴 때 적용한다.
+{
+ await page.evaluate(()=>applyTheme('pl',null));
+ await page.waitForFunction(()=>!pendingThemeLink&&_currentTheme==='pl');
+ const base='**/result_style_LIGUE1.css',failed='**/result_style_ALEAGUE.css';
+ let hold;
+ const pending=new Promise(resolve=>{hold=resolve;});
+ await page.route(base,route=>hold(route));
+ await page.route(failed,route=>route.abort());
+ await page.evaluate(()=>{
+  const second=addBoard(createBoardRoot());
+  applyTheme('aleague',null);
+  withBoard(second,()=>applyTheme('saudi',null));
+ });
+ const link=await pending;
+ await page.waitForFunction(()=>!boards[0].theme.pendingLink);
+ assert.equal(await page.evaluate(()=>_currentTheme),'pl');
+ const ready=await page.evaluateHandle(()=>{
+  const second=boards[1];
+  const loaded=Promise.all(second.theme.pendingChain.map(url=>fsmThemeLinks.get(url).ready));
+  boardEditing.remove([second]);
+  return {loaded};
+ });
+ await link.fulfill({path:path.join(themeDir,'result_style_LIGUE1.css'),contentType:'text/css'});
+ await ready.evaluate(async value=>{await value.loaded;});
+ await page.evaluate(()=>boardEditing.undo());
+ await page.waitForFunction(()=>boards[1]?.theme.current==='saudi'&&!boards[1].theme.pendingLink&&!boards[1].root.classList.contains('is-awaiting-theme'));
+ await page.evaluate(()=>{const second=boards[1];removeBoard(second);releaseBoardTheme(second);});
+ await page.unroute(base);
+ await page.unroute(failed);
+}
 // 점수판 두 개가 같은 기반 파일(LIGUE1)을 쓰는 서로 다른 테마를 함께 띄워도 각 점수판은 혼자 그 테마일 때와 같은 스타일이다.
 {const read=()=>page.evaluate(()=>{const pick=root=>['.scoreboard-main','[data-fsm-part="homeCard"]','[data-fsm-part="team-text-left"]','[data-fsm-part="homeScore"]','.score-div','[data-fsm-part="clock"]'].map(s=>{const c=getComputedStyle(root.querySelector(s));return [c.backgroundColor,c.backgroundImage,c.color,c.height,c.fontFamily,c.fontSize].join('|');});return boards.map(b=>pick(b.root));});
 const settle=()=>page.waitForFunction(()=>boards.every(b=>!b.theme.pendingLink));

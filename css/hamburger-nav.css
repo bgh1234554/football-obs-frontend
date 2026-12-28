@@ -25,6 +25,20 @@ body.sidebar-open #bmc-wbtn { display: flex !important; }
   transition: opacity .2s;
 }
 .float-hamburger:hover { opacity: .9; }
+/* 자동 갱신이 두 번 연달아 실패하면 점을 찍는다(fixture.js renderPollFailures). 막대의 진하기는 그대로 둔다. */
+.float-hamburger.is-poll-failed { opacity: 1; }
+:is(body:not(.watch-active) .float-hamburger, #watchTopMenu).is-poll-failed:not(:hover) span { opacity: .35; }
+.float-hamburger.is-poll-failed::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,.45);
+}
 .float-hamburger span {
   display: block;
   width: 18px;
@@ -150,6 +164,7 @@ body.sidebar-open .sidebar-nav {
   font-size: 14px;
   transition: background .15s;
 }
+.action-btn-recent { font-style: normal; }
 .sidebar-action-btn:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.07); }
 
 /* 날짜·시각·결과를 분리해 좁은 메뉴에서도 줄이 어색하게 끊기지 않게 한다. */

@@ -109,6 +109,7 @@
       ftFirstDetectedAt: null, intFirstDetectedAt: null, intAlertShown: false, abdAlertShown: false,
       activeId: null, last: null,                      // 실제 적용한 경기 ID, 사이드바 "마지막 조회" 기록
       cacheId: null,                                   // 새로고침용 응답 캐시와 점수판 목록에 적는 경기 ID
+      failures: 0,                                     // 연달아 실패한 갱신 횟수(메뉴 버튼의 점)
       restoredId: '',                                  // 저장값에서 되살린 시계가 어느 경기 것인지
     };
   }

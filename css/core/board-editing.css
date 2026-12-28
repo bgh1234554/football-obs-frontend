@@ -14,6 +14,7 @@
   box-shadow: 0 0 0 3px rgba(79,140,255,.18); opacity: 0;
 }
 .board-mark.is-multi-selected::before,
+.board-mark.is-flashed.is-selected::before,
 .board-mark.is-hovered.is-selected::before { opacity: 1; }
 .board-mark.is-hovered:not(.is-selected, .is-multi-selected)::before { opacity: .45; }
 /* 일정 확인에서는 불러온 경기가 어느 점수판에 들어갈지 알 수 있게 선택된 점수판의 테두리와 이름표를 계속 보인다. */
@@ -26,6 +27,7 @@ body.schedule-active .board-slot-btn.is-schedule { display: none; }
   background: #4f8cff; color: #fff; font: 600 11px/1.4 var(--ui-font-family, sans-serif); white-space: nowrap; opacity: 0;
 }
 .board-mark.is-multi-selected .board-mark-tag,
+.board-mark.is-flashed.is-selected .board-mark-tag,
 .board-mark.is-hovered.is-selected .board-mark-tag,
 body.schedule-active .board-mark.is-selected .board-mark-tag { opacity: 1; }
 
@@ -55,9 +57,11 @@ body.board-marquee-active { user-select: none; }
   position: fixed; bottom: 28px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
   padding: 11px 18px; border: 1px solid #ffffff26; border-radius: 10px; background: #111827f2; color: #f1f5f9; font-size: 14px; font-weight: 600;
   box-shadow: 0 8px 24px #00000055; opacity: 0; visibility: hidden; transform: translate(-50%, 10px); transition: opacity .2s, transform .2s, visibility .2s;
+  pointer-events: none; /* 알림이 떠 있는 동안에도 뒤의 하단 패널을 누를 수 있게 하고, 버튼만 클릭을 받는다. */
 }
+.board-toast > span { white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
 .board-toast.is-visible { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-.board-toast-undo { flex: none; padding: 0; border: 0; background: none; color: #9cc0ff; font: inherit; cursor: pointer; white-space: nowrap; }
+.board-toast-undo { flex: none; pointer-events: auto; padding: 0; border: 0; background: none; color: #9cc0ff; font: inherit; cursor: pointer; white-space: nowrap; }
 .board-toast-undo:hover { text-decoration: underline; }
 
 /* 메뉴의 점수판 목록 (js/core/board-list.js) */

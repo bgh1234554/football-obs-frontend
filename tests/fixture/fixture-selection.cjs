@@ -123,6 +123,20 @@ const root = path.resolve(__dirname, '../..');
     await fixtureInput.press('Enter');
     assert.equal(await page.evaluate(() => activeFixtureId), null, 'empty Enter resets just like the button');
     assert.deepEqual(await page.evaluate(() => window.enterRequests), ['700']);
+    // 새 경기를 불러오면 그 경기의 데이터로 첫 패널을 고른다. 이전 경기로 고르면 직전 상대전적이 남는다.
+    assert.equal(await page.evaluate(async data => {
+      const fixture = (fixtureId, extra) => ({ matchInfo: { ...data.matchInfo, fixtureId }, events: [], teamStats: [], playerStats: [], ...extra });
+      fetchFixture = async id => id === '702' ? fixture(id) : fixture(id, { events: data.events, teamStats: data.teamStats });
+      fetchHeadToHead = async () => ({ matches: [{ date: '2025-01-01T00:00:00Z', homeScore: 1, awayScore: 0 }] });
+      await fetchAndApplyFixtureData('702');
+      _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility();
+      let seen;
+      const reset = window.lpStatReset;
+      window.lpStatReset = () => { reset(); seen = _eventsLastData.matchInfo.fixtureId; };
+      await fetchAndApplyFixtureData('703');
+      window.lpStatReset = reset; clearPolling();
+      return seen;
+    }, loadedFixture), '703');
     // 기본 메인 화면을 같이보기 뷰로 고르면 다른 화면에서 불러와도 같이보기로 이동한다.
     await page.evaluate(() => {
       setSetting('mainPage', 'watch');

@@ -556,6 +556,7 @@ function cancelPendingFsmTheme(board = currentBoard()) {
   const theme = board.theme;
   if (!theme.pendingLink) return;
   (theme.pendingChain || []).forEach(href => fsmThemeLinks.get(href)?.pending.delete(board));
+  theme.resumeSwap = null;
   theme.pendingLink = null;
   theme.pendingChain = null;
   releaseUnusedFsmThemeLinks();
@@ -697,19 +698,32 @@ function changeCSS(cssFile, requestedTheme = _currentTheme) {
     // CSS가 준비돼도 경기 로딩 직후의 무거운 프레임이 지나간 뒤에 교체해 전환 애니메이션이 그 프레임과 겹치지 않게 한다.
     // 기다리는 동안에도 pendingLink로 남아 있어 다른 테마 요청이 오면 이 교체는 취소된다.
     const swap = () => {
-      if (theme.pendingLink === newlink && boards.includes(board)) withBoard(board, () => swapThemeLink(newlink, requestedTheme));
+      if (theme.pendingChain !== chain) return;
+      // 삭제 후 되돌리기를 기다리는 동안 준비된 테마는 점수판이 다시 연결될 때 적용한다.
+      if (!boards.includes(board)) {
+        theme.resumeSwap = swap;
+        return;
+      }
+      withBoard(board, () => swapThemeLink(newlink, requestedTheme));
     };
     // 새 점수판은 이어질 전환 애니메이션이 없으므로 기다리지 않는다.
     if (firstTheme) swap(); else whenBoardFramesSettle(swap);
   }, () => {
     if (theme.pendingLink !== newlink) return;
-    entries.forEach(entry => { if (!entry.loaded) { entry.users.clear(); entry.pending.clear(); } });
     cancelPendingFsmTheme(board);
     revealNewBoard(board);
     console.warn('Scoreboard theme stylesheet failed to load:', href);
     if (boards.includes(board)) withBoard(board, () => window.fsmBoardRender());
   });
 }
+
+document.addEventListener('boards:change', event => {
+  const theme = event.detail?.added?.theme;
+  if (!theme?.resumeSwap) return;
+  const resume = theme.resumeSwap;
+  theme.resumeSwap = null;
+  resume();
+});
 
 /** 첫 테마와 글꼴이 준비된 새 점수판을 스테이지에 넣고 같은 프레임에 배치한다. 글꼴이 늦으면 NEW_BOARD_FONT_WAIT_MS만 기다린다. */
 const NEW_BOARD_FONT_WAIT_MS = 400;

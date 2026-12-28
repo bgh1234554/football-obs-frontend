@@ -18,11 +18,14 @@
 
   const UNDO_MS = 60000;      // 지운 점수판을 되돌릴 수 있는 시간
   const TOAST_MS = 8000;      // 되돌리기 알림이 보이는 시간
+  const PICK_FLASH_MS = 1000; // 단축키로 고른 점수판의 테두리가 보이는 시간
   const DRAG_START_PX = 6;    // 이보다 적게 움직이면 드래그가 아닌 클릭으로 본다
 
   const marks = new Map();    // 점수판 -> 표시 요소
   let multi = new Set();      // 함께 선택한 점수판(선택된 점수판 포함). 두 개 미만이면 비운다
   let hovered = null;         // 마우스를 올린 점수판
+  let flashed = null;         // 방금 단축키로 고른 점수판
+  let flashTimer = 0;
   const undoStack = [];       // 지운 점수판 { entries:[{ board, index }], selected, replacement, timer } 또는 그 밖의 동작 { run, isValid, timer }
 
   const controlsHidden = () => document.body.classList.contains('controls-hidden');
@@ -47,6 +50,16 @@
     clearMulti();
     selectBoard(boards.indexOf(board));
     syncMarks();
+  }
+
+  /** 번호 단축키로 선택한다. 마우스가 점수판 위에 없어도 무엇을 골랐는지 보이게 테두리를 잠깐 띄운다. */
+  function pickNumber(number) {
+    const board = boards[number - 1];
+    if (!board) return;
+    clearTimeout(flashTimer);
+    flashed = board;
+    flashTimer = setTimeout(() => { flashed = null; syncMarks(); }, PICK_FLASH_MS);
+    pick(board);
   }
 
   /** Ctrl+클릭: 함께 선택한 목록에 넣거나 뺀다. 패널은 마지막에 고른 점수판을 따른다. */
@@ -230,6 +243,7 @@
       node.classList.toggle('is-selected', selected);
       node.classList.toggle('is-multi-selected', multi.has(board));
       node.classList.toggle('is-hovered', board === hovered);
+      node.classList.toggle('is-flashed', board === flashed);
       node.querySelector('.board-mark-tag').textContent = multi.has(board) && !selected ? '함께 선택됨'
         : slot ? `선택됨 · ${board.id}번 빈 점수판` : board.state.manualMode ? '선택됨 · 수동 점수판' : '선택됨 · 라인업/스탯 표시 중';
       node.querySelector('.board-mark-remove').setAttribute('aria-label', `${board.id}번 점수판 지우기`);
@@ -284,7 +298,9 @@
 
   let toast = null;
   let toastTimer = null;
+  let toastUndo = null;
   function hideToast() {
+    toastUndo = null;
     clearTimeout(toastTimer);
     toast?.classList.remove('is-visible');
   }
@@ -300,6 +316,7 @@
     const text = document.createElement('span');
     text.textContent = message;
     toast.replaceChildren(text);
+    toastUndo = withUndo ? undoStack.at(-1) : null;
     if (withUndo) {
       const key = shortcutLabel(shortcutBinding(shortcutActions.find(action => action[0] === 'undo')));
       toast.append(createButton('board-toast-undo', key === '미지정' ? '되돌리기' : `되돌리기 ${key}`, undo));
@@ -390,8 +407,10 @@
     showBoardToast(message, true);
   }
 
-  /** 되돌릴 수 있는 시간이 지난 점수판을 버린다. */
+  /** 만료되거나 직접 복구한 동작과 해당 알림만 정리한다. */
   function forgetUndo(item) {
+    if (toastUndo === item) hideToast();
+    item.unsubscribe?.();
     clearTimeout(item.timer);
     undoStack.splice(undoStack.indexOf(item), 1);
     item.entries?.forEach(({ board }) => releaseBoardTheme(board));
@@ -400,12 +419,26 @@
   /**
    * 점수판 삭제가 아닌 동작도 같은 알림과 Ctrl+Z로 되돌릴 수 있게 한다.
    * @param {string} message 알림 글 @param {() => void} run 되돌리는 동작 @param {() => boolean} isValid 아직 되돌릴 것이 있는지(그사이 직접 되돌렸으면 false)
+   * @param {string} [settingCategory] 직접 복구했는지 확인할 설정 항목
    */
-  function offerUndo(message, run, isValid) {
+  function offerUndo(message, run, isValid, settingCategory) {
     const item = { run, isValid };
+    // 설정을 직접 바꾸면 이전 OFF 기록이 이후의 변경까지 되돌리지 않도록 제거한다.
+    if (settingCategory) {
+      const changed = event => {
+        if (event.detail.category === settingCategory && !isValid()) forgetUndo(item);
+      };
+      document.addEventListener('settings:change', changed);
+      item.unsubscribe = () => document.removeEventListener('settings:change', changed);
+    }
     item.timer = setTimeout(() => forgetUndo(item), UNDO_MS);
     undoStack.push(item);
     showBoardToast(message, true);
+  }
+
+  /** 다른 곳에서 직접 복구해 더 되돌릴 것이 없는 동작과 그 알림을 정리한다. */
+  function forgetInvalidUndo() {
+    undoStack.filter(item => item.isValid?.() === false).forEach(forgetUndo);
   }
 
   /** 마지막으로 지운 점수판을 원래 순서와 선택으로 되살린다. @returns {boolean} 되돌릴 것이 있었으면 true */
@@ -496,11 +529,11 @@
   };
   window.syncBoardSlots = syncSlots;
   window.boardEditing = {
-    add, undo, offerUndo, removeSelected, targets, pick, toggleMulti, isSlot, isUnused, label: boardLabel, notify: showBoardToast, remove: removeBoards,
+    add, undo, offerUndo, forgetInvalidUndo, removeSelected, targets, pick, toggleMulti, isSlot, isUnused, label: boardLabel, notify: showBoardToast, remove: removeBoards,
     /** 여러 개를 함께 선택한 상태에서 이 점수판도 들어 있는지 */
     isMulti: board => multi.has(board),
     /** 단축키 Alt+1~4 */
-    pickNumber: number => { if (boards[number - 1]) pick(boards[number - 1]); },
+    pickNumber,
   };
   syncSlots();
 })();
