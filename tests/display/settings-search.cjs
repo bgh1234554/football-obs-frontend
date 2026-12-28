@@ -91,7 +91,7 @@ const { openPage } = require('../helpers');
     await about.press('Enter');
     assert.deepEqual(await page.evaluate(() => [aboutMoves.at(-1), document.querySelectorAll('#about-rendered section')[1].hidden, document.getElementById('aboutSearchResults').hidden]),
       ['지운 점수판은 되돌리기로 복원', false, true]);
-    await about.fill('없는안내');
+    await about.fill('없는-안내');
     assert.equal(await page.locator('.about-search-status').textContent(), '검색 결과가 없습니다.');
     await about.press('Escape'); await about.press('Escape');
     assert.equal(await about.inputValue(), '');

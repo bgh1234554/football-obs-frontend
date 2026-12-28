@@ -118,7 +118,10 @@
     const row = createQuickSettingRow(category, true);
     const input = row.querySelector('input');
     input.dataset.boardName = category;
-    input.addEventListener('change', () => setBoardLongName(category, input.checked));
+    // 설정을 저장하면 스위치가 지금 표시(짧은 이름)에 맞춰 바로 꺼지므로, 사용자가 고른 값을 먼저 기억한다.
+    let on = input.checked;
+    input.addEventListener('change', () => { on = input.checked; }, true);
+    input.addEventListener('change', () => setBoardLongName(category, on));
     // 메뉴를 만든 뒤 화면에 붙어야 같은 설정의 스위치를 함께 맞출 수 있다.
     queueMicrotask(() => syncSwitchUi(category));
     return row;
@@ -445,7 +448,6 @@
       el.awayNote.classList.toggle('manual-editable', !!state.manualMode && !!state.noteEnabled);
       el.awayNote.title = state.noteEnabled ? (state.manualMode ? '클릭해서 원정 득점자 편집' : '클릭해서 득점자 표시 설정') : '';
     }
-    if(el.noteOn) el.noteOn.checked = !!state.noteEnabled;
     if ($('boardPosition')) $('boardPosition').value = state.boardPosition || 'center';
     syncBoardPositionButtons();
     if(el.inNoteStroke) el.inNoteStroke.value = state.colors.noteStroke;
@@ -528,6 +530,7 @@
 
   /** 테마 탭의 점수판별 입력과 전술판 토큰 색상을 지금 다루는(선택된) 점수판 값으로 맞춘다. */
   function syncSelectedBoardControls(){
+    if(el.noteOn) el.noteOn.checked = !!state.noteEnabled;
     if($('homeLogoScale')) $('homeLogoScale').value = state.homeLogoScale;
     if($('awayLogoScale')) $('awayLogoScale').value = state.awayLogoScale;
     if($('homeLogoX')) $('homeLogoX').value = state.homeLogoX;
@@ -605,14 +608,15 @@
    * @returns {void}
    */
   function renderScoreboardLogos() {
+    const board = currentBoard(); // 분석이 끝날 때는 다른 점수판이 선택돼 있을 수 있다
     for (const side of ['home', 'away']) {
       // UNL 장식에는 팀 로고 보정을 적용하지 않는다. 테마를 떠나면 캐시된 보정을 복원한다.
       if (el[`${side}Logo`]?.closest('.fsm-board')?.dataset.fsmTheme === 'unl') continue;
       LogoTrim.render(el[`${side}Logo`], state[`${side}Logo`], ready => {
         // 실제 보이는 경계가 준비된 뒤 외곽색을 판정해야 원본의 투명 여백을 로고 색으로
         // 오인하지 않는다. 분석 완료 시점의 최신 팀 색상도 콜백 안에서 다시 읽는다.
-        ScoreboardLogoContrast.render(el[`${side}Logo`], el[`${side}Card`],
-          chromaSafe(state.colors[`${side}Bg`]), chromaSafe(state.colors[`${side}Text`]), ready);
+        runForBoard(board, () => ScoreboardLogoContrast.render(el[`${side}Logo`], el[`${side}Card`],
+          chromaSafe(state.colors[`${side}Bg`]), chromaSafe(state.colors[`${side}Text`]), ready));
       }, { fill: scoreboardLogoNeedsFill(el[`${side}Logo`]) });
     }
   }
@@ -1312,8 +1316,9 @@
   }
 
   // [점수판 여러 개일 때의 자동 배율과 이름 줄이기]
+  // 점수판이 여러 개면 자리가 남아도 팀 이름은 짧은 이름으로 쓴다(1단계). 득점자가 늘 때 방송 중에 이름이 바뀌지 않게 한다.
   // 슬라이더로 직접 정하지 않았으면 모든 경기가 한 줄에 들어가는 가장 큰 배율(60%까지)을 쓴다. 60%에도 안 들어가면
-  // 팀 이름을 짧은 이름으로(1단계), 득점자 글자를 12px까지 작게, 득점자 이름까지 짧은 이름으로(2단계, 13px부터 12px까지)
+  // 득점자 글자를 12px까지 작게, 득점자 이름까지 짧은 이름으로(2단계, 13px부터 12px까지)
   // 차례로 바꿔 보고, 그래도 안 되면 두 줄로 놓는다.
   // 두 줄도 같은 순서로 정하며, 배율이 줄마다 다르면 어색하므로 두 줄이 모두 들어가는 하나의 배율을 쓴다.
   // 두 줄의 마지막 단계도 60%에 안 들어가면 60%로 놓고 득점자 글자만 더 줄인다. 직접 정한 배율은 그대로 두고 이름과 줄 수만 정한다.
@@ -1321,9 +1326,9 @@
   const WATCH_BOARD_SCALE_MIN = 50; // 같이보기는 점수판 자리가 화면 폭의 80%쯤이라 조금 더 줄인다
   let fittedBoardScale = null;
   let boardFit = null;               // 지금 적용한 배치 { pct, level, minPx, rows }
-  // 이름을 줄이는 단계. 0 설정대로, 1 팀 이름을 짧게, 2 득점자 이름도 짧게. 화면 표시만 바꾸고 state는 그대로 둔다.
+  // 이름을 줄이는 단계. 0 설정대로(점수판 하나), 1 팀 이름을 짧게, 2 득점자 이름도 짧게. 화면 표시만 바꾸고 state는 그대로 둔다.
   var boardNameLevel = 0;
-  /** 설정은 풀네임인데 자리가 모자라 지금 짧은 이름으로 보이는지. @param {'teamName'|'scorer'} category */
+  /** 설정은 풀네임인데 점수판이 여러 개라 지금 짧은 이름으로 보이는지. @param {'teamName'|'scorer'} category */
   function isBoardNameShortened(category) {
     return boards.length > 1 && boardNameLevel >= (category === 'scorer' ? 2 : 1)
       && getSetting(category) === 'long' && !state.boardLongNames?.[category];
@@ -1364,11 +1369,11 @@
   function fitBoards() {
     const max = savedBoardScale();
     const staged = stagedBoards();
-    if (staged.length < 2 || !boardStageWrap.clientWidth) return { pct: max, level: 0, minPx: NOTE_MIN_SCREEN_PX, rows: 1 };
+    if (staged.length < 2 || !boardStageWrap.clientWidth) return { pct: max, level: staged.length < 2 ? 0 : 1, minPx: NOTE_MIN_SCREEN_PX, rows: 1 };
     const min = isBoardScaleAuto() ? Math.min(max, isWatchStage() ? WATCH_BOARD_SCALE_MIN : BOARD_SCALE_MIN) : max;
     const half = Math.ceil(staged.length / 2);
     const plans = [[staged], [staged.slice(0, half), staged.slice(half)]]
-      .flatMap(rows => [[0, NOTE_MIN_SCREEN_PX], [1, NOTE_MIN_SCREEN_PX], [1, NOTE_TIGHT_SCREEN_PX], [2, NOTE_MIN_SCREEN_PX], [2, NOTE_TIGHT_SCREEN_PX]]
+      .flatMap(rows => [[1, NOTE_MIN_SCREEN_PX], [1, NOTE_TIGHT_SCREEN_PX], [2, NOTE_MIN_SCREEN_PX], [2, NOTE_TIGHT_SCREEN_PX]]
         .map(([level, minPx]) => ({ rows, level, minPx })));
     const fits = (plan, pct, ratio = 1) => boardRowsFit(plan.rows, pct, ratio, plan.level, plan.minPx);
     const found = plans.find(plan => fits(plan, min));

@@ -611,14 +611,36 @@
     if (hold!==key) glow.held.clear();
     return glow;
   }
-  /** 화면에 없는 다른 경기의 이벤트는 본 것으로만 기록한다. 응답이 바뀐 경기만 다시 센다. */
+  /** 화면에 없는 다른 경기의 이벤트는 본 것으로만 기록한다. 응답이 바뀐 경기만 다시 센다. 곧 보여 줄 경기는 그때 강조하도록 남겨 둔다. */
   function markOthersSeen(visible) {
     for (const board of v.others.list()) {
       const glow = glowOf(board.id);
-      if (board===visible || !v.others.isFixture(board) || glow.data===board.poll.data) continue;
+      if (board===visible || holdQueue.includes(board.id) || !v.others.isFixture(board) || glow.data===board.poll.data) continue;
       glow.data = board.poll.data;
       const data = v.others.eventData(board);
       syncGlow(window.evCreateBoardRows(board,data),false,board.id,data);
+    }
+  }
+  /**
+   * 숨긴 이벤트가 있으면 오른쪽 조작 열(교체 명단의 '홈 편집' 자리)에 관리 버튼을 둔다.
+   * 다른 뷰의 '숨김 N' 버튼(evHideCreateManageButton)을 그대로 받아 클릭 동작(관리 창 / 새 창 모드)을 공유한다.
+   */
+  function syncHiddenButton(data) {
+    strip.querySelector('.wt-hidden-events')?.remove();
+    const hidden = window.evHideCreateManageButton?.(String(data?.matchInfo?.fixtureId ?? '').trim());
+    if (hidden) {
+      const count = hidden.querySelector('.ev-filter-badge')?.textContent || '';
+      hidden.className = 'wt-control wt-btn dp-side-edit-btn wt-hidden-events';
+      // 눈 가림 아이콘은 그대로 두고 글자만 바꾼다. 창이 낮으면(wt-low) 글자를 숨기고 패널 선택 줄 끝에 아이콘 + 개수로 붙인다(watch.css).
+      hidden.querySelectorAll('span').forEach(el => el.remove());
+      const label = document.createElement('span');
+      label.className = 'wt-hidden-long';
+      label.textContent = '숨긴 이벤트';
+      const num = document.createElement('span');
+      num.className = 'wt-hidden-count';
+      num.textContent = count;
+      hidden.append(label, num);
+      strip.append(hidden);
     }
   }
   // 공통 이벤트 렌더러가 만든 새 행에서 현재 페이지에 해당하는 부분만 꺼낸다. 원본 패널의 필터나 스크롤 위치는 변경하지 않는다.
@@ -632,6 +654,7 @@
       content.classList.add('wt-no-events');
       content.textContent = '아직 이벤트가 없습니다';
       sectionCount = sectionItems = 1;
+      syncHiddenButton(data); // 이벤트를 모두 숨긴 경기도 여기서 되돌릴 수 있어야 한다
       return;
     }
     // 페이지당 이벤트 수 배치:
@@ -710,24 +733,7 @@
       content.append(row);
     });
     paginate(type,content,rows,per);
-    // 숨긴 이벤트가 있으면 오른쪽 조작 열(교체 명단의 '홈 편집' 자리)에 관리 버튼을 둔다.
-    // 다른 뷰의 '숨김 N' 버튼(evHideCreateManageButton)을 그대로 받아 클릭 동작(관리 창 / 새 창 모드)을 공유한다.
-    strip.querySelector('.wt-hidden-events')?.remove();
-    const hidden = window.evHideCreateManageButton?.(board ? String(data.matchInfo.fixtureId) : undefined);
-    if (hidden) {
-      const count = hidden.querySelector('.ev-filter-badge')?.textContent || '';
-      hidden.className = 'wt-control wt-btn dp-side-edit-btn wt-hidden-events';
-      // 눈 가림 아이콘은 그대로 두고 글자만 바꾼다. 창이 낮으면(wt-low) 글자를 숨기고 패널 선택 줄 끝에 아이콘 + 개수로 붙인다(watch.css).
-      hidden.querySelectorAll('span').forEach(el => el.remove());
-      const label = document.createElement('span');
-      label.className = 'wt-hidden-long';
-      label.textContent = '숨긴 이벤트';
-      const num = document.createElement('span');
-      num.className = 'wt-hidden-count';
-      num.textContent = count;
-      hidden.append(label, num);
-      strip.append(hidden);
-    }
+    syncHiddenButton(data);
     for (const tag of content.querySelectorAll('.wt-player[data-role]')) {
       if (tag.scrollWidth > tag.clientWidth) delete tag.dataset.role;
     }

@@ -147,9 +147,11 @@
     const label = $('selected-fixture-id');
     if (label) label.textContent = id || '-';
     fixtureInlineWraps.forEach(wrap => {
-      wrap.style.display = id ? '' : 'none';
+      // 일정 탭의 칸은 메뉴와 달리 일정에서 고른 경기를 보여 준다.
+      const shownId = wrap.contains(label) ? id : currentFixtureId;
+      wrap.style.display = shownId ? '' : 'none';
       // 인라인 스타일 속성을 CSS에서 검색하면 선수 이름 폭을 바꿀 때마다 스타일을 재계산한다.
-      wrap.classList.toggle('is-empty', !id);
+      wrap.classList.toggle('is-empty', !shownId);
     });
   }
 
@@ -2094,7 +2096,8 @@
       withBoard(board, () => {
         const data = window.evHideApplyToFixtureData(_lastFixtureData);
         _lastFixtureData = data;
-        applyFixtureToState(data, { resetRunning: false });
+        // 수동 모드의 점수, 팀 이름, 득점자는 사용자가 입력한 값이므로 덮지 않는다.
+        if (!state.manualMode) applyFixtureToState(data, { resetRunning: false });
         if (_flashSnapshot) _flashSnapshot = scoreFlashSnapshot();
         saveFixtureCache(board.poll.cacheId || data?.matchInfo?.fixtureId, data);
       });
@@ -2136,9 +2139,9 @@
       category !== 'noteShowPenaltyMisses' &&
       category !== 'noteShowRedCards'
     ) return;
-    // 서브 점수판도 이름 표기/로고 설정을 따라가도록 경기가 있는 모든 점수판에 다시 적용한다.
+    // 서브 점수판도 이름 표기/로고 설정을 따라가도록 경기가 있는 모든 점수판에 다시 적용한다. 수동 모드는 입력값을 유지한다.
     boards.forEach(board => {
-      if (board.poll.data) withBoard(board, () => applyFixtureToState(board.poll.data, { resetRunning: false }));
+      if (board.poll.data && !board.state.manualMode) withBoard(board, () => applyFixtureToState(board.poll.data, { resetRunning: false }));
     });
   });
 

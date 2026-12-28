@@ -117,7 +117,7 @@
 
   // ─── 카메라 뷰 / 대시보드 뷰 패널 ───────────────────────────────────────────
 
-  let viewId = null;   // 이벤트를 보고 있는 점수판
+  let viewBoard = null; // 이벤트를 보고 있는 점수판. 번호는 점수판을 지우면 바뀌므로 객체로 기억한다.
   let revision = 0;    // 설정, 닉네임, 필터처럼 점수판 값에 없는 변화
   let fontRevision = 0;
   let wasAvailable = false;
@@ -125,11 +125,11 @@
 
   function viewed() {
     const fixtures = list().filter(isFixture);
-    return fixtures.find(board => board.id === viewId) || playing()[0] || fixtures[0] || null;
+    return fixtures.find(board => board === viewBoard) || playing()[0] || fixtures[0] || null;
   }
 
   function pick(id) {
-    viewId = id;
+    viewBoard = boards.find(board => board.id === id) || null;
     render();
     window.lpStatOtherMatchPicked?.();
   }
@@ -138,8 +138,8 @@
   function next() {
     const matches = playing();
     const index = matches.indexOf(viewed());
-    const following = index < 0 ? null : matches[index+1];
-    viewId = following?.id ?? null;
+    const following = (index < 0 ? null : matches[index+1]) || null;
+    viewBoard = following;
     if (following) render();
     return !!following;
   }
@@ -156,8 +156,10 @@
 
   /** 이벤트 목록. 내용이 그대로면 읽던 위치와 페이지를 유지하도록 다시 만들지 않는다. */
   function renderEvents(target, board) {
-    const rows = window.evCreateBoardRows(board,eventData(board)).map(row => row.create());
-    const html = board.id+rows.map(row => row.outerHTML).join('');
+    const items = window.evCreateBoardRows(board,eventData(board));
+    const rows = items.map(item => item.create());
+    // 모양이 같아도 가리키는 이벤트가 바뀌었으면 다시 만든다. 이전 줄은 바뀌기 전 이벤트를 수정하거나 숨긴다.
+    const html = board.id+rows.map((row,index) => (items[index].event?._hideSig || '')+row.outerHTML).join('');
     if (target._html === html) return fitEvents(target);
     target._html = html;
     const previous = target.dataset.eventBoard === String(board.id) ? target.querySelector('.ev-list')?.scrollTop || 0 : 0;
@@ -236,7 +238,7 @@
     document.querySelectorAll(SELECTOR).forEach(panel => observer.observe(panel));
   });
 
-  window.OtherMatches = {make,shownBoard,list,isFixture,playing,available,eventData,describe,createRow,fitRow,hasKickoff,createSummary,render,next,restart:() => { viewId = null; }};
+  window.OtherMatches = {make,shownBoard,list,isFixture,playing,available,eventData,describe,createRow,fitRow,hasKickoff,createSummary,render,next,restart:() => { viewBoard = null; }};
   /** 다른 점수판의 경기 응답이나 점수가 바뀌었을 때(fixture.js, render.js). */
   window.syncOtherMatches = schedule;
 })();

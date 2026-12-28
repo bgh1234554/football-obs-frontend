@@ -85,11 +85,14 @@
   }
 
   // 선택되지 않은 점수판의 클릭과 Enter/Space는 여기서 끝낸다(선택만).
+  // 시계의 시작/정지 버튼은 선택을 바꾸지 않고 그 점수판에 바로 적용한다(timer.js).
+  const isClockButton = node => !!node.closest?.('.clock-hover-controls button');
   wrap.addEventListener('click', event => {
     const board = boardOfNode(event.target);
     if (!board || boards.length < 2) return;
     const toggle = event.ctrlKey || event.metaKey;
     if (board === selectedBoard() && !toggle) { clearMulti(); return; }
+    if (!toggle && isClockButton(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     // 누른 팀 이름 등에 초점이 남으면 다음 Space가 시계가 아니라 그 편집창을 연다.
@@ -101,7 +104,7 @@
   wrap.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const board = boardOfNode(event.target);
-    if (!board || board === selectedBoard()) return;
+    if (!board || board === selectedBoard() || isClockButton(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     pick(board);
@@ -475,6 +478,11 @@
         if (state.manualMode || !board.poll.cacheId) return;
         if (board.poll.data) {
           saveFixtureCache(board.poll.cacheId, board.poll.data);
+          // 다른 경기를 불러오던 중에 지웠으면 그 요청은 버리고, 되살린 경기를 계속 조회한다.
+          if (_lastFetchId !== board.poll.cacheId) {
+            _lastFetchId = board.poll.cacheId;
+            _fetchSeq += 1;
+          }
           schedulePoll(board.poll.data);
         } else refetchRestoredBoard(board, board.poll.cacheId);
       });

@@ -1606,7 +1606,8 @@ function evCreateFilterUi(filterOptions) {
   shell.className = 'ev-filter-shell';
 
   // 숨긴 이벤트가 있을 때만 필터 버튼 왼쪽에 관리 버튼 (event-hide.js).
-  const hideManageBtn = typeof window.evHideCreateManageButton === 'function' ? window.evHideCreateManageButton() : null;
+  const hideManageBtn = typeof window.evHideCreateManageButton === 'function' 
+    ? window.evHideCreateManageButton(String(window._eventsLastData?.matchInfo?.fixtureId ?? '').trim()) : null;
   if (hideManageBtn) shell.appendChild(hideManageBtn);
 
   const button = document.createElement('button');

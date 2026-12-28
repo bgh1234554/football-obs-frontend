@@ -478,6 +478,23 @@ const draftRoot = path.resolve(process.argv[2] || root);
       await page.clock.runFor(5400);
     }
     assert(order[0].startsWith('mb-1') && order[0].includes('첫째경기득점자') && order[1].startsWith('mb-2') && order[1].includes('둘째경기득점자'), JSON.stringify(order));
+    // 알림이 보이는 점수판의 경기를 바꾸면 기다리던 다른 점수판의 알림을 바로 이어서 보여 준다.
+    await page.evaluate(async () => {
+      multiGoal('mb-2', '바뀔경기득점자', 65); multiGoal('mb-1', '기다린득점자', 66);
+      await multiPoll('mb-2', multiSub); await multiPoll('mb-1', boards[0]);
+    });
+    await page.clock.runFor(100);
+    assert.match(await notice().locator('.ev-row').innerText(), /바뀔경기득점자/);
+    await page.evaluate(async () => {
+      multiFixtures['mb-3'] = structuredClone(multiFixtures['mb-2']);
+      Object.assign(multiFixtures['mb-3'].matchInfo, { fixtureId: 'mb-3' });
+      await multiPoll('mb-3', multiSub);
+    });
+    await page.clock.runFor(100);
+    assert.match(await notice().locator('.ev-row').innerText(), /기다린득점자/);
+    await page.clock.runFor(5400);
+    assert.equal(await notice().count(), 0);
+    await page.evaluate(() => multiPoll('mb-2', multiSub));
     // 점수판이 두 줄이면 첫 줄 띠와 둘째 줄 띠 사이 가운데 높이에 뜬다.
     await page.evaluate(async () => {
       window.multiExtra = [addBoard(createBoardRoot()), addBoard(createBoardRoot())];

@@ -397,7 +397,8 @@
     const markers = allRows.filter(row => row.dataset.evMarkerKey);
     const keys = new Set(rows.map(row => row.dataset.evKey));
     // 다른 경기로 바뀌면 이 점수판 이전 경기의 대기 중·표시 중인 이벤트를 치운다.
-    if (fixtureId !== memory.fixtureId) { resetBoard(board); memory.seenMarkerKeys = new Set(); }
+    // 그 알림이 보이는 중이었으면 기다리던 다른 점수판의 알림을 이어서 보여 준다.
+    if (fixtureId !== memory.fixtureId) { resetBoard(board); showNext(); memory.seenMarkerKeys = new Set(); }
     const seenMarkerKeys = memory.seenMarkerKeys;
     const sameFixture = fixtureId && fixtureId === memory.fixtureId && seenKeys;
     const latestByKey = new Map(rows.map(row => [row.dataset.evKey, row]));

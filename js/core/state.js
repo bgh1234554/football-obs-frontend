@@ -304,6 +304,7 @@
       try { write(); return true; } catch (e) { if (!isQuotaError(e)) throw e; return false; }
     };
     try{
+      const previousState = localStorage.getItem(SKEY);
       if (tryWrite()) return;
       // 선택이 바뀌면 같은 점수판이 잠시 두 키에 겹칠 수 있다. 어차피 새로 쓸 목록을 비우고 한 번 더 시도한다.
       const previousList = saveList ? localStorage.getItem(BOARDS_KEY) : null;
@@ -325,7 +326,11 @@
         return;
       }
       // 로고를 전부 비워도 여전히 용량 초과면(다른 값이 큰 경우 등) 이번 저장만 건너뛴다.
-      if (previousList) try { localStorage.setItem(BOARDS_KEY, previousList); } catch {}
+      // 선택된 점수판만 새 값으로 남아 목록과 어긋나지 않게 둘 다 이전 값으로 되돌린다.
+      try {
+        if (previousState != null) localStorage.setItem(SKEY, previousState);
+        if (previousList) localStorage.setItem(BOARDS_KEY, previousList);
+      } catch {}
       console.warn('Logo data was too large to save to localStorage; this change will be lost on reload.');
     }catch(e){ console.warn('저장 실패 (' + SKEY + '):', e); }
   }

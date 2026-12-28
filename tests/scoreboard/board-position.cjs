@@ -275,7 +275,7 @@ const root = path.resolve(__dirname, '../..');
         const two=await trio('팀 이름',`12' ${'가'.repeat(30)}`);
         assert(two.zooms.length===1&&two.zooms[0]>=.6,JSON.stringify(two));assert.deepEqual(two.rows,[0,0,1],JSON.stringify(two));
         assert.deepEqual((await trio('팀 이름','')).rows,[0,0,0]);
-        // 최소 배율에도 한 줄에 안 들어가면 팀 이름, 득점자 이름 순서로 짧은 이름을 쓰고, 그래도 안 되면 같은 배율의 두 줄로 놓는다. 저장된 이름은 그대로다.
+        // 팀 이름은 자리가 남아도 짧은 이름을 쓴다. 최소 배율에도 한 줄에 안 들어가면 득점자도 짧은 이름을 쓰고, 그래도 안 되면 같은 배율의 두 줄로 놓는다. 저장된 이름은 그대로다.
         const named=async(long,scorerLong,scorerShort)=>{
           await page.evaluate(([long,scorerLong,scorerShort])=>boards.forEach((board,index)=>withBoard(board,()=>{
             state.manualMode=false;
@@ -289,11 +289,11 @@ const root = path.resolve(__dirname, '../..');
         };
         const longTeam='이름이 아주 길고 긴 축구 팀',longScorer='아주'.repeat(20);
         for(const [args,rows,team,note] of [
-          [['팀 이름'],[0,0,0],'팀 이름',''],
+          [['팀 이름'],[0,0,0],'짧은',''],
           [[longTeam],[0,0,0],'짧은',''],
           [[longTeam,longScorer,'득점자'],[0,0,0],'짧은',"12' 득점자"],
           [[longTeam,'아주 긴 이름의 득점자 선수와 친구들','아주'.repeat(30)],[0,0,1],null,null],
-          [['팀 이름'],[0,0,0],'팀 이름',''],
+          [['팀 이름'],[0,0,0],'짧은',''],
         ]){
           const r=await named(...args),label=JSON.stringify({args,r});
           assert.deepEqual(r.rows,rows,label);assert(r.zooms.length===1&&r.zooms[0]>=.6&&r.inside,label);
@@ -310,6 +310,15 @@ const root = path.resolve(__dirname, '../..');
         assert.deepEqual((await longNames()).filter((_,i)=>i%2),[false,longScorer]);
         await page.evaluate(()=>setBoardLongName('teamName',true));
         assert.deepEqual(await longNames(),[false,false,longTeam,longScorer]);
+        await page.evaluate(()=>resetBoardScale());
+        assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
+        // 메뉴 스위치로 켜도 자리가 모자라 줄어든 이름이 풀네임으로 고정된다.
+        assert.deepEqual(await page.evaluate(()=>{
+          setSetting('teamName','short');
+          const row=createBoardNameRow('teamName');document.body.append(row);
+          row.querySelector('input').click();row.remove();
+          return [getSetting('teamName'),!!state.boardLongNames?.teamName];
+        }),['long',true]);
         await page.evaluate(()=>resetBoardScale());
         assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
         // 득점자 이름이 조금씩 길어지면 글자를 먼저 작게 하고, 그다음 짧은 이름, 두 줄 순서로 넘어간다.
@@ -336,11 +345,13 @@ const root = path.resolve(__dirname, '../..');
       const names=stagedBoards().map(({root})=>boardPartIn(root,'homeName').textContent.trim());
       boards[1].state.colors.homeBg='#123456';selectBoard(1);
       const input=el.inHomeBg?.value;selectBoard(0);
-      return {hidden,names,input,common:boards.every(board=>board.state.radiusMode==='sharp')};
+      withBoard(boards[1],render);
+      return {hidden,names,input,noteOn:el.noteOn.checked,common:boards.every(board=>board.state.radiusMode==='sharp')};
     });
     assert.deepEqual([shared.hidden,shared.common],[[true,false,false,false],true]);
     assert.deepEqual(shared.names,['선택된 팀','홈 팀 2','홈 팀 3','홈 팀 4']);
     assert.equal(shared.input,'#123456');
+    assert.equal(shared.noteOn,false,'다른 점수판을 다시 그려도 선택된 점수판의 득점자 표시 스위치는 그대로다');
     // 하나로 돌아오면 원래 배치와 높이가 된다.
     await page.evaluate(()=>{boards.splice(1).forEach(board=>board.root.remove());document.dispatchEvent(new CustomEvent('boards:change'));
       state.noteEnabled=true;state.boardScale=75;state.boardPosition='left';applyBoardScale(75);render();});

@@ -85,4 +85,10 @@
   color: inherit; font: inherit; font-size: 12px; line-height: 1; white-space: nowrap; cursor: pointer;
   background: rgba(var(--ui-ink-rgb, 255, 255, 255), .07); border: 1px solid var(--line); border-radius: 6px;
 }
+/* 좁은 패널에서는 가운데 페이지 버튼과 겹치므로 버튼을 차례로 놓는다. */
+@container (max-width: 280px) {
+  [data-team-fixtures-panel] .st-controls { flex-wrap: wrap; }
+  [data-team-fixtures-panel] :is(.st-controls .st-pause, .tf-team-toggle) { position: static; transform: none; }
+  [data-team-fixtures-panel] .tf-team-toggle { order: -1; }
+}
 .tf-team-toggle:hover { background: rgba(var(--control-accent-rgb), .22); }

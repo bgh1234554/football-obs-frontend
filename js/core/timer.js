@@ -298,15 +298,21 @@
         // 버튼의 기본 키보드 클릭을 편집 확정이나 전역 단축키로 중복 처리하지 않는다.
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
       });
-      button.addEventListener('click', () => {
-        if (button.dataset.fsmPart === 'clockStop') {
-          leaveClockAuto();
-          pauseClockTimer();
-          const checkpoint = [6300, 5400, 2700, 0].find(seconds => seconds <= state.seconds);
-          setClockSeconds(checkpoint);
-        } else toggleClockRunning();
-        render();
-        persist();
+      // 선택되지 않은 점수판의 버튼도 선택을 바꾸지 않고 그 점수판 시계에 적용한다.
+      button.addEventListener('click', event => {
+        const board = boardOfNode(button);
+        withBoard(board, () => {
+          if (button.dataset.fsmPart === 'clockStop') {
+            leaveClockAuto();
+            pauseClockTimer();
+            const checkpoint = [6300, 5400, 2700, 0].find(seconds => seconds <= state.seconds);
+            setClockSeconds(checkpoint);
+          } else toggleClockRunning();
+          render();
+          persist();
+        });
+        // 마우스로 누른 다른 점수판 버튼에 초점이 남으면 다음 Space가 선택된 점수판 대신 그 버튼을 누른다.
+        if (event.detail && board !== selectedBoard()) button.blur();
       });
     });
   });

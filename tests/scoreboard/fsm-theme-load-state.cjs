@@ -129,6 +129,14 @@ const alone={};for(const t of ['aleague','saudi','ligue1']){await page.evaluate(
 await page.evaluate(()=>{const root=document.getElementById('boardStageInner').cloneNode(true);root.removeAttribute('id');root.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));root.style.position='absolute';root.style.top='300px';root.style.left='0';document.getElementById('boardStageWrap').append(root);boards.push(createBoardInstance(2,root,createBoardState()));});
 for(const [a,b] of [['aleague','saudi'],['saudi','aleague'],['ligue1','saudi']]){await page.evaluate(([a,b])=>{applyTheme(a,null);withBoard(boards[1],()=>applyTheme(b,null));},[a,b]);await settle();await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 const [one,two]=await read();assert.deepEqual(one,alone[a],`board 1 ${a} unchanged next to ${b}`);assert.deepEqual(two,alone[b],`board 2 ${b} next to ${a}`);}
+// 도형을 스크립트로 그리는 테마도 ID가 없는 점수판에서 1번 점수판과 같은 모양이다.
+for(const theme of ['azerbaijan','russiancup','danish']){
+ await page.evaluate(theme=>boards.forEach(board=>withBoard(board,()=>applyTheme(theme,null))),theme);await settle();
+ await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+ const drawn=await page.evaluate(()=>boards.map(({root})=>[...root.querySelectorAll('.team-color svg')].filter(svg=>svg.getClientRects().length).map(svg=>[...svg.querySelectorAll('path')].map(p=>p.getAttribute('d')))));
+ assert(drawn[0].length>=2,theme);assert.deepEqual(drawn[1],drawn[0],`${theme}: 두 점수판의 도형이 같다`);
+ assert(await page.evaluate(()=>{const ids=[...document.querySelectorAll('clipPath[id]')].map(n=>n.id);return new Set(ids).size===ids.length;}),`${theme}: clipPath ID는 겹치지 않는다`);
+}
 const shared=await page.evaluate(()=>{boards[0].state.boardScale=77;const r=[boards[1].state.boardScale,boards[1].state.colors.meta===boards[0].state.colors.meta];boards[0].state.colors.homeBg='#123456';r.push(boards[1].state.colors.homeBg!=='#123456');selectBoard(1);r.push(state===boards[1].state,el.homeName===boards[1].el.homeName);selectBoard(0);return r;});
 assert.deepEqual(shared,[77,true,true,true,true],'shared settings, per-board colors and selection');
 await page.evaluate(()=>{boards[1].root.remove();boards.pop();});console.log('PASS concurrent board themes share base stylesheets without overriding each other; shared settings and selection');}

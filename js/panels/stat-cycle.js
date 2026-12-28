@@ -618,6 +618,8 @@ document.addEventListener('pointermove', event => {
   if (event.target.closest?.('.lp-stat, .lp-events-s')) _lpPointerMovedAt = Date.now();
 }, { passive: true });
 
+const _lpCameraVisible = () => !!document.getElementById('page-main-big')?.classList.contains('active');
+
 /**
  * 이벤트나 선수 메뉴, 수정 창이 열려 있거나 누를 줄로 마우스를 옮기는 중인지.
  * 그 사이에 패널이 바뀌면 다른 줄을 누르게 된다.
@@ -650,7 +652,8 @@ function _lpSchedulePage(mode, intervalMs) {
   const pageMs = stPageIntervalMs(intervalMs,count,stListBaselineItems());
   const delay = hold || (_lpStatCycle.manual === mode ? Math.max(intervalMs, pageMs) : pageMs);
   const advance = () => {
-    if (_lpIsEditing()) { _lpAuto.timer = setTimeout(advance, LP_EDITING_RECHECK_MS); return; }
+    // 타구장 소식에서 보는 경기는 대시보드 뷰와 같이 쓰므로, 카메라 뷰가 숨어 있는 동안에는 넘기지 않는다.
+    if (_lpIsEditing() || (mode === 'others' && !_lpCameraVisible())) { _lpAuto.timer = setTimeout(advance, LP_EDITING_RECHECK_MS); return; }
     _lpAuto.timer = null;
     const last = (state.pages?.length || 1) - 1;
     const next = hold ? last : state.index + (state.reverse ? -1 : 1);
@@ -891,7 +894,7 @@ function lpStatAutoAdvance() {
   const nextMode = _lpNextCycleMode();
   if (!nextMode) return;
   if (nextMode === 'fixtures') _lpStatCycle.fixturesPage = 0;
-  if (nextMode === 'others') window.OtherMatches?.restart();
+  if (nextMode === 'others' && _lpCameraVisible()) window.OtherMatches?.restart();
   // 스탯 모드가 마지막 페이지까지 자동 스와이프된 뒤 다음 모드로 넘어간 것이므로,
   // 한 바퀴 돌아 다시 스탯 모드로 들어올 때는 첫 페이지부터 보여준다.
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();

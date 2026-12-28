@@ -2458,6 +2458,7 @@ function adjustScoreboardWidth(doc = document) {
     }
   }
 
+  let triangleClipCount = 0; // clipPath ID는 점수판이 여러 개여도 겹치지 않아야 한다
   /** 덴마크 테마 — 팀 컬러 칸마다 타이머와 같은 기울기의 SVG 삼각형(번호색 선 포함)을 한 번만 만들어 넣는다. */
   function ensureDanishTriangles() {
     const namespace = 'http://www.w3.org/2000/svg';
@@ -2474,7 +2475,7 @@ function adjustScoreboardWidth(doc = document) {
       fill.setAttribute('d', 'M0 0 H1 V1 Z');
       const defs = document.createElementNS(namespace, 'defs');
       const clip = document.createElementNS(namespace, 'clipPath');
-      const clipId = `danish-triangle-clip-${panel.id}`;
+      const clipId = `danish-triangle-clip-${++triangleClipCount}`;
       clip.setAttribute('id', clipId);
       const clipShape = document.createElementNS(namespace, 'path');
       clipShape.setAttribute('d', 'M0 0 H1 V1 Z');
@@ -2499,10 +2500,10 @@ function adjustScoreboardWidth(doc = document) {
       svg.setAttribute('class', 'russiancup-triangle');
       svg.setAttribute('viewBox', '0 0 48 48');
       svg.setAttribute('aria-hidden', 'true');
-      const shape = panel.id === 'homeColor' ? 'M0 0 H48 L0 48 Z' : 'M0 48 H48 V0 Z';
+      const shape = panel.dataset.fsmPart === 'homeColor' ? 'M0 0 H48 L0 48 Z' : 'M0 48 H48 V0 Z';
       const defs = document.createElementNS(namespace, 'defs');
       const clip = document.createElementNS(namespace, 'clipPath');
-      const id = `russiancup-clip-${panel.id}`;
+      const id = `russiancup-clip-${++triangleClipCount}`;
       clip.setAttribute('id', id);
       const clipShape = document.createElementNS(namespace, 'path');
       clipShape.setAttribute('d', shape);
@@ -2579,8 +2580,8 @@ function adjustScoreboardWidth(doc = document) {
       return `L${toward(prev)} Q${x} ${y} ${toward(next)}`;
     }).join(' ') + ' Z';
     // 홈·원정 점수 칸은 같은 쪽 합계 숫자까지 포함한 좌우 대칭 마름모꼴이다.
-    const width = ['#team-score-left', '#totalScoreLeft'].reduce((sum, selector) => {
-      const node = board.querySelector(selector);
+    const width = ['team-score-left', 'totalScoreLeft'].reduce((sum, part) => {
+      const node = board.querySelector(`[data-fsm-part="${part}"]`);
       return sum + (node.classList.contains('total') ? node.parentElement : node).offsetWidth;
     }, 0);
     board.style.setProperty('--az-half', `${half}px`);

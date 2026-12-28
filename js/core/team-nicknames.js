@@ -83,7 +83,7 @@ function scoreboardTeamDisplayName(side) {
 }
 
 /**
- * 점수판 띠에 쓰는 팀 이름. 점수판이 여러 개라 자리가 모자라면(render.js boardNameLevel) 짧은 이름을 쓴다.
+ * 점수판 띠에 쓰는 팀 이름. 점수판이 여러 개면(render.js boardNameLevel) 짧은 이름을 쓴다.
  * 닉네임과 직접 입력한 이름, 점수판 메뉴에서 직접 켠 풀네임은 사용자가 정한 것이라 줄이지 않는다.
  * @param {'home'|'away'} side
  * @param {number} [level] 이름을 줄이는 단계. 0이면 설정대로 표시한다

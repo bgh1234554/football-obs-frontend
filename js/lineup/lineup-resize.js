@@ -1580,6 +1580,7 @@ function applyStoredLineupEdgeOverrides() {
     const oneRowHeight = Math.min(oneRow, windowResized ? reference.height * oneRow / reference.available
       : (_lineupIsFullscreen() && !reference.fullscreen && windowed) || reference.height);
     const height = Math.min(available, oneRowHeight);
+    panel._lineupFullHeight = { reference, height: oneRowHeight };
     if (!_lineupIsFullscreen()) panel._lineupWindowedHeight = { reference, height: oneRowHeight };
     // 폭은 항상 높이와 같은 비율로 바꿔 피치 모양을 유지한다. 위 가장자리로 직접 바꾼 비율도 그대로 간다.
     const storedW = _lineupEdgeLoad(LINEUP_EDGE_W_KEY, LINEUP_EDGE_MIN_W);
@@ -1714,7 +1715,9 @@ function startLineupWidthDrag(event, panel) {
     }
     if (lastW !== startW) {
       // 점수판이 두 줄이라 줄어든 피치의 폭을 바꿨으면 줄기 전 크기로 되돌린 값을 저장한다.
-      const fullH = lineupHeightReferences.get(panel)?.height || 0;
+      // 창 크기가 바뀌었으면 기준 높이가 아니라 지금 창에 맞춰 환산한 높이가 줄기 전 크기다.
+      const reference = lineupHeightReferences.get(panel);
+      const fullH = (panel._lineupFullHeight?.reference === reference && panel._lineupFullHeight?.height) || reference?.height || 0;
       const isShrunk = _lineupOneRowHeight(panel) > _lineupGetMaxHeight(panel) && fullH > startH;
       _lineupEdgeSave(LINEUP_EDGE_W_KEY, isShrunk ? lastW * fullH / startH : lastW);
       _lineupSaveHeightReference(panel, isShrunk ? fullH : startH);

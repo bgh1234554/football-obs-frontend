@@ -68,6 +68,7 @@
 
   function createRow(board, info) {
     const row = make('div', 'board-row');
+    row._board = board;
     row.classList.toggle('is-selected', info.selected);
     row.classList.toggle('is-multi-selected', info.multi);
     row.classList.toggle('is-slot', info.slot);
@@ -170,6 +171,22 @@
     if (pollStrip.parentElement !== target) target.append(pollStrip);
   }
 
+  const ROW_CONTROLS = ['board-row-main', 'fixture-id-copy', 'board-row-refresh', 'board-row-remove'];
+  /** 줄마다 버튼 수가 달라 순서로 찾으면 다른 버튼으로 옮겨 가므로, 같은 점수판의 같은 버튼을 찾는다. 지운 점수판이면 그 자리의 줄을 쓴다. */
+  function focusRestorer() {
+    const active = document.activeElement;
+    if (!list.contains(active)) return () => {};
+    if (pollStrip.contains(active)) return () => active.focus({ preventScroll: true });
+    const row = active.closest('.board-row');
+    const index = [...list.children].indexOf(row);
+    const control = ROW_CONTROLS.find(name => active.classList.contains(name));
+    return rows => {
+      const next = rows.find(item => item._board === row?._board) || rows[Math.min(index, rows.length - 1)];
+      [control, 'board-row-main'].map(name => next?.querySelector(`.${name}`))
+        .find(button => button && !button.disabled && button.getClientRects().length)?.focus({ preventScroll: true });
+    };
+  }
+
   let listKey = '';
   let pickerKey = '';
   /** 바뀐 내용이 있으면 목록과(열려 있을 때) 미리보기를 다시 만든다. 다시 만들어도 키보드 초점은 같은 자리에 둔다. */
@@ -188,14 +205,13 @@
     const key = JSON.stringify(infos);
     if (key !== listKey) {
       listKey = key;
-      const buttons = () => [...list.querySelectorAll('button')];
-      const focused = buttons().indexOf(document.activeElement);
+      const restoreFocus = focusRestorer();
       const rows = boards.map((board, index) => createRow(board, infos[index]));
       list.parentElement.append(pollStrip); // 조회 상태 줄은 다시 만들지 않으므로 지워질 줄에서 먼저 빼낸다.
       list.replaceChildren(...rows);
       placePollStrip(true);
       window.syncForceRefreshButtons?.();
-      if (focused >= 0) buttons()[Math.min(focused, buttons().length - 1)]?.focus({ preventScroll: true });
+      restoreFocus(rows);
     }
     placePollStrip(true);
     if (!overlay.classList.contains('open')) { pickerKey = ''; return; }

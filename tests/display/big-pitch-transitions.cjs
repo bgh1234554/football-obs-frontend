@@ -409,6 +409,19 @@ async function fullscreenDefaultSize(browser) {
       near(single.height, regular.height, `pitch grows back after the second row is removed (${height})`);
       near(single.width, regular.width, `pitch width grows back after the second row is removed (${height})`);
     }
+    // 창 크기를 바꾼 뒤 두 줄 상태에서 폭을 끌어도, 한 줄로 돌아오면 지금 창에 맞춘 높이와 끌어 놓은 모양을 유지한다.
+    // 화면을 가득 채운 피치는 높이가 창에 막혀 차이가 드러나지 않으므로 조금 줄여 둔다.
+    await viewport(page, 1, 960);
+    await page.evaluate(() => setSetting('lineupScale', 90)); await settle(page);
+    const beforeResize = await check(page);
+    const resized = await viewport(page, 1, 900);
+    assert(resized.height < beforeResize.height - 20, 'resizing the window rescales the pitch');
+    await addRow();
+    const shrunk = await drag(page, 'lp-lineup-right-edge', 0, -40);
+    assert(shrunk.height < resized.height - 20, 'second row shrinks the resized pitch');
+    const restored = await removeRow();
+    near(restored.height, resized.height, 'width drag in two rows keeps the resized one-row height');
+    near(restored.width / restored.height, shrunk.width / shrunk.height, 'width drag in two rows keeps the dragged ratio', .01);
     console.log('PASS: fullscreen default and reset keep the regular pitch size');
   } finally { await page.close(); }
 }

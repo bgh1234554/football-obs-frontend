@@ -409,7 +409,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
 const persist=extract('js/core/state.js','persist','  /**');
 for(const larger of ['home','away'])for(const combined of [false,true]){
  const state={homeLogo:'h',homeLogoManual:'',awayLogo:'a',awayLogoManual:'',score:3};state[larger+'LogoManual']='x'.repeat(100);
- const attempts=[];const c={state,SKEY:'state',isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
+ const attempts=[];const c={state,SKEY:'state',isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{getItem(){return null;},setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
  vm.runInNewContext(persist+';persist()',c);assert.equal(attempts[1][larger+'Logo'],'');assert.equal(attempts[1].score,3);assert.equal(state[larger+'LogoManual'].length,100);
  if(combined){assert.equal(attempts[2].homeLogo,'');assert.equal(attempts[2].awayLogo,'');}
 }
@@ -435,6 +435,10 @@ for(const larger of ['home','away'])for(const combined of [false,true]){
  api.pick(0);budget-=4000;api.persist();
  assert.equal(list()[1].state.homeLogo,'');assert.equal(main().homeLogo.length,3000);assert.equal(main().awayLogo.length,2000);assert.equal(list()[1].state.homeScore,2);
  assert.equal(api.boards[1].state.homeLogo.length,6000);
+ // 로고를 모두 빼도 모자라면 선택된 점수판과 목록이 어긋나지 않게 둘 다 이전 값을 유지합니다.
+ const saved=[store.get(api.SKEY),store.get(api.BOARDS_KEY)];budget=saved.join('').length;
+ api.boards[0].state.homeLogo='';api.boards[0].state.awayLogo='';api.boards[0].state.homeName='새 이름';api.boards[1].state.homeName='x'.repeat(50000);api.persist();
+ assert.deepEqual([store.get(api.SKEY),store.get(api.BOARDS_KEY)],saved);
  // 손상되거나 조작된 목록은 유효한 번호와 숫자 경기 ID만 받아들입니다.
  budget=Infinity;store.set(api.BOARDS_KEY,JSON.stringify({boards:[{id:3,fixtureId:'../x',state:{homeScore:1,boardScale:5}},{id:3},{id:9},{id:'1'},null,{id:1,fixtureId:12,state:[]}]}));
  assert.deepEqual(JSON.parse(JSON.stringify(api.readSavedBoards())),[{id:1,fixtureId:'12',state:null},{id:3,fixtureId:null,state:{homeScore:1}}]);

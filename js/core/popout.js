@@ -222,6 +222,7 @@ function syncScoreboardStateFromStorage(newValue) {
     const isSelected = currentBoard() === selectedBoard();
     let changed = false;
     const previousFsmTheme = state.fsmTheme;
+    const previousClockAuto = state.clockAuto;
     const previousLeagueId = state.leagueId;
     const previousLeagueLogoUrl = state.leagueLogoUrl;
     const previousLeagueThemeApplyVersion = state.leagueThemeApplyVersion;
@@ -255,7 +256,7 @@ function syncScoreboardStateFromStorage(newValue) {
       'noteEnabled', 'noteFontSize', 'noteStrokeWidth', 'fontFamily', 'fsmTheme', 'leagueId', 'leagueLogoUrl',
       'leagueThemeUpdateSilent', 'leagueThemeApplyVersion',
       'homeLogoScale', 'awayLogoScale', 'homeLogoX', 'homeLogoY', 'awayLogoX', 'awayLogoY',
-      'rcSize',
+      'rcSize', 'clockAuto',
       'teamColorOverride', 'teamColorOverrideFixtureId', 'teamColorsByFixture',
       'homeLogoUpload', 'awayLogoUpload',
     ]);
@@ -287,6 +288,10 @@ function syncScoreboardStateFromStorage(newValue) {
     // 진행 중인 이벤트 시퀀스라 오래된 값으로 되돌리면 진행 상황이 깨진다).
 
     if (changed) {
+      if (state.clockAuto !== previousClockAuto) {
+        refreshClockText();
+        if (isSelected) syncClockAutoToggles();
+      }
       if (typeof reapplyFixtureLogos === 'function') reapplyFixtureLogos();
       if (state.fsmTheme !== previousFsmTheme || (!state.leagueThemeUpdateSilent && (
         state.leagueId !== previousLeagueId || state.leagueLogoUrl !== previousLeagueLogoUrl

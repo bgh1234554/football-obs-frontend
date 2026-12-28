@@ -1127,6 +1127,17 @@ const assert = require('node:assert/strict');
     await settle(p);
     assert.deepEqual(await p.evaluate(()=>boards.map(board=>board.state.homeScore)),[1,0,0]);
     assert.equal((await others()).events,0);
+    // 이벤트를 모두 숨겨 목록이 비어도 되돌리는 버튼은 남는다.
+    const allHidden=await p.evaluate(()=>{
+      const board=boards[1],data=board.poll.data;
+      const before=!!document.querySelector('.wt-strip .wt-hidden-events');
+      board.poll.data={...data,events:[],matchInfo:{...data.matchInfo,status:'1H'}};
+      watchOtherUpdated(board,false);
+      return [before,data];
+    });
+    await settle(p);
+    assert.deepEqual([allHidden[0],await p.locator('#wt-content.wt-no-events').count(),await p.locator('.wt-strip .wt-hidden-events').count()],[true,1,1]);
+    await p.evaluate(data=>{boards[1].poll.data=data;watchOtherUpdated(boards[1],false);},allHidden[1]);
     // 다른 경기에 새 이벤트가 들어오면 보던 패널 대신 그 경기를 잠시 보여 준다.
     await p.evaluate(()=>{selectBoard(1);selectBoard(0);multiEvents[703].push({...multiEvents[701][0],elapsed:61,playerId:9});});
     await settle(p);
@@ -1243,6 +1254,28 @@ const assert = require('node:assert/strict');
     await click('.lp-events-s .om-list [data-board="3"]');
     await settle(p);
     assert.deepEqual(await news('.lp-events-s'),[1,true,'3',true]);
+    // 숨어 있는 카메라 뷰의 자동 전환은 대시보드 뷰에서 보는 경기를 바꾸지 않는다. 앞뒤에 넘어갈 경기를 하나씩 둔다.
+    await p.evaluate(()=>{
+      const watched=boards[2].poll,copy=id=>{const data=structuredClone(watched.data);data.matchInfo.fixtureId=id;return data;};
+      boards[1].poll.data=copy(702);
+      const last=addBoard(createBoardRoot());
+      last.state.fixtureLinked=true;
+      last.poll.cacheId='704';
+      last.poll.data=copy(704);
+      OtherMatches.render();
+      const original=stPageIntervalMs;
+      stPageIntervalMs=()=>1;
+      _lpStatCycle.mode='others'; _lpPointerMovedAt=0; _lpSchedulePage('others',1);
+      stPageIntervalMs=original;
+    });
+    await pageDelay(p,100);
+    await p.evaluate(()=>{ _lpAutoClear(); OtherMatches.render(); });
+    assert.equal((await news('.lp-events-s'))[2],'3');
+    assert.equal(await p.evaluate(()=>boards.filter(board=>OtherMatches.playing().includes(board)).length),3);
+    // 앞 번호를 지워 번호가 당겨져도 보던 경기가 그대로 보인다.
+    const watched=await p.evaluate(()=>{ const id=boards[2].poll.cacheId; removeBoard(boards[1]); return id; });
+    await settle(p);
+    assert.equal(await p.evaluate(()=>boards.find(board=>String(board.id)===document.querySelector('.lp-events-s .om-events').dataset.eventBoard).poll.cacheId),watched);
     // 다른 경기가 없어지면 버튼과 패널도 사라진다.
     await p.evaluate(()=>{while(boards.length>1)removeBoard(boards.at(-1));});
     await settle(p);

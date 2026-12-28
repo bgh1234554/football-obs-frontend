@@ -170,7 +170,8 @@
     timer = setTimeout(() => {
       timer = null;
       if (isBusy()) { timer = setTimeout(restart, LP_EDITING_RECHECK_MS); return; }
-      if (overflows) scroll(interval);
+      // 기다리는 동안 목록이나 패널 크기가 바뀌었을 수 있어 다시 잰다.
+      if (scrollEnd(scroller()) > (scroller()?.scrollTop || 0) + 1) scroll(interval);
       else advance();
     }, overflows ? interval * HOLD_RATIO : interval);
   }

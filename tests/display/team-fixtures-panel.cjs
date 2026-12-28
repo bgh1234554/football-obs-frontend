@@ -97,6 +97,18 @@ const { openPage, pageDelay } = require('../helpers');
       const gaps = [rows[0].top - box.top, ...rows.slice(1).map((row, i) => row.top - rows[i].bottom), box.bottom - rows.at(-1).bottom];
       return Math.min(...gaps) >= -1 && Math.max(...gaps) - Math.min(...gaps) <= Math.max(4, Math.max(...gaps) * .75);
     })));
+    // 패널이 좁아도 한 팀씩, 페이지, 일시정지 버튼은 서로 겹치지 않는다.
+    assert.deepEqual(await page.evaluate(() => {
+      const panel = document.querySelector('.lp-stat [data-team-fixtures-panel]');
+      const original = panel.style.cssText;
+      const overlapping = [400, 281, 280, 240, 200].filter(width => {
+        panel.style.cssText = `${original};width:${width}px!important;min-width:0!important;flex:none`;
+        const boxes = [...panel.querySelectorAll('.st-controls > *')].map(el => el.getBoundingClientRect()).filter(box => box.width);
+        return boxes.length < 5 || boxes.some((a, i) => boxes.slice(i + 1).some(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      });
+      panel.style.cssText = original;
+      return overlapping;
+    }), []);
     // 카메라 뷰의 한 팀씩 보기: 보던 기간을 유지하고 네 페이지를 돌며, 같은 기간에서 팀만 바꾸면 다시 조회하지 않는다.
     const pageLabel = () => bigPanel.locator('.st-count').innerText();
     const requests = () => page.evaluate(() => calls.length);

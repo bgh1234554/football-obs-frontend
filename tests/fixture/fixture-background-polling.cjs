@@ -295,8 +295,11 @@ async function verifyBoardRestore(browser,base,errors){
  popup.on('pageerror',e=>errors.push(e.message));
  const popupOn=id=>popup.waitForFunction(id=>document.readyState==='complete'&&boards.length===1&&boards[0].id===id&&String(_lastFixtureData?.matchInfo?.fixtureId)===(id===1?'990001':'990002'),id);
  await popupOn(2);await page.evaluate(()=>{selectBoard(0);});await popupOn(1);
+ // 메인 창에서 켠 시간 자동 표시도 별도 창이 따라와, 다음 저장에서 옛값으로 되돌리지 않는다.
+ await page.evaluate(()=>setClockAuto(true));await popup.waitForFunction(()=>state.clockAuto);
  await popup.evaluate(()=>{state.aggHomeBase=5;persist();});
  await page.waitForFunction(()=>boards[0].state.aggHomeBase===5&&boards[1].state.aggHomeBase!==5);
+ assert.equal(await page.evaluate(()=>{const {clockAuto}=boards[0].state;setClockAuto(false);return clockAuto;}),true);
  // 특정 경기 입력창은 따라가지 않으며, 그 사이 저장해도 원래 점수판에만 반영되고 선택된 점수판 저장값이 유지된다.
  await popup.evaluate(()=>{window.__POPOUT_PARAMS__={popout:'manual'};});
  await page.evaluate(()=>{selectBoard(2);state.noteFontSize=31;state.colors.noteText='#123456';persist();});
@@ -413,6 +416,14 @@ async function verifyBoardEditing(page,requests){
  await page.keyboard.press('Enter');
  const minutes=await page.evaluate(()=>boards.map(b=>Math.floor(b.state.seconds/60)));
  assert.ok(minutes[1]===33&&minutes[0]!==33,`시계 편집은 그 점수판에만 적용된다 ${minutes}`);
+ // 시작/정지 버튼은 선택하지 않은 점수판에서도 바로 동작하고, 이어서 누른 Space는 선택된 점수판에 적용된다.
+ const clocks=()=>page.evaluate(()=>[selectedBoard().id,boards[0].state.running,boards[0].state.seconds,boards[1].state.running]);
+ const press=async part=>{await page.mouse.move(...await center(0,'clock'));await click(0,part);};
+ await page.evaluate(()=>withBoard(boards[0],()=>{setClockSeconds(2790);render();}));
+ await press('clockToggle');assert.deepEqual((await clocks()).filter((_,i)=>i!==2),[2,true,true]);
+ await press('clockStop');assert.deepEqual(await clocks(),[2,false,2700,true]);
+ await page.keyboard.press('Space');assert.deepEqual(await clocks(),[2,false,2700,false]);
+ await page.keyboard.press('Space');
 
  // 새로고침 버튼은 선택된 점수판의 경기만 조회하고, 대기 시간도 점수판마다 따로 센다.
  const refreshBusy=()=>page.evaluate(()=>[...document.querySelectorAll('.lp-force-refresh-btn:not(.board-row-refresh)')].some(button=>button.disabled));
@@ -442,6 +453,19 @@ async function verifyBoardEditing(page,requests){
  assert.deepEqual([now.ids,now.fixtures,now.selected,now.panel,now.idOwner,now.repeatedIds],[[1,2,3],['990001','990002',null],1,'990001',0,[]]);
  assert.ok(await page.evaluate(()=>boards.slice(0,2).every(b=>b.poll.wake)),'되돌린 경기는 폴링을 다시 예약한다');
  assert.deepEqual(requests,[],'되돌리기는 경기를 다시 요청하지 않는다');
+
+ // 다른 경기를 불러오던 중에 지웠다 되돌리면 원래 경기를 계속 조회하고, 늦게 온 응답은 버린다.
+ await page.evaluate(()=>{const {poll}=boards[1];poll.fetchId='990009';window.staleSeq=poll.seq;boardEditing.remove([boards[1]]);boardEditing.undo();});await frame();
+ assert.deepEqual(await page.evaluate(()=>[boards[1].poll.fetchId,boards[1].poll.seq!==staleSeq,!!boards[1].poll.wake]),['990002',true,true]);
+ // 수동 모드의 입력값은 이름 표기 설정이나 이벤트 숨김을 바꿔도 경기 데이터로 덮지 않는다.
+ assert.deepEqual(await page.evaluate(()=>{
+  const board=boards[1],{homeName,homeScore}=board.state,teamName=getSetting('teamName');
+  Object.assign(board.state,{manualMode:true,homeName:'직접 입력',homeScore:9});
+  setSetting('teamName',teamName==='long'?'short':'long');fixtureReapplyEventHide();
+  const kept=[board.state.homeName,board.state.homeScore];
+  Object.assign(board.state,{manualMode:false,homeName,homeScore});setSetting('teamName',teamName);
+  return kept;
+ }),['직접 입력',9]);
 
  // (+)는 빈 자리를 하나만 만든다. 직전 경기 패널은 유지하고, 메뉴를 숨기면 자리와 편집 표시가 없어진다.
  // 새 점수판은 테마가 준비된 뒤 한 번에 들어온다. 그 전 모습의 크기로 스테이지가 커졌다 줄어들지 않는다.
@@ -483,6 +507,15 @@ async function verifyBoardEditing(page,requests){
  // 일정 위젯이 다른 경기를 보여 주고 있어도 메뉴에는 그 점수판에 불러온 경기 ID가 남는다.
  await page.evaluate(()=>setFixtureId('990009',{persist:false}));
  assert.equal(await page.locator('#selected-fixture-id').textContent(),'990002');
+ // 일정 탭의 선택 경기 칸은 일정에서 고른 경기가 없을 때만 숨는다.
+ assert.deepEqual(await page.evaluate(()=>[null,'990009'].map(id=>{setFixtureId(id,{persist:false});return [...document.querySelectorAll('[data-fixture-inline-wrap]')].map(wrap=>wrap.style.display!=='none');})),[[true,false],[true,true]]);
+ // 목록을 다시 만들어 버튼 수가 달라져도 키보드 초점은 같은 점수판의 같은 버튼에 남는다.
+ assert.deepEqual(await page.evaluate(()=>{
+  const button=boardList.children[1].querySelector('.board-row-remove'),{cacheId}=boards[0].poll;button.focus();
+  boards[0].poll.cacheId=null;syncBoardList();
+  const active=document.activeElement,kept=[active!==button,active.className,[...boardList.children].indexOf(active.closest('.board-row'))];
+  boards[0].poll.cacheId=cacheId;syncBoardList();return kept;
+ }),[true,'board-row-remove',1]);
  await page.evaluate(()=>setFixtureId('990002',{persist:false}));
  // 새로고침 대기 숫자는 버튼 안에 들어가고, 버튼과 시각의 자리를 밀지 않는다.
  const refreshBoxes=await page.evaluate(()=>{const read=()=>['.fixture-poll-refresh','#fixture-poll-clock'].map(name=>{const {x,y,width,height}=document.querySelector(name).getBoundingClientRect();return [x,y,width,height];});const poll=selectedBoard().poll,before=poll.refreshUntil;poll.refreshUntil=0;syncForceRefreshButtons();const idle=read();poll.refreshUntil=Date.now()+5000;syncForceRefreshButtons();const waiting=read(),button=document.querySelector('.fixture-poll-refresh').getBoundingClientRect(),count=document.querySelector('.fixture-poll-refresh .lp-force-refresh-count').getBoundingClientRect();poll.refreshUntil=before;syncForceRefreshButtons();return {idle,waiting,inside:count.height>0&&count.top>=button.top&&count.bottom<=button.bottom&&Math.abs(count.top+count.bottom-button.top-button.bottom)<=2};});

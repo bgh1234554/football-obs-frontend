@@ -10,7 +10,7 @@
   /** 설정 검색처럼 띄어쓰기를 무시하면서 원문 위치를 알 수 있도록 글자 사이의 공백을 허용한다. */
   function termPattern(alternatives) {
     const source = alternatives
-      .map(term => [...term].map(ch => ch.replace(/[\\^$.*+?()[\]{}|/-]/g, '\\$&')).join('\\s*'))
+      .map(term => [...term].map(ch => ch.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')).join('\\s*'))
       .join('|');
     return new RegExp(source, 'giu');
   }
