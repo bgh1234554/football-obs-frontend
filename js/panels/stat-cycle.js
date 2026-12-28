@@ -494,7 +494,7 @@ function _lpSelectPage(mode, index) {
  *  2. _lpMeasurePages()로 페이지를 나누고 index를 범위 안으로 보정한다.
  *  3. 행 간격을 정한다.
  *     - 상대전적: 꽉 찬 페이지 기준 간격 하나를 모든 페이지에 쓰고 위에서부터 놓는다.
- *     - 이벤트: 남는 공간이 한 줄 미만이면 행 사이로 고르게 나눈다(space-evenly).
+ *     - 이벤트: 남는 공간이 적으면 이벤트 행 사이에 나눠 넣는다. 구간 구분선 앞뒤는 원래 간격을 유지한다.
  *  4. 다른 페이지의 행은 lp-off-page로 숨기고 버튼 사용 가능 여부와 번호를 맞춘다.
  *
  * 참고:
@@ -557,7 +557,12 @@ function _lpRenderPages(mode) {
   } else {
     const used = [...visible].reduce((sum,row)=>sum+row.getBoundingClientRect().height,0);
     const slack = (height-used)*list.clientHeight/height - gap*(visible.size-1);
-    list.style.justifyContent = visible.size>1 && slack<height*.25 ? 'space-evenly' : 'flex-start';
+    // 구간 구분선(하프타임, 풀타임)은 원래 간격으로 붙여 두고, 남는 여백은 이벤트 행 사이에만 넣는다.
+    // 구분선 몫의 여백까지 이벤트 사이에 몰면 너무 벌어지므로 맨 아래에 남긴다.
+    const shown = rows.filter(row => visible.has(row));
+    const spread = shown.filter((row,i) => i && ![row,shown[i-1]].some(el => el.matches('.ev-period-marker')));
+    const extra = slack>0 && slack<height*.25 ? Math.floor(slack/(shown.length+1)) : 0;
+    for (const row of rows) row.style.marginTop = extra && spread.includes(row) ? extra+'px' : '';
   }
   for (const row of rows) row.classList.toggle('lp-off-page',!visible.has(row));
   // 패널을 아주 낮게 줄이면 줄바꿈된 행 하나가 목록보다 높을 수 있다. 그 페이지만 세로 스크롤을 허용해
