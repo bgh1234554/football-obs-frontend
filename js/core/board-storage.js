@@ -87,6 +87,30 @@
     });
   }
 
+  let boardListQueued = false;
+  let announcedBoardList = '';
+  /**
+   * 점수판 추가/삭제/선택, 경기 변경, 수동 모드 전환 뒤 목록이 달라졌으면 boards:list를 한 번 보낸다.
+   * 이 변경은 모두 persist()로 저장되므로 거기서만 부른다. 화면은 쓰지 않으며, 점수판 목록을
+   * 화면 밖(백엔드 알림 등)에 전해야 할 때 이 이벤트 하나만 받으면 된다(C-8).
+   * detail: { selected: 번호, boards: [{ id, fixtureId, manual }] }. 수동 점수판의 fixtureId는 null이다.
+   */
+  function announceBoardList(){
+    if (boardListQueued) return;
+    boardListQueued = true;
+    queueMicrotask(() => {
+      boardListQueued = false;
+      const detail = {
+        selected: selectedBoard().id,
+        boards: boards.map(({ id, poll, state: { manualMode } }) => ({ id, fixtureId: manualMode ? null : poll.cacheId, manual: !!manualMode })),
+      };
+      const key = JSON.stringify(detail);
+      if (key === announcedBoardList) return;
+      announcedBoardList = key;
+      document.dispatchEvent(new CustomEvent('boards:list', { detail }));
+    });
+  }
+
   /**
    * restore()가 선택된 점수판 state를 되살린 직후 한 번 부른다. 저장된 나머지 점수판을 만들고
    * 번호, 순서, 선택을 맞춘다. 화면 그리기는 init.js가 맡으므로 board:selected는 보내지 않는다.

@@ -946,13 +946,13 @@ function getLineupSideColors(data, side) {
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
   if (side === 'home') {
     return {
-      bg: cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb')),
-      text: cs(normalizeHexColor(state?.colors?.homeText, '#ffffff')),
+      bg: cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb')),
+      text: cs(normalizeHexColor(panelState()?.colors?.homeText, '#ffffff')),
     };
   }
   return {
-    bg: cs(normalizeHexColor(state?.colors?.awayBg, '#ef4444')),
-    text: cs(normalizeHexColor(state?.colors?.awayText, '#ffffff')),
+    bg: cs(normalizeHexColor(panelState()?.colors?.awayBg, '#ef4444')),
+    text: cs(normalizeHexColor(panelState()?.colors?.awayText, '#ffffff')),
   };
 }
 

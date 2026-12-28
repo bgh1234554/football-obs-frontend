@@ -50,7 +50,8 @@
 /* 팀 라벨 위아래 간격은 미출전 선수 명단(.ic-team)과 같게 둔다. */
 .lp-stat .tf-team { padding: 10px 0 2px; gap: 8px; }
 .lp-stat [data-team-fixtures-panel] .tf-team .dp-side-name { font-size: calc(14px * var(--tf-ui-scale, 1)); }
-.lp-stat .tf-grid { display: flex; flex-direction: column; gap: 1px; margin-top: 0; }
+/* 팀 자리에 남는 높이는 경기 줄 사이에 고르게 나눠 아래쪽이 비지 않게 한다. */
+.lp-stat .tf-grid { display: flex; flex: 1 0 auto; flex-direction: column; justify-content: space-around; gap: 1px; margin-block: 0; }
 .lp-stat .tf-card {
   display: grid; align-items: center; text-align: left; gap: calc(8 * var(--tf-u));
   grid-template-columns: calc(28 * var(--tf-u)) calc(22 * var(--tf-u)) minmax(calc(64 * var(--tf-u)), 1fr) auto calc(50 * var(--tf-u));

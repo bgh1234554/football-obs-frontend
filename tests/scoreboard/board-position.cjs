@@ -301,6 +301,17 @@ const root = path.resolve(__dirname, '../..');
           assert(r.saved.every(([name,scorers])=>name===args[0]&&(!args[1]||scorers.includes(args[1]))),label);
           if(!rows.includes(1))assert(Math.abs(r.margins[0]-r.margins[1])<=2,`한 줄이면 양 끝 여백이 같다 ${label}`);
         }
+        // 자동으로 줄인 이름은 메뉴 토글이 OFF로 보이고, 켜면 풀네임을 지키며 초기화하면 다시 줄인다.
+        const longNames=async()=>{await settle();return page.evaluate(()=>[isBoardNameShortened('teamName'),isBoardNameShortened('scorer'),
+          boardPartIn(boards[0].root,'homeName').textContent.trim(),boardPartIn(boards[0].root,'homeNote').querySelector('.note-line').getAttribute('aria-label').slice(4)]);};
+        await named(longTeam,longScorer,'득점자');
+        assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
+        await page.evaluate(()=>setBoardLongName('scorer',true));
+        assert.deepEqual((await longNames()).filter((_,i)=>i%2),[false,longScorer]);
+        await page.evaluate(()=>setBoardLongName('teamName',true));
+        assert.deepEqual(await longNames(),[false,false,longTeam,longScorer]);
+        await page.evaluate(()=>resetBoardScale());
+        assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
         // 득점자 이름이 조금씩 길어지면 글자를 먼저 작게 하고, 그다음 짧은 이름, 두 줄 순서로 넘어간다.
         const steps=[];
         for(let length=2;length<=60;length+=2){

@@ -2704,6 +2704,7 @@ function stripLeadingLineupInitial(name) {
 /** 설정 팝업 오픈. 사이드바가 열려있으면 먼저 닫고, 백드롭에 .open 추가. 탭 섹션 높이 일괄화도 같이 호출. */
 function openSettingsPopup() {
   if (typeof closeSidebar === 'function') closeSidebar();
+  window.flushSelectedPanels?.();
   const backdrop = document.getElementById('settingsBackdrop');
   if (backdrop) backdrop.classList.add('open');
   syncAllSettingsUi();
@@ -2789,7 +2790,9 @@ function syncGroupedSettingExamples() {
 // 별도 문서에서 운영 화면의 CSS와 렌더 함수를 재사용하여 설정 창의 스타일 간섭을 막는다.
 function renderSettingsLiveExample(container, category) {
   if (typeof buildLineupNodePairHtml !== 'function' || typeof evCreateRow !== 'function') return;
-  const loadedBoard = category === 'teamName' && !!lineupPanelState.lastFixture?.matchInfo?.fixtureId;
+  // 점수판이 여러 개면 패널에 남은 직전 경기가 아니라 선택한 점수판에 경기가 있는지를 본다. 수동 점수판은 경기 없이도 보여 준다.
+  const loadedBoard = category === 'teamName' && (!!state.manualMode
+    || !!(boards.length > 1 ? selectedBoard().poll.data : lineupPanelState.lastFixture)?.matchInfo?.fixtureId);
   if (category === 'teamName' && !loadedBoard) {
     container.classList.add('sp-preview-empty');
     container.textContent = '경기를 불러오면 점수판 예시가 표시됩니다.';
@@ -3040,7 +3043,9 @@ function syncSwitchUi(category) {
   const { off, on } = getSwitchSides(category);
   // 일반 설정과 테마 탭에 있는 같은 옵션을 함께 동기화한다.
   document.querySelectorAll(`input[data-settings-cat="${category}"]`).forEach(input => {
-    input.checked = value === on;
+    // 점수판 메뉴의 풀네임 토글은 자리가 모자라 짧은 이름을 쓰는 동안 저장된 설정이 아니라 지금 표시(OFF)를 보여 준다.
+    const shown = input.dataset.boardName && window.isBoardNameShortened?.(category) ? off : value;
+    input.checked = shown === on;
     syncSettingExample(input);
 
     const cluster = input.closest('.sp-toggle-cluster');
@@ -3048,8 +3053,8 @@ function syncSwitchUi(category) {
 
     const offEl = cluster.querySelector(`[data-side="${off}"]`);
     const onEl = cluster.querySelector(`[data-side="${on}"]`);
-    if (offEl) offEl.classList.toggle('is-active', value === off);
-    if (onEl) onEl.classList.toggle('is-active', value === on);
+    if (offEl) offEl.classList.toggle('is-active', shown === off);
+    if (onEl) onEl.classList.toggle('is-active', shown === on);
   });
   if (category === 'bigLineupAuto') {
     const input = document.querySelector('[data-settings-cat="bigLineupAuto"]');

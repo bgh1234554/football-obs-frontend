@@ -1161,6 +1161,8 @@
 
     // 점수판이 여럿이면 경기가 없던 점수판을 비울 때 직전 점수판의 패널을 그대로 둔다(A-13).
     if (isSelected && (hadFixture || boards.length < 2)) {
+      cancelSelectedPanels();
+      pendingTacticsTimeline = null;
       if (typeof applyLineupPanels === 'function') applyLineupPanels(null);
       if (typeof applyEventsPanel === 'function') applyEventsPanel(null);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(null);
@@ -1174,6 +1176,9 @@
 
   /** 선택된 점수판에 경기가 없을 때 패널을 비우고 상태 표시를 바꾼다. */
   function clearFixturePanels(statusMessage) {
+    cancelSelectedPanels();
+    pendingTacticsTimeline = null;
+    setPanelBoard(null);
     if (typeof applyLineupPanels === 'function') applyLineupPanels(null);
     if (typeof applyEventsPanel === 'function') applyEventsPanel(null);
     if (typeof applyStatsPanel === 'function') applyStatsPanel(null);
@@ -1448,9 +1453,23 @@
    * @param {object} eventsPanelData buildEffectiveFixtureData를 거친 이벤트 패널용 데이터
    * @param {{isNewEventForSameFixture?:boolean, isNewFixture?:boolean, animate?:boolean}} [flags]
    */
-  function applySelectedFixturePanels(data, eventsPanelData, { isNewEventForSameFixture = false, isNewFixture = false, animate } = {}) {
+  function applySelectedFixturePanels(data, eventsPanelData, flags = {}) {
+    // 선택 전환으로 미뤄 둔 그리기가 있으면 이번에 함께 끝낸다.
+    if (cancelSelectedPanels() && !flags.isNewFixture) resetPanelModes();
+    setPanelBoard(selectedBoard());
     // 벤치/부상 패널 채우기 (lineup-render.js)
     if (typeof applyLineupPanels === 'function') applyLineupPanels(data);
+    applyFixtureDataPanels(data, eventsPanelData, flags);
+  }
+
+  /** 새 경기를 보여 주기 전에 상대전적과 카메라 뷰 패널 전환을 처음 상태로 돌린다. */
+  function resetPanelModes() {
+    if (typeof window.hthReset === 'function') window.hthReset();
+    if (typeof window.lpStatReset === 'function') window.lpStatReset();
+  }
+
+  /** applySelectedFixturePanels에서 라인업 뒤에 이어지는 이벤트·상대전적·스탯·전술판 타임라인. */
+  function applyFixtureDataPanels(data, eventsPanelData, { isNewEventForSameFixture = false, isNewFixture = false, animate, deferTactics = false } = {}) {
     // 새 이벤트가 로드됐으면(같은 fixture, 개수 증가) 캠 큰 메뉴 패널 자동 로테이션 중이던
     // 순서를 끊고 이벤트 패널로 전환한다 — 단, applyEventsPanel이 새 row를 렌더하기 *전에*
     // 먼저 컨테이너를 보이는 상태로 바꿔둬야 한다. applyEventsPanel의 삽입 애니메이션은
@@ -1472,7 +1491,8 @@
     if (typeof applyStatsPanel === 'function') applyStatsPanel(data);
     // 같은 경기의 새 이벤트만 하단 순환을 잠시 중단한다. 첫 조회에서 받은 과거 기록은 일반 갱신으로 전달한다.
     window.watchFixtureUpdated?.(isNewEventForSameFixture);
-    if (typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
+    pendingTacticsTimeline = deferTactics ? data : null;
+    if (!deferTactics && typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
     // HTH는 lazy-load. 새 fixture에서 이벤트가 없을 때만 대체 메인 패널용으로 자동 조회한다.
     const hasEvents = Array.isArray(data.events) && data.events.length > 0;
     if (isNewFixture
@@ -1481,6 +1501,70 @@
       window.hthShowForFixture(data, { automatic: true }).catch(err => console.warn('HTH fetch failed:', err));
     }
   }
+
+  // [점수판 선택 뒤 패널 그리기] 라인업·스탯·전술판을 한 번에 그리면 선택할 때마다 화면이 멈추므로 나눠서 그린다.
+  //  1. 선택 표시가 먼저 화면에 나오도록 다음 프레임 뒤로 미룬다. 연달아 선택하면 마지막 점수판만 그린다.
+  //  2. 라인업을 그리고, 한 프레임 쉬었다가 이벤트·스탯을 그린다.
+  //  3. 패널이 없는 화면(일정, 테마, About)에서는 패널이 있는 화면으로 갈 때 그린다. 전술판은 전술판을 열 때 그린다.
+  // 그 전에 패널 데이터가 필요한 곳(설정 창, 폴링 응답)은 flushSelectedPanels나 applySelectedFixturePanels로 먼저 끝낸다.
+  const PANEL_PAGE_SELECTOR = '#page-main-big.active, #page-main-small.active, #page-tactics.active, #page-watch.active';
+  let pendingPanelBoard = null;      // 아직 패널에 반영하지 않은 선택된 점수판
+  let pendingPanelStep = null;       // 라인업 다음에 이어서 그릴 함수
+  let pendingPanelTimer = 0;
+  let pendingTacticsTimeline = null; // 전술판을 열 때 타임라인에 넣을 경기
+
+  /** 미뤄 둔 그리기를 취소한다. @returns {boolean} 취소한 것이 있었으면 true */
+  function cancelSelectedPanels() {
+    const had = !!(pendingPanelBoard || pendingPanelStep);
+    pendingPanelBoard = pendingPanelStep = null;
+    clearTimeout(pendingPanelTimer);
+    return had;
+  }
+
+  /** 다음 화면이 그려진 뒤에 실행한다. 화면이 가려져 프레임이 멈춘 동안에도 실행되도록 타이머만 쓴다. */
+  function schedulePanelStep() {
+    clearTimeout(pendingPanelTimer);
+    pendingPanelTimer = setTimeout(runPanelStep, 20);
+  }
+
+  function runPanelStep() {
+    if (pendingPanelStep) {
+      const step = pendingPanelStep;
+      pendingPanelStep = null;
+      step();
+      return;
+    }
+    const board = pendingPanelBoard;
+    pendingPanelBoard = null;
+    if (!boards.includes(board) || board.state.manualMode || !board.poll.data?.matchInfo) return;
+    const data = board.poll.data;
+    const deferTactics = !document.getElementById('page-tactics')?.classList.contains('active');
+    withBoard(board, () => {
+      resetPanelModes();
+      setPanelBoard(board);
+      if (typeof applyLineupPanels === 'function') applyLineupPanels(data, { deferTactics });
+    });
+    pendingPanelStep = () => runForBoard(board, () => {
+      const eventsPanelData = (typeof buildEffectiveFixtureData === 'function') ? buildEffectiveFixtureData(data) : data;
+      applyFixtureDataPanels(data, eventsPanelData, { isNewFixture: true, animate: false, deferTactics });
+    });
+    schedulePanelStep();
+  }
+
+  /** 선택 전환으로 미뤄 둔 패널 그리기를 지금 끝낸다. 미뤄 둔 것이 없으면 아무것도 하지 않는다. */
+  window.flushSelectedPanels = () => {
+    clearTimeout(pendingPanelTimer);
+    if (pendingPanelBoard) runPanelStep();
+    if (pendingPanelStep) runPanelStep();
+  };
+  document.addEventListener('page:activated', event => {
+    if (document.querySelector(PANEL_PAGE_SELECTOR)) window.flushSelectedPanels();
+    if (event.detail?.page !== 'tactics') return;
+    window.flushTacticsLineup?.();
+    const data = pendingTacticsTimeline;
+    pendingTacticsTimeline = null;
+    if (data && typeof applyTacticsTimeline === 'function') applyTacticsTimeline(data);
+  });
 
   /** 직접 불러온 경기가 실패했음을 알린다. */
   function notifyFixtureLoadFail(board, kept = false){
@@ -1872,7 +1956,7 @@
    */
   function boardNoteText(side, level = boardNameLevel) {
     const text = state.notes?.[side] ?? '', events = _lastFixtureData?.events;
-    if (level < 2 || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
+    if (level < 2 || state.boardLongNames?.scorer || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
     shortScorerNames = true;
     try { return buildScorers(events, side); } finally { shortScorerNames = false; }
   }
@@ -2002,10 +2086,9 @@
     renderLastFixturePoll();
     const data = _lastFixtureData;
     if (!data?.matchInfo || state.manualMode) return;
-    const eventsPanelData = (typeof buildEffectiveFixtureData === 'function') ? buildEffectiveFixtureData(data) : data;
-    if (typeof window.hthReset === 'function') window.hthReset();
-    if (typeof window.lpStatReset === 'function') window.lpStatReset();
-    applySelectedFixturePanels(data, eventsPanelData, { isNewFixture: true, animate: false });
+    cancelSelectedPanels();
+    pendingPanelBoard = board;
+    if (document.querySelector(PANEL_PAGE_SELECTOR)) schedulePanelStep();
     const m = data.matchInfo;
     setApiStatus('ok', `${pickMatchTeamName(m, 'home')} vs ${pickMatchTeamName(m, 'away')}`, { noOverlay: true });
   });
@@ -2087,6 +2170,7 @@
     }
     const eventsPanelData = (typeof buildEffectiveFixtureData === 'function') ? buildEffectiveFixtureData(data) : data;
     if (isSelected) {
+      setPanelBoard(board);
       if (typeof applyLineupPanels === 'function') applyLineupPanels(data);
       if (typeof applyEventsPanel === 'function') applyEventsPanel(eventsPanelData);
       if (typeof applyStatsPanel === 'function') applyStatsPanel(data);

@@ -117,8 +117,9 @@
       width: max-content;
       transform-origin: top left;
     }
-    /* 슬라이더를 누른 동안만 합성 레이어를 사용하고, 놓으면 최종 배율로 글자를 다시 그린다. */
-    body:has(:is(#boardScaleRange, .fsm-scale-control input[type="range"]):active) .board-stage-inner {
+    /* 슬라이더를 누른 동안만 합성 레이어를 사용하고, 놓으면 최종 배율로 글자를 다시 그린다.
+       body:has(...:active)로 쓰면 요소를 넣고 뺄 때마다 문서 전체를 다시 훑어 클래스로 표시한다(fsm-board.js). */
+    body.is-scaling-board .board-stage-inner {
       will-change: transform;
     }
 
@@ -286,7 +287,7 @@
       isolation: isolate;
     }
     #page-tactics::backdrop { background: transparent; }
-    body:has(#page-tactics:fullscreen)::before { display: none; }
+    body.tactics-fullscreen::before { display: none; }
 
     /* ========== 패널 공통 컨테이너 ==========
        일정 확인 탭 등 전용 panel-box/Header/Body 스타일. */
@@ -631,6 +632,26 @@
     }
     .about-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; grid-column: 2; margin-inline: var(--guide-inset); border-bottom: 1px solid var(--line); }
     .about-header .support-button { width: min(154px, 35%); height: 40px; }
+    .about-header.md-body h1 { flex: 1 1 0; min-width: 0; }
+    /* 검색창 모양은 설정 검색(settings-popup.css .sp-search-bar)을 같이 쓴다. */
+    .sp-search-bar.about-search { position: relative; flex: 0 1 300px; min-width: 150px; margin: 0; }
+    .sp-search-bar.about-search input { height: 40px; border-radius: 8px; }
+    .about-search-results {
+      position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: min(440px, 80vw);
+      padding: 6px; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--ui-surface, #132130); color: var(--ui-text, #eee); box-shadow: 0 12px 32px rgba(0,0,0,.35);
+    }
+    .about-search-results[hidden], .about-search-list[hidden] { display: none; }
+    .about-search-status { padding: 4px 8px 6px; font-size: 12px; color: var(--muted); }
+    .about-search-list { max-height: min(56vh, 480px); overflow-y: auto; scrollbar-width: thin; }
+    .about-search-row { display: grid; gap: 1px; padding: 8px 10px; border-radius: 6px; line-height: 1.45; cursor: pointer; }
+    .about-search-row:hover { background: rgba(var(--control-accent-rgb), .1); }
+    .about-search-row[aria-selected="true"] { background: rgba(var(--control-accent-rgb), .2); }
+    .about-search-path { font-size: 11px; color: var(--muted); }
+    .about-search-title { font-size: 14px; }
+    .about-search-text { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+    .about-search-row mark { padding: 0; border-radius: 2px; }
+    ::highlight(about-search) { background: rgba(250, 204, 21, .45); }
     .about-tabs .support-button { width: 100%; height: var(--about-menu-height); margin-top: 4px; }
     .about-header.md-body h1 { overflow-wrap: anywhere; line-height: 1.3; margin: 0; padding: 14px 0; border: 0; font-size: clamp(16px, 1.3vw, 23px); }
     #page-about .panelBody { grid-area: 2 / 2; padding: 16px var(--guide-inset) 24px; }
@@ -684,6 +705,8 @@
       #page-about .panel-box { grid-template-columns: clamp(108px, 30vw, 165px) minmax(0, 1fr); }
       .about-tabs { --about-menu-height: 34px; padding: 8px 4px; }
       .about-submenu { margin-left: 6px; }
+      .about-header { flex-wrap: wrap; }
+      .sp-search-bar.about-search { order: 3; flex-basis: 100%; margin-bottom: 8px; }
       .about-tabs button, .about-tabs .about-submenu-link { padding: 8px 6px; font-size: 12px; }
     }
     .about-tab-panel[hidden] { display: none; }
@@ -1103,7 +1126,6 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb label { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: 0; padding: 0; font-size: 8px; line-height: 9px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb input { width: 100%; min-width: 0; height: 16px; padding: 0; font-family: inherit; font-size: 11px; line-height: 16px; }
 
-#themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor:has(.sp-color-rgb:not([hidden])) input[type=color] { display: none; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb { width: 100px; flex-basis: 100px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb label { font-size: 9px; line-height: 10px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb input { font-size: 13px; height: 16px; }
@@ -1117,7 +1139,7 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
 #themePanel .theme-colors-card .pgroup:has(#inPkMiss) { grid-column: 3; grid-row: 2; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) 26px; gap: 4px; height: 32px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor input[type=text] { width: 100% !important; height: 32px !important; font-family: inherit; font-size: 13px; }
-#themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor:has(.sp-color-rgb:not([hidden])) input[type=color] { display: block; width: 28px; }
+#themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor.is-rgb input[type=color] { display: block; width: 28px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb { width: 100%; height: 32px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb label { flex-direction: row; padding: 0 3px; gap: 2px; font-size: 10px; }
 #themePanel :is(.theme-colors-card, .theme-notes-card) .theme-color-editor .sp-color-rgb input { width: 100%; min-width: 0; height: 30px; font-size: 13px; }
@@ -1128,7 +1150,7 @@ html.popout-target-theme #themePanel .theme-notes-card > .prow { display: grid; 
 /* 수동 입력은 기본 패널 영역 안에서 스크롤하며 미리보기 영역을 침범하지 않는다. */
 html:not(.is-popout) .pages:has(> #page-theme.active) { max-height: var(--theme-panel-limit); }
 /* 수동 입력이 열리면 캠 작음과 같은 남은 페이지 높이를 모두 사용합니다. */
-html:not(.is-popout) .pages:has(> #page-theme.active #manualModeToggle:checked) { flex: 1; margin-top: 0; max-height: none; }
+html:not(.is-popout) .pages:has(> #page-theme.active.is-manual) { flex: 1; margin-top: 0; max-height: none; }
 
 /* ??? ?? ??? ? ?? ?? ?? ??? ? ??? ?? ??? ?????. */
 #themePanel .theme-note-toggles { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }

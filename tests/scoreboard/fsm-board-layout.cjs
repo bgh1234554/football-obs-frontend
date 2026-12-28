@@ -67,6 +67,18 @@ const subsRows=await page.evaluate(async()=>{settingsState.scoreboardSubs='on';s
  state.manualMode=true;render();fsmBoardRender();const manualHidden=document.getElementById('subsHome').hidden;state.manualMode=false;state.subsLinked=false;render();fsmBoardRender();return {rows,manualHidden,unlinkedHidden:document.getElementById('subsHome').hidden};});
 assert.deepEqual(subsRows,{rows:['4|4+3','4|4+4','6|6+6'],manualHidden:true,unlinkedHidden:true});
 await page.evaluate(manual=>{state.manualMode=manual;state.subsUsed={home:0,away:0};render();fsmBoardRender();},manualModeBefore);
+// 교체 한 장은 칸을 다시 만들지 않고 색만 바꾸고, 테마가 바뀌면 점 기둥이 서서히 나타난다. 프리미어리그 지그재그 색도 팀 칸처럼 서서히 바뀐다.
+const dotMotion=await page.evaluate(async()=>{state.manualMode=false;state.subsLinked=true;const draw=used=>{state.subsUsed={home:used,away:0};render();fsmBoardRender();};
+ const column=document.getElementById('subsHome'),fading=()=>column.getAnimations().some(a=>a.id==='fsm-subs-in'&&a.playState==='running');
+ const settle=()=>Promise.all(document.getElementById('board').getAnimations({subtree:true}).map(a=>a.finished.catch(()=>{})));
+ draw(1);await settle();const first=column.querySelector('.fsm-subs-dot');draw(2);const kept=first.isConnected&&!fading()&&column.querySelectorAll('.used').length===2;
+ const saved={...state.colors};await settle();state.colors.homeBg='#0057b8';state.colors.awayBg='#118844';render();
+ const zigzag=document.querySelector('#board .div-background');await new Promise(requestAnimationFrame);const moving=zigzag.getAnimations().map(a=>a.transitionProperty).filter(name=>name?.startsWith('--fsm-pl-')).length;
+ Object.assign(state.colors,saved);applyTheme('laliga',null);while(pendingThemeLink)await new Promise(requestAnimationFrame);render();fsmBoardRender();const themeFade=fading();await settle();
+ const result={kept,moving:moving>=2,themeFade,visible:getComputedStyle(column).opacity==='1'&&!column.classList.contains('is-entering')};
+ applyTheme('pl',null);while(pendingThemeLink)await new Promise(requestAnimationFrame);state.subsLinked=false;render();fsmBoardRender();return result;});
+assert.deepEqual(dotMotion,{kept:true,moving:true,themeFade:true,visible:true});
+await page.evaluate(manual=>{state.manualMode=manual;state.subsUsed={home:0,away:0};render();fsmBoardRender();},manualModeBefore);
 console.log('PASS substitution dot counts, column split, hidden in manual mode and without fixture');
 await page.evaluate(()=>{state.half='PK';state.pk.home=['G','M','G','G','M','G','G'];state.pk.away=['M','G'];state.redHome=2;state.redAway=1;render();fsmBoardRender();});
 assert.equal(await page.locator('#pso-left .pso-circle').count(),7);assert.equal(await page.locator('#pso-right .pso-circle').count(),5);assert.equal(await page.locator('#rcHome').count(),1);assert.equal(await page.locator('#rcHome .rc-card').count(),2);

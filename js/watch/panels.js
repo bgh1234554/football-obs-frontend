@@ -438,7 +438,7 @@
     probe.className = 'wt-bench-probe';
     probe.setAttribute('aria-hidden','true');
     probe.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;width:'+list.clientWidth+'px;height:'+list.offsetHeight+'px';
-    probe.innerHTML = buildBenchCyclePanelHtml(players,getTeamName(data,otherSide),state.colors?.[otherSide+'Bg'],otherSide,team);
+    probe.innerHTML = buildBenchCyclePanelHtml(players,getTeamName(data,otherSide),panelState().colors?.[otherSide+'Bg'],otherSide,team);
     content.append(probe);
     const rows = probe.querySelector('.bc-body');
     let result = null;
@@ -797,7 +797,7 @@
         const data = v.rosterData(), team = data[side+'Lineup'];
         const panel = document.createElement('div');
         panel.setAttribute('data-'+attr+'-panel','');
-        panel.innerHTML = buildBenchCyclePanelHtml(team?.substitutes,getTeamName(data,side),state.colors[side+'Bg'],side,team);
+        panel.innerHTML = buildBenchCyclePanelHtml(team?.substitutes,getTeamName(data,side),panelState().colors[side+'Bg'],side,team);
         content.append(panel);
       } else borrow('[data-'+attr+'-panel]');
       if (visible==='hth') renderRecord();

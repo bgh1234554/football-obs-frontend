@@ -23,7 +23,6 @@
   const marks = new Map();    // 점수판 -> 표시 요소
   let multi = new Set();      // 함께 선택한 점수판(선택된 점수판 포함). 두 개 미만이면 비운다
   let hovered = null;         // 마우스를 올린 점수판
-  let panelOwner = null;      // 라인업/스탯 패널이 마지막으로 보여 준 점수판
   const undoStack = [];       // 지운 점수판 { entries:[{ board, index }], selected, replacement, timer } 또는 그 밖의 동작 { run, isValid, timer }
 
   const controlsHidden = () => document.body.classList.contains('controls-hidden');
@@ -225,7 +224,7 @@
       node.classList.toggle('is-multi-selected', multi.has(board));
       node.classList.toggle('is-hovered', board === hovered);
       node.querySelector('.board-mark-tag').textContent = multi.has(board) && !selected ? '함께 선택됨'
-        : slot ? `선택됨 · ${board.id}번 빈 점수판` : '선택됨 · 라인업/스탯 표시 중';
+        : slot ? `선택됨 · ${board.id}번 빈 점수판` : board.state.manualMode ? '선택됨 · 수동 점수판' : '선택됨 · 라인업/스탯 표시 중';
       node.querySelector('.board-mark-remove').setAttribute('aria-label', `${board.id}번 점수판 지우기`);
       if (!slot) return;
       // 빈 자리는 점수판의 팀 띠와 시계 자리에 점선 상자로 그린다.
@@ -457,10 +456,6 @@
 
   // ── 상태 변화 연결 ────────────────────────────────────────────────────
 
-  document.addEventListener('board:will-select', event => {
-    const { previous } = event.detail;
-    if (previous.poll.data && !previous.state.manualMode) panelOwner = previous;
-  });
   document.addEventListener('board:selected', () => {
     if (multi.size && !multi.has(selectedBoard())) multi = new Set();
     syncMarks();

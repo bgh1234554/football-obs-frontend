@@ -1498,11 +1498,11 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext, collisions = 
 function evResolveTeamLogo(ev, fixtureData) {
   const useState = typeof state !== 'undefined' && state;
   if (ev.side === 'home') {
-    if (useState && state.homeLogo) return state.homeLogo;
+    if (useState && panelState().homeLogo) return panelState().homeLogo;
     return fixtureData?.matchInfo?.homeTeamLogo || null;
   }
   if (ev.side === 'away') {
-    if (useState && state.awayLogo) return state.awayLogo;
+    if (useState && panelState().awayLogo) return panelState().awayLogo;
     return fixtureData?.matchInfo?.awayTeamLogo || null;
   }
   return null;

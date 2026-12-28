@@ -409,7 +409,7 @@ for(const larger of ['home','away'])for(const combined of [false,true]){
  const localStorage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem(k,v){
   const used=[...store].reduce((sum,[key,value])=>sum+(key===k?0:value.length),0);
   if(used+v.length>budget)throw Object.assign(new Error(),{name:'QuotaExceededError'});store.set(k,v);}};
- const c={console:{warn(){}},$:()=>null,window:{},document:{addEventListener(){}},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4};
+ const c={console:{warn(){}},$:()=>null,window:{},document:{addEventListener(){}},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4,queueMicrotask(){}};
  vm.createContext(c);vm.runInContext(read('js/core/state.js')+read('js/core/board-storage.js')+`
   const make=(id,home,away)=>{const s=createBoardState();s.homeLogo=home;s.awayLogo=away;s.homeScore=id;return {id,state:s,poll:{cacheId:String(id)}};};
   const boards=[make(1,'a'.repeat(3000),'b'.repeat(2000)),make(2,'c'.repeat(6000),'d'.repeat(1000))];let picked=0;
@@ -448,3 +448,6 @@ const logo=extract('js/theme/theme.js','readLogoFile','  // [이벤트 등록]')
 (async()=>{for(const size of [100,1800,1801]){let compressed=0,result;class FileReader{readAsDataURL(){this.result='original';this.onload();}}const c={BG_IMAGE_SAFE_PERSIST_BYTES:1800,FileReader,compressBackgroundImage:async()=>{compressed++;return 'compressed';},file:{type:'image/png',size},cb:v=>result=v};vm.runInNewContext(logo+';readLogoFile(file,cb)',c);await new Promise(r=>setImmediate(r));assert.equal(compressed,size>1800?1:0);assert.equal(result,size>1800?'compressed':'original');}
 // Escape의 기본 동작이 취소되면 닫지 않고, 기존 닫기 지연을 유지합니다.
 const s=read('js/core/popout.js'),start=s.indexOf("window.addEventListener('keydown', event => {");const listener=s.slice(start,s.indexOf('\n    });',start)+8);let handler,closes=0;vm.runInNewContext(listener,{window:{addEventListener:(t,h)=>handler=h,close:()=>closes++},setTimeout:(cb,delay)=>{assert.equal(delay,50);cb();}});handler({key:'Enter'});handler({key:'Escape',defaultPrevented:true});assert.equal(closes,0);handler({key:'Escape',defaultPrevented:false});assert.equal(closes,1);console.log('PASS quota ordering, suppressed nicknames, own-goal identity, logo budget and Escape handling');})().catch(e=>{console.error(e);process.exitCode=1});
+// :has()를 body/html에 직접 걸거나 결과 대상을 *로 두면 요소 하나를 넣고 뺄 때마다 문서 전체의 스타일을 다시 계산한다.
+// 이런 상태는 클래스로 표시한다(예: body.schedule-active).
+{const cssFiles=fs.readdirSync(path.resolve(__dirname,'../../css'),{recursive:true}).filter(f=>f.endsWith('.css'));assert(cssFiles.length>10);const bad=cssFiles.flatMap(f=>[...read(path.join('css',f)).replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/[^{}]+(?=\{)/g)].flatMap(([sel])=>/(?:^|[\s,])(?:body|html|:root)[^\s>+~]*:has\(/.test(sel)||/:has\((?:[^()]|\([^()]*\))*\)[^,]*[\s>+~]\*\s*(?:,|$)/.test(sel)?[`${f}: ${sel.trim()}`]:[]));assert.deepEqual(bad,[]);}

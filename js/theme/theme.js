@@ -111,6 +111,7 @@
     toggle.addEventListener('click', () => {
       rgb.hidden = !rgb.hidden;
       hexInput.hidden = !rgb.hidden;
+      editor.classList.toggle('is-rgb', !rgb.hidden);
       sync();
       updateToggle();
       (rgb.hidden ? hexInput : rgb.querySelector('input')).focus();
@@ -416,8 +417,7 @@
     const menu = document.getElementById('scoreboardTeamEditMenu');
     menu.prepend(createScoreboardScaleControl('boardScale', '점수판 배율'));
     // 점수·로고 메뉴와 같이 조작 버튼 아래에 구분선을 두고 설정 토글을 맨 아래에 둔다.
-    menu.append(createQuickSettingRow('teamName', true));
-    syncSwitchUi('teamName');
+    menu.append(createBoardNameRow('teamName'));
     // 팀 이름 풀네임 바로 아래에 교체 장수 점 표시 토글을 둔다.
     menu.append(createQuickSettingRow('scoreboardSubs', true));
     syncSwitchUi('scoreboardSubs');
@@ -520,7 +520,7 @@
     state.manualMode = turningOn;
     if(checkbox) checkbox.checked = turningOn;
     // 4. 수동 모드 입력 섹션 표시/숨김
-    el.manualSection.classList.toggle('visible', turningOn);
+    showManualSection(turningOn);
     // 5. ON 시 현재 state 값을 입력 필드에 미리 채워 넣음
     if(turningOn){
       // 현재 경기 로고는 표시값으로만 이어 받고, 직접 지정한 수동 로고와 구분한다.
@@ -552,12 +552,18 @@
     if(el.manualAwayLogoUrl) el.manualAwayLogoUrl.value = (/^(https?:)?\/\//i.test(state.awayLogoManual || '') ? state.awayLogoManual : '');
   }
 
+  /** 수동 입력 칸을 열고 닫는다. 테마 탭은 is-manual일 때 남은 높이를 모두 쓴다(layout.css). */
+  function showManualSection(on){
+    el.manualSection?.classList.toggle('visible', on);
+    $('page-theme')?.classList.toggle('is-manual', on);
+  }
+
   /** 수동 모드 토글(테마 탭, 사이드바)과 수동 입력 칸을 선택된 점수판 값으로 맞춘다. */
   function syncManualModeControls(){
     if(el.manualModeToggle) el.manualModeToggle.checked = !!state.manualMode;
     const mirror = $('sidebarManualMirror');
     if(mirror) mirror.checked = !!state.manualMode;
-    el.manualSection?.classList.toggle('visible', !!state.manualMode);
+    showManualSection(!!state.manualMode);
     syncManualInputs();
   }
   document.addEventListener('board:selected', syncManualModeControls);

@@ -219,6 +219,7 @@
     if(el2) el2.classList.add('active');
     document.body.classList.toggle('tactics-active', nextPage === 'tactics');
     document.body.classList.toggle('watch-active', nextPage === 'watch');
+    document.body.classList.toggle('schedule-active', nextPage === 'schedule');
     // 테마 탭일 때만 수동 모드 토글 표시
     if(manualToggleTabbar) manualToggleTabbar.style.display = nextPage==='theme' ? 'flex' : 'none';
     if(syncRoute) syncRouteForPage(nextPage, historyMode);

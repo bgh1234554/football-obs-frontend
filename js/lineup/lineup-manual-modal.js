@@ -366,8 +366,8 @@ function buildManualGridPitchHtml(grid = lineupPanelState.gridState) {
   if (!grid || !coords.length) return '';
   const cs = typeof chromaSafe === 'function' ? chromaSafe : (value => value);
   const fallback = grid.side === 'away' ? ['#dc2626', '#ffffff'] : ['#2563eb', '#ffffff'];
-  const bg = cs(normalizeHexColor(state?.colors?.[`${grid.side}Bg`], fallback[0]));
-  const text = cs(normalizeHexColor(state?.colors?.[`${grid.side}Text`], fallback[1]));
+  const bg = cs(normalizeHexColor(panelState()?.colors?.[`${grid.side}Bg`], fallback[0]));
+  const text = cs(normalizeHexColor(panelState()?.colors?.[`${grid.side}Text`], fallback[1]));
   const labels = getFormationSlotLabels(grid.formation);
   const tokens = coords.map((coord, index) => {
     const { left, top } = mapManualGridPitchPosition(coord);
@@ -847,8 +847,8 @@ function buildInjuryManualFormHtml(injuries) {
 
 // 미니 피치와 같은 팀 색을 사용하되 작은 포지션 글자는 대비가 부족하면 흑백으로 보정한다.
 function syncPositionLabelColors(side, preview = {}) {
-  const bg = chromaSafe(preview.Bg || state.colors[side + 'Bg'] || (side === 'home' ? '#2563eb' : '#dc2626'));
-  const text = chromaSafe(preview.Text || state.colors[side + 'Text'] || '#ffffff');
+  const bg = chromaSafe(preview.Bg || panelState().colors[side + 'Bg'] || (side === 'home' ? '#2563eb' : '#dc2626'));
+  const text = chromaSafe(preview.Text || panelState().colors[side + 'Text'] || '#ffffff');
   const ink = teamColorContrastRatio(bg, text) >= 4.5 ? text : teamColorReadableText(bg);
   document.querySelectorAll(`[data-tn-side-panel="${side}"], #manualPanelContent[data-position-side="${side}"], .tn-tab[data-side="${side}"]`).forEach(el => {
     el.style.setProperty('--position-team', bg);

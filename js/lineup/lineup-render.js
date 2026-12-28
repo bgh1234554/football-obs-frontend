@@ -333,6 +333,10 @@ function buildLineupSideHeaderHtml(side, teamName, formationText, showManual, li
   </div>`;
 }
 
+// 다시 그리는 동안 쓰는 패널 배경색 { panels: Map(패널 -> 색), info }. 그리는 중에 배경색을 읽으면 패널마다
+// 스타일 계산이 새로 돌아 느려지므로 rerenderLineupPanels가 시작할 때 한 번에 읽는다.
+let lpRenderBackgrounds = null;
+
 /** 패널 안 한쪽 팀명 텍스트 + accent 컬러(팀칩 등) 갱신. */
 function setSideName(panel, dataAttrPrefix, side, teamName, accentColor, accentTextColor) {
   const nameEl = panel?.querySelector(`[data-${dataAttrPrefix}-side="${side}"] .dp-side-name`);
@@ -347,7 +351,7 @@ function setSideName(panel, dataAttrPrefix, side, teamName, accentColor, accentT
     nameEl.style.setProperty('--dp-team-accent', accentColor);
     nameEl.style.setProperty('--dp-team-text', accentTextColor || '#fff');
     if (dataAttrPrefix === 'bench' || dataAttrPrefix === 'injury' || dataAttrPrefix === 'lineup') {
-      teamOutlineLowContrast(nameEl, accentColor, accentTextColor || '#fff', teamPanelBackground(panel));
+      teamOutlineLowContrast(nameEl, accentColor, accentTextColor || '#fff', lpRenderBackgrounds?.panels.get(panel) || teamPanelBackground(panel));
     }
   } else {
     nameEl.style.removeProperty('--dp-team-accent');
@@ -1103,9 +1107,9 @@ function renderBenchPanel(effectiveData, rawData) {
   // 2) 팀명과 양쪽 리스트를 채운다 (팀 컬러는 pill 배경/글자색에 사용).
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
   setSideName(panel, 'bench', 'home', getTeamName(effectiveData, 'home'),
-    cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb')), cs(normalizeHexColor(state?.colors?.homeText, '#ffffff')));
+    cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb')), cs(normalizeHexColor(panelState()?.colors?.homeText, '#ffffff')));
   setSideName(panel, 'bench', 'away', getTeamName(effectiveData, 'away'),
-    cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626')), cs(normalizeHexColor(state?.colors?.awayText, '#ffffff')));
+    cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626')), cs(normalizeHexColor(panelState()?.colors?.awayText, '#ffffff')));
 
   for (const side of ['home', 'away']) {
     const header = panel.querySelector('[data-bench-side="' + side + '"] .dp-side-header');
@@ -1140,8 +1144,8 @@ function renderBenchPanel(effectiveData, rawData) {
 
   // 3) 벤치 패널 하단의 감독 / 주심 인라인 편집 영역을 함께 갱신한다.
   // 감독 라벨도 경기 정보 패널(mi-row)과 동일하게 팀 컬러 accent + 대비 부족 시 stroke 적용.
-  const homeAccent = cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb'));
-  const awayAccent = cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626'));
+  const homeAccent = cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb'));
+  const awayAccent = cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626'));
   setCoachElement(panel.querySelector('[data-bench-coach="home"] .dp-coach-name'), effectiveData, rawData, 'home', homeAccent);
   setCoachElement(panel.querySelector('[data-bench-coach="away"] .dp-coach-name'), effectiveData, rawData, 'away', awayAccent);
 
@@ -1260,7 +1264,8 @@ function bcMeasureTitleWidth(text, fontSizePx, sampleEl) {
  * (비대칭 padding을 쓰면 버튼이 적을 때 제목이 한쪽으로 쏠려 보임) 그 안에 들어오는지만 본다.
  */
 function lpFitBenchCycleTitle(titleEl) {
-  if (!titleEl) return;
+  // 숨은 명단은 화면에 나올 때 lpStatUpdateVisibility가 그리기 전에 다시 맞춘다.
+  if (!titleEl?.getClientRects().length) return;
   const lpStat = titleEl.closest('.lp-stat');
   const panelRect = lpStat && getDisplayLayoutRect(lpStat);
   if (!lpStat || !panelRect?.width) { titleEl.style.fontSize = ''; return; }
@@ -1409,8 +1414,8 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
     const cs = typeof chromaSafe === 'function' ? chromaSafe : (v => v);
     for (const side of ['home', 'away']) {
       setSideName(panel, 'injury', side, getTeamName(effectiveData, side),
-        cs(normalizeHexColor(state?.colors?.[`${side}Bg`], side === 'home' ? '#2563eb' : '#dc2626')),
-        cs(normalizeHexColor(state?.colors?.[`${side}Text`], '#ffffff')));
+        cs(normalizeHexColor(panelState()?.colors?.[`${side}Bg`], side === 'home' ? '#2563eb' : '#dc2626')),
+        cs(normalizeHexColor(panelState()?.colors?.[`${side}Text`], '#ffffff')));
     }
     queueFitInjuryReasons(panel);
   });
@@ -1493,8 +1498,8 @@ window.lpBenchCycleRebalance = lpBenchCycleRebalance;
 /** 홈/원정 교체명단 사이클 패널 렌더 + rebalance + ResizeObserver 등록, lp-stat 사이클 가시성 갱신. */
 function renderBenchCyclePanels(effectiveData) {
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
-  const homeColor = cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb'));
-  const awayColor = cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626'));
+  const homeColor = cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb'));
+  const awayColor = cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626'));
   const homeSubs = effectiveData?.homeLineup?.substitutes || [];
   const awaySubs = effectiveData?.awayLineup?.substitutes || [];
 
@@ -1547,6 +1552,7 @@ function renderBenchCyclePanels(effectiveData) {
  * (그린스크린 모드 등으로 `--bg-ui`가 진한 초록이고 패널이 반투명하면 그 색이 비쳐 보임).
  */
 function miResolveEffectiveBgHex() {
+  if (lpRenderBackgrounds?.info) return lpRenderBackgrounds.info;
   const panelRgb = (typeof parseAnyColor === 'function') ? parseAnyColor(`rgb(${getCSS('--info-panel-rgb') || '11, 18, 32'})`) : null;
   const base = (typeof parseAnyColor === 'function') ? parseAnyColor(normalizeTeamColorHex(getCSS('--bg-ui')) || '#111827') : null;
   if (!panelRgb || !base || typeof rgbToHex !== 'function') return '#0b1220';
@@ -1572,8 +1578,8 @@ function miLabelBorderColor() {
 function buildMatchInfoCyclePanel(effectiveData) {
   const matchInfo = effectiveData?.matchInfo || {};
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
-  const homeAccent = cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb'));
-  const awayAccent = cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626'));
+  const homeAccent = cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb'));
+  const awayAccent = cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626'));
   const effectiveBg = miResolveEffectiveBgHex();
 
   const leagueName = matchInfo.leagueName || '-';
@@ -1634,8 +1640,8 @@ function renderMatchInfoCyclePanel(effectiveData, rawData) {
   const hasData = !!(effectiveData?.matchInfo);
   window._lpStatMatchInfoAvailable = hasData;
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
-  const homeAccent = cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb'));
-  const awayAccent = cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626'));
+  const homeAccent = cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb'));
+  const awayAccent = cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626'));
   document.querySelectorAll(':is(.lp-stat,#wt-content) [data-match-info-panel]').forEach(el => {
     el.innerHTML = hasData ? buildMatchInfoCyclePanel(effectiveData) : '';
     if (!hasData) return;
@@ -1661,9 +1667,9 @@ function renderInjuryPanel(effectiveData, rawData) {
   // 2) 교체명단과 동일한 팀 색 라벨로 좌우 팀명을 갱신한다.
   const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
   setSideName(panel, 'injury', 'home', getTeamName(effectiveData, 'home'),
-    cs(normalizeHexColor(state?.colors?.homeBg, '#2563eb')), cs(normalizeHexColor(state?.colors?.homeText, '#ffffff')));
+    cs(normalizeHexColor(panelState()?.colors?.homeBg, '#2563eb')), cs(normalizeHexColor(panelState()?.colors?.homeText, '#ffffff')));
   setSideName(panel, 'injury', 'away', getTeamName(effectiveData, 'away'),
-    cs(normalizeHexColor(state?.colors?.awayBg, '#dc2626')), cs(normalizeHexColor(state?.colors?.awayText, '#ffffff')));
+    cs(normalizeHexColor(panelState()?.colors?.awayBg, '#dc2626')), cs(normalizeHexColor(panelState()?.colors?.awayText, '#ffffff')));
 
   // 3) raw/effective 어느 쪽이든 데이터가 있는지 판단해 empty 문구를 제어한다.
   const hasHomeInjuryData = Array.isArray(rawData?.homeInjuries) || Array.isArray(effectiveData?.homeInjuries);
@@ -2140,14 +2146,9 @@ function rerenderLineupPanels(options = {}) {
   };
 
   // 2) 상세 패널 3종과 전술판을 같은 기준 데이터로 동시에 갱신한다.
-  renderBenchPanel(effectiveData, lineupPanelState.lastFixture);
-  renderInjuryPanel(effectiveData, lineupPanelState.lastFixture);
-  renderLineupGrid(effectiveData, lineupPanelState.lastFixture, { colorsOnly: !!options.colorsOnly });
-  // 같은 경기의 갱신에서는 드래그한 좌표를 유지한다. 경기 전환 시에는 앞서 좌표를 비운다.
-  syncTacticsBoard(effectiveData, { preservePositions: true });
-  renderMatchInfoCyclePanel(effectiveData, lineupPanelState.lastFixture);
-  renderBenchCyclePanels(effectiveData);
-  renderInjuryCyclePanel(effectiveData, lineupPanelState.lastFixture);
+  const panels = [...document.querySelectorAll('#benchPanel, #injuryPanel, [data-dp-role="lineup"]')];
+  lpRenderBackgrounds = { panels: new Map(panels.map(panel => [panel, teamPanelBackground(panel)])), info: miResolveEffectiveBgHex() };
+  try { renderLineupPanelSet(effectiveData, options); } finally { lpRenderBackgrounds = null; }
   document.dispatchEvent(new Event('lineup:updated'));
 
   // 3) 화면 폭 보정과 렌더 후 피팅을 같은 예약으로 합친다.
@@ -2158,8 +2159,37 @@ function rerenderLineupPanels(options = {}) {
   syncBigLineupCycle();
 }
 
-/** 외부에서 fixture 데이터를 넘겨 상세 패널 전체를 적용할 때 쓰는 공개 진입점. */
-function applyLineupPanels(fixtureData) {
+/** 합성한 데이터로 교체·미출전·라인업·전술판·카메라 뷰 명단 패널을 차례로 채운다. */
+function renderLineupPanelSet(effectiveData, options) {
+  renderBenchPanel(effectiveData, lineupPanelState.lastFixture);
+  renderInjuryPanel(effectiveData, lineupPanelState.lastFixture);
+  renderLineupGrid(effectiveData, lineupPanelState.lastFixture, { colorsOnly: !!options.colorsOnly });
+  // 같은 경기의 갱신에서는 드래그한 좌표를 유지한다. 경기 전환 시에는 앞서 좌표를 비운다.
+  // 점수판 선택 전환에서는 보이지 않는 전술판을 전술판을 열 때 그린다(flushTacticsLineup).
+  if (options.deferTactics) tacticsLineupPending = true;
+  else if (tacticsLineupPending) window.flushTacticsLineup();
+  else syncTacticsBoard(effectiveData, { preservePositions: true });
+  renderMatchInfoCyclePanel(effectiveData, lineupPanelState.lastFixture);
+  renderBenchCyclePanels(effectiveData);
+  renderInjuryCyclePanel(effectiveData, lineupPanelState.lastFixture);
+}
+
+// 점수판을 선택했을 때 미뤄 둔 전술판 라인업이 있는지.
+let tacticsLineupPending = false;
+/** 미뤄 둔 전술판 라인업을 그린다. 경기가 바뀐 것이므로 이전 경기의 좌표와 입력 이름을 먼저 비운다. */
+window.flushTacticsLineup = () => {
+  if (!tacticsLineupPending) return;
+  tacticsLineupPending = false;
+  clearTacticsLineupSync();
+  if (lineupPanelState.lastEffectiveData) syncTacticsBoard(lineupPanelState.lastEffectiveData, { preservePositions: true });
+};
+
+/**
+ * 외부에서 fixture 데이터를 넘겨 상세 패널 전체를 적용할 때 쓰는 공개 진입점.
+ * @param {object|null} fixtureData
+ * @param {{deferTactics?:boolean}} [options] deferTactics면 전술판은 전술판을 열 때 그린다
+ */
+function applyLineupPanels(fixtureData, { deferTactics = false } = {}) {
   if (!fixtureData) {
     clearLineupPanels();
     return;
@@ -2170,7 +2200,7 @@ function applyLineupPanels(fixtureData) {
   const currentId = String(lineupPanelState.lastFixture?.matchInfo?.fixtureId ?? '').trim();
   if (incomingId !== currentId) {
     resetBigLineupCycle();
-    clearTacticsLineupSync();
+    if (!deferTactics) { tacticsLineupPending = false; clearTacticsLineupSync(); }
     // lineup-name-fit.js의 syncBigLineupFullscreenGeometry()가 페이지 로드 시점(=아직 경기
     // 데이터 없음)에 라인업 패널 폭을 한 번 측정해 dataset.lineupWindowWidth에 고정해둔다.
     // 그 캐시가 남아있으면 이후 실제 라인업이 렌더돼도 폭이 재측정되지 않아, 새로고침 없이
@@ -2191,12 +2221,13 @@ function applyLineupPanels(fixtureData) {
   const syncDrafts = typeof tacticsSyncPreviousSource === 'function' && tacticsSyncPreviousSource(incoming);
   if (incomingId !== currentId) lpPreviousMinutes.clear();
   lineupPanelState.lastFixture = incoming;
-  rerenderLineupPanels({ awaitWidthLock: incomingId !== currentId });
+  rerenderLineupPanels({ awaitWidthLock: incomingId !== currentId, deferTactics: deferTactics && (tacticsLineupPending || incomingId !== currentId) });
   if (syncDrafts) syncDrafts();
 }
 
 /** fixture가 비워졌을 때 상세 패널과 전술판을 모두 기본 상태로 되돌린다. */
 function clearLineupPanels() {
+  tacticsLineupPending = false;
   resetBigLineupCycle();
   if (typeof tacticsSyncPreviousSource === 'function') tacticsSyncPreviousSource(null);
   lineupPanelState.lastFixture = null;

@@ -225,7 +225,7 @@ function syncScoreboardStateFromStorage(newValue) {
         if (el.manualModeToggle) el.manualModeToggle.checked = saved.manualMode;
         const sidebarMirror = document.getElementById('sidebarManualMirror');
         if (sidebarMirror) sidebarMirror.checked = saved.manualMode;
-        if (el.manualSection) el.manualSection.classList.toggle('visible', saved.manualMode);
+        showManualSection(!!saved.manualMode);
       }
       if (!saved.manualMode) { apply('homeLogo', ''); apply('awayLogo', ''); }
     }

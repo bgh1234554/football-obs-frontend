@@ -88,6 +88,8 @@
     boardScaleDefaults: { ...BOARD_SCALE_DEFAULTS },
     // 점수판이 여러 개일 때 배율을 슬라이더로 직접 정했는지. 아니면 한 줄에 들어가도록 자동으로 줄인다(render.js fitBoards).
     boardScalePinned: { windowed: false, fullscreen: false },
+    // 점수판이 여러 개일 때 사용자가 점수판 메뉴에서 풀네임을 직접 켰는지. 켠 이름은 자리가 모자라도 줄이지 않는다(render.js isBoardNameShortened).
+    boardLongNames: { teamName: false, scorer: false },
     boardScaleDefault85Migrated: true,
     boardPosition: 'center',
     homeLogoScale: 1, awayLogoScale: 1,
@@ -146,7 +148,7 @@
   // 값이 어긋나지 않는다. 팀 컬러(homeBg 등)와 점수/시계/테마, 득점자 박스 표시(noteEnabled)는 점수판별 값이다.
   const SHARED_BOARD_STATE_KEYS = Object.freeze([
     'logoAlign', 'radiusMode',
-    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardScalePinned', 'boardPosition',
+    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardScalePinned', 'boardLongNames', 'boardPosition',
     'fontFamily', 'rcSize', 'teamColorsByFixture',
     'noteFontSize', 'noteStrokeWidth', 'noteBorderWidth', 'noteMinHeight',
   ]);
@@ -286,6 +288,7 @@
       if (savedId != null && savedId !== selected.id) return;
     }
     const saveList = !fromPopout && typeof serializeBoardList === 'function';
+    if (saveList) announceBoardList();
     const dropped = new Map(); // 점수판 -> 이번 저장에서 뺄 로고 필드
     const snapshot = board => {
       const snap = { ...board.state };
@@ -369,6 +372,7 @@
     state.boardScaleFullscreen = previousFullscreen === previousScaleDefaults.fullscreen ? BOARD_SCALE_DEFAULTS.fullscreen : previousFullscreen;
     state.boardScaleDefaults = { ...BOARD_SCALE_DEFAULTS };
     state.boardScalePinned = { windowed: saved?.boardScalePinned?.windowed === true, fullscreen: saved?.boardScalePinned?.fullscreen === true };
+    state.boardLongNames = { teamName: saved?.boardLongNames?.teamName === true, scorer: saved?.boardLongNames?.scorer === true };
     const migrateScaleDefaults = saved && JSON.stringify(saved.boardScaleDefaults) !== JSON.stringify(BOARD_SCALE_DEFAULTS);
     state.fontFamily = sanitizeFontFamily(state.fontFamily) || DEFAULT_FONT_FAMILY;
     state.noteFontSize = clampNum(state.noteFontSize, 10, 60, 18);

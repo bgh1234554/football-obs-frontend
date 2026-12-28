@@ -29,7 +29,7 @@
   // 1-1. 수동 모드 상태 UI 반영
   if(state.manualMode){
     if(el.manualModeToggle) el.manualModeToggle.checked = true;
-    if(el.manualSection) el.manualSection.classList.add('visible');
+    showManualSection(true);
     syncManualInputs();
   }
   // 3. 시계 텍스트 초기화 및 전체 렌더
@@ -222,7 +222,7 @@
     start.prepend(...aboutEl.children);
     aboutEl.append(...[...sections.values()].map(item => item.panel));
     select(start);
-    return { select, scrollToHeading };
+    return { select, scrollToHeading, panels: [...sections.values()] };
   }
 
   /**
@@ -301,6 +301,10 @@
       const pageAbout = document.getElementById('page-about');
       const scrollPane = pageAbout?.querySelector('.panelBody');
       const tabs = buildAboutTabs(scrollPane);
+      window.initAboutSearch(tabs.panels, (panel, element) => {
+        tabs.select(panel, { resetScroll: false });
+        tabs.scrollToHeading(element);
+      });
       const allHeadings = Array.from(aboutEl.querySelectorAll('h1,h2,h3,h4,h5,h6'));
       aboutEl.querySelectorAll('a[href^="#"]').forEach(a => {
         a.addEventListener('click', e => {

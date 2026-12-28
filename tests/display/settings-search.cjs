@@ -72,6 +72,29 @@ const { openPage } = require('../helpers');
         assert(field.x + field.width <= clear.x, '좁은 화면에서도 검색창과 지우기 버튼이 겹치지 않음');
       }
     }
+    // 사용 안내 검색: 다른 메뉴의 본문도 찾고, 고르면 그 메뉴를 열어 이동한다. 검색어 처리는 설정 검색과 같다.
+    // 안내서 변환 라이브러리는 외부에서 받으므로 같은 구조의 본문을 직접 넣는다.
+    await page.evaluate(() => {
+      closeSettingsPopup(); activatePage('about');
+      document.getElementById('about-rendered').innerHTML = `<section><h2>시작</h2><p>경기 ID를 입력합니다.</p></section>
+        <section hidden><h2>점수판</h2><p>빈 점수판을 추가합니다.</p><ul><li>지운 <b>점수</b>판은 되돌리기로 복원</li></ul><h3>알림음</h3><p>소리를 켭니다.</p></section>`;
+      const panels = [...document.querySelectorAll('#about-rendered section')].map((panel, i) => ({ panel, label: ['시작하기', '점수판'][i] }));
+      window.aboutMoves = [];
+      initAboutSearch(panels, (panel, element) => { panels.forEach(item => { item.panel.hidden = item.panel !== panel; }); aboutMoves.push(element.textContent); });
+    });
+    const about = page.getByRole('combobox', { name: '사용 안내 검색어' });
+    const rows = () => page.locator('#aboutSearchList [role="option"]').evaluateAll(list => list.map(row => row.querySelector('.about-search-title').textContent));
+    await about.fill('dkffladma');
+    assert.deepEqual(await rows(), ['알림음'], '영문 자판 입력');
+    await about.fill('되돌리기 점수판');
+    assert.deepEqual(await rows(), ['점수판'], '태그로 나뉜 글자와 여러 단어');
+    await about.press('Enter');
+    assert.deepEqual(await page.evaluate(() => [aboutMoves.at(-1), document.querySelectorAll('#about-rendered section')[1].hidden, document.getElementById('aboutSearchResults').hidden]),
+      ['지운 점수판은 되돌리기로 복원', false, true]);
+    await about.fill('없는안내');
+    assert.equal(await page.locator('.about-search-status').textContent(), '검색 결과가 없습니다.');
+    await about.press('Escape'); await about.press('Escape');
+    assert.equal(await about.inputValue(), '');
     assert.deepEqual(errors, []);
     console.log('settings-search: passed');
   } finally { await browser.close(); }

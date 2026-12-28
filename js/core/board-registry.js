@@ -138,6 +138,18 @@
   /** @returns {object} 지금 다루는 점수판(withBoard 안이면 그 점수판, 아니면 선택된 점수판) */
   function currentBoard(){ return activeBoardOverride || selectedBoard(); }
 
+  // 라인업·스탯·전술판 패널이 마지막으로 채운 경기의 점수판. 패널을 비우면 null이다.
+  let panelOwner = null;
+  function setPanelBoard(board){ panelOwner = board; }
+  /**
+   * 패널이 색, 로고, 팀 이름을 읽을 점수판 state. 빈 점수판이나 수동 점수판을 골라도 패널은 직전 경기를 계속
+   * 보여 주므로(A-13) 그 경기의 점수판 값을 쓴다. 그 밖에는 지금 다루는 점수판의 state와 같다.
+   */
+  function panelState(){
+    const board = currentBoard();
+    return board === selectedBoard() && boards.includes(panelOwner) ? panelOwner.state : board.state;
+  }
+
   /**
    * 지금 다루는 점수판의 .fsm-board 요소. 문서 전체에서 첫 .fsm-board를 찾던 곳을 대신한다.
    * @returns {HTMLElement|null}

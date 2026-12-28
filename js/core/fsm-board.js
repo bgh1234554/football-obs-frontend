@@ -1695,8 +1695,12 @@ function syncFsmSubsColumns(cards, names) {
   //    짧은 기둥은 CSS에서 긴 기둥 높이의 가운데에 놓인다. 사용한 칸은 바깥쪽 기둥 위에서부터 채운다.
   columns.forEach((column, index) => {
     const { total, used, cols, rows, width: columnWidth } = layouts[index];
-    const signature = `${total}/${used}`;
-    if (column.dataset.signature !== signature) {
+    const signature = `${total}/${cols}`;
+    const dots = [...column.querySelectorAll('.fsm-subs-dot')];
+    if (column.dataset.signature === signature && dots.length === total) {
+      // 칸 수가 그대로면 칸을 다시 만들지 않아야 새로 채워진 칸의 색이 부드럽게 바뀐다.
+      dots.forEach((dot, slot) => dot.classList.toggle('used', slot < used));
+    } else {
       let slot = 0;
       column.replaceChildren(...Array.from({ length: cols }, (_, col) => {
         const group = document.createElement('span');
@@ -1724,8 +1728,35 @@ function syncFsmSubsColumns(cards, names) {
     column.style.setProperty('--fsm-subs-center', `${(maxWidth - columnWidth) / 2}px`);
     column.style.width = `${columnWidth}px`;
     column.style.height = `${rows * size + (rows - 1) * gap}px`;
+    fadeInFsmSubs(column, `${_currentTheme}|${currentBoard().poll.data?.matchInfo?.fixtureId ?? ''}|${signature}`);
   });
   return width;
+}
+
+/**
+ * 테마·경기·칸 수가 바뀌면 점 기둥을 새 자리에 놓고 서서히 나타나게 한다. 점의 자리와 크기는 바로 바뀌는데
+ * 팀 칸 색은 서서히 바뀌어, 새 색의 점이 이전 색 위에 먼저 떠 있거나 자리를 옮기는 모습이 보였다.
+ * @param {string} look 이 값이 이전과 같으면(교체 한 장 추가, 팀 색 변경 등) 아무것도 하지 않는다.
+ */
+function fadeInFsmSubs(column, look) {
+  const previous = column.dataset.look;
+  column.dataset.look = look;
+  if (!previous || previous === look || !column.animate) return;
+  const view = column.ownerDocument.defaultView;
+  if (!view || view.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const duration = (parseFloat(getComputedStyle(column).getPropertyValue('--fsm-transition-duration')) || .9) * 1000;
+  const owner = currentBoard();
+  column.getAnimations().forEach(animation => animation.id === 'fsm-subs-in' && animation.cancel());
+  column.classList.add('is-entering'); // 보이지 않는 동안 점 색을 바로 새 색으로 맞춘다
+  const animation = column.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration, easing: 'ease-out', id: 'fsm-subs-in' });
+  // 전환이 막 시작된 때 잰 배경색은 이전 테마 것일 수 있다. 나타나기 직전에 도착 색으로 한 번 더 맞춘다.
+  view.setTimeout(() => {
+    if (animation.playState === 'idle' || !column.isConnected) return; // 그사이 다시 바뀌어 취소됐다
+    runForBoard(owner, repaintFsmSubs);
+    void column.offsetWidth;
+    [...column.querySelectorAll('.fsm-subs-dot')].forEach(dot => getComputedStyle(dot).backgroundColor);
+    column.classList.remove('is-entering');
+  }, duration * .45);
 }
 
 /**
@@ -3212,7 +3243,7 @@ function createScoreboardScaleControl(key, label) {
   control.querySelector('input').addEventListener('input', event => update(event.target.value));
   control.querySelector('input').addEventListener('pointerdown', () => {
     // 메뉴는 점수판 메뉴 레이어에 있어 드래그 중에는 위치를 갱신하지 않으면 그 자리에 그대로 남는다.
-    window.fsmScaleDrag = { panel: control.closest('#boardAggControls') };
+    startScoreboardScaleDrag(control.closest('#boardAggControls'));
   });
   control.querySelector('input').addEventListener('pointercancel', finishScoreboardScaleDrag);
   control.querySelector('input').addEventListener('lostpointercapture', finishScoreboardScaleDrag);
@@ -3232,18 +3263,25 @@ function createScoreboardScaleControl(key, label) {
   return control;
 }
 
+/** 배율 슬라이더를 누른 동안의 상태. body 클래스로 점수판을 합성 레이어에 올린다(layout.css). */
+function startScoreboardScaleDrag(panel) {
+  window.fsmScaleDrag = { panel };
+  document.body.classList.add('is-scaling-board');
+}
+
 /** 메뉴를 다시 열어도 전역 종료 리스너는 하나만 유지한다. */
 function finishScoreboardScaleDrag() {
   const drag = window.fsmScaleDrag;
   if (!drag) return;
   window.fsmScaleDrag = null;
+  document.body.classList.remove('is-scaling-board');
   syncAggQuickControls(currentFsmBoard());
   window.reapplyBoardScale?.();
   persist();
 }
 window.addEventListener('pointerup', finishScoreboardScaleDrag);
 const settingsScaleSlider = document.getElementById('boardScaleRange');
-settingsScaleSlider?.addEventListener('pointerdown', () => { window.fsmScaleDrag = { panel: null }; });
+settingsScaleSlider?.addEventListener('pointerdown', () => startScoreboardScaleDrag(null));
 settingsScaleSlider?.addEventListener('pointercancel', finishScoreboardScaleDrag);
 settingsScaleSlider?.addEventListener('lostpointercapture', finishScoreboardScaleDrag);
 

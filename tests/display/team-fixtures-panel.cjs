@@ -91,6 +91,12 @@ const { openPage, pageDelay } = require('../helpers');
     assert.match(await page.locator('.lp-stat-cycle-btn').getAttribute('title'), /최근·예정 경기/);
     assert.equal(await bigPanel.locator('.tf-result').count(), 0);
     await checkHalves(bigPanel);
+    // 카메라 뷰는 경기 줄이 카드 영역을 위아래로 고르게 채운다.
+    assert.ok(await bigPanel.locator('.tf-grid').evaluateAll(grids => grids.every(grid => {
+      const box = grid.getBoundingClientRect(), rows = [...grid.children].map(row => row.getBoundingClientRect());
+      const gaps = [rows[0].top - box.top, ...rows.slice(1).map((row, i) => row.top - rows[i].bottom), box.bottom - rows.at(-1).bottom];
+      return Math.min(...gaps) >= -1 && Math.max(...gaps) - Math.min(...gaps) <= Math.max(4, Math.max(...gaps) * .75);
+    })));
     // 카메라 뷰의 한 팀씩 보기: 보던 기간을 유지하고 네 페이지를 돌며, 같은 기간에서 팀만 바꾸면 다시 조회하지 않는다.
     const pageLabel = () => bigPanel.locator('.st-count').innerText();
     const requests = () => page.evaluate(() => calls.length);

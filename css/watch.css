@@ -101,7 +101,8 @@ body.controls-hidden :is(#wt-gear,.wt-grip) {display:none!important}
 .wt-coach {font-weight:600}
 .watch-active .dp-manual-backdrop,.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty),.watch-active #settingsBackdrop {position:fixed;inset:var(--wt-y) auto auto 0;width:var(--wt-bw);height:var(--wt-bh);overflow:auto;background:var(--ui-surface,#132130);padding:0;align-items:flex-start;justify-content:center;z-index:1100}
 .watch-active .dp-manual-backdrop .dp-manual-modal,.watch-active #settingsBackdrop .sp-modal {margin:0 auto;max-height:none;height:auto;max-width:100%}
-.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):not(:empty)>div:not([data-watch-anchor],[data-watch-float]) {position:relative!important;inset:auto!important;margin:auto;max-height:none;transform:none!important}
+/* 자식이 있을 때만 맞는 규칙이라 :not(:empty)는 필요 없다. :has()와 함께 쓰면 요소를 넣고 뺄 때마다 페이지 전체 스타일을 다시 계산한다. 대상도 div만 쓰지 않고 클래스를 붙인다. */
+.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>div.pm-popup:not([data-watch-anchor],[data-watch-float]),.watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>div.pm-modal-backdrop:not([data-watch-anchor],[data-watch-float]) {position:relative!important;inset:auto!important;margin:auto;max-height:none;transform:none!important}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu))):has(>[data-watch-anchor]) {inset:0 0 auto var(--wt-x);width:auto;height:var(--wt-rh);background:none;overflow:clip}
 .watch-active #pmContainer:where(:not(:has(>[data-board-menu-side],>#scoreboardLogoMenu)))>[data-watch-anchor] {position:absolute;box-sizing:border-box;width:min(280px,100% - 16px);min-width:0;max-height:calc(100% - 16px);overflow:auto;left:clamp(8px,var(--wt-anchor-x) - 140px,100% - 288px)!important;top:clamp(8px,var(--wt-anchor-y),100% - var(--wt-popup-height))!important;background:var(--ui-surface,#132130)}
 .watch-active .dp-manual-backdrop .dp-manual-body {max-height:none;overflow:visible}
@@ -996,7 +997,7 @@ body.watch-active #pmPopup:has(#pmIdFetch) .ps-results {display:grid;grid-templa
 body.watch-active #pmContainer>#pmPopup:not([data-watch-anchor],[data-watch-float]):has(#pmIdFetch):not(.ps-expanded) {width:min(500px,100%)}
 @container (height < 125px) {
   #pmPopup:not([data-watch-anchor],[data-watch-float]) #pmIdBack {top:2px}
-  #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap:has(#pmIdFetch) .pm-nick-title + div {display:none}
+  #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-nick-wrap:has(#pmIdFetch) div.pm-id-help {display:none}
   body.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-btns .pm-btn {font-size:14px;min-height:32px;padding:2px}
   body.watch-active #pmPopup:not([data-watch-anchor],[data-watch-float]) .pm-inline-actions {font-size:12px;gap:3px}
 }

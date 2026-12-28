@@ -263,8 +263,8 @@ function hthFormatRound(round) {
 function hthResolveLogoUrl(teamId, fallbackLogo, fixtureData) {
   const m = fixtureData?.matchInfo;
   if (!m) return fallbackLogo;
-  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && state.homeLogo) || fallbackLogo || m.homeTeamLogo;
-  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && state.awayLogo) || fallbackLogo || m.awayTeamLogo;
+  if (Number(teamId) === Number(m.homeTeamId)) return (typeof state !== 'undefined' && panelState().homeLogo) || fallbackLogo || m.homeTeamLogo;
+  if (Number(teamId) === Number(m.awayTeamId)) return (typeof state !== 'undefined' && panelState().awayLogo) || fallbackLogo || m.awayTeamLogo;
   return fallbackLogo;
 }
 
@@ -286,9 +286,10 @@ function hthCreateRow(match, fixtureData, panelBackground) {
   bar.className = 'hth-bar';
   if (colorSide === 'home' || colorSide === 'away') {
     const cs = typeof chromaSafe === 'function' ? chromaSafe : (v => v);
-    const colors = typeof state !== 'undefined' ? state?.colors : {};
+    const colors = typeof state !== 'undefined' ? panelState()?.colors : {};
     const bg = cs(colors?.[`${colorSide}Bg`] || getCSS(`--${colorSide}-bg`));
     const text = cs(colors?.[`${colorSide}Text`] || getCSS(`--${colorSide}-text`) || '#ffffff');
+    bar.style.setProperty(`--${colorSide}-bg`, bg); // 막대 배경(hth-panel.css)이 :root의 선택된 점수판 색 대신 쓴다
     teamOutlineLowContrast(bar, bg, text, panelBackground);
   }
   row.appendChild(bar);

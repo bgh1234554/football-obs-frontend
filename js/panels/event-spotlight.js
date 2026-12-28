@@ -488,8 +488,6 @@
       const name = document.createElement('b');
       name.textContent = withBoard(board, () => scoreboardTeamDisplayName(side));
       node.append(name);
-      heading.style.setProperty(`--${side}-line`, board.state.colors[`${side}Bg`]);
-      heading.style.setProperty(`--${side}-edge`, board.state.colors[`${side}Text`]);
       const url = board.state[`${side}Logo`];
       if (url) {
         // 이벤트 행의 팀 로고와 같은 상자라 로고 여백 보정(logo-trim.js)도 같게 받는다.
@@ -507,7 +505,21 @@
     const versus = document.createElement('i');
     versus.textContent = ' vs ';
     heading.append(team('home'), versus, team('away'));
+    colorBoardHeading(heading, board);
   }
+
+  /** 경기 탭 윗변과 글로우에 그 점수판의 지금 팀 색을 넣는다. */
+  function colorBoardHeading(heading, board) {
+    ['home', 'away'].forEach(side => {
+      heading.style.setProperty(`--${side}-line`, chromaSafe(board.state.colors[`${side}Bg`]));
+      heading.style.setProperty(`--${side}-edge`, chromaSafe(board.state.colors[`${side}Text`]));
+    });
+  }
+  // 알림이 떠 있는 동안 팀컬러를 바꿔도 바로 따라간다. 글자만 있는 탭(다른 경기로 바뀐 점수판)은 색을 넣지 않는다.
+  document.addEventListener('theme:colors-changed', () => {
+    const heading = host?.querySelector('.ev-spotlight-board');
+    if (heading?.children.length && boards.includes(showingBoard)) colorBoardHeading(heading, showingBoard);
+  });
 
   /** 점수판이 여럿일 때 알림에 붙일 "홈 vs 원정". 팀 이름은 그 점수판에 표시된 이름(닉네임 포함)이다. */
   function spotlightBoardLabel(board) {

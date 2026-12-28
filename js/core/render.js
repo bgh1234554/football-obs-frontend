@@ -69,7 +69,7 @@
     menu.setAttribute('role', 'group');
     menu.setAttribute('aria-label', '득점자 표시 설정');
     menu.innerHTML = `<div class="note-quick-row"><span>글자 크기</span><button type="button" data-note-action="sizeMinus" aria-label="글자 크기 줄이기">−</button><output data-note-size></output><button type="button" data-note-action="sizePlus" aria-label="글자 크기 키우기">+</button><button type="button" data-note-action="reset" aria-label="글자 크기 초기화">↶</button></div><div class="note-quick-shortcuts"></div><div class="note-quick-row"><span>테두리 굵기</span><button type="button" data-note-action="strokeMinus" aria-label="테두리 굵기 줄이기">−</button><output data-note-stroke></output><button type="button" data-note-action="strokePlus" aria-label="테두리 굵기 키우기">+</button><button type="button" data-note-action="resetStroke" aria-label="테두리 굵기 초기화">↶</button></div><button type="button" data-note-action="settings" class="note-quick-settings">상세 설정</button>`;
-    if (!state.manualMode) menu.append(createQuickSettingRow('scorer', true));
+    if (!state.manualMode) menu.append(createBoardNameRow('scorer'));
     menu.append(createNoteVisibleRow());
     if (state.manualMode) {
       const editingHint = document.createElement('div');
@@ -108,6 +108,20 @@
       render(); persist();
     });
     return menu;
+  }
+
+  /**
+   * 점수판 메뉴의 풀네임 스위치. 설정 창과 같은 값을 바꾸고, 켜면 자리가 모자라도 풀네임을 유지한다.
+   * @param {'teamName'|'scorer'} category
+   */
+  function createBoardNameRow(category) {
+    const row = createQuickSettingRow(category, true);
+    const input = row.querySelector('input');
+    input.dataset.boardName = category;
+    input.addEventListener('change', () => setBoardLongName(category, input.checked));
+    // 메뉴를 만든 뒤 화면에 붙어야 같은 설정의 스위치를 함께 맞출 수 있다.
+    queueMicrotask(() => syncSwitchUi(category));
+    return row;
   }
 
   /** 득점자 박스 표시 스위치. 끄면 누를 박스가 사라져 이 메뉴를 다시 열 수 없으므로 켜는 곳과 되돌리기를 알려 준다. */
@@ -558,12 +572,20 @@
       });
     }
 
-    // 전술판 토큰 색상 동기화 — 팀 색상이 실제로 바뀐 경우에만 재렌더 (매 render() 호출 시 DOM 재생성하면 드래그/선택 상태가 깨짐)
-    if (typeof tacticsState !== 'undefined' && typeof tacticsRenderTokens === 'function') {
-      const _tck = [state.colors.homeBg, state.colors.homeText, state.colors.awayBg, state.colors.awayText].join('|');
-      if (_tck !== render._lastTacticsColorKey) { render._lastTacticsColorKey = _tck; tacticsRenderTokens(); }
-    }
+    syncTacticsTokenColors();
   }
+
+  /**
+   * 전술판 토큰 색상 동기화 — 팀 색상이 실제로 바뀐 경우에만 재렌더 (매 render() 호출 시 DOM 재생성하면 드래그/선택 상태가 깨짐).
+   * 전술판이 보이지 않으면 그리지 않고, 전술판을 열 때 맞춘다.
+   */
+  function syncTacticsTokenColors(){
+    if (typeof tacticsState === 'undefined' || typeof tacticsRenderTokens !== 'function') return;
+    if (!document.getElementById('page-tactics')?.classList.contains('active')) return;
+    const _tck = [state.colors.homeBg, state.colors.homeText, state.colors.awayBg, state.colors.awayText].join('|');
+    if (_tck !== render._lastTacticsColorKey) { render._lastTacticsColorKey = _tck; tacticsRenderTokens(); }
+  }
+  document.addEventListener('page:activated', syncTacticsTokenColors);
 
   /**
    * 현재 테마에 맞춰 양쪽 팀 로고의 투명 여백, 내부 채움, 외곽색 대비 보정을 적용한다.
@@ -1287,6 +1309,22 @@
   let boardFit = null;               // 지금 적용한 배치 { pct, level, minPx, rows }
   // 이름을 줄이는 단계. 0 설정대로, 1 팀 이름을 짧게, 2 득점자 이름도 짧게. 화면 표시만 바꾸고 state는 그대로 둔다.
   var boardNameLevel = 0;
+  /** 설정은 풀네임인데 자리가 모자라 지금 짧은 이름으로 보이는지. @param {'teamName'|'scorer'} category */
+  function isBoardNameShortened(category) {
+    return boards.length > 1 && boardNameLevel >= (category === 'scorer' ? 2 : 1)
+      && getSetting(category) === 'long' && !state.boardLongNames?.[category];
+  }
+  window.isBoardNameShortened = isBoardNameShortened;
+  /** 점수판 메뉴에서 풀네임을 켜면 자동으로 줄이지 않게 하고, 끄면 다시 자동에 맡긴다. 필요한 폭이 달라지므로 배치를 새로 정한다. */
+  function setBoardLongName(category, on) {
+    if (boards.length < 2 || !!state.boardLongNames?.[category] === on) return;
+    state.boardLongNames = { ...state.boardLongNames, [category]: on };
+    boardFit = null;
+    forEachStagedBoard(() => { window.fsmBoardRender?.(); autoLayoutNotes(); });
+    initBoardScale();
+    persist();
+    syncSwitchUi(category);
+  }
   let boardScaleFitKey = '';
   let boardScaleFitQueued = false;
   let boardScaleTried = new Set();   // 같은 내용에서 이미 써 본 배치(배율, 줄 수, 이름 단계)
@@ -1323,7 +1361,7 @@
     while (pct > min && !fits(plan, pct)) pct = Math.max(min, pct - 1);
     const next = { pct, level: plan.level, minPx: plan.minPx, rows: plan.rows.length };
     const current = boardFit;
-    const key = JSON.stringify([min, max, boardStageWrap.clientWidth, state.noteFontSize,
+    const key = JSON.stringify([min, max, boardStageWrap.clientWidth, state.noteFontSize, state.boardLongNames,
       [...(document.fonts || [])].filter(face => face.status === 'loaded').length,
       staged.map(board => [boardWidthAt(board, 0), boardWidthAt(board, 1), board.noteNeedText, board.state.noteEnabled, board.state.manualMode])]);
     const sameContent = key === boardScaleFitKey && !!current;
@@ -1350,6 +1388,7 @@
       boardNameLevel = fit.level;
       applyingBoardScale = true;
       try { forEachStagedBoard(() => window.fsmBoardRender?.()); } finally { applyingBoardScale = false; }
+      ['teamName', 'scorer'].forEach(syncSwitchUi);
     }
     applyBoardScale(getBoardScale());
   }
@@ -1368,8 +1407,10 @@
       applyBoardFit(next);
     });
   }
-  /** 배율 초기화. 기본 배율로 돌리고, 점수판이 여러 개면 한 줄에 들어가는 가장 큰 배율로 맞춘다. */
+  /** 배율 초기화. 기본 배율로 돌리고, 점수판이 여러 개면 직접 켠 풀네임도 풀어 한 줄에 들어가는 가장 큰 배율로 맞춘다. */
   window.resetBoardScale = () => {
+    setBoardLongName('teamName', false);
+    setBoardLongName('scorer', false);
     setBoardScaleValue(getBoardScaleDefault());
     state.boardScalePinned = { ...state.boardScalePinned, [isBoardFullscreen() ? 'fullscreen' : 'windowed']: false };
     fittedBoardScale = null;
@@ -1838,7 +1879,10 @@
   function relayoutBoards() {
     syncBoardStageMode();
     // 하나로 돌아오면 다음에 점수판을 추가할 때 다시 자동 배율부터 시작한다.
-    if (boards.length < 2) state.boardScalePinned = { windowed: false, fullscreen: false };
+    if (boards.length < 2) {
+      state.boardScalePinned = { windowed: false, fullscreen: false };
+      state.boardLongNames = { teamName: false, scorer: false };
+    }
     if (boardRelayoutFrame !== null) return;
     boardRelayoutFrame = requestAnimationFrame(() => {
       boardRelayoutFrame = null;

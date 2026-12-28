@@ -289,7 +289,11 @@
       clockHost.addEventListener('pointerleave', () => clockHost.classList.remove('clock-controls-suppressed'));
     }
     root.querySelectorAll('.clock-hover-controls button').forEach(button => {
-      button.addEventListener('focus', () => positionClockToggle(root));
+      button.addEventListener('focus', () => {
+        positionClockToggle(root);
+        clockHost?.classList.toggle('clock-controls-focus', button.matches(':focus-visible'));
+      });
+      button.addEventListener('blur', () => clockHost?.classList.remove('clock-controls-focus'));
       button.addEventListener('keydown', event => {
         // 버튼의 기본 키보드 클릭을 편집 확정이나 전역 단축키로 중복 처리하지 않는다.
         if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
@@ -511,6 +515,8 @@
     /** 편집기와 프리셋을 숨기고 시계 텍스트를 다시 표시한다. 이벤트 정리는 cleanup이 담당한다. */
     function closeClockEditor() {
       clockEditor.classList.remove('active');
+      // 숨긴 입력칸에 포커스가 남으면 다음 화면 갱신 전까지 전역 단축키가 무시된다.
+      if (clockEditor.contains(document.activeElement)) document.activeElement.blur();
       clockEl.style.display = '';
       setClockEditingInstantly(false);
       ceHidePresetsNow();

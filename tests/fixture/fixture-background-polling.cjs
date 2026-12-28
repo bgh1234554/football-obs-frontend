@@ -152,7 +152,8 @@ console.log('PASS scheduled silent polls preserve fitted notes and update scores
 // 응답 대기 중 선택을 바꿔도 요청한 점수판에 반영되고, 선택을 바꾸면 요청 없이 패널을 다시 그린다.
 const multi=await page.evaluate(async base=>{
  const original=fetchFixture;const originalAlert=window.alert;const requests=[];const alerts=[];
- const frames=async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);};
+ // 선택 뒤 나눠 그리는 패널까지 끝난 상태를 본다.
+ const frames=async()=>{for(let i=0;i<3;i++)await new Promise(requestAnimationFrame);if(document.querySelector('#page-main-big.active,#page-main-small.active'))flushSelectedPanels();};
  const make=(id,home,away)=>{const d=structuredClone(base);d.matchInfo={...d.matchInfo,fixtureId:id,status:'2H',elapsed:60,homeScore:home,awayScore:away};return d;};
  const panelId=()=>document.querySelector('.page.active [data-events-panel]')?.dataset.evFixtureId;
  const subRoot=createBoardRoot();
@@ -180,6 +181,19 @@ const multi=await page.evaluate(async base=>{
   const lateApplied=boards[0].state.homeScore===2&&sub.state.homeScore===3&&panelId()==='mb-B';
   selectBoard(0);await frames();
   const back=panelId()==='mb-A'&&requests.length===count;
+  // 수동 점수판을 선택하면 패널은 직전 경기와 그 경기의 색을 그대로 쓴다. 목록이 바뀔 때만 boards:list로 알린다.
+  const lists=[];const onList=event=>lists.push(event.detail);document.addEventListener('boards:list',onList);
+  withBoard(sub,()=>{state.manualMode=true;state.colors.homeBg='#123456';});selectBoard(1);await frames();
+  const keptPanel=panelId()==='mb-A'&&panelState()===boards[0].state&&state===sub.state;
+  persist();await frames();const announced=lists.length>0&&lists.at(-1).selected===sub.id&&lists.at(-1).boards.find(item=>item.id===sub.id).manual;
+  const count2=lists.length;persist();await frames();const quiet=lists.length===count2;document.removeEventListener('boards:list',onList);
+  withBoard(sub,()=>{state.manualMode=false;});selectBoard(0);await frames();
+  // 패널이 없는 화면에서는 선택해도 패널을 그리지 않고, 패널이 있는 화면으로 갈 때 마지막 선택만 그린다.
+  const pageBefore=document.querySelector('.page.active').id.replace('page-','');activatePage('theme');
+  selectBoard(1);await frames();const deferred=_eventsLastData.matchInfo.fixtureId==='mb-A'&&state===sub.state;
+  activatePage('main-big');const drawnOnReturn=panelId()==='mb-B';selectBoard(0);await frames();
+  const tacticsDrawn=()=>tacticsTimelineState.fixture?.matchInfo?.fixtureId;activatePage('tactics');const tactics=tacticsDrawn()==='mb-A';
+  activatePage(pageBefore);
   // 시계 하나의 인터벌로 실행 중인 모든 점수판을 올린다.
   withBoard(sub,()=>setClockSeconds(100,{autoStart:true}));setClockSeconds(200,{autoStart:true});
   await new Promise(resolve=>setTimeout(resolve,450));
@@ -193,7 +207,7 @@ const multi=await page.evaluate(async base=>{
   boards.forEach(board=>withBoard(board,()=>{_intAlertShown=false;showPollingStopReason('INT');}));
   await new Promise(resolve=>setTimeout(resolve,20));
   const merged=alerts.length===1&&alerts[0].includes('1번 점수판')&&alerts[0].includes('2번 점수판');
-  return {subOnly,switched,lateApplied,back,clocks,gated,merged,gate};
+  return {deferred,drawnOnReturn,tactics,keptPanel,announced,quiet,subOnly,switched,lateApplied,back,clocks,gated,merged,gate};
  }finally{
   fetchFixture=original;window.alert=originalAlert;
   if(sub){cancelPollingWake(sub.poll);boards.splice(boards.indexOf(sub),1);}
@@ -317,12 +331,12 @@ async function verifyScheduleLoading(page,requests,read){
  await page.evaluate(()=>{boardEditing.pick(boards[0]);activatePage('schedule');document.getElementById('games-list').innerHTML=['990001','990002','990003'].map(id=>`<game-item data-id="${id}"></game-item>`).join('');});
  const numbers=()=>page.evaluate(()=>[...document.querySelectorAll('#games-list game-item')].map(row=>row.dataset.boardNumber||''));
  await page.waitForFunction(()=>document.querySelector('#games-list game-item[data-board-number]'));assert.deepEqual(await numbers(),['1','2','']);
- // 머무르면 빈 점수판에 불러오는 버튼이 뜬다. 빈 자리가 없으면 새 점수판을 만든다.
- const choose=async()=>{await page.evaluate(()=>{activatePage('schedule');setFixtureId('990003',{persist:false});});await page.mouse.move(2,2);await page.locator('#panel-fixture-load-btn').hover();const button=page.locator('.board-load-choice button');await button.waitFor();const text=await button.textContent();await button.click();await idle();return text;};
- assert.equal(await choose(),'3번 빈 점수판에 불러오기');assert.deepEqual([(await read()).fixtures,(await read()).selected],[['990001','990002','990003'],3]);
+ // 머무르면 점수판 목록이 뜨고 고른 곳에 불러온다. 빈 자리가 없을 때만 새 점수판 줄이 있다.
+ const choose=async name=>{await page.evaluate(()=>{activatePage('schedule');setFixtureId('990003',{persist:false});});await page.mouse.move(2,2);await page.locator('#panel-fixture-load-btn').hover();const rows=page.locator('.board-load-row');await rows.first().waitFor();const texts=await rows.allTextContents();await rows.filter({hasText:name}).click();await idle();return [texts.length,texts.at(-1)];};
+ assert.deepEqual(await choose('빈 점수판'),[3,'3빈 점수판']);assert.deepEqual([(await read()).fixtures,(await read()).selected],[['990001','990002','990003'],3]);
  assert.deepEqual(await numbers(),['1','2','3']);
  await page.evaluate(()=>{boardEditing.remove([boards[2]]);boardEditing.pick(boards[0]);});
- assert.equal(await choose(),'+ 새 점수판으로 불러오기');assert.deepEqual((await read()).fixtures,['990001','990002','990003']);
+ assert.deepEqual(await choose('새 점수판'),[3,'+새 점수판']);assert.deepEqual((await read()).fixtures,['990001','990002','990003']);
  // 있던 경기를 바꾸면 되돌릴 수 있고, 요청 없이 이전 경기와 시계로 돌아온다.
  await page.evaluate(()=>{removeBoard(boards[2]);boardEditing.pick(boards[0]);setClockSeconds(1000);});
  const shown=()=>page.evaluate(()=>[boards[0].poll.cacheId,boards[0].poll.activeId,state.homeScore,Math.floor(state.seconds)]);

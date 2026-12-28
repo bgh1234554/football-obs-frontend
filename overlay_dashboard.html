@@ -1685,6 +1685,16 @@
         <div class="support-button"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="bgh1234554" data-color="#5f7fff" data-emoji="☕" data-font="Cookie" data-text="후원하기" data-outline-color="#ffffff" data-font-color="#ffffff" data-coffee-color="#FFDD00"></script></div>
       </nav>
       <header class="about-header md-body">
+        <div id="aboutSearch" class="about-search sp-search-bar" role="search">
+          <div class="sp-search-field">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input id="aboutSearchInput" type="search" role="combobox" aria-label="사용 안내 검색어" aria-autocomplete="list" aria-expanded="false" aria-controls="aboutSearchList" placeholder="사용 안내 전체 검색" autocomplete="off">
+          </div>
+          <div id="aboutSearchResults" class="about-search-results" hidden>
+            <div class="about-search-status" role="status"></div>
+            <div id="aboutSearchList" class="about-search-list" role="listbox" aria-label="검색 결과"></div>
+          </div>
+        </div>
         <div class="support-button"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="bgh1234554" data-color="#5f7fff" data-emoji="☕" data-font="Cookie" data-text="후원하기" data-outline-color="#ffffff" data-font-color="#ffffff" data-coffee-color="#FFDD00"></script></div>
       </header>
       <div class="panelBody">
@@ -1828,6 +1838,7 @@
 <script src="js/core/board-list.js"></script>
 <script src="js/core/board-schedule.js"></script>
 <script src="js/core/support-buttons.js"></script>
+<script src="js/core/about-search.js"></script>
 <script src="js/core/init.js"></script>
 <script src="js/watch/layout.js"></script>
 <script src="js/watch/settings.js"></script>
@@ -1915,6 +1926,7 @@
   js/panels/stat-cycle.js          — 카메라 뷰 lp-stat 패널 사이클 (스탯/이벤트/HTH/교체 명단/순위표 + 자동 전환)
   js/tactics/tactics-timeline.js   — 전술판 타임라인 패널 (교체/퇴장 기반 시간대별 라인업 시뮬레이션)
   js/core/fsm-board.js             — FSM 점수판 (리그별 테마 매핑/적용, 폭·팀명 맞춤, 합계 점수, 승부차기)
+  js/core/about-search.js          — 사용 안내(About) 전체 검색, 결과 목록과 본문 이동
   js/core/init.js                  — 초기화, 첫 render, 이벤트 핸들러 등록
   js/sidebar/sidebar.js            — 햄버거 사이드바 제어 (open/close, 미러 토글, Tab/Esc 단축키)
   js/core/popout.js                — 입력창/설정 새 창 분리 (popoutModals 설정)

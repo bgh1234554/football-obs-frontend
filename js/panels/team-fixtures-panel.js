@@ -166,8 +166,8 @@
         label.dataset.shortName = getTeamNickname(teamNicknameIdentity(fixture?.matchInfo, side)) || fixture?.matchInfo?.[`${side}TeamNameShort`] || label.textContent;
         label.title = label.dataset.longName;
         const cs = typeof chromaSafe === 'function' ? chromaSafe : value => value;
-        const bg = cs(state.colors?.[`${side}Bg`] || getCSS(`--${side}-bg`));
-        const fg = cs(state.colors?.[`${side}Text`] || '#fff');
+        const bg = cs(panelState().colors?.[`${side}Bg`] || getCSS(`--${side}-bg`));
+        const fg = cs(panelState().colors?.[`${side}Text`] || '#fff');
         label.style.setProperty('--dp-team-accent', bg);
         label.style.setProperty('--dp-team-text', fg);
         teamOutlineLowContrast(label, bg, fg, teamPanelBackground(container));
@@ -266,8 +266,13 @@
       // 두 팀의 공간은 같은 높이로 유지하고 넘치는 전체 본문만 한 번 스크롤한다.
       const minimum = Math.max(0, ...[...panel.querySelectorAll('.tf-team')].map(team => {
         const style = getComputedStyle(team);
+        const list = team.querySelector('.tf-content')?.firstElementChild;
+        // 카메라 뷰의 경기 목록은 남는 높이까지 늘어나 있으므로 목록 높이 대신 줄 높이의 합을 쓴다.
+        const listHeight = panel.closest('.lp-stat') && list?.matches('.tf-grid')
+          ? [...list.children].reduce((sum, card) => sum + card.offsetHeight, 0) + Math.max(0, list.children.length - 1) * (parseFloat(getComputedStyle(list).rowGap) || 0)
+          : list?.offsetHeight || 0;
         return team.querySelector('.dp-side-header').offsetHeight
-          + (team.querySelector('.tf-content')?.firstElementChild?.offsetHeight || 0)
+          + listHeight
           + parseFloat(style.rowGap) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
       }));
       panel.style.setProperty('--tf-team-min-height', `${Math.ceil(minimum)}px`);
