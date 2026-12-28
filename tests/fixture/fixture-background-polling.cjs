@@ -494,6 +494,22 @@ async function verifyBoardEditing(page,requests){
  await page.keyboard.press('Space');assert.deepEqual(await clocks(),[2,false,2700,false]);
  await page.keyboard.press('Space');
 
+ // 2번을 보는 동안 1번의 숨긴 추가시간을 켜고 수정해도 선택과 경기 패널은 그대로 유지한다.
+ await page.evaluate(()=>{setManualExtra(3);withBoard(boards[0],()=>setManualExtra(0));});
+ const extras=()=>page.evaluate(()=>[selectedBoard().id,...boards.slice(0,2).map(b=>b.state.extra)]);
+ const extraInput=page.locator('#extraEditor input');
+ await click(0,'extra');
+ assert.deepEqual(await extras(),[2,1,3]);
+ assert.equal(await extraInput.evaluate(input=>boardOfNode(input).id),1);
+ await extraInput.fill('6');await page.keyboard.press('Enter');
+ assert.deepEqual(await extras(),[2,6,3]);
+ await page.mouse.dblclick(...await center(0,'extra'));
+ assert.equal(await extraInput.inputValue(),'6');
+ await extraInput.fill('0');await page.locator('#extraEditor button').click();
+ assert.deepEqual(await extras(),[2,0,3]);
+ assert.deepEqual(await page.evaluate(()=>[boards[0].state.extraShown,boards[0].state.extraManualOverride]),[false,true]);
+ assert.equal((await read()).panel,'990002');
+
  // 새로고침 버튼은 선택된 점수판의 경기만 조회하고, 대기 시간도 점수판마다 따로 센다.
  const refreshBusy=()=>page.evaluate(()=>[...document.querySelectorAll('.lp-force-refresh-btn:not(.board-row-refresh)')].some(button=>button.disabled));
  await page.keyboard.press('Alt+1');requests.length=0;await page.evaluate(()=>forceRefreshCurrentFixture());

@@ -32,7 +32,7 @@
   // 기존 공통 설정을 바로 조정한다. 같이보기 전용 저장 및 초기화 대상에는 포함하지 않는다.
   // 전체 설정의 문구와 선택값을 공유한다. 득점자 표기는 점수판 메뉴에서 관리한다.
   const shared = {};
-  for (const key of ['lineup','lineupHideInitial','event','eventHideInitial','roster','teamName','teamLogo']) {
+  for (const key of ['lineupHideInitial','lineup','eventHideInitial','event','roster','teamName','teamLogo']) {
     const row = document.querySelector('#settingsBackdrop [data-settings-cat="'+key+'"]').closest('.sp-row');
     shared[key] = [row.querySelector('.sp-label-main').textContent,
       Object.fromEntries([...row.querySelectorAll('.sp-toggle-side')].map(side=>[side.dataset.side,side.textContent.trim()]))];

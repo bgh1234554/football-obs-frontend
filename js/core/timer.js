@@ -207,12 +207,12 @@
   // [타이머 - 인라인 시간 편집기] 시계를 더블클릭하면 분/초를 직접 입력할 수 있는 인라인 편집 UI
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
   // 편집기는 점수판마다 마크업이 있고 선택된 점수판에서만 연다. 아래 이름은 편집 중인 점수판의 요소를 가리킨다.
-  let clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets, extraEl;
-  /** 시계·추가시간 편집기가 다룰 요소를 선택된 점수판 것으로 맞춘다. 편집기를 열 때마다 부른다. */
+  let clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets;
+  /** 분·초 편집기가 다룰 요소를 선택된 점수판 것으로 맞춘다. */
   function bindClockParts() {
     const { root } = selectedBoard();
-    [clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets, extraEl] =
-      ['clock', 'clockEditor', 'ceMin', 'ceSec', 'ceConfirm', 'ceColon', 'cePresets', 'extra'].map(part => boardPartIn(root, part));
+    [clockEl, clockEditor, ceMin, ceSec, ceConfirm, ceColon, cePresets] =
+      ['clock', 'clockEditor', 'ceMin', 'ceSec', 'ceConfirm', 'ceColon', 'cePresets'].map(part => boardPartIn(root, part));
   }
   bindClockParts();
   /** 열려 있는 시계 또는 추가시간 편집기를 저장하지 않고 닫는 함수. 닫혀 있으면 null이다. */
@@ -607,11 +607,7 @@
     part('clock')?.setAttribute('title', '더블클릭하여 경기 시간 수정');
     part('extra')?.setAttribute('title', '더블클릭하여 추가시간 수정');
     part('extra')?.addEventListener('dblclick', openExtraEditor);
-    part('extra')?.addEventListener('click', () => {
-      if (state.extraShown && state.extra > 0) return;
-      setManualExtra(1);
-      openExtraEditor();
-    });
+    part('extra')?.addEventListener('click', openExtraEditor);
   });
 
   // 추가시간 편집은 시계를 정지하지 않고 기존 수동 추가시간 적용 경로를 사용한다.
@@ -619,9 +615,15 @@
    * 추가시간 배지 위에 분 입력 편집기를 연다(이미 열려 있으면 무시).
    * ✓/Enter는 적용, Esc나 바깥 클릭은 닫기. 배지 색상을 그대로 따라 그린다.
    */
-  function openExtraEditor() {
+  function openExtraEditor(event) {
     if (document.getElementById('extraEditor')) return;
-    bindClockParts();
+    // 숨긴 배지는 한 번 눌러 1분으로 켜고, 표시 중인 배지는 더블클릭할 때만 편집한다.
+    const extraEl = event.currentTarget;
+    const board = boardOfNode(extraEl);
+    if (event.type === 'click') {
+      if (board.state.extraShown && board.state.extra > 0) return;
+      withBoard(board, () => setManualExtra(1));
+    }
     // 숨김 해제 직후에도 전환 중인 투명색 대신 최종 테마 색상을 읽는다.
     extraEl.classList.add('has-extra-editor');
     const editor = document.createElement('div');
@@ -634,7 +636,7 @@
     editor.style.top = `${extraEl.offsetTop + extraEl.offsetHeight / 2}px`;
     const input = document.createElement('input');
     input.type = 'number'; input.min = '0'; input.step = '1';
-    input.value = state.extra;
+    input.value = board.state.extra;
     input.setAttribute('aria-label', '추가시간 (분)');
     const confirm = document.createElement('button');
     confirm.type = 'button'; confirm.textContent = '✓'; confirm.title = '추가시간 적용';
@@ -649,11 +651,13 @@
       extraEl.classList.remove('has-extra-editor');
       document.removeEventListener('mousedown', outside);
       document.removeEventListener('keydown', keydown);
+      document.removeEventListener('boards:change', onBoardChange);
     }
     function apply() {
-      setManualExtra(Math.max(0, Math.floor(Number(input.value) || 0)));
+      runForBoard(board, () => setManualExtra(Math.max(0, Math.floor(Number(input.value) || 0))));
       close();
     }
+    function onBoardChange(event) { if (event.detail?.removed === board) close(); }
     function outside(event) { if (!editor.contains(event.target)) close(); }
     function keydown(event) {
       if (event.key === 'Enter') { event.preventDefault(); apply(); }
@@ -662,6 +666,7 @@
     confirm.addEventListener('click', apply);
     document.addEventListener('mousedown', outside);
     document.addEventListener('keydown', keydown);
+    document.addEventListener('boards:change', onBoardChange);
     closeClockSession = close;
     input.focus(); input.select();
   }

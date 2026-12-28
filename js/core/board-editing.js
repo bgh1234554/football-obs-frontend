@@ -3,7 +3,7 @@
  * 점수판 목록 자체는 board-registry.js가 관리하고, 이 파일은 사용자의 조작을 그 함수들에 연결한다.
  *
  * 처리 흐름:
- *  1. 선택되지 않은 점수판을 누르면 그 클릭으로 선택만 한다. 이름 편집이나 메뉴가 같이 열리지 않는다.
+ *  1. 선택되지 않은 점수판을 누르면 시계 버튼과 추가시간을 제외하고는 그 클릭으로 선택만 한다.
  *     Ctrl+클릭이나 드래그로 여러 개를 고르면 단축키가 고른 점수판 모두에 적용된다(boardEditing.targets).
  *  2. 메뉴의 (+)는 빈 점수판을 만들고 선택한다. 경기도 수동 입력도 없는 점수판은 점선 자리로 보인다.
  *     점수판을 끌면 여러 개 선택 대신 자리를 바꾼다(board-swap.js). 여러 개 선택은 점수판 밖의 빈 곳에서 시작한다.
@@ -86,14 +86,14 @@
   }
 
   // 선택되지 않은 점수판의 클릭과 Enter/Space는 여기서 끝낸다(선택만).
-  // 시계의 시작/정지 버튼은 선택을 바꾸지 않고 그 점수판에 바로 적용한다(timer.js).
-  const isClockButton = node => !!node.closest?.('.clock-hover-controls button');
+  // 시계 버튼과 추가시간은 선택을 바꾸지 않고 그 점수판에 바로 적용한다(timer.js).
+  const isTimerControl = node => !!node.closest?.('.clock-hover-controls button, [data-fsm-part="extra"], .extra-editor');
   wrap.addEventListener('click', event => {
     const board = boardOfNode(event.target);
     if (!board || boards.length < 2) return;
     const toggle = event.ctrlKey || event.metaKey;
     if (board === selectedBoard() && !toggle) { clearMulti(); return; }
-    if (!toggle && isClockButton(event.target)) return;
+    if (!toggle && isTimerControl(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     // 누른 팀 이름 등에 초점이 남으면 다음 Space가 시계가 아니라 그 편집창을 연다.
@@ -105,7 +105,7 @@
   wrap.addEventListener('keydown', event => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const board = boardOfNode(event.target);
-    if (!board || board === selectedBoard() || isClockButton(event.target)) return;
+    if (!board || board === selectedBoard() || isTimerControl(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     pick(board);
