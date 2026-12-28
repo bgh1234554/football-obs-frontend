@@ -1399,7 +1399,7 @@
   let tdStart = null;
   let tdPreview = null;
   let tdPencilPoints = [];
-  let tdHistory = [];          // undo 스택: {type:'draw'|'erase'|'move'|'flip', ...}
+  let tdHistory = [];          // undo 스택: {type:'draw'|'erase'|'clear'|'move'|'flip', ...}
   let tdFuture = [];           // redo 스택 (Ctrl+Y)
   let tdDragHistoryData = null; // 드래그 시작 시 저장
 
@@ -1781,6 +1781,8 @@
     } else if (action.type === 'flip') {
       const d = tdDrawings[action.index];
       if (d) { d.cx = action.prevCx; d.cy = action.prevCy; }
+    } else if (action.type === 'clear') {
+      tdDrawings = [...action.drawings];
     }
     tdRenderAll();
   }
@@ -1842,6 +1844,8 @@
         d.cx = 2*mx - action.prevCx;
         d.cy = 2*my - action.prevCy;
       }
+    } else if (action.type === 'clear') {
+      tdDrawings = [];
     }
     tdRenderAll();
   }
@@ -2428,11 +2432,11 @@
     tdRedo();
   }
 
-  /** 모든 드로잉·히스토리를 완전 초기화 */
+  /** 모든 드로잉을 지운다. 실수로 눌러도 되돌리기로 한꺼번에 돌아온다. */
   function tacticsDrawClear() {
+    if (!tdDrawings.length) return;
+    tdHistoryPush({ type: 'clear', drawings: tdDrawings });
     tdDrawings = [];
-    tdHistory = [];
-    tdFuture = [];
     tdRenderAll();
   }
 

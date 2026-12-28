@@ -1013,8 +1013,25 @@ function openManualPanel(kind, side, resume = null) {
   }
 }
 
+// 명단 편집창에 저장하지 않은 입력이 있는지. 팀 이름과 색은 입력 즉시 반영되므로 세지 않는다.
+let rosterInputDirty = false;
+for (const type of ['input', 'change']) document.addEventListener(type, event => {
+  if (event.isTrusted && event.target.closest?.('#tacticsNamesBackdrop, #manualPanelBackdrop')
+    && !event.target.matches('.tn-teamname-input, .tn-color-bg, .tn-color-text')) rosterInputDirty = true;
+});
+
+/**
+ * Esc, 창 바깥, 닫기, 취소로 명단 편집창을 닫는다. 입력한 내용이 있으면 버릴지 먼저 묻는다.
+ * @param {() => void} close 실제로 창을 닫는 함수
+ */
+function dismissRosterInput(close) {
+  if (rosterInputDirty && !confirm('저장하지 않은 입력 내용을 버리고 닫을까요?')) return;
+  close();
+}
+
 /** 수동 입력 모달 닫기. 모달 상태 + 그리드 편집 상태 모두 비우고 백드롭의 .open 제거. */
 function closeManualPanel() {
+  if (!switchingRosterTeam) rosterInputDirty = false;
   closePlayerSearchSidePanel(document.querySelector('#manualPanelBackdrop .dp-manual-modal'));
   lineupPanelState.manualModal = null;
   lineupPanelState.gridState = null;
@@ -1454,7 +1471,7 @@ document.addEventListener('click', event => {
   }
 
   if (event.target.id === 'manualPanelClose' || event.target.id === 'manualPanelCancel') {
-    closeManualPanel();
+    dismissRosterInput(closeManualPanel);
     return;
   }
   if (event.target.id === 'manualPanelSave') {
@@ -1472,7 +1489,7 @@ document.addEventListener('click', event => {
   }
 
   const backdrop = document.getElementById('manualPanelBackdrop');
-  if (backdrop && event.target === backdrop) closeManualPanel();
+  if (backdrop && event.target === backdrop) dismissRosterInput(closeManualPanel);
 });
 
 /**
@@ -1579,7 +1596,7 @@ document.addEventListener('dblclick', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && isManualPanelOpen()) {
     event.preventDefault();
-    closeManualPanel();
+    dismissRosterInput(closeManualPanel);
     return;
   }
   // 이름 입력 칸에서 Enter → blur시켜 'change' 저장을 즉시 트리거.

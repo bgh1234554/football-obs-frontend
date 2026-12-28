@@ -287,6 +287,13 @@ const root = path.resolve(__dirname, '../..');
     await switchTeam('away');
     await switchTeam('home');
     assert.equal(await draftName.inputValue(), 'New Starter');
+    // 입력한 뒤에는 Esc나 창 바깥을 눌러도 확인 없이 닫지 않는다. 다른 팀 탭에 다녀와도 마찬가지다.
+    for (const leave of [() => page.keyboard.press('Escape'), () => page.locator('#tacticsNamesBackdrop').click({ position: { x: 5, y: 5 } })]) {
+      const asked = page.waitForEvent('dialog').then(dialog => dialog.dismiss());
+      await leave();
+      await asked;
+      assert.equal(await draftName.inputValue(), 'New Starter');
+    }
     await draftName.press('Enter');
     assert(await activePanel.locator('[name="tn-name-home-1"]').evaluate(el => el === document.activeElement));
     await modal.locator('[data-source="previous"]').click();

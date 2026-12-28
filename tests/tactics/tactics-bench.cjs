@@ -131,6 +131,25 @@ const fixture = require('../fixtures/1637598-lineup.json');
       assert.equal(geometry.overflowY, 'hidden');
       await page.keyboard.press('Escape');
     }
+    // 전체 지우기도 한 번에 되돌릴 수 있어야 한다. 되돌리기 버튼 바로 옆이라 잘못 누르기 쉽다.
+    await page.evaluate(() => tacticsToggleOrientation()); await settle(page);
+    await page.evaluate(() => tacticsDrawSetTool('arrow'));
+    const field = await page.locator('#tactics-pitch').boundingBox();
+    for (const y of [.35, .65]) {
+      await page.mouse.move(field.x + field.width * .45, field.y + field.height * y);
+      await page.mouse.down();
+      await page.mouse.move(field.x + field.width * .55, field.y + field.height * y, { steps: 4 });
+      await page.mouse.up();
+    }
+    const drawn = () => page.locator('#tactics-draw-layer > :not(defs)').count();
+    const count = await drawn();
+    assert(count >= 2);
+    await page.locator('.td-btn-clear').click();
+    assert.equal(await drawn(), 0);
+    await page.keyboard.press('Control+z');
+    assert.equal(await drawn(), count);
+    await page.keyboard.press('Control+y');
+    assert.equal(await drawn(), 0);
     await page.evaluate(() => {
       const next = structuredClone(benchTestFixture); next.matchInfo.fixtureId++;
       applyLineupPanels(next); applyTacticsTimeline(next);

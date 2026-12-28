@@ -178,13 +178,23 @@ function receiveBoardRenumber(newValue) {
 function receiveScoreboardStorage(newValue) {
   let saved = null;
   try { saved = JSON.parse(newValue || 'null'); } catch {}
-  if (!saved) return;
+  if (!saved || typeof saved !== 'object') return;
   if ((saved.tab ?? null) !== currentBoardsTab() && Math.max(boards.length, readSavedBoards().length) > 1) return;
   const boardId = saved.boardId ?? selectedBoard().id;
   const board = boards.find(item => item.id === boardId);
   if (window.__POPOUT_MODE__) {
     if (board) syncScoreboardStateFromStorage(newValue);
-    else if (!saved.fromPopout) popoutFollowSelection(boardId);
+    else {
+      // 특정 경기 편집창은 선택을 따라가지 않아도 다음 저장에서 공통 설정을 되돌리지 않아야 한다.
+      // 창마다 다른 미리보기 배율은 같은 점수판의 저장 이벤트와 마찬가지로 유지한다.
+      for (const key of SHARED_BOARD_STATE_KEYS) {
+        if (!key.startsWith('boardScale') && Object.hasOwn(saved, key)) state[key] = saved[key];
+      }
+      for (const key of SHARED_BOARD_COLOR_KEYS) {
+        if (Object.hasOwn(saved.colors || {}, key)) state.colors[key] = saved.colors[key];
+      }
+      if (!saved.fromPopout) popoutFollowSelection(boardId);
+    }
     return;
   }
   if (board) withBoard(board, () => syncScoreboardStateFromStorage(newValue));
@@ -370,10 +380,11 @@ if (window.__POPOUT_MODE__) {
       if (trigger.matches('.ev-subst-picker-confirm') && !pickerModal?.classList.contains('ev-hide-mgr-modal')
         && !pickerModal?.querySelector('.ev-subst-picker-item.is-selected')) return;
       setTimeout(() => {
+        // 입력을 버리지 않겠다고 답한 창도 그대로 둔다.
         // 저장 버튼을 누른 창과 오류를 수정할 창은 다를 수 있다. 예를 들어 홈 포메이션에서
         // 저장했더라도 원정 수동 명단의 인원이 부족하면 원정 탭이 열린다. 초기화로 상대 팀의
         // 미저장 입력을 다시 열었을 때도 브라우저 창이 닫히지 않도록 두 편집기를 모두 확인한다.
-        if (['tacticsNamesSave', 'manualPanelSave', 'manualPanelReset'].includes(trigger.id)
+        if (/^(tacticsNames|manualPanel)/.test(trigger.id)
             && (isTacticsNamesPanelOpen() || isManualPanelOpen())) return;
         window.close();
       }, 50);

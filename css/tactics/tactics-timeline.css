@@ -241,7 +241,7 @@
       display: flex;
       justify-content: space-between;
       font-size: 11px;
-      color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .45));
+      color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .5));
       font-weight: 700;
       font-variant-numeric: tabular-nums;
       letter-spacing: 0.04em;
