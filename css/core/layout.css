@@ -339,6 +339,10 @@
     .games-home-btn { display: inline-flex; align-items: center; gap: 4px; }
     .games-home-btn[hidden] { display: none; }
     .panelHeader:has(.games-home-btn:not([hidden])) .hint { display: none; }
+    /* Details 패널 제목 - 자리가 모자라면 버튼이 두 줄로 밀리지 않도록 안내 문구가 먼저 줄어든다(두 줄까지, 넘치면 말줄임). */
+    .details-header-title { display: flex; align-items: center; gap: 10px; flex: 1 1 0; min-width: 48px; container-type: inline-size; }
+    .details-header-title .hint { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; word-break: keep-all; }
+    @container (max-width: 130px) { .details-header-title .hint { display: none; } }
     .fixture-inline-compact { padding: 0; }
     .fixture-inline-compact .fixture-inline-label { font-size: 11px; opacity: .8; }
     .fixture-inline-compact .fixture-inline-id { font-size: 12px; padding: 2px 8px; }
@@ -895,26 +899,6 @@
     /* 패널 내 모든 스크롤바 숨김 — 스크롤 기능은 유지 */
     .lp * { scrollbar-width: none; }
     .lp *::-webkit-scrollbar { display: none; }
-    /* 타이틀바 상단 영역만 약간 어둡게: background-image를 panel 컨테이너에 직접 적용하면
-       해당 요소의 border-radius 가 자동 클리핑하므로 overflow:hidden 없이도 모서리 처리됨.
-       solid 구간이 정확히 구분선(border-bottom) 위치까지 채워야 자연스럽게 끊긴다. */
-    .lp.lp-bench, .lp.lp-injury, .lp.lp-lineup-s {
-      /* dp-panel 상단 여백 8px + dp-title 여백 2+6px, 테두리 1px, 줄 높이 약 16px = 33px */
-      background-image: linear-gradient(
-        var(--panel-header-shade, rgba(0,0,0,.25)) 0px,
-        var(--panel-header-shade, rgba(0,0,0,.25)) 33px,
-        transparent 37px
-      );
-    }
-    .lp.lp-stat, .lp.lp-stat-s, .lp.lp-events-s {
-      /* 구분선 위치 = 상단 여백 4px + 제목 표시줄 33px(테두리 포함) = 37px.
-         transparent를 separator에 맞추고 3px 앞에서 fade 시작. */
-      background-image: linear-gradient(
-        var(--panel-header-shade, rgba(0,0,0,.25)) 0px,
-        var(--panel-header-shade, rgba(0,0,0,.25)) calc(var(--panel-title-bar-height) + 1px),
-        transparent calc(var(--panel-title-bar-height) + 4px)
-      );
-    }
     .lp-label {
       color: var(--muted);
       font-weight: 800;
