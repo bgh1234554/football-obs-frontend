@@ -1120,7 +1120,7 @@ const assert = require('node:assert/strict');
     await click('.wt-other-card [data-board="3"]');
     await click('.wt-other-card [data-board="2"]');
     await settle(p);
-    assert.deepEqual(await others(),{selected:1,scores:['1'],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾸고, 보는 경기의 점수는 남는다');
+    assert.deepEqual(await others(),{selected:1,scores:['1','2','3'],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾸고, 오른쪽 점수 목록은 그대로 남는다');
     // 타구장 소식에서 숨긴 이벤트는 그 경기에만 적용된다.
     await p.locator('#wt-content .ev-row').filter({hasText:'득점자'}).click();
     await p.locator('.ev-row-menu button',{hasText:'숨기기'}).click();

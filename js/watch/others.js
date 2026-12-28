@@ -47,7 +47,7 @@
   /**
    * 조작 칸 아래의 점수 목록. 보고 있는 경기도 점수판 순서대로 넣고 선택된 점수판을 강조한다. 높이와 글자는 남은 자리에 맞춘다.
    * 네 경기는 두 칸씩 놓고, 자리가 낮으면 한 줄씩 적는다. 그래도 모두 들어가지 않으면 보고 있는 경기를 빼 보고, 안 되면 숨긴다.
-   * 타구장 소식이 보일 때는 나머지 경기가 왼쪽 목록에 있으므로 보고 있는 경기만 남긴다.
+   * 타구장 소식이 보일 때도 줄 위치가 바뀌지 않게 같은 목록을 두고, 자리가 모자랄 때만 왼쪽 칸에 없는 보고 있는 경기 하나를 남긴다.
    */
   function syncScores(infos, viewing) {
     const strip = bottom.querySelector('.wt-strip');
@@ -60,11 +60,11 @@
     const used = Math.max(0,...[...strip.children].filter(node => node !== scores && node.offsetHeight).map(node => node.offsetTop+node.offsetHeight));
     const room = strip.clientHeight-used-10;
     const own = shownBoard();
-    const all = boards.filter(board => board === own || !viewing && infos.some(info => info.id === board.id))
+    const all = boards.filter(board => board === own || infos.some(info => info.id === board.id))
       .map(board => infos.find(info => info.id === board.id) || describe(board));
     const heightFor = count => Math.floor((room+SCORE_ROW.gap)/count)-SCORE_ROW.gap;
     const cells = all.length === 4 && heightFor(2) >= SCORE_CELL.min;
-    const rows = cells || heightFor(all.length) >= SCORE_ROW.min || viewing ? all : infos;
+    const rows = cells || heightFor(all.length) >= SCORE_ROW.min ? all : viewing ? all.filter(info => info.id === own.id) : infos;
     const height = cells ? Math.min(SCORE_CELL.max,heightFor(2)) : Math.min(SCORE_ROW.max,heightFor(rows.length));
     const current = rows.some(info => info.id === selectedBoard().id) ? selectedBoard().id : own.id;
     scores.hidden = height < SCORE_ROW.min;
