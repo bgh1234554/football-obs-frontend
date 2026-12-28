@@ -306,7 +306,7 @@
       font-weight: 900;
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .panelHeader .hint { color: var(--muted); font-size: 10px; font-weight: 800; white-space: nowrap; }
+    .panelHeader .hint { color: var(--muted); font-size: 10px; font-weight: 800; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .panelBody {
       flex: 1; padding: 0; overflow: auto; min-height: 0;
       scrollbar-width: thin; scrollbar-color: rgba(var(--ui-ink-rgb, 255, 255, 255),.25) transparent;
@@ -334,7 +334,7 @@
     }
     /* Games 패널 "날짜별 경기" 버튼 — 리그를 골라 리그 화면이 떠 있을 때만 보인다(router.js).
        헤더 폭이 좁아 버튼이 보이는 동안은 안내 문구를 숨긴다. */
-    .games-header-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .games-header-title { display: flex; align-items: center; gap: 8px; flex: none; }
     #games-refresh-btn { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; }
     .games-home-btn { display: inline-flex; align-items: center; gap: 4px; }
     .games-home-btn[hidden] { display: none; }
@@ -995,7 +995,7 @@
     .overlay-backdrop.open { display: flex; }
     .overlay-card {
       width: min(1200px, calc(calc(var(--display-vw, 1vw) * 100) - 24px));
-      background: var(--panel-bg); border: 1px solid var(--line);
+      background: var(--ui-surface, #1c1d22); border: 1px solid var(--line);
       border-radius: 16px; overflow: hidden; box-shadow: 0 12px 40px rgba(0,0,0,.55);
     }
     .overlay-head {

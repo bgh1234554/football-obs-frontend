@@ -267,6 +267,10 @@ function evHideEvent(ev) {
   };
   evHideSetEntry(fixtureId, entry);
   evHideReapply();
+  // X를 잘못 눌러도 방송 점수가 말없이 바뀌지 않도록 알리고, 같은 알림에서 바로 되돌린다.
+  const sig = ev._hideSig;
+  window.boardEditing?.offerUndo(`이벤트를 숨겼습니다.${evIsGoalEvent(ev) ? ' 점수에도 반영됩니다.' : ''}`,
+    () => evHideRestore(fixtureId, sig), () => !!evHideGetItems(fixtureId)[sig]);
 }
 window.evHideEvent = evHideEvent;
 
@@ -276,6 +280,7 @@ function evHideRestore(fixtureId, sig) {
   if (sig) delete entry.items[sig];
   else entry.items = {};
   evHideSetEntry(fixtureId, entry);
+  window.boardEditing?.forgetInvalidUndo();
   evHideReapply();
 }
 

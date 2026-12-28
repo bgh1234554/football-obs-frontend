@@ -431,11 +431,11 @@
     }
     .ev-hide-btn:hover { background: rgba(239,68,68,.3); }
     .ev-hide-manage-btn { color: #fca5a5; border-color: rgba(239,68,68,.4); }
-    /* 캠 큰 메뉴(lp-stat) 이벤트 패널은 폭이 좁아 제목과 겹치므로 필터/숨김 버튼을 아이콘만 표시
+    /* 카메라 뷰(lp-stat)와 대시보드 뷰(lp-events-s) 이벤트 패널은 폭이 좁아 제목과 겹치므로 필터/숨김 버튼을 아이콘만 표시
        (개수는 버튼 title 툴팁으로). */
-    .lp-stat [data-events-panel] .ev-filter-btn .ev-filter-btn-label,
-    .lp-stat [data-events-panel] .ev-filter-btn .ev-filter-badge { display: none; }
-    .lp-stat [data-events-panel] .ev-filter-btn {
+    :is(.lp-stat, .lp-events-s) [data-events-panel] .ev-filter-btn .ev-filter-btn-label,
+    :is(.lp-stat, .lp-events-s) [data-events-panel] .ev-filter-btn .ev-filter-badge { display: none; }
+    :is(.lp-stat, .lp-events-s) [data-events-panel] .ev-filter-btn {
       padding: 4px 6px;
       justify-content: center;
     }

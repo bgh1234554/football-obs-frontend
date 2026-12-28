@@ -20,7 +20,20 @@
 //   - 이벤트와 상대전적은 최신 페이지부터 표시한다. 신규 이벤트를 알릴 때만 과거부터 다시 읽는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const _lpStatCycle = { mode: 'stats', paused: false, fixturesPage: 0, manual: null };
+const LP_CYCLE_PAUSED_KEY = 'obs.statCycle.paused.v1';
+/** 이 탭에서 패널 전환을 일시정지해 두었는지. 새로고침해도 유지하고 새 탭은 전환 중으로 시작한다. */
+function _lpReadCyclePaused() {
+  try { return sessionStorage.getItem(LP_CYCLE_PAUSED_KEY) === '1'; } catch { return false; }
+}
+const _lpStatCycle = { mode: 'stats', paused: _lpReadCyclePaused(), fixturesPage: 0, manual: null };
+function _lpSetCyclePaused(paused) {
+  _lpStatCycle.paused = paused;
+  try {
+    if (paused) sessionStorage.setItem(LP_CYCLE_PAUSED_KEY, '1');
+    else sessionStorage.removeItem(LP_CYCLE_PAUSED_KEY);
+  } catch {}
+}
+const LP_EDITING_RECHECK_MS = 500; // 메뉴나 수정 창이 닫혔는지 다시 확인하는 간격
 let _lpNewEventReturn = null;
 window._lpStatCycle = _lpStatCycle;
 
@@ -585,6 +598,21 @@ function _lpLoopsInPlace() {
     || (!_lpNewEventReturn && _lpAutoCycleModes().every(mode => mode === _lpStatCycle.mode));
 }
 
+// 패널 위에서 마우스를 마지막으로 움직인 시각. 그대로 두고 방송하는 동안 멈춰 있지 않도록 최근 움직임만 본다.
+let _lpPointerMovedAt = 0;
+const LP_POINTER_HOLD_MS = 2000;
+document.addEventListener('pointermove', event => {
+  if (event.target.closest?.('.lp-stat, .lp-events-s')) _lpPointerMovedAt = Date.now();
+}, { passive: true });
+
+/**
+ * 이벤트나 선수 메뉴, 수정 창이 열려 있거나 누를 줄로 마우스를 옮기는 중인지.
+ * 그 사이에 패널이 바뀌면 다른 줄을 누르게 된다.
+ */
+function _lpIsEditing() {
+  return Date.now() - _lpPointerMovedAt < LP_POINTER_HOLD_MS || !!document.querySelector('.ev-row-menu, .ev-subst-picker-overlay, #pmContainer:not(:empty)');
+}
+
 /**
  * 지금 페이지를 보여 줄 시간을 정하고 다음 페이지(또는 다음 패널)로 넘기는 타이머를 잡는다.
  *
@@ -596,7 +624,7 @@ function _lpLoopsInPlace() {
  *
  * 표시 시간:
  *   stPageIntervalMs()로 그 페이지의 항목 수에 비례해 정한다. 구간 구분 행(하프타임 등)은
- *   읽을 내용이 없으므로 개수에서 뺀다.
+ *   읽을 내용이 없으므로 개수에서 뺀다. 직접 고른 패널은 항목이 적어도 설정한 간격만큼은 보여 준다.
  *
  * @param {string} mode events 또는 hth.
  * @param {number} intervalMs 설정한 전환 간격(ms).
@@ -606,8 +634,10 @@ function _lpSchedulePage(mode, intervalMs) {
   _lpRenderPages(mode);
   const hold = mode === 'events' && _lpAuto.pendingNewEventHoldMs;
   const count = state.pages?.[state.index]?.filter(row => !row.classList.contains('ev-period-marker')).length;
-  const delay = hold || stPageIntervalMs(intervalMs,count,stListBaselineItems());
-  _lpAuto.timer = setTimeout(() => {
+  const pageMs = stPageIntervalMs(intervalMs,count,stListBaselineItems());
+  const delay = hold || (_lpStatCycle.manual === mode ? Math.max(intervalMs, pageMs) : pageMs);
+  const advance = () => {
+    if (_lpIsEditing()) { _lpAuto.timer = setTimeout(advance, LP_EDITING_RECHECK_MS); return; }
     _lpAuto.timer = null;
     const last = (state.pages?.length || 1) - 1;
     const next = hold ? last : state.index + (state.reverse ? -1 : 1);
@@ -638,7 +668,8 @@ function _lpSchedulePage(mode, intervalMs) {
       window.evClearBigHeldGlow?.();
       _lpSchedulePage(mode,intervalMs);
     } else lpStatAutoAdvance();
-  },delay);
+  };
+  _lpAuto.timer = setTimeout(advance,delay);
 }
 
 /**
@@ -828,6 +859,11 @@ function _lpAutoStart() {
 /** 다음 모드로 전환하고 자동 사이클 재시작 */
 function lpStatAutoAdvance() {
   if (_lpStatCycle.paused || !_lpIsCycleAutoOn()) return;
+  if (_lpIsEditing()) {
+    _lpAutoClear();
+    _lpAuto.timer = setTimeout(lpStatAutoAdvance, LP_EDITING_RECHECK_MS);
+    return;
+  }
   window.evClearBigHeldGlow?.();
   _lpAutoClear();
   // 새 이벤트 표시가 끝나면 중단했던 패널로 복귀한다.
@@ -841,11 +877,7 @@ function lpStatAutoAdvance() {
     _lpEnsureModeReadyUnlessAutoHandled(previous.mode);
     return;
   }
-  const modes = _lpAutoCycleModes();
-  // 직접 고른 패널은 자동 전환 대상에 없을 수 있어 전체 순서에서 다음 대상을 찾는다.
-  const order = lpStatAvailableModes();
-  const idx = order.indexOf(_lpStatCycle.mode);
-  const nextMode = [...order.slice(idx + 1), ...order.slice(0, Math.max(0, idx))].find(mode => modes.includes(mode));
+  const nextMode = _lpNextCycleMode();
   if (!nextMode) return;
   if (nextMode === 'fixtures') _lpStatCycle.fixturesPage = 0;
   if (nextMode === 'others') window.OtherMatches?.restart();
@@ -853,6 +885,7 @@ function lpStatAutoAdvance() {
   // 한 바퀴 돌아 다시 스탯 모드로 들어올 때는 첫 페이지부터 보여준다.
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
   _lpStatCycle.mode = nextMode;
+  _lpStatCycle.manual = null;
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
   // lpStatUpdateVisibility 내에서 _lpAutoStart() 호출됨
@@ -889,7 +922,7 @@ function lpStatAvailableModes(independent = false) {
   if (!independent && window.OtherMatches?.available()) modes.push('others');
   if (hasBenchHome) modes.push('bench_home');
   if (hasBenchAway) modes.push('bench_away');
-  if (window._lpStatInjuryCount > 0 && (independent || typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
+  if (window._lpStatInjuryCount > 0) modes.push('injuries');
   if (hasHth) modes.push('hth');
   if (window.hthCanLoadForFixture?.(window._eventsLastData)) modes.push('fixtures');
   if (hasMatchInfo) modes.push('match_info');
@@ -909,16 +942,17 @@ const _STAT_CYCLE_AUTO_SETTING_KEY = {
   injuries: 'statCycleModeInjuries',
 };
 
-/**
- * lpStatAvailableModes()(= 실제 데이터가 있는 모드) 중, 사용자가 설정 팝업에서
- * "자동 전환 시 표시할 패널" 체크박스로 켜둔 것만 남긴다. 수동 클릭 사이클(lpStatCycleNext)은
- * 이 필터를 타지 않고 lpStatAvailableModes()를 그대로 사용 — 체크 해제는 자동 전환에서
- * 건너뛰는 용도일 뿐, 수동 선택 자체를 막지는 않는다.
- */
-function _lpAutoCycleModes() {
-  const modes = lpStatAvailableModes();
+/** 자동 전환과 버튼 클릭은 켜 둔 패널만 순환하고, 마우스를 올려 여는 목록에는 모두 표시한다. */
+function _lpAutoCycleModes(modes = lpStatAvailableModes()) {
   if (typeof getSetting !== 'function') return modes;
   return modes.filter(mode => getSetting(_STAT_CYCLE_AUTO_SETTING_KEY[mode]) !== 'off');
+}
+/** 목록에서 제외된 패널을 직접 열었을 때도 원래 순서에서 그다음으로 켜진 패널을 찾는다. */
+function _lpNextCycleMode() {
+  const order = lpStatAvailableModes();
+  const enabled = _lpAutoCycleModes(order);
+  const idx = order.indexOf(_lpStatCycle.mode);
+  return [...order.slice(idx + 1), ...order.slice(0, Math.max(0, idx))].find(mode => enabled.includes(mode));
 }
 /**
  * lpStatEnsureModeReady(mode)를 호출하되, 자동 전환이 켜져 있을 때는 건너뛴다.
@@ -1162,7 +1196,7 @@ function lpStatTogglePause() {
   _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
-  _lpStatCycle.paused = !_lpStatCycle.paused;
+  _lpSetCyclePaused(!_lpStatCycle.paused);
   _lpAutoStart();
   lpStatUpdatePauseBtn();
 }
@@ -1172,6 +1206,8 @@ function lpStatTogglePause() {
 /** 수동으로 다음 가용 패널로 전환한다. 기존 자동 작업을 정리하고 새 모드의 데이터와 순환을 준비한다. */
 function lpStatCycleNext() {
   document.querySelector('.lp-stat-mode-choices')?.remove();
+  const nextMode = _lpNextCycleMode();
+  if (!nextMode) return;
   window.evClearBigHeldGlow?.();
   _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
@@ -1179,9 +1215,6 @@ function lpStatCycleNext() {
   _lpStatCycle.fixturesPage = 0;
   // 수동 클릭 시 자동 타이머 초기화 후 수동 전환
   _lpAutoClear();
-  const modes = lpStatAvailableModes();
-  const idx = modes.indexOf(_lpStatCycle.mode);
-  const nextMode = modes[(idx + 1) % modes.length];
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
   _lpStatCycle.mode = _lpStatCycle.manual = nextMode;
   lpStatUpdateVisibility();
@@ -1201,7 +1234,7 @@ function lpStatReset() {
   _lpStatCycle.fixturesPage = 0;
   _lpAutoClear();
   _lpStatCycle.mode = 'stats';
-  _lpStatCycle.paused = false;
+  _lpSetCyclePaused(false);
   window._lpStatBenchData = null;
   lpStatUpdateVisibility();
 }
@@ -1294,7 +1327,7 @@ document.addEventListener('settings:change', e => {
     _lpPages.events.reverse = false;
     _lpNewEventReturn = null;
     _lpAuto.pendingNewEventHoldMs = null;
-    if (cat === 'statCycleAuto') _lpStatCycle.paused = false;
+    if (cat === 'statCycleAuto') _lpSetCyclePaused(false);
     _lpStatCycle.manual = null;
     _lpAutoClear();
     lpStatUpdateVisibility();

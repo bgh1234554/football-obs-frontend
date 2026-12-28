@@ -26,6 +26,8 @@
 const HTH_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const HTH_CACHE_STORAGE_KEY = 'obs.hth.cache.v1';
 const _hthCache = new Map();
+// 카메라 뷰와 같이보기에서 기본으로 보여 주고 더보기로 한 번에 늘리는 경기 수. 카메라 뷰는 한 페이지에 3경기다.
+const HTH_DEFAULT_MATCHES = 12;
 const _hthState = {
   mode: 'events',      // 'events' | 'hth' | 'fixtures' | 'others'
   manualSelection: false, // 직접 선택한 화면은 이벤트 갱신으로 전환하지 않는다.
@@ -150,9 +152,11 @@ const HTH_PAST_MATCH_STALE_AFTER_MS = 4 * 60 * 60 * 1000;
  * 이전에는 "오늘 0시 이전 킥오프"만 걸렀는데, 그러면 당일 킥오프한 경기는 이미 종료됐어도
  * (예: 오전 경기가 저녁에 끝난 경우) 영원히 상대 전적에 반영되지 않는 버그가 있었다 —
  * 날짜 대신 킥오프 후 경과 시간으로 판단해 당일 경기도 4시간 지나면 자연스럽게 포함된다.
+ * 점수가 비어 있는 경기는 시간이 지났어도 결과를 모르므로 0-0 무승부로 세지 않게 뺀다.
  * 날짜 파싱이 안 되는 항목은 걸러낼 근거가 없으므로 안전하게 표시 쪽(true)으로 둔다.
  */
 function hthIsPastMatch(match) {
+  if (match && (match.homeScore === null || match.awayScore === null)) return false;
   if (!match?.date) return true;
   const d = new Date(match.date);
   if (isNaN(d.getTime())) return true;
@@ -233,27 +237,6 @@ function hthFormatDate(isoDate) {
   const d = new Date(isoDate);
   if (isNaN(d.getTime())) return String(isoDate);
   return d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-/** 라운드 문자열 단순화 ("Regular Season - 30" → "30R") */
-function hthFormatRound(round) {
-  if (!round) return '';
-  const m = round.match(/Regular Season\s*-\s*(\d+)/i);
-  if (m) return `${m[1]}R`;
-  const map = [
-    [/\bfinal\b/i, '결승'],
-    [/semi.final/i, '4강'],
-    [/quarter.final/i, '8강'],
-    [/round of 16/i, '16강'],
-    [/round of 32/i, '32강'],
-    [/group stage/i, '조별리그'],
-    [/qualif/i, '예선'],
-    [/playoff/i, '플레이오프'],
-  ];
-  for (const [re, label] of map) {
-    if (re.test(round)) return label;
-  }
-  return round;
 }
 
 /**
@@ -403,7 +386,7 @@ function hthCreateRow(match, fixtureData, panelBackground) {
   metaLeft.textContent = [
     match.season ? `${match.season}/${String(match.season + 1).slice(-2)}` : '',
     match.leagueName || '',
-    hthFormatRound(match.leagueRound),
+    formatRoundKo(match.leagueRound),
   ].filter(Boolean).join(' · ');
 
   const metaRight = document.createElement('span');
@@ -611,7 +594,7 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
   cutoff.setFullYear(cutoff.getFullYear() - 5);
   const recentCount = pastMatches.filter(match => matchTime(match) >= cutoff.getTime()).length;
   // 자동 스크롤 시간도 펼침 상태에 따라 실제로 표시하는 경기 수를 사용한다.
-  _hthState.displayMatches = cameraMatches.slice(0, Math.max(10, recentCount) + _hthState.extraMatchCount);
+  _hthState.displayMatches = cameraMatches.slice(0, Math.max(HTH_DEFAULT_MATCHES, recentCount) + _hthState.extraMatchCount);
 
   // 2) 각 패널의 제목과 경기 목록을 교체한다. 표시할 경기가 없으면 빈 상태 메시지를 넣는다.
   document.querySelectorAll('[data-hth-panel]').forEach(container => {
@@ -645,7 +628,7 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       list.before(record);
     }
     if (matches.length < pastMatches.length) {
-      const nextCount = Math.min(10, pastMatches.length - matches.length);
+      const nextCount = Math.min(HTH_DEFAULT_MATCHES, pastMatches.length - matches.length);
       const more = document.createElement('button');
       more.type = 'button';
       more.className = 'hth-more';
@@ -783,6 +766,7 @@ function hthSetMode(mode, { automatic = false } = {}) {
   } else if (window._eventsLastData && typeof window.applyEventsPanel === 'function') {
     window.applyEventsPanel(window._eventsLastData, { animate: false });
   }
+  window.smallPanelCycle?.modeChanged();
 }
 
 /** lp-events-s 안의 [data-hth-panel]과 [data-events-panel] 가시성 갱신.
@@ -849,6 +833,7 @@ function hthReset() {
   _hthState.mode = 'events';
   _hthState.manualSelection = false;
   hthUpdateVisibility();
+  window.smallPanelCycle?.modeChanged();
   document.querySelectorAll('[data-hth-panel]').forEach(el => { el.replaceChildren(); });
 }
 

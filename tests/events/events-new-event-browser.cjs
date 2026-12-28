@@ -71,6 +71,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
     // 그러면 수동으로 선택한 패널이 이전 자동 전환에 의해 바뀌어 검증 결과가 흔들린다.
     await page.evaluate(() => { setSetting('statCycleAuto', 'off'); _lpAutoClear(); });
     await page.clock.install();
+    const startedAt = await page.evaluate(() => Date.now());
     const baseFixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/1637598-lineup.json'), 'utf8'));
     // 긴 상대전적과 후보명단도 실제 DOM 교체/폴링 뒤 스크롤을 이어간다.
     // 후보를 60명 넣어 기본 패널 크기에서도 2열로 모두 표시할 수 없는 조건을 만든다.
@@ -102,7 +103,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
       await page.clock.runFor(100);
       if (view==='main-big') {
         const nav=page.locator('.layout-big [data-hth-panel] .lp-page-nav');
-        assert.match(await page.locator('.layout-big .lp-hth-record').innerText(),/최근 10경기/);
+        assert.match(await page.locator('.layout-big .lp-hth-record').innerText(),/최근 12경기/);
         await nav.getByLabel('다음 페이지').click();
         const current=await nav.locator('span').innerText();
         assert.match(current,/^2 /);
@@ -188,6 +189,46 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const stopped = await page.locator(smallSelector).evaluateAll(lists => lists.map(list => list.scrollTop));
     await page.clock.runFor(500);
     assert.deepEqual(await page.locator(smallSelector).evaluateAll(lists => lists.map(list => list.scrollTop)), stopped, 'auto off stops small bench animation');
+    // 대시보드 뷰의 왼쪽 위 패널도 같은 설정으로 순환하고, 일시정지는 카메라 뷰와 따로 기억한다.
+    const small = () => page.evaluate(() => _hthState.mode + (_hthState.mode === 'fixtures' ? teamFixturesSmallPage() : ''));
+    const until = async step => {
+      for (let i = 0; i < 60 && await small() !== step; i++) await page.clock.runFor(1000);
+      assert.equal(await small(), step);
+    };
+    await page.evaluate(() => {
+      window.teamFixtureCalls = 0;
+      window.originalTeamFixtures = fetchTeamFixtures;
+      fetchTeamFixtures = async () => { teamFixtureCalls++; return { matches: [] }; };
+      hthSetMode('events'); setSetting('statCycleAuto', 'on');
+      _lpStatCycle.paused = true; _lpAutoClear(); // 카메라 뷰의 순환이 하는 조회는 세지 않는다.
+    });
+    for (const step of ['hth', 'fixtures0', 'fixtures1', 'events', 'hth', 'fixtures0', 'fixtures1', 'events']) await until(step);
+    assert.equal(await page.evaluate(() => teamFixtureCalls), 4, '되돌아온 최근/예정 경기는 다시 조회하지 않는다.');
+    const pause = page.locator('.small-panel-pause-btn');
+    await pause.click();
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    assert.deepEqual(await page.evaluate(() => [sessionStorage.getItem('obs.smallPanelCycle.paused.v1'), sessionStorage.getItem('obs.statCycle.paused.v1')]), ['1', null]);
+    await pause.click();
+    await until('hth');
+    // 새 이벤트가 들어오면 이벤트 패널로 돌아온다. 같은 응답이 반복되면 순환을 이어 간다.
+    const refresh = () => page.evaluate(async () => { await fetchAndApplyFixtureData(scrollFixture.matchInfo.fixtureId, { silent: true }); clearPolling(); });
+    await refresh();
+    assert.equal(await small(), 'hth');
+    await page.evaluate(() => scrollFixture.events.push({ side: 'home', teamId: 1, type: 'Goal', detail: 'Normal Goal', elapsed: 89, playerId: 77, playerName: 'New Goal' }));
+    await refresh();
+    assert.equal(await small(), 'events');
+    // 수정 메뉴가 열려 있거나 순위표를 보는 동안에는 넘기지 않는다.
+    await page.evaluate(() => { const menu = document.createElement('div'); menu.className = 'ev-row-menu'; document.body.append(menu); });
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    await page.evaluate(() => { document.querySelector('.ev-row-menu').remove(); window.originalStandings = scoreaxisStandingsIsSmallMode; scoreaxisStandingsIsSmallMode = () => true; smallPanelCycle.sync(); });
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    assert.equal(await pause.isVisible(), false);
+    await page.evaluate(() => { scoreaxisStandingsIsSmallMode = originalStandings; _lpStatCycle.paused = false; setSetting('statCycleAuto', 'off'); fetchTeamFixtures = originalTeamFixtures; });
+    assert.equal(await pause.isVisible(), false);
+    assert.equal(await page.locator('.small-panel-standings-btn').isVisible(), true);
     await page.evaluate(() => {
       const panel = document.querySelector('.layout-big .lp-stat'); panel.style.height = ''; panel.style.flex = '';
     });
@@ -329,6 +370,8 @@ const draftRoot = path.resolve(process.argv[2] || root);
         assert.equal(await page.locator('.ev-period-marker').filter({ hasText: '연장' }).count(), 0);
       }
     }
+    // 앞의 검사가 가짜 시계를 5분 넘게 돌리면 일정 화면이 위젯을 다시 받으려고 새로고침되므로 시각을 되돌린다.
+    await page.clock.setSystemTime(startedAt);
     // 크기 조절 견본은 설정창 위에 실제 배율로 보이며 경기 데이터와 신규 감지 상태를 바꾸지 않는다.
     await page.evaluate(() => { clearPolling(); setSetting('eventSpotlight', 'off'); openSettingsPopup(); });
     await page.getByRole('button', { name: '설정 검색', exact: true }).click();

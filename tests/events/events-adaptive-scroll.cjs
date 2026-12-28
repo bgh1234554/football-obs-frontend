@@ -2,14 +2,16 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
-let count=0, now=0, id=0, advanced=0;
+let count=0, now=0, id=0, advanced=0, editing=false;
+const session=new Map();
 const timers=new Map(), frames=new Map(), listeners=new Map();
 const list={isConnected:true,scrollHeight:1300,clientHeight:300,scrollTop:0,
   querySelectorAll(selector){assert.equal(selector,'.ev-row[data-ev-key]'); return Array.from({length:count});},
   addEventListener(type,cb){listeners.set(type,cb);},removeEventListener(type){listeners.delete(type);}};
 const settings={statsAutoSwipeSec:10,statCycleAuto:'on'};
 const context=vm.createContext({console,performance:{now:()=>now},
-  document:{addEventListener(){},querySelectorAll(){return [];},querySelector(selector){return selector === '.lp-stat-mode-choices' ? null : {querySelector:()=>list};}},
+  document:{addEventListener(){},querySelectorAll(){return [];},querySelector(selector){if(selector.includes('.ev-row-menu')) return editing ? {} : null; return selector === '.lp-stat-mode-choices' ? null : {querySelector:()=>list};}},
+  sessionStorage:{getItem:key=>session.get(key) ?? null,setItem:(key,value)=>session.set(key,value),removeItem:key=>session.delete(key)},
   getSetting:key=>settings[key],
   setTimeout:(cb,delay)=>{timers.set(++id,{cb,delay});return id;}, clearTimeout:id=>timers.delete(id),
   requestAnimationFrame:cb=>{frames.set(++id,cb);return id;},cancelAnimationFrame:id=>frames.delete(id),
@@ -39,6 +41,15 @@ assert.equal(tick(),5000);assert.equal(index(),2);
 tick();assert.equal(index(),1);
 tick();assert.equal(index(),0);
 tick();assert.equal(advanced,2);
+// 직접 고른 패널은 항목이 적어도 설정한 간격만큼 보여 주고, 메뉴나 수정 창이 열린 동안에는 넘기지 않는다.
+run("stPageIntervalMs=()=>2600; _lpPages.events.index=0; _lpStatCycle.manual='events'; _lpAutoStart()");
+editing=true;
+assert.equal(tick(),10000);assert.equal(index(),0,'an open menu keeps the page');
+editing=false;
+tick();assert.equal(index(),1);
+run("_lpStatCycle.manual=null; _lpAutoStart()");
+assert.equal(tick(),2600);
+run("stPageIntervalMs=ms=>ms; _lpAutoClear()"); advanced=0;
 // 최근·예정 경기에도 같은 대기/스크롤/끝 대기를 적용하고 두 페이지를 순서대로 넘긴다.
 const showFixtures = context.lpStatShowTeamFixturesPage;
 const selectedPages = [];
@@ -77,5 +88,15 @@ for (const mode of ['stats','hth','fixtures']) {
 }
 run("_lpStatCycle.mode='hth'; lpStatPrepareForNewEvent(); lpStatCycleNext();");
 assert.equal(run('_lpNewEventReturn'),null,'manual navigation cancels return');
+editing=true;
+run("_lpStatCycle.mode='stats'; lpStatAutoAdvance()");
+assert.equal(run('_lpStatCycle.mode'),'stats','an open menu keeps the panel');
+editing=false; tick();
+assert.equal(run('_lpStatCycle.mode'),'events');
+// 일시정지는 새로고침해도 유지한다.
+run("lpStatUpdatePauseBtn=()=>{}; lpStatTogglePause()");
+assert.equal(run('_lpReadCyclePaused()'),true);
+run('lpStatTogglePause()');
+assert.equal(run('_lpReadCyclePaused()'),false);
 console.log('PASS: camera page order, new event hold, fixture scroll and interrupted panel return.');
 

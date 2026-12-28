@@ -304,21 +304,33 @@
     const request = Promise.allSettled([load(ids.homeTeamId, period), load(ids.awayTeamId, period)]).then(result => {
       if (sequence !== seq) return;
       dataRows[period] = result;
+      loadedAt[period] = Date.now();
       delete pending[period];
       render();
     });
     pending[period] = request;
     return request;
   }
-  /** 작은 캠을 최근 경기 페이지로 열고, 같은 경기인지 확인한 뒤 데이터를 불러옵니다. */
-  window.teamFixturesShow = data => {
+  // 자동 전환이 돌아올 때마다 다시 조회하지 않고 이 시간 동안은 받은 목록을 쓴다.
+  const REUSE_MS = 10 * 60 * 1000;
+  const loadedAt = {};
+  /**
+   * 작은 캠을 최근(0) 또는 예정(1) 경기 페이지로 열고, 같은 경기인지 확인한 뒤 데이터를 불러옵니다.
+   * @param {boolean} reuse 양 팀 모두 최근에 받은 목록이면 다시 조회하지 않는다(small-panel-cycle.js 자동 전환).
+   */
+  window.teamFixturesShow = (data, { index = 0, reuse = false } = {}) => {
     if (!hthGetTeamIds(data)) return;
     window.teamFixturesSync(data);
     fixture = data;
-    page = 0;
+    page = index;
     hthSetMode('fixtures');
-    refresh();
+    const period = periods[index];
+    if (reuse && Date.now() - loadedAt[period] < REUSE_MS
+      && dataRows[period]?.every(result => result.status === 'fulfilled')) render();
+    else refresh();
   };
+  /** 작은 캠에서 보고 있는 페이지. */
+  window.teamFixturesSmallPage = () => page;
   /** 요청 세대를 바꿔 진행 중 응답을 무효화하고 양 캠의 표시 상태를 비웁니다. */
   window.teamFixturesReset = () => {
     // 실제 요청 취소 대신 세대를 올려 응답 적용 권한을 없앤다. 이전 Promise가 끝나도

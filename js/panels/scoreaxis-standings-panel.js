@@ -122,7 +122,8 @@
   }
 
   /**
-   * 이벤트/순위표/상대전적/최근·예정 경기 전환 버튼을 생성한다. window에 노출됨.
+   * 이벤트/상대전적/최근·예정 경기 전환 버튼을 생성한다. window에 노출됨.
+   * 순위표 버튼은 일시정지 버튼과 함께 패널 오른쪽 위에 따로 있다(small-panel-cycle.js).
    * @param {string} [activeMode='events'] - 초기 활성 모드 식별자.
    * @param {object} [fixtureData] - 현재 경기 데이터. 버튼 비활성화 여부 판별에 사용.
    * @returns {HTMLDivElement} 전환 버튼이 담긴 그룹 엘리먼트.
@@ -141,14 +142,6 @@
         scoreaxisStandingsUpdateSmallVisibility();
         if (typeof window.hthSetMode === 'function') window.hthSetMode('events');
       },
-    }));
-    group.appendChild(createSmallPanelModeButton({
-      mode: 'standings',
-      activeMode,
-      title: '순위표 보기',
-      iconHtml: standingsIcon(),
-      disabled: !hasEmbeds(data),
-      onClick: () => { scoreaxisStandingsShowForFixture(data); },
     }));
     group.appendChild(createSmallPanelModeButton({
       mode: 'hth',
@@ -686,6 +679,7 @@
    * 그 외에는 HTH 상태에 따라 이벤트/HTH 패널만 전환한다.
    */
   function scoreaxisStandingsUpdateSmallVisibility() {
+    window.smallPanelCycle?.sync();
     if (['fixtures', 'others'].includes(window._hthState?.mode)) {
       window.hthUpdateVisibility?.();
       return;

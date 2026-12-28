@@ -418,7 +418,7 @@ const root = path.resolve(__dirname, '../..');
       await lines.nth(i).focus();
       await page.keyboard.press('Enter');
       assert.deepEqual(await popup.locator('input[type="checkbox"]').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode', 'splitLineup']);
+        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode', 'splitLineup', 'bigLineupVisible']);
       await change(19 + i);
       assert.equal(await page.evaluate(() => getSetting('lineupNameSize')), 19 + i);
       await close();
@@ -450,12 +450,14 @@ const root = path.resolve(__dirname, '../..');
     await page.keyboard.press('Escape');
     assert.equal(await popup.count(), 0);
     // 큰 캠의 순환 패널 제목도 같은 설정으로 연결된다.
-    for (const mode of ['events', 'stats', 'bench_home', 'injuries']) {
+    for (const mode of ['events', 'stats', 'bench_home', 'bench_away', 'injuries', 'match_info']) {
       await page.evaluate(mode => { _lpStatCycle.mode = mode; lpStatUpdateVisibility(); }, mode);
       const heading = page.locator('.layout-big .lp-stat [data-panel-font]:visible').first();
-      if (mode === 'bench_home') await heading.locator('.panel-font-title-text').click();
+      if (mode.startsWith('bench_')) await heading.locator('[data-long-name]').click();
       else await heading.click();
       assert(await popup.isVisible(), mode);
+      const category = await page.evaluate(mode => _STAT_CYCLE_AUTO_SETTING_KEY[mode], mode);
+      assert.equal(await popup.getByRole('checkbox', {name:'패널 순환에 포함'}).getAttribute('data-settings-cat'), category);
       await close();
     }
     await page.evaluate(() => document.documentElement.requestFullscreen());
@@ -881,6 +883,15 @@ const root = path.resolve(__dirname, '../..');
       await settle(page);
       const fan = page.locator(view === 'main-big' ? '.layout-big .lp-chat-big' : '.layout-small .lp-cam-chat');
       const closeFan = fan.locator('.fan-reaction-close');
+      if (view === 'main-big') {
+        await fan.locator('.dp-title').click();
+        const menu = page.getByRole('dialog', { name: '팬 반응 패널 설정' });
+        await menu.locator('[data-settings-cat="fanReaction"]').locator('..').click();
+        assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'off');
+        assert.match(await page.locator('.board-toast.is-visible').textContent(), /카메라 뷰 패널 표시 → 팬 반응/);
+        await page.keyboard.press('Control+z');
+        assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'on');
+      }
       const closeOpacity = async opacity => { await closeFan.evaluate((button, opacity) => new Promise(resolve => { const check = () => getComputedStyle(button).opacity === opacity ? resolve() : requestAnimationFrame(check); check(); setTimeout(resolve, 3000); }), opacity); };
       await page.mouse.move(0, 0);
       await closeOpacity('0');
@@ -890,13 +901,13 @@ const root = path.resolve(__dirname, '../..');
       assert.equal(await closeFan.evaluate(button => getComputedStyle(button).opacity), '1');
       await closeFan.click();
       assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'off');
-      assert(await page.locator('#copy-toast').evaluate(toast => toast.classList.contains('show')));
-      assert.match(await page.locator('#copy-toast').innerText(), /설정 → 패널\/스탯 → 카메라 뷰 패널 표시 → 팬 반응/);
+      assert.match(await page.locator('.board-toast.is-visible').textContent(), /설정 → 패널\/스탯 → 카메라 뷰 패널 표시 → 팬 반응/);
       await page.evaluate(() => openSettingsPopup());
       await page.locator('[data-sp-tab="events"]').click();
       await page.locator('input[data-settings-cat="fanReaction"]').locator('..').click();
       await page.evaluate(() => closeSettingsPopup());
       assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'on');
+      assert.equal(await page.locator('.board-toast.is-visible').count(), 0);
     }
     // 큰 명단 글씨에서도 긴 이름·IN/OUT 배지가 다음 선수와 겹치거나 열 사이에서 분리되지 않는다.
     await page.evaluate(() => { activatePage('main-big'); setSetting('roster', 'long'); _lpStatCycle.mode = 'bench_home'; lpStatUpdateVisibility(); });

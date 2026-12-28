@@ -256,6 +256,18 @@
   cursor: pointer;
   transition: background 120ms, border-color 120ms, color 120ms, opacity 120ms;
 }
+/* 대시보드 뷰 패널 오른쪽 위의 순위표·일시정지 버튼(small-panel-cycle.js). 패널이 바뀌어도 자리가 그대로다. */
+.lp-events-s .small-panel-side-buttons {
+  position: absolute;
+  top: calc((4px + var(--panel-title-bar-height) - 1px - var(--panel-title-control-size)) / 2);
+  right: 8px;
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+}
+/* 제목 줄 오른쪽에 있던 필터와 순위표 팝업 버튼은 그 왼쪽에 놓는다. */
+.lp-events-s :is(.ev-filter-shell, .scoreaxis-small-popup-btn) { margin-right: calc(var(--panel-title-control-size) + 6px); }
+.lp-events-s.has-pause-btn :is(.ev-filter-shell, .scoreaxis-small-popup-btn) { margin-right: calc((var(--panel-title-control-size) + 4px) * 2 + 2px); }
 .small-panel-mode-btn svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
 .small-panel-mode-btn:hover:not(:disabled) {
   background: rgba(var(--ui-ink-rgb, 255, 255, 255),.18);

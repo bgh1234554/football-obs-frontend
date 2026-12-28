@@ -72,7 +72,7 @@
    */
   function bindColorWithHex(colorId, key, cssVar, signal){
     const colorInput=$(colorId); if(!colorInput) return;
-    const hexInput=document.createElement('input'); hexInput.type='text'; hexInput.id=colorId+'Hex'; hexInput.placeholder='#RRGGBB'; hexInput.style.width='92px'; hexInput.style.marginLeft='6px'; hexInput.value=state.colors[key]||colorInput.value||'#000000';
+    const hexInput=document.createElement('input'); hexInput.type='text'; hexInput.id=colorId+'Hex'; hexInput.placeholder='#RRGGBB'; hexInput.setAttribute('aria-label', `${colorInput.labels?.[0]?.textContent.trim() || ''} 색상 코드`.trim()); hexInput.style.width='92px'; hexInput.style.marginLeft='6px'; hexInput.value=state.colors[key]||colorInput.value||'#000000';
     // bootstrap 스타일 적용
     hexInput.style.background='var(--ui-control-surface, #0b1220)'; hexInput.style.color='var(--ui-text, #e5e7eb)'; hexInput.style.border='1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .125)'; hexInput.style.borderRadius='10px'; hexInput.style.padding='4px 8px'; hexInput.style.height='36px';
     colorInput.insertAdjacentElement('afterend', hexInput);
@@ -157,7 +157,10 @@
       const nv = normalizeHex(e.target.value);
       if (!nv) {
         hexInput.value = state.colors[key];
-        alert('HEX 형식은 #RRGGBB 또는 #RGB입니다.');
+        // 별도 창에는 알림이 없으므로 브라우저 경고창을 쓴다.
+        const message = 'HEX 형식은 #RRGGBB 또는 #RGB입니다.';
+        if (window.boardEditing) window.boardEditing.notify(message);
+        else alert(message);
         return;
       }
       commitThemeColor(nv, true);

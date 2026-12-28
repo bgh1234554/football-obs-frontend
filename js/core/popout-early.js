@@ -81,6 +81,8 @@
     'html.is-popout .sp-slider-cluster,',
     'html.is-popout .sp-num-cluster,',
     'html.is-popout .sp-radio-cluster { width: auto !important; }',
+    // 폭 전체를 쓰는 좁은 화면 규칙이 남으면 옆의 라벨이 한 글자 폭으로 눌린다.
+    'html.is-popout .sp-row > :is(.sp-chroma-intensity-cluster, .sp-bg-input-cluster:has([data-color-editor="chromaKeyColor"])) { width: auto !important; }',
     'html.is-popout .sp-file-input { max-width: 320px !important; }',
     'html.is-popout .sp-manual-reset-toggles-nowrap { flex-wrap: nowrap !important; }',
     // 색상 편집 영역만 라벨 아래에서 창의 가로 폭을 사용한다.

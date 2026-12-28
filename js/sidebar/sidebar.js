@@ -99,6 +99,8 @@
       if (manualCheck) manualCheck.checked = sidebarMirror.checked;
       toggleManualMode();
       if (manualCheck) sidebarMirror.checked = manualCheck.checked;
+      // 토글에 포커스가 남으면 점수 단축키가 입력 중으로 판단되어 듣지 않는다.
+      sidebarMirror.blur();
     });
   }
   if (manualCheck) {

@@ -45,13 +45,14 @@
    * @param {object} info describe() 결과
    * @param {boolean} current 강조할 경기인지
    * @param {((id:number)=>void)|null} pick 눌렀을 때 할 일. null이면 누를 수 없다.
+   * @param {string} action 툴팁에 덧붙이는, 눌렀을 때 바뀌는 것. 같은 모양의 목록이 하는 일이 서로 다르다.
    */
-  function createRow(info, current, pick) {
+  function createRow(info, current, pick, action = '이벤트만 보기') {
     const row = make('button','wt-match-row');
     row.type = 'button';
     row.dataset.board = info.id;
     row.disabled = !pick;
-    row.title = [info.id+'번',info.home,info.score,info.away,info.pk || info.time].filter(Boolean).join(' ');
+    row.title = [info.id+'번',info.home,info.score,info.away,info.pk || info.time].filter(Boolean).join(' ') + (pick ? ' - '+action : '');
     if (current) row.setAttribute('aria-current','true');
     // 두 칸 배치에서는 점수를 팀별로 위아래에 놓으므로 나눠 넣는다.
     const score = make('b','wt-match-score');
@@ -118,6 +119,7 @@
 
   let viewId = null;   // 이벤트를 보고 있는 점수판
   let revision = 0;    // 설정, 닉네임, 필터처럼 점수판 값에 없는 변화
+  let fontRevision = 0;
   let wasAvailable = false;
   let frame = null;
 
@@ -142,11 +144,21 @@
     return !!following;
   }
 
+  // 전환 중 좁은 폭에서 줄인 글자가 남지 않도록 목록 내용과 별도로 실제 표시 폭을 확인한다.
+  function fitEvents(target) {
+    const events = target.querySelector('.ev-list');
+    if (!events?.clientWidth) return;
+    const key = [events.clientWidth, evGetBaseFontSize(), fontRevision].join(':');
+    if (events._fitKey === key) return;
+    window.evRefitPanelRows(target);
+    events._fitKey = key;
+  }
+
   /** 이벤트 목록. 내용이 그대로면 읽던 위치와 페이지를 유지하도록 다시 만들지 않는다. */
   function renderEvents(target, board) {
     const rows = window.evCreateBoardRows(board,eventData(board)).map(row => row.create());
     const html = board.id+rows.map(row => row.outerHTML).join('');
-    if (target._html === html) return;
+    if (target._html === html) return fitEvents(target);
     target._html = html;
     const previous = target.dataset.eventBoard === String(board.id) ? target.querySelector('.ev-list')?.scrollTop || 0 : 0;
     target.dataset.eventBoard = board.id; // 이벤트를 누르면 이 점수판의 경기를 고친다(event-hide.js)
@@ -157,7 +169,7 @@
       const events = make('div','ev-list');
       events.append(...rows);
       target.replaceChildren(events);
-      window.evRefitPanelRows(target);
+      fitEvents(target);
       events.scrollTop = previous;
     }
     target.dispatchEvent(new CustomEvent('others-panel:rendered',{bubbles:true}));
@@ -218,7 +230,7 @@
 
   for (const name of ['board:selected','boards:change','boards:list','page:activated']) document.addEventListener(name,schedule);
   for (const name of ['settings:change','team-nicknames:change','theme:colors-changed','events-panel:rendered']) document.addEventListener(name,refresh);
-  document.fonts?.addEventListener('loadingdone',refresh);
+  document.fonts?.addEventListener('loadingdone',() => { fontRevision++; refresh(); });
   document.addEventListener('DOMContentLoaded',() => {
     const observer = new ResizeObserver(schedule);
     document.querySelectorAll(SELECTOR).forEach(panel => observer.observe(panel));

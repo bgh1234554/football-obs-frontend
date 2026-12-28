@@ -31,6 +31,17 @@ const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8').replace(
   assert.equal(context.result.boardScaleFullscreen,fullscreen===85?100:95);
  }
 }
+// 준결승과 3위 결정전 이름에도 Final이 들어가지만 결승으로 표시하지 않는다.
+{
+ const api={window:{addEventListener(){}},document:{addEventListener(){}}};
+ vm.runInNewContext(read('js/data/round-names.js')+'\n'+read('js/panels/hth-panel.js'),api);
+ for(const [round,label] of Object.entries({'Regular Season - 10':'정규시즌 10R','Semi-finals':'4강','3rd Place Final':'3위 결정전','Final':'결승',
+  '8th Finals':'16강','Group A - 2':'A조 2차전','League Stage - 6':'리그 스테이지 6R','Knockout Round Play-offs':'녹아웃 플레이오프','Clausura - Semi-finals':'클라우수라 4강','Round - 15':'15R',
+  '3rd Round Replays':'3라운드 재경기','North America - 2':'North America - 2','':''})) assert.equal(api.formatRoundKo(round),label);
+ // 결과가 비어 있는 경기를 0-0 무승부로 세지 않는다. 실제 0-0은 남긴다.
+ const match=(homeScore,awayScore)=>({date:'2026-01-01T00:00:00Z',homeScore,awayScore});
+ assert.equal(api.hthFilterPastMatches([match(0,0),match(null,null)]).length,1);
+}
 // 누적 퇴장 추정은 카드 종류만 바꾸며, 사유와 API 원본은 그대로 보존한다.
 {
  const api={window:{},document:{addEventListener(){},querySelectorAll(){return[];}},localStorage:{getItem(){return null;}}};

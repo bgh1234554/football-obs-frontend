@@ -214,7 +214,7 @@ const SETTINGS_DEFAULTS = {
   // 애초에 제외되므로, 이 토글은 "데이터는 있지만 자동 전환에서는 보고 싶지 않은" 패널 제외용.
   statCycleModeStats: 'on',
   statCycleModeEvents: 'on',
-  statCycleModeOthers: 'off', // 타구장 소식(다른 점수판의 경기)
+  statCycleModeOthers: 'on', // 타구장 소식(다른 점수판의 경기)
   statCycleModeHth: 'on',
   statCycleModeTeamFixtures: 'on',
   statCycleModeBenchHome: 'on',
@@ -1694,15 +1694,32 @@ function bindPanelFontTitle(title, category) {
   title.title = '클릭하여 글자 크기·투명도 조절';
 }
 let panelFontPopup = null;
+/** 자동 전환에서만 제외한 패널은 제목 메뉴로 직접 복구하는 경로도 안내한다. */
+function offerPanelUndo(category, { label, cycle }) {
+  const { on, off } = getSwitchSides(category);
+  const group = cycle ? '순환할 패널' : '카메라 뷰 패널 표시';
+  const path = `설정 → 패널/스탯 → ${group} → ${label}`;
+  const message = cycle
+    ? [`이제 패널을 전환할 때 ‘${label}’ 패널을 건너뜁니다. 제목 메뉴나 설정에서 다시 켤 수 있습니다.`,
+       `• 패널 전환 버튼에 마우스 올리기 → ${label} → 제목 메뉴 → 패널 순환에 포함`,
+       `• ${path}`].join('\n')
+    : `${label} 패널을 숨겼습니다.\n${path}에서 다시 켤 수 있습니다.`;
+  window.boardEditing.offerUndo(message, () => setSetting(category, on), () => getSetting(category) === off, category);
+}
 /** 빠른 메뉴에서도 설정창과 같은 토글·저장·동기화를 사용한다. */
-function createQuickSettingRow(category, compact = false) {
-  const sourceCategory = category === 'lineupShowFormationButton' ? 'lineupHideInitial' : category;
+function createQuickSettingRow(category, compact = false, panel = null) {
+  // 패널별 설정은 설정 창에서 한 줄에 모아 두므로 빠른 메뉴에는 일반 ON/OFF 행을 사용한다.
+  const sourceCategory = panel ? 'statCycleAuto' : category === 'lineupShowFormationButton' ? 'lineupHideInitial' : category;
   const source = document.querySelector(`#settingsBackdrop input[data-settings-cat="${sourceCategory}"]`).closest('.sp-row');
   const row = document.createElement('div');
   row.className = 'sp-row quick-setting-row';
   row.append(source.querySelector('.sp-row-label').cloneNode(true), source.querySelector('.sp-toggle-cluster').cloneNode(true));
   const input = row.querySelector('input');
   input.dataset.settingsCat = category;
+  if (panel) {
+    row.querySelector('.sp-label-main').textContent = panel.cycle ? '패널 순환에 포함' : panel.label + ' 표시';
+    row.querySelector('.sp-label-sub')?.remove();
+  }
   if (category === 'lineupShowFormationButton') {
     row.classList.add('quick-formation-setting');
     row.querySelector('.sp-label-main').textContent = '포메이션 설정 버튼';
@@ -1726,7 +1743,10 @@ function createQuickSettingRow(category, compact = false) {
   input.checked = getSetting(category) === getSwitchSides(category).on;
   input.addEventListener('change', () => {
     const { off, on } = getSwitchSides(category);
-    setSetting(category, input.checked ? on : off);
+    const enabled = input.checked;
+    if (!setSetting(category, enabled ? on : off) || !panel) return;
+    closePanelFontPopup();
+    if (!enabled) offerPanelUndo(category, panel);
   });
   return row;
 }
@@ -1743,6 +1763,7 @@ function syncPanelFontPopup() {
   panelFontPopup._syncToken?.();
   panelFontPopup._syncTransparency?.();
   const category = panelFontPopup.dataset.category;
+  if (category === 'panelAlpha') return;
   const value = Number(getSetting(category));
   panelFontPopup.querySelector('input').value = String(value);
   panelFontPopup.querySelector('output').textContent = `${value}${category === 'eventSpotlightScale' ? '%' : 'px'}`;
@@ -1750,7 +1771,8 @@ function syncPanelFontPopup() {
 function openPanelFontPopup(title, clickPoint = null) {
   const category = title.dataset.panelFont;
   const isSpotlight = category === 'eventSpotlightScale';
-  if (!PANEL_FONT_SETTINGS.includes(category) && !isSpotlight) return;
+  const isFan = category === 'panelAlpha';
+  if (!PANEL_FONT_SETTINGS.includes(category) && !isSpotlight && !isFan) return;
   const source = document.querySelector(`input[data-settings-slider="${category}"]`);
   if (!source) return;
   if (panelFontPopup?._anchor === title) { closePanelFontPopup(); return; }
@@ -1762,7 +1784,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   if (title.closest('#benchPanel, #injuryPanel')) popup.dataset.rebalance = 'small-bench';
   popup._anchor = title;
   popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', isSpotlight ? '신규 이벤트 표시 크기' : '패널 글자 크기');
+  popup.setAttribute('aria-label', isSpotlight ? '신규 이벤트 표시 크기' : isFan ? '팬 반응 패널 설정' : '패널 글자 크기');
   const cluster = document.createElement('label');
   cluster.className = 'sp-slider-cluster';
   const input = document.createElement('input');
@@ -1789,8 +1811,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   heading.title = source.closest('.sp-row')?.querySelector('.sp-label-sub')?.textContent.trim() || '';
   heading.textContent = isSpotlight ? '신규 이벤트 표시 크기' : category === 'lineupNameSize' ? '선발 라인업 이름 크기'
     : ['benchInjuryNameSize', 'eventNameSize'].includes(category) ? '이름 크기' : '글자 크기';
-  popup.append(heading);
-  popup.append(cluster, reset);
+  if (!isFan) popup.append(heading, cluster, reset);
   const nameSettings = category === 'lineupNameSize' ? ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']
     : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event', 'eventHideInitial'] : [];
   if (nameSettings.length) popup.classList.add('has-name-settings');
@@ -1853,9 +1874,16 @@ function openPanelFontPopup(title, clickPoint = null) {
   }
   popup.classList.add('has-name-settings');
   nameSettings.forEach(setting => popup.append(createQuickSettingRow(setting, true)));
+  // 이벤트와 타구장 소식, 양 팀 교체 명단은 글자 설정만 공유하고 자동 전환 여부는 각각 저장한다.
+  if (title.closest('.layout-big')) {
+    const mode = title.closest('.lp-stat') && _lpStatCycle.mode;
+    const key = mode ? _STAT_CYCLE_AUTO_SETTING_KEY[mode] : isFan ? 'fanReaction' : 'bigLineupVisible';
+    const label = mode ? _STAT_CYCLE_LABELS[mode] : isFan ? '팬 반응' : '라인업';
+    if (key) popup.append(createQuickSettingRow(key, true, { label, cycle: !!mode }));
+  }
   (document.fullscreenElement || document.body).append(popup);
   panelFontPopup = popup;
-  nameSettings.forEach(syncSwitchUi);
+  popup.querySelectorAll('input[data-settings-cat]').forEach(toggle => syncSwitchUi(toggle.dataset.settingsCat));
   syncPanelFontPopup();
   const rect = title.getBoundingClientRect();
   // 긴 경기장 외곽선은 아래 끝이 아니라 실제 누른 지점 옆에 메뉴를 엽니다.
@@ -1866,7 +1894,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   popup.style.left = `${point.x}px`;
   popup.style.top = `${point.y}px`;
   if (typeof pmClampPopupToViewport === 'function') pmClampPopupToViewport(popup);
-  input.focus({ preventScroll: true });
+  popup.querySelector('input:not(:disabled)')?.focus({ preventScroll: true });
 }
 document.addEventListener('click', event => {
   if (event.target.closest('button, a, input, select, [data-team-nickname-side], [data-team-nickname-key]')) return;
@@ -3380,7 +3408,7 @@ function initSettingsPopup() {
     button.addEventListener('click', event => {
       event.stopPropagation();
       if (setSetting('fanReaction', 'off')) {
-        showToast('팬 반응 칼럼은 설정 → 패널/스탯 → 카메라 뷰 패널 표시 → 팬 반응 ON 을 통해 다시 켤 수 있습니다.');
+        offerPanelUndo('fanReaction', { label: '팬 반응' });
       }
     });
   });

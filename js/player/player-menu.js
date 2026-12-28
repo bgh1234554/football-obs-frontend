@@ -836,7 +836,7 @@ function pmEditNickname(playerId, currentDisplay, origName, popupId = 'pmPopup')
 
   popup.innerHTML = `
 <div class="pm-nick-wrap">
-  <div class="pm-nick-title">닉네임 설정</div>
+  <div class="pm-nick-title">닉네임 설정${currentDisplay ? ` · ${pmEsc(currentDisplay)}` : ''}</div>
   <input class="pm-nick-input" id="pmNickInput" type="text"
     placeholder="빈 칸으로 저장하면 초기화" value="${pmEsc(current)}" maxlength="30" autocomplete="off"/>
   <div class="pm-nick-btns">
