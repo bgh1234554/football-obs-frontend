@@ -788,6 +788,50 @@
     }
     .md-body .custom-block.danger .custom-block-title { color: #fca5a5; }
 
+    /* ── 키보드 키 — 버튼 이름이나 입력값(code)과 구분되게 자판 모양으로 표시 */
+    .md-body kbd {
+      display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .3);
+      border-bottom-width: 3px; border-radius: 5px; background: rgba(var(--ui-ink-rgb, 255, 255, 255), .1); color: var(--text);
+      font: 700 12px/18px var(--font-family); text-align: center; white-space: nowrap;
+    }
+
+    /* ── about-blocks.js — 접기 / 단계 카드 / 방법별 탭 / 이미지 크게 보기 */
+    .md-body .guide-details { margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; }
+    .md-body .guide-details summary { padding: 10px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .md-body .guide-details summary:hover { background: rgba(var(--control-accent-rgb), .1); }
+    .md-body .guide-details-body { padding: 4px 16px 6px; }
+    .md-body .guide-steps > ol { list-style: none; margin: 12px 0 14px; padding: 0; counter-reset: guide-step; }
+    .md-body .guide-steps > ol > li {
+      position: relative; margin-bottom: 8px; padding: 11px 14px 11px 50px; border: 1px solid var(--line); border-radius: 8px;
+      background: rgba(var(--ui-ink-rgb, 255, 255, 255), .03); counter-increment: guide-step;
+    }
+    .md-body .guide-steps > ol > li::before {
+      content: counter(guide-step); position: absolute; top: 11px; left: 13px; width: 24px; height: 24px; border-radius: 50%;
+      background: #1d4ed8; color: #fff; font: 800 13px/24px var(--font-family); text-align: center;
+    }
+    .md-body .guide-tabs { margin: 14px 0; border: 1px solid var(--line); border-radius: 8px; }
+    .md-body .guide-tab-list { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+    .md-body .guide-tab-list button {
+      padding: 10px 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--muted);
+      font: 700 14px/1.4 var(--font-family); cursor: pointer;
+    }
+    .md-body .guide-tab-list button:hover { color: var(--text); }
+    .md-body .guide-tab-list button[aria-selected="true"] { border-bottom-color: var(--control-accent); color: var(--text); }
+    .md-body .guide-tab { padding: 4px 16px 6px; }
+    .md-body .guide-tab[hidden] { display: none; }
+    .md-body .guide-zoom { cursor: zoom-in; }
+    .md-body :is(.guide-details summary, .guide-tab-list button, .guide-zoom):focus-visible { outline: 2px solid var(--control-accent); outline-offset: 2px; }
+    .guide-image-viewer {
+      position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px;
+      border: 0; background: rgba(0, 0, 0, .88); cursor: zoom-out;
+    }
+    .guide-image-viewer[open] { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
+    .guide-image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .guide-image-viewer button {
+      position: absolute; top: 12px; right: 16px; width: 40px; height: 40px; border: 0; border-radius: 50%;
+      background: rgba(0, 0, 0, .7); color: #fff; font-size: 26px; line-height: 1; cursor: pointer;
+    }
+
     /* API 데이터 상태 배지 */
     .api-badge {
       display: inline-flex; align-items: center; gap: 6px;

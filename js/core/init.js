@@ -205,6 +205,8 @@
       nav.append(item);
     }
     function scrollToHeading(heading) {
+      // 접힌 설명이나 다른 방법 탭 안에 있으면 펼친 뒤 위치를 잰다.
+      window.aboutBlocks.reveal(heading);
       const rect = scrollPane.getBoundingClientRect();
       const scale = rect.height / scrollPane.offsetHeight || 1;
       scrollPane.scrollTop += (heading.getBoundingClientRect().top - rect.top) / scale - 12;
@@ -285,6 +287,8 @@
             },
           });
         });
+        // 접기·단계·방법별 탭 블록 (about-blocks.js)
+        window.aboutBlocks.use(md, containerPlugin);
       }
 
       // 5) 마크다운 → HTML → DOMPurify 정화 (custom-block 클래스 등은 ALLOWED_ATTR로 보존).
@@ -296,6 +300,7 @@
         image.loading = 'lazy';
         image.decoding = 'async';
       });
+      window.aboutBlocks.enhance(aboutEl);
 
       // 3) 내부 앵커(#section) 클릭은 hash routing과 충돌하지 않게 직접 가로채 scroll.
       const pageAbout = document.getElementById('page-about');

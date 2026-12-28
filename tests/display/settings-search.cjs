@@ -95,6 +95,28 @@ const { openPage } = require('../helpers');
     assert.equal(await page.locator('.about-search-status').textContent(), '검색 결과가 없습니다.');
     await about.press('Escape'); await about.press('Escape');
     assert.equal(await about.inputValue(), '');
+    // 안내서 표시 블록: 접힌 설명과 다른 방법 탭의 내용으로 이동하면 펼치고, 조작 키가 타이머 단축키로 넘어가지 않는다.
+    await page.evaluate(() => {
+      const root = document.getElementById('about-rendered');
+      root.innerHTML = `<section><details><summary>자세히</summary><p id="folded">접힌 내용</p></details>
+        <div class="guide-tabs" data-label="방법"><section class="guide-tab" data-title="첫째"><p>하나</p></section>
+        <section class="guide-tab" data-title="둘째"><p id="tabbed">둘</p></section></div>
+        <img src="/guide/images/scorer-menu.png" alt="득점자 메뉴"></section>`;
+      aboutBlocks.enhance(root);
+    });
+    assert.deepEqual(await page.locator('#folded, #tabbed').evaluateAll(list => list.map(el => { aboutBlocks.reveal(el); return el.checkVisibility(); })), [true, true]);
+    assert.equal(await page.getByRole('tab', { name: '둘째' }).getAttribute('aria-selected'), 'true');
+    await page.getByRole('tab', { name: '둘째' }).press('ArrowRight');
+    assert.equal(await page.getByRole('tab', { name: '첫째' }).getAttribute('aria-selected'), 'true', '화살표 키로 탭 이동');
+    const running = await page.evaluate(() => state.running);
+    await page.locator('#about-rendered summary').press('Space');
+    assert.equal(await page.locator('#about-rendered details').evaluate(el => el.open), false);
+    await page.locator('#about-rendered img').press('Space');
+    const viewer = page.getByRole('dialog', { name: '득점자 메뉴' });
+    await viewer.waitFor();
+    await page.keyboard.press('Space');
+    await viewer.waitFor({ state: 'hidden' });
+    assert.equal(await page.evaluate(() => state.running), running);
     assert.deepEqual(errors, []);
     console.log('settings-search: passed');
   } finally { await browser.close(); }
