@@ -320,4 +320,25 @@
     return true;
   }
 
+  /**
+   * 두 점수판의 순서와 번호를 맞바꾼다. 선택, 시계, 경기 데이터는 점수판을 따라가므로 다시 조회하지 않는다.
+   * @returns {boolean} 바꿨으면 true
+   */
+  function swapBoards(a, b){
+    const from = boards.indexOf(a), to = boards.indexOf(b);
+    if (from < 0 || to < 0 || from === to) return false;
+    const selected = selectedBoard();
+    // 화면 요소 순서도 목록과 같게 둔다. 자리 표시를 두고 하나씩 옮긴다.
+    const place = document.createComment('');
+    a.root.replaceWith(place);
+    b.root.replaceWith(a.root);
+    place.replaceWith(b.root);
+    boards[from] = b;
+    boards[to] = a;
+    selectedBoardIndex = boards.indexOf(selected);
+    moveBoardIds(boards.find(item => item.root.id).root, boards[0].root); // ID는 언제나 첫 점수판에 둔다
+    document.dispatchEvent(new CustomEvent('boards:change', { detail: { renumbered: renumberBoards() } }));
+    return true;
+  }
+
   boards.push(createBoardInstance(1, document.getElementById('boardStageInner'), state));

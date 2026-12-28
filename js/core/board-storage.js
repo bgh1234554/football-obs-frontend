@@ -22,7 +22,7 @@
   function currentBoardsTab(){
     try { return sessionStorage.getItem(BOARDS_TAB_KEY); } catch { return null; }
   }
-  // 점수판을 지우거나 되돌려 번호가 바뀌면 메인 창이 별도 창에 알리는 키 { tab, ids: { 이전 번호: 새 번호 또는 null } }
+  // 점수판을 지우거나 되돌리거나 자리를 바꿔 번호가 바뀌면 메인 창이 별도 창에 알리는 키 { tab, ids: { 이전 번호: 새 번호 또는 null } }
   const BOARDS_RENUMBER_KEY = 'obs.boards.renumber';
 
   document.addEventListener('boards:change', event => {

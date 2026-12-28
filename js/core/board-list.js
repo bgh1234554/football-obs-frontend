@@ -137,6 +137,7 @@
 
   function createCard(board, info) {
     const card = make('button', 'board-pick');
+    card._board = board;
     card.classList.toggle('is-selected', info.selected);
     card.classList.toggle('is-slot', info.slot);
     card.setAttribute('aria-pressed', String(info.selected));
@@ -192,6 +193,7 @@
   /** 바뀐 내용이 있으면 목록과(열려 있을 때) 미리보기를 다시 만든다. 다시 만들어도 키보드 초점은 같은 자리에 둔다. */
   function sync() {
     window.syncScheduleNumbers?.();
+    if (editing.isSwapping()) return; // 끄는 줄이 사라지지 않게 놓을 때까지 미룬다(board-swap.js).
     const multiple = boards.length > 1;
     list.hidden = picker.hidden = !multiple;
     if (!multiple) {
@@ -219,7 +221,8 @@
   }
 
   document.addEventListener('board:selected', sync);
-  document.addEventListener('boards:change', sync);
+  // 글이 같은 두 점수판이 자리를 바꿔도 줄이 가리키는 점수판은 달라지므로 항상 다시 만든다.
+  document.addEventListener('boards:change', () => { listKey = pickerKey = ''; sync(); });
   document.addEventListener('page:activated', sync);
   window.syncBoardList = sync;
   sync();

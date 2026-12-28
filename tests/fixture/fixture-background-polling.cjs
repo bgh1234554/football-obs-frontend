@@ -353,6 +353,24 @@ async function verifyScheduleLoading(page,requests,read){
  assert.deepEqual(await numbers(),['1','2','3']);
  await page.evaluate(()=>{boardEditing.remove([boards[2]]);boardEditing.pick(boards[0]);});
  assert.deepEqual(await choose('새 점수판'),[3,'+새 점수판']);assert.deepEqual((await read()).fixtures,['990001','990002','990003']);
+ // 같이보기에서 점수판을 켜면 별도 창으로 열리는 일정 확인도 메인 창의 점수판 번호와 목록을 쓰고, 고른 점수판에 불러온 뒤 닫힌다.
+ const chooseInPopup=async name=>{
+  const [popup]=await Promise.all([page.waitForEvent('popup'),page.evaluate(()=>{activatePage('watch');setSetting('watchBoard','on');WatchView.openSchedule();})]);
+  await popup.waitForFunction(()=>document.readyState==='complete'&&window.syncScheduleNumbers);
+  await popup.evaluate(()=>{document.getElementById('games-list').innerHTML=['990001','990002','990003'].map(id=>`<game-item data-id="${id}"></game-item>`).join('');setFixtureId('990003',{persist:false});});
+  await popup.waitForFunction(()=>document.querySelector('#games-list game-item[data-board-number]'));
+  const marked=await popup.evaluate(()=>[...document.querySelectorAll('#games-list game-item')].map(row=>row.dataset.boardNumber||''));
+  await popup.mouse.move(2,2);await popup.locator('#panel-fixture-load-btn').hover();const rows=popup.locator('.board-load-row');await rows.first().waitFor();
+  const count=await rows.count();await Promise.all([popup.waitForEvent('close'),rows.filter({hasText:name}).click()]);
+  await page.waitForFunction(()=>boards.some(board=>board.poll.activeId==='990003'));await idle();
+  return [marked,count,await page.evaluate(()=>document.querySelector('.page.active').id)];
+ };
+ await page.evaluate(()=>{boardEditing.remove([boards[2]]);boardEditing.pick(boards[0]);});
+ assert.deepEqual(await chooseInPopup('새 점수판'),[['1','2',''],3,'page-watch']);assert.deepEqual((await read()).fixtures,['990001','990002','990003']);
+ await page.evaluate(async()=>{boardEditing.pick(boards[2]);removeBoard(boards[2]);boardEditing.pick(boards[0]);});
+ assert.deepEqual(await chooseInPopup('2'),[['1','2',''],3,'page-watch']);assert.deepEqual([(await read()).fixtures,(await read()).selected],[['990001','990003'],2]);
+ await page.evaluate(()=>{boardEditing.undo();setSetting('watchBoard','off');boardEditing.add();boardEditing.pick(boards[0]);activatePage('main-big');});
+ assert.deepEqual((await read()).fixtures,['990001','990002',null]);
  // 있던 경기를 바꾸면 되돌릴 수 있고, 요청 없이 이전 경기와 시계로 돌아온다.
  await page.evaluate(()=>{removeBoard(boards[2]);boardEditing.pick(boards[0]);setClockSeconds(1000);});
  const shown=()=>page.evaluate(()=>[boards[0].poll.cacheId,boards[0].poll.activeId,state.homeScore,Math.floor(state.seconds)]);
@@ -388,6 +406,50 @@ async function verifyScheduleLoading(page,requests,read){
  console.log('PASS schedule loading: failures keep the match, row numbers, hover target, replace and undo');
 }
 
+/** 화면, 메뉴 목록, 경기 ID 입력 창에서 끌어 놓으면 두 점수판만 자리와 번호를 맞바꾸고 되돌릴 수 있다. */
+async function verifyBoardSwap(page,requests,read,center,menuOpen){
+ const frame=()=>pageDelay(page,60);
+ const middle=async(selector,index)=>{const box=await page.locator(selector).nth(index).boundingBox();return [box.x+box.width/2,box.y+box.height/2];};
+ const drag=async(from,to,drop=true)=>{await page.mouse.move(...from);await page.mouse.down();await page.mouse.move(...to,{steps:6});if(!drop)await page.keyboard.press('Escape');await page.mouse.up();await frame();};
+ const order=['990001','990002',null],swapped=['990002','990001',null];
+ const spots=()=>page.evaluate(()=>boards.map(b=>Math.round(boardPartIn(b.root,'board').getBoundingClientRect().left+boardPartIn(b.root,'board').getBoundingClientRect().top*10000)));
+ const check=async(fixtures,selected,label)=>{const now=await read();assert.deepEqual([now.ids,now.fixtures,now.selected,now.panel,now.idOwner,now.repeatedIds],[[1,2,3],fixtures,selected,'990001',0,[]],label);};
+ const undo=async label=>{await page.keyboard.press('Control+z');await frame();await check(order,1,label);};
+ await page.evaluate(()=>{boards[0].state.seconds=777;boards[0].state.running=false;});requests.length=0;
+ await drag(await center(0,'homeName'),await center(1,'homeName'));
+ await check(swapped,2,'화면에서 바꾸기');
+ assert.deepEqual([await page.evaluate(()=>[boards[1].state.seconds,document.querySelectorAll('.board-swap-ghost,.is-swap-source,.is-drop-target').length]),await menuOpen(),requests],[[777,0],false,[]]);
+ assert.deepEqual(await spots(),(await spots()).sort((a,b)=>Math.floor(a/10000)-Math.floor(b/10000)||a-b),'번호 순서대로 놓인다');
+ // 새로고침이 읽는 저장값도 바뀐 순서다.
+ assert.deepEqual(await page.evaluate(()=>[JSON.parse(localStorage.getItem(SKEY)).boardId,readSavedBoards().map(b=>b.fixtureId)]),[2,swapped]);
+ await undo('화면에서 되돌리기');
+ // 다른 점수판 밖에서 놓거나 Esc를 누르면 그대로다.
+ const outside=await page.evaluate(()=>{const {left,bottom}=boardStageWrap.getBoundingClientRect();return [left+300,bottom+200];});
+ await drag(await center(0,'homeName'),outside);await check(order,1,'밖에서 놓기');
+ await drag(await center(0,'homeName'),await center(1,'homeName'),false);await check(order,1,'Esc로 취소');
+ // 메뉴 목록: 끄는 동안 경기가 갱신돼도 끊기지 않고, 선택은 바뀌지 않는다.
+ await page.locator('#tabsBar').click();await page.waitForFunction(()=>document.getElementById('sidebarNav').getAnimations().length===0);
+ const [first,second]=[await middle('.board-row-title',0),await middle('.board-row-title',1)];
+ await page.mouse.move(...first);await page.mouse.down();await page.mouse.move(first[0],first[1]+20,{steps:3});
+ await page.evaluate(()=>{boards[1].state.homeScore+=1;syncBoardList();});await page.mouse.move(...second,{steps:3});
+ assert.equal(await page.locator('.board-row.is-drop-target').count(),1);await page.mouse.up();await frame();
+ await check(swapped,2,'메뉴 목록에서 바꾸기');
+ await page.evaluate(()=>{boards[0].state.homeScore-=1;syncBoardList();});await undo('메뉴 목록에서 되돌리기');
+ // 터치는 번호를 잡았을 때만 끌고, 줄의 나머지는 스크롤에 쓴다.
+ const touch=async from=>{const to=await middle('.board-row-number',1);await page.evaluate(([from,to])=>{
+  const send=(type,node,[clientX,clientY])=>node.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,isPrimary:true,pointerId:77,pointerType:'touch',button:0,clientX,clientY}));
+  const node=document.elementFromPoint(...from);send('pointerdown',node,from);send('pointermove',node,[from[0],from[1]+12]);send('pointermove',node,to);send('pointerup',node,to);
+ },[from,to]);await frame();};
+ await touch(await middle('.board-row-title',0));await check(order,1,'터치로 줄을 끌면 그대로');
+ await touch(await middle('.board-row-number',0));await check(swapped,2,'터치로 번호를 끌면 바꾸기');await undo('터치 되돌리기');
+ await page.keyboard.press('Escape');
+ // 경기 ID 입력 창: 끌기만 하면 불러올 점수판은 그대로이고 창도 닫히지 않는다.
+ await page.keyboard.press('Digit7');await frame();
+ await drag(await middle('.board-pick',0),await middle('.board-pick',1));await check(swapped,2,'경기 ID 입력 창에서 바꾸기');
+ assert.ok(await page.locator('#fixture-overlay.open').count());
+ await page.evaluate(()=>{closeOverlay();document.activeElement.blur();});await undo('경기 ID 입력 창에서 되돌리기');
+ console.log('PASS board swap: stage, menu list and picker drags exchange two boards, cancel, undo');
+}
 /**
  * 점수판 추가, 선택, 삭제, 되돌리기(Iter 12 D-5b). 점수판 3개(990001, 990002, 수동)가 있는 화면에서 실제 마우스와 키보드로 조작한다.
  */
@@ -440,7 +502,8 @@ async function verifyBoardEditing(page,requests){
  assert.deepEqual((await running()).slice(0,2),[!before,!before]);
  await page.keyboard.press('Escape');assert.deepEqual((await read()).targets,[1]);
  // 드래그한 영역에 걸친 점수판을 함께 선택한다.
- const from=await center(0,'homeName'),to=await center(1,'homeName');
+ const from=await page.evaluate(()=>{const {left,bottom}=boardStageWrap.getBoundingClientRect();return [left+4,bottom-3];}),to=await center(1,'homeName');
+ assert.equal(await page.evaluate(point=>boardEditing.boardAt(document.elementFromPoint(...point)),from),null);
  await page.mouse.move(...from);await page.mouse.down();await page.mouse.move(...to,{steps:5});await page.mouse.up();await frame();
  now=await read();assert.deepEqual([now.targets,await menuOpen()],[[1,2],false]);
 
@@ -454,6 +517,7 @@ async function verifyBoardEditing(page,requests){
  assert.ok(await page.evaluate(()=>boards.slice(0,2).every(b=>b.poll.wake)),'되돌린 경기는 폴링을 다시 예약한다');
  assert.deepEqual(requests,[],'되돌리기는 경기를 다시 요청하지 않는다');
 
+ await verifyBoardSwap(page,requests,read,center,menuOpen);
  // 다른 경기를 불러오던 중에 지웠다 되돌리면 원래 경기를 계속 조회하고, 늦게 온 응답은 버린다.
  await page.evaluate(()=>{const {poll}=boards[1];poll.fetchId='990009';window.staleSeq=poll.seq;boardEditing.remove([boards[1]]);boardEditing.undo();});await frame();
  assert.deepEqual(await page.evaluate(()=>[boards[1].poll.fetchId,boards[1].poll.seq!==staleSeq,!!boards[1].poll.wake]),['990002',true,true]);

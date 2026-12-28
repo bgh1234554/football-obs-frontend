@@ -399,9 +399,8 @@
     e.preventDefault();
     mainShowBtn?.click();
   });
-  window.loadSelectedFixtureToNewBoard = () => triggerFixtureLoad(currentFixtureId, { newBoard: true });
-  // 같이보기에서 연 별도 일정 창(popout=schedule)이 메인 창에서 경기를 불러올 때 쓴다.
-  window.loadFixtureFromSchedule = id => triggerFixtureLoad(String(id || ''));
+  // 불러올 점수판 목록(board-schedule.js)과 같이보기에서 연 별도 일정 창(popout=schedule)이 메인 창에서 경기를 불러올 때 쓴다.
+  window.loadFixtureFromSchedule = (id, options) => triggerFixtureLoad(String(id || ''), options);
   if(panelFixtureLoadBtn) panelFixtureLoadBtn.addEventListener('click', ()=> {
     // 별도 일정 창에서는 이 창이 아니라 같이보기 중인 메인 창에서 불러오고 창을 닫는다.
     const opener = window.__POPOUT_PARAMS__?.popout === 'schedule' && window.opener && !window.opener.closed ? window.opener : null;

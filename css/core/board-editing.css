@@ -51,7 +51,18 @@ body.schedule-active .board-mark.is-selected .board-mark-tag { opacity: 1; }
 .board-slot-btn:hover { border-color: #4f8cff; color: #fff; }
 
 .board-marquee { position: absolute; z-index: 7; border: 1px solid #4f8cff; background: rgba(79,140,255,.16); pointer-events: none; }
-body.board-marquee-active { user-select: none; }
+body:is(.board-marquee-active, .is-swapping-board) { user-select: none; }
+
+/* 끌어서 자리 바꾸기 (js/core/board-swap.js). 터치로 끌 수 있는 부분만 화면 스크롤을 막는다. 메뉴 목록은 번호로만 끈다. */
+.board-stage-wrap.is-multi :is(.board, .note), :is(.board-slot, .board-slot-time), .board-pick, .board-row-number { touch-action: none; }
+body.is-swapping-board, body.is-swapping-board * { cursor: grabbing !important; }
+.board-swap-ghost { z-index: 8; pointer-events: none; opacity: .85; transition: none !important; }
+.board-swap-ghost * { pointer-events: none !important; }
+.board-stage-inner.is-swap-source { opacity: .3; }
+.board-mark.is-drop-target::before { opacity: 1; }
+:is(.board-row, .board-pick).is-swap-source { z-index: 5; pointer-events: none; opacity: .9; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+.board-row.is-swap-source * { pointer-events: none; }
+:is(.board-row, .board-pick).is-drop-target { border-color: #4f8cff; background: rgba(79,140,255,.28); }
 
 .board-toast {
   position: fixed; bottom: 28px; left: 50%; z-index: 9999; display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px);
@@ -101,6 +112,9 @@ body.board-marquee-active { user-select: none; }
 .board-row-main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .board-row :is(.fixture-id-copy, .board-row-remove), .board-row > .fixture-inline { z-index: 1; }
 .board-row .fixture-id-copy, .board-row > .fixture-inline { position: relative; }
+/* 번호는 터치로 줄을 끄는 손잡이라 선택 버튼의 클릭 영역 위에 두고, 손가락으로 잡을 수 있게 주변까지 넓힌다. */
+.board-row .board-row-number { position: relative; z-index: 1; }
+@media (pointer: coarse) { .board-row .board-row-number::after { content: ''; position: absolute; inset: -9px -8px -14px -9px; } }
 /* 선택하지 않은 줄의 새로고침. 위의 X와 같은 세로선에 두고, 대기 중에는 아이콘 자리에 남은 초를 보여 준다. */
 .board-row .board-row-refresh {
   position: relative; z-index: 1; display: grid; place-items: center; width: 22px; height: 20px; margin: 0 -3px 0 auto; padding: 0;

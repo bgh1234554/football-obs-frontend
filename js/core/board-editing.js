@@ -6,6 +6,7 @@
  *  1. 선택되지 않은 점수판을 누르면 그 클릭으로 선택만 한다. 이름 편집이나 메뉴가 같이 열리지 않는다.
  *     Ctrl+클릭이나 드래그로 여러 개를 고르면 단축키가 고른 점수판 모두에 적용된다(boardEditing.targets).
  *  2. 메뉴의 (+)는 빈 점수판을 만들고 선택한다. 경기도 수동 입력도 없는 점수판은 점선 자리로 보인다.
+ *     점수판을 끌면 여러 개 선택 대신 자리를 바꾼다(board-swap.js). 여러 개 선택은 점수판 밖의 빈 곳에서 시작한다.
  *  3. X나 Backspace로 지우면 되돌리기 알림을 띄우고, 지운 점수판을 잠시 보관했다가 Ctrl+Z로 되살린다.
  *
  * 선택 테두리, X, 빈 자리는 점수판 바깥의 표시 요소(.board-mark)에 그린다. 점수판 안에 넣으면 점수판
@@ -112,6 +113,14 @@
 
   // ── 드래그로 여러 개 선택 ─────────────────────────────────────────────
 
+  /** 끌어서 자리를 바꿀 수 있는 부분(팀 띠와 시계, 득점자 글, 빈 자리 상자)의 점수판. 그 밖의 여백이면 null */
+  function boardAt(node) {
+    const slot = node.closest?.('.board-slot, .board-slot-time');
+    if (slot) return [...marks].find(([, mark]) => mark.contains(slot))?.[0] || null;
+    const board = boardOfNode(node);
+    return board && ['board', 'homeNoteSide', 'awayNoteSide'].some(part => boardPartIn(board.root, part)?.contains(node)) ? board : null;
+  }
+
   /** 드래그 영역과 겹치는 점수판 */
   function boardsInRect(rect) {
     return stagedBoards().filter(({ root }) => {
@@ -123,6 +132,7 @@
   wrap.addEventListener('pointerdown', event => {
     if (event.button !== 0 || event.pointerType === 'touch' || boards.length < 2 || controlsHidden()) return;
     if (event.target.closest('input, textarea, select, button, [contenteditable="true"], .fsm-scale-control')) return;
+    if (boardAt(event.target)) return;
     const start = { x: event.clientX, y: event.clientY };
     const session = new AbortController();
     const listen = (type, fn, options = {}) => window.addEventListener(type, fn, { signal: session.signal, ...options });
@@ -369,6 +379,20 @@
   // 메뉴의 (+)로 추가하면 바로 경기를 고를 수 있게 일정 확인으로 옮긴다. 경기 ID 입력 창의 추가는 그 창에 머문다.
   document.getElementById('boardAddBtn')?.addEventListener('click', () => { if (add()) openSchedule(); });
 
+  // ── 자리 바꾸기 ───────────────────────────────────────────────────────
+
+  /** 두 점수판의 자리와 번호를 맞바꾸고 되돌리기 알림을 띄운다. 끌기는 board-swap.js가 맡는다. */
+  function swap(a, b) {
+    const run = () => {
+      if (!swapBoards(a, b)) return false;
+      window.relayoutBoardsNow(); // 이전 자리에 있는 모습이 한 프레임 보이지 않게 바로 배치한다.
+      saveBoards();
+      return true;
+    };
+    const message = `${[a.id, b.id].sort().join('번과 ')}번 점수판의 자리를 바꿨습니다`;
+    if (run()) offerUndo(message, run, () => boards.includes(a) && boards.includes(b));
+  }
+
   // ── 삭제와 되돌리기 ───────────────────────────────────────────────────
 
   /**
@@ -538,6 +562,9 @@
   window.syncBoardSlots = syncSlots;
   window.boardEditing = {
     add, undo, offerUndo, forgetInvalidUndo, removeSelected, targets, pick, toggleMulti, isSlot, isUnused, label: boardLabel, notify: showBoardToast, remove: removeBoards,
+    swap, boardAt, markOf: board => marks.get(board),
+    /** 점수판을 끄는 중인지 */
+    isSwapping: () => document.body.classList.contains('is-swapping-board'),
     /** 여러 개를 함께 선택한 상태에서 이 점수판도 들어 있는지 */
     isMulti: board => multi.has(board),
     /** 단축키 Alt+1~4 */
