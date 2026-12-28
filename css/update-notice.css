@@ -1,0 +1,31 @@
+/* [업데이트 안내 창] js/core/update-notice.js가 접속할 때 띄우는 새 기능 요약 */
+.update-notice {
+  /* 최상위 레이어라 body의 화면 배율을 받지 않는다. 실제 창 크기를 기준으로 잡는다. */
+  width: min(520px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100% - 32px);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--ui-surface, #1c1d22);
+  color: var(--ui-text, #f0f0f0);
+  font-family: var(--font-family);
+  box-shadow: 0 24px 80px #0006;
+}
+.update-notice[open] { display: flex; flex-direction: column; }
+.update-notice::backdrop { background: #0009; }
+.update-notice :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; padding: 14px 20px; }
+.update-notice header { border-bottom: 1px solid var(--line); }
+.update-notice footer { border-top: 1px solid var(--line); }
+.update-notice h2 { margin: 0; font-size: 18px; font-weight: 800; }
+.update-notice-body { min-height: 0; overflow: auto; padding: 18px 20px; font-size: 13px; line-height: 1.6; }
+.update-notice ul { display: grid; gap: 14px; margin: 0 0 18px; padding: 0; list-style: none; }
+.update-notice li { word-break: keep-all; overflow-wrap: anywhere; }
+.update-notice li strong { display: block; font-size: 14px; }
+.update-notice a { color: var(--control-accent-text, #93c5fd); font-weight: 700; }
+.update-notice label { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; cursor: pointer; }
+.update-notice input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
+.update-notice-ok { padding: 8px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700; cursor: pointer; }
+.update-notice-ok:hover { background: #1d4ed8; }
+.update-notice :is(a, input, .update-notice-ok):focus-visible { outline: 2px solid var(--control-accent, #93c5fd); outline-offset: 2px; }

@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../helpers');
+const { openPage, serveApp, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -45,7 +45,52 @@ const { openPage, settle } = require('../helpers');
     await page.reload();
     await settle(page);
     assert.equal(await active(), 'page-main-big', '수동 모드는 메인 화면 유지');
-    console.log('PASS empty startup, cleared fixture, reload, invalid cache, explicit page, manual mode');
+
+    // 업데이트 안내 창: 접속마다 7일간, 같은 탭 새로고침과 '다시 보지 않기' 뒤에는 나오지 않는다.
+    const visit = async (context, { reload = null, obs = false } = {}) => {
+      const tab = reload || await context.newPage();
+      if (!reload) {
+        await tab.addInitScript(obs => {
+          Object.defineProperty(navigator, 'webdriver', { value: false });
+          if (obs) window.obsstudio = {};
+        }, obs);
+        await tab.route('**/*', route => serveApp(route));
+      }
+      await (reload ? tab.reload() : tab.goto('http://localhost/'));
+      await settle(tab);
+      return tab;
+    };
+    const shown = tab => tab.locator('#updateNotice').count();
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    assert.equal(await shown(await visit(context, { obs: true })), 0, 'OBS 브라우저 소스에는 표시 안 함');
+    const first = await visit(context);
+    assert.equal(await shown(first), 1, '업데이트 후 첫 접속');
+    const running = await first.evaluate(() => state.running);
+    await first.locator('#updateNotice h2').click();
+    await first.keyboard.press('r');
+    await first.keyboard.press('Digit3');
+    assert.deepEqual(await first.evaluate(() => [state.running, document.querySelector('.page.active').id]),
+      [running, 'page-schedule'], '안내 창이 열린 동안 단축키 차단');
+    await first.keyboard.press('Escape');
+    await first.waitForFunction(() => !document.getElementById('updateNotice'));
+    await visit(context, { reload: first });
+    assert.equal(await shown(first), 0, '같은 탭 새로고침');
+    const second = await visit(context);
+    assert.equal(await shown(second), 1, '체크하지 않으면 다음 접속에 다시 표시');
+    const setRecord = change => second.evaluate(change => {
+      const key = 'obs.updateNotice.v1';
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), ...change }));
+    }, change);
+    await setRecord({ firstSeen: Date.now() - 8 * 86400000 });
+    assert.equal(await shown(await visit(context)), 0, '처음 본 뒤 7일이 지나면 표시 안 함');
+    await setRecord({ version: 'old', done: true });
+    const updated = await visit(context);
+    assert.equal(await shown(updated), 1, '이전 버전을 껐어도 새 버전은 표시');
+    await updated.locator('#updateNotice input').check();
+    await updated.locator('.update-notice-ok').click();
+    await updated.waitForFunction(() => !document.getElementById('updateNotice'));
+    assert.equal(await shown(await visit(context)), 0, '다시 보지 않기');
+    console.log('PASS update notice, empty startup, cleared fixture, reload, invalid cache, explicit page, manual mode');
   } finally {
     await browser.close();
   }

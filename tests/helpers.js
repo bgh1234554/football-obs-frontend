@@ -7,6 +7,17 @@ const near = (actual, expected, label, tolerance = 2) =>
 const settle = page => page.evaluate(() => new Promise(resolve =>
   requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
+/** 요청을 저장소 파일로 응답하고 외부 요청은 막는다. */
+function serveApp(route, url = 'http://localhost/') {
+  const requestUrl = new URL(route.request().url());
+  if (requestUrl.origin !== new URL(url).origin) return route.abort();
+  const file = path.join(root, requestUrl.pathname === '/' ? 'overlay_dashboard.html' : decodeURIComponent(requestUrl.pathname));
+  if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+  return route.fulfill({ body: fs.readFileSync(file), contentType: {
+    '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json'
+  }[path.extname(file)] || 'application/octet-stream' });
+}
+
 async function openPage(browser, { dpr, platform, viewport, touch = false, mobile = false, uaPlatform, url = 'http://localhost/' }) {
   const page = await browser.newPage({ viewport, deviceScaleFactor: dpr, hasTouch: touch, isMobile: mobile });
   await page.addInitScript(({ platform, uaPlatform }) => {
@@ -15,15 +26,7 @@ async function openPage(browser, { dpr, platform, viewport, touch = false, mobil
       value: uaPlatform ? { platform: uaPlatform } : undefined
     });
   }, { platform, uaPlatform });
-  await page.route('**/*', route => {
-    const requestUrl = new URL(route.request().url());
-    if (requestUrl.origin !== new URL(url).origin) return route.abort();
-    const file = path.join(root, requestUrl.pathname === '/' ? 'overlay_dashboard.html' : decodeURIComponent(requestUrl.pathname));
-    if (!fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
-    return route.fulfill({ body: fs.readFileSync(file), contentType: {
-      '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json'
-    }[path.extname(file)] || 'application/octet-stream' });
-  });
+  await page.route('**/*', route => serveApp(route, url));
   await page.goto(url, { waitUntil: 'load' });
   await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; }' });
   await settle(page);
@@ -87,4 +90,4 @@ const waitForAnimations = (page, selector = '.fsm-board') => page.evaluate(async
  */
 const pageDelay = (page, ms) => page.evaluate(ms => new Promise(resolve => setTimeout(resolve, ms)), ms);
 
-module.exports = { near, settle, openPage, measurePage, waitForAnimations, pageDelay };
+module.exports = { near, settle, serveApp, openPage, measurePage, waitForAnimations, pageDelay };

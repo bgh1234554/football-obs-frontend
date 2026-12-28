@@ -136,7 +136,7 @@ function updateTacticsShortcutHints(){
 function saveShortcutBindings(){try{localStorage.setItem(SHORTCUT_STORAGE_KEY,JSON.stringify(shortcutBindings));return true;}catch{return false;}}
 window.addEventListener('storage',event=>{if(event.key===SHORTCUT_STORAGE_KEY){try{shortcutBindings=JSON.parse(event.newValue||'{}')||{};}catch{shortcutBindings={};}window.renderShortcutSettings?.();}});
 window.addEventListener('keydown',event=>{
-  if(event.defaultPrevented || event.repeat || event.isComposing || document.activeElement?.closest('input,textarea,select,[contenteditable="true"]') || document.getElementById('settingsBackdrop')?.classList.contains('open'))return;
+  if(event.defaultPrevented || event.repeat || event.isComposing || document.activeElement?.closest('input,textarea,select,[contenteditable="true"]') || document.getElementById('settingsBackdrop')?.classList.contains('open') || document.getElementById('updateNotice'))return;
   const key=shortcutKey(event);
   // 숫자패드의 +/-도 글자 크기에 지정된 일반 +/- 키처럼 처리한다.
   const noteKey=key.replace(/NumpadAdd$/, 'Equal').replace(/NumpadSubtract$/, 'Minus');
