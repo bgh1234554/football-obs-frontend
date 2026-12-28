@@ -1,7 +1,6 @@
-require('../tactics/helpers');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage, pageDelay } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -72,7 +71,6 @@ const { openPage } = require('../tactics/helpers');
     assert.equal(await panel.locator('.tf-opponent').first().innerText(), '울브스 (H)');
     await page.evaluate(() => setSetting('teamName', 'long'));
     assert.equal(await panel.locator('.dp-side-name').first().innerText(), '크리스탈 팰리스');
-    await page.screenshot({ path: 'screenshots/tests/team-fixtures-preview.png' });
     await panel.getByTitle('다음 페이지', { exact: true }).click();
     await page.waitForFunction(() => document.querySelectorAll('.lp-events-s .tf-card').length === 10 && document.querySelectorAll('.lp-events-s .tf-result').length === 0);
     assert.equal(await panel.locator('.tf-result').count(), 0);
@@ -93,7 +91,41 @@ const { openPage } = require('../tactics/helpers');
     assert.match(await page.locator('.lp-stat-cycle-btn').getAttribute('title'), /최근·예정 경기/);
     assert.equal(await bigPanel.locator('.tf-result').count(), 0);
     await checkHalves(bigPanel);
-    await page.screenshot({ path: 'screenshots/tests/team-fixtures-big-preview.png' });
+    // 카메라 뷰는 경기 줄이 카드 영역을 위아래로 고르게 채운다.
+    assert.ok(await bigPanel.locator('.tf-grid').evaluateAll(grids => grids.every(grid => {
+      const box = grid.getBoundingClientRect(), rows = [...grid.children].map(row => row.getBoundingClientRect());
+      const gaps = [rows[0].top - box.top, ...rows.slice(1).map((row, i) => row.top - rows[i].bottom), box.bottom - rows.at(-1).bottom];
+      return Math.min(...gaps) >= -1 && Math.max(...gaps) - Math.min(...gaps) <= Math.max(4, Math.max(...gaps) * .75);
+    })));
+    // 패널이 좁아도 한 팀씩, 페이지, 일시정지 버튼은 서로 겹치지 않는다.
+    assert.deepEqual(await page.evaluate(() => {
+      const panel = document.querySelector('.lp-stat [data-team-fixtures-panel]');
+      const original = panel.style.cssText;
+      const overlapping = [400, 281, 280, 240, 200].filter(width => {
+        panel.style.cssText = `${original};width:${width}px!important;min-width:0!important;flex:none`;
+        const boxes = [...panel.querySelectorAll('.st-controls > *')].map(el => el.getBoundingClientRect()).filter(box => box.width);
+        return boxes.length < 5 || boxes.some((a, i) => boxes.slice(i + 1).some(b => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1));
+      });
+      panel.style.cssText = original;
+      return overlapping;
+    }), []);
+    // 카메라 뷰의 한 팀씩 보기: 보던 기간을 유지하고 네 페이지를 돌며, 같은 기간에서 팀만 바꾸면 다시 조회하지 않는다.
+    const pageLabel = () => bigPanel.locator('.st-count').innerText();
+    const requests = () => page.evaluate(() => calls.length);
+    const beforeToggle = await requests();
+    await bigPanel.locator('.tf-team-toggle').click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-card').count(), await bigPanel.locator('.tf-body').getAttribute('data-one-team')], ['3 / 4', 5, 'home']);
+    await bigPanel.getByTitle('다음 페이지', { exact: true }).click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-body').getAttribute('data-one-team')], ['4 / 4', 'away']);
+    assert.equal(await requests(), beforeToggle);
+    await bigPanel.getByTitle('다음 페이지', { exact: true }).click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-result').count()], ['1 / 4', 5]);
+    await page.waitForFunction(count => calls.length === count, beforeToggle + 2);
+    // 자동 전환도 네 페이지를 모두 지난다.
+    assert.deepEqual(await page.evaluate(() => [1, 2, 3].map(() => { _lpAdvanceAfterPanelScroll(); return _lpStatCycle.fixturesPage; })), [1, 2, 3]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('obs.teamFixtures.oneTeam.v1')), '1');
+    await bigPanel.locator('.tf-team-toggle').click();
+    assert.deepEqual([await pageLabel(), await bigPanel.locator('.tf-card').count()], ['2 / 2', 10]);
     // 확대해도 두 뷰의 5경기와 이전/다음 페이지 조작을 모두 유지한다.
     for (const view of ['main-big', 'main-small']) {
       await page.evaluate(view => {
@@ -118,12 +150,14 @@ const { openPage } = require('../tactics/helpers');
         const name = card.querySelector('.tf-opponent');
         const score = card.querySelector('.tf-score');
         return { font: parseFloat(getComputedStyle(name).fontSize),
-          nameBottom: name.getBoundingClientRect().bottom, scoreTop: score.getBoundingClientRect().top,
+          // 대시보드 뷰는 이름 아래, 카메라 뷰는 이름 오른쪽에 점수가 있다.
+          separate: name.getBoundingClientRect().bottom <= score.getBoundingClientRect().top + 1
+            || name.getBoundingClientRect().right <= score.getBoundingClientRect().left + 1,
           reachable: card.offsetLeft + card.offsetWidth <= card.closest('.tf-content').scrollWidth + 1 };
       }));
       for (const card of cards) {
         assert(card.font > 13, JSON.stringify(card));
-        assert(card.nameBottom <= card.scoreTop + 1, JSON.stringify(card));
+        assert(card.separate, JSON.stringify(card));
         assert(card.reachable, JSON.stringify(card));
       }
       await current.getByTitle('다음 페이지', { exact: true }).click();
@@ -134,7 +168,6 @@ const { openPage } = require('../tactics/helpers');
       assert.equal(await current.locator('.tf-card').count(), 10);
       assert(await current.locator('.tf-content').evaluateAll(areas => areas.every(area => getComputedStyle(area).overflow === 'visible')),
         'team sections must not create independent scroll areas');
-      await page.screenshot({ path: `screenshots/tests/team-fixtures-font-${view}.png` });
       const scrolling = await current.locator('.tf-body').evaluateAll(areas => areas.map(area => {
         area.scrollTop = area.scrollHeight;
         area.scrollLeft = area.scrollWidth;
@@ -185,7 +218,7 @@ const { openPage } = require('../tactics/helpers');
     await panel.locator('[data-small-panel-mode="events"]').click();
     assert.equal(await panel.isVisible(), false);
     await page.evaluate(() => { teamFixturesShow(testFixture); applyEventsPanel(null); });
-    await page.waitForTimeout(50);
+    await pageDelay(page, 50);
     assert.equal(await panel.locator('.tf-card').count(), 0);
     const shared = await page.evaluate(async () => {
       const resolvers = [];

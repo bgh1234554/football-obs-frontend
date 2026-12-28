@@ -1,4 +1,5 @@
-﻿const assert = require('node:assert/strict');
+﻿const { pageDelay } = require('../helpers');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -26,7 +27,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
       const data={matchInfo:{fixtureId:'scroll-test',status:'1H',elapsed:40,homeTeamId:1,awayTeamId:2},events:Array.from({length:20},(_,i)=>({side:'home',teamId:1,type:'Goal',detail:'Normal Goal',elapsed:i+1,playerId:i+1,playerName:'Player '+i}))};
       applyEventsPanel(data,{animate:false}); _lpAutoClear(); window._lpStatMatchInfoAvailable=true; _lpStatCycle.mode='match_info'; lpStatUpdateVisibility();
     });
-    await page.waitForTimeout(100);
+    await pageDelay(page, 100);
     await page.evaluate(()=>{
       const data=structuredClone(window._eventsLastData);
       data.events.push({side:'home',teamId:1,type:'Goal',detail:'Normal Goal',elapsed:40,playerId:999,playerName:'NEW TEST'});
@@ -40,7 +41,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
         held:row.classList.contains('ev-row-glow-held'),shadow:getComputedStyle(row).boxShadow,
         transition:getComputedStyle(row).transitionProperty,visible:row.getBoundingClientRect().bottom>el.getBoundingClientRect().top && row.getBoundingClientRect().top<el.getBoundingClientRect().bottom};
     });
-    await page.waitForTimeout(100);
+    await pageDelay(page, 100);
     let state=await snapshot();
     assert.equal(state.mode,'events'); assert.equal(state.top,0);
     assert(state.visible && state.held); assert(state.transition.includes('transform'));
@@ -48,7 +49,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const pager=page.locator('.layout-big [data-events-panel] .lp-page-nav span');
     const last=Number((await pager.innerText()).split('/')[1]);
     assert(last>=3);
-    await page.waitForTimeout(4300);
+    await pageDelay(page, 4300);
     assert.equal(await pager.innerText(),'1 / '+last);
     for (let n=last;n>=1;n--) {
       await page.waitForFunction(n=>_lpPages.events.index===n-1,n,{timeout:4000});
@@ -70,6 +71,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
     // 그러면 수동으로 선택한 패널이 이전 자동 전환에 의해 바뀌어 검증 결과가 흔들린다.
     await page.evaluate(() => { setSetting('statCycleAuto', 'off'); _lpAutoClear(); });
     await page.clock.install();
+    const startedAt = await page.evaluate(() => Date.now());
     const baseFixture = JSON.parse(fs.readFileSync(path.join(root, 'tests/fixtures/1637598-lineup.json'), 'utf8'));
     // 긴 상대전적과 후보명단도 실제 DOM 교체/폴링 뒤 스크롤을 이어간다.
     // 후보를 60명 넣어 기본 패널 크기에서도 2열로 모두 표시할 수 없는 조건을 만든다.
@@ -90,32 +92,38 @@ const draftRoot = path.resolve(process.argv[2] || root);
       applyHthPanel(scrollHth, scrollFixture);
     }, baseFixture);
     for (const view of ['main-big', 'main-small']) {
-      // 두 레이아웃의 수동 위치 보존부터 확인한다. 이 구간은 자동 전환을 꺼 두어
-      // 사용자가 읽던 위치를 재렌더가 바꾸는 문제와 자동 이동 자체의 문제를 구분한다.
-      const selector = view === 'main-big' ? '.layout-big .hth-list' : '.lp-events-s .hth-list';
+      // 두 레이아웃은 같은 페이지로 나뉜다. 이 구간은 자동 전환을 꺼 두어 사용자가 읽던 페이지를 재렌더가 바꾸는 문제와 자동 이동 자체의 문제를 구분한다.
+      const panel = view === 'main-big' ? '.layout-big' : '.lp-events-s';
       await page.evaluate(view => {
         setSetting('statCycleAuto', 'off'); activatePage(view); _lpAutoClear();
         if (view === 'main-small') hthSetMode('hth');
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
       }, view);
       await page.clock.runFor(100);
-      if (view==='main-big') {
-        const nav=page.locator('.layout-big [data-hth-panel] .lp-page-nav');
-        assert.match(await page.locator('.layout-big .lp-hth-record').innerText(),/최근 10경기/);
+      {
+        const nav=page.locator(panel+' [data-hth-panel] .lp-page-nav');
+        assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 12경기/);
         await nav.getByLabel('다음 페이지').click();
         const current=await nav.locator('span').innerText();
         assert.match(current,/^2 /);
         await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
         assert.equal(await nav.locator('span').innerText(),current);
         await nav.getByLabel('이전 페이지').click();
-        continue;
+        // 폴링으로 다시 그려도 긴 팀 이름은 잘리지 않고 짧은 이름으로 바뀐다.
+        await page.evaluate(()=>{
+          const info={...scrollFixture.matchInfo,homeTeamName:'아주 길고 길어서 한 줄에 들어가지 않는 홈팀 정식 전체 이름',homeTeamNameShort:'홈팀'};
+          applyHthPanel(scrollHth,{...scrollFixture,matchInfo:info});
+        });
+        await page.clock.runFor(100);
+        assert.equal(await page.locator(panel+' .lp-hth-record b').innerText(),'홈팀');
+        await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
+        // 더보기를 눌러도 보던 페이지에 머문다.
+        await nav.getByLabel('다음 페이지').click();
+        await nav.locator('.hth-more').click();
+        assert.match(await nav.locator('span').innerText(),/^2 /);
+        assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 24경기/);
+        await page.evaluate(()=>{ _hthState.extraMatchCount=0; _lpPages.hth.index=0; applyHthPanel(scrollHth,scrollFixture); });
       }
-      await page.locator(selector).evaluate(list => { list.scrollTop = 200; });
-      const before = await page.locator(selector).evaluate(list => list.scrollTop);
-      assert(before > 0, `${view}: long HTH overflows: ${JSON.stringify(await page.locator(selector).evaluate(list => ({ mode: _lpStatCycle.mode, height: list.clientHeight, total: list.scrollHeight, rows: list.children.length, display: getComputedStyle(list.parentElement).display, available: lpStatAvailableModes() })))}`);
-      await page.evaluate(() => applyHthPanel(scrollHth, scrollFixture));
-      await page.clock.runFor(50);
-      assert.equal(await page.locator(selector).evaluate(list => list.scrollTop), before, `${view}: HTH rerender retains manual position`);
     }
     await page.evaluate(() => {
       activatePage('main-big'); setSetting('statsAutoSwipeSec', 2.5); setSetting('statCycleAuto', 'on');
@@ -179,6 +187,66 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const stopped = await page.locator(smallSelector).evaluateAll(lists => lists.map(list => list.scrollTop));
     await page.clock.runFor(500);
     assert.deepEqual(await page.locator(smallSelector).evaluateAll(lists => lists.map(list => list.scrollTop)), stopped, 'auto off stops small bench animation');
+    // 대시보드 뷰의 왼쪽 위 패널도 같은 설정으로 순환하고, 일시정지는 카메라 뷰와 따로 기억한다.
+    const small = () => page.evaluate(() => _hthState.mode + (_hthState.mode === 'fixtures' ? teamFixturesSmallPage() : ''));
+    const until = async step => {
+      for (let i = 0; i < 60 && await small() !== step; i++) await page.clock.runFor(1000);
+      assert.equal(await small(), step);
+    };
+    await page.evaluate(() => {
+      window.teamFixtureCalls = 0;
+      window.originalTeamFixtures = fetchTeamFixtures;
+      fetchTeamFixtures = async () => { teamFixtureCalls++; return { matches: [] }; };
+      hthSetMode('events'); setSetting('statCycleAuto', 'on');
+      _lpStatCycle.paused = true; _lpAutoClear(); // 카메라 뷰의 순환이 하는 조회는 세지 않는다.
+    });
+    for (const step of ['hth', 'fixtures0', 'fixtures1', 'events', 'hth', 'fixtures0', 'fixtures1', 'events']) await until(step);
+    assert.equal(await page.evaluate(() => teamFixtureCalls), 4, '되돌아온 최근/예정 경기는 다시 조회하지 않는다.');
+    const pause = page.locator('.small-panel-pause-btn');
+    await pause.click();
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    assert.deepEqual(await page.evaluate(() => [sessionStorage.getItem('obs.smallPanelCycle.paused.v1'), sessionStorage.getItem('obs.statCycle.paused.v1')]), ['1', null]);
+    await pause.click();
+    await until('hth');
+    // 새 이벤트가 들어오면 이벤트 패널로 돌아온다. 같은 응답이 반복되면 순환을 이어 간다.
+    const refresh = () => page.evaluate(async () => { await fetchAndApplyFixtureData(scrollFixture.matchInfo.fixtureId, { silent: true }); clearPolling(); });
+    await refresh();
+    assert.equal(await small(), 'hth');
+    await page.evaluate(() => scrollFixture.events.push({ side: 'home', teamId: 1, type: 'Goal', detail: 'Normal Goal', elapsed: 89, playerId: 77, playerName: 'New Goal' }));
+    await refresh();
+    assert.equal(await small(), 'events');
+    // 카메라 뷰와 같이 새 행을 먼저 보여 준 뒤 오래된 페이지부터 최신 페이지까지 읽는다.
+    const smallPage = () => page.evaluate(() => [_lpPages.small_events.index, _lpPages.small_events.pages.length]);
+    const [first, pageCount] = await smallPage();
+    assert(first === 0 && pageCount > 1, String(pageCount));
+    await page.clock.runFor(4000);
+    assert.equal((await smallPage())[0], 0);
+    for (let n = pageCount - 1; n >= 0; n--) {
+      for (let i = 0; i < 20 && (await smallPage())[0] !== n; i++) await page.clock.runFor(500);
+      assert.equal((await smallPage())[0], n);
+      assert.equal(await small(), 'events');
+    }
+    // 페이지만 멈추면 지금 페이지를 보여 준 뒤 다음 패널로 넘어간다.
+    await page.evaluate(() => hthSetMode('events'));
+    await page.locator('.lp-events-s [data-events-panel] .lp-page-nav .st-pause').click();
+    for (let i = 0; i < 10 && await small() === 'events'; i++) {
+      assert.equal((await smallPage())[0], 0);
+      await page.clock.runFor(500);
+    }
+    assert.equal(await small(), 'hth');
+    await page.evaluate(() => { _lpPausedPages.clear(); hthSetMode('events'); });
+    // 수정 메뉴가 열려 있거나 순위표를 보는 동안에는 넘기지 않는다.
+    await page.evaluate(() => { const menu = document.createElement('div'); menu.className = 'ev-row-menu'; document.body.append(menu); });
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    await page.evaluate(() => { document.querySelector('.ev-row-menu').remove(); window.originalStandings = scoreaxisStandingsIsSmallMode; scoreaxisStandingsIsSmallMode = () => true; smallPanelCycle.sync(); });
+    await page.clock.runFor(8000);
+    assert.equal(await small(), 'events');
+    assert.equal(await pause.isVisible(), false);
+    await page.evaluate(() => { scoreaxisStandingsIsSmallMode = originalStandings; _lpStatCycle.paused = false; setSetting('statCycleAuto', 'off'); fetchTeamFixtures = originalTeamFixtures; });
+    assert.equal(await pause.isVisible(), false);
+    assert.equal(await page.locator('.small-panel-standings-btn').isVisible(), true);
     await page.evaluate(() => {
       const panel = document.querySelector('.layout-big .lp-stat'); panel.style.height = ''; panel.style.flex = '';
     });
@@ -197,10 +265,13 @@ const draftRoot = path.resolve(process.argv[2] || root);
     const notice = () => page.locator('.ev-spotlight:not([hidden])');
     let transparencyChecked = false;
     async function expectNotice(text) {
-      // 구간 구분자 알림은 그 시점 점수(.ev-marker-score)도 함께 보이므로 구간 이름만 비교한다.
+      // 구간 종료 알림은 이름만 보이고, 그 시점 점수(.ev-marker-score)는 이벤트 패널 목록에만 있다.
       const label = notice().locator('.ev-marker-label');
       assert.equal(((await label.count()) ? await label.innerText() : await notice().innerText()).trim(), text);
-      if (await label.count()) assert.match(await notice().locator('.ev-marker-score').innerText(), /^\d+ : \d+/);
+      if (await label.count()) {
+        assert.equal(await notice().locator('.ev-marker-score').count(), 0, 'period notice hides the score');
+        assert(await page.locator('[data-events-panel] .ev-period-marker .ev-marker-score').count() > 0, 'event list keeps the score');
+      }
       if (!transparencyChecked) {
         for (const transparency of [0, 50, 100]) {
           await page.evaluate(value => setSetting('panelAlpha', value), transparency);
@@ -317,6 +388,8 @@ const draftRoot = path.resolve(process.argv[2] || root);
         assert.equal(await page.locator('.ev-period-marker').filter({ hasText: '연장' }).count(), 0);
       }
     }
+    // 앞의 검사가 가짜 시계를 5분 넘게 돌리면 일정 화면이 위젯을 다시 받으려고 새로고침되므로 시각을 되돌린다.
+    await page.clock.setSystemTime(startedAt);
     // 크기 조절 견본은 설정창 위에 실제 배율로 보이며 경기 데이터와 신규 감지 상태를 바꾸지 않는다.
     await page.evaluate(() => { clearPolling(); setSetting('eventSpotlight', 'off'); openSettingsPopup(); });
     await page.getByRole('button', { name: '설정 검색', exact: true }).click();
@@ -342,10 +415,6 @@ const draftRoot = path.resolve(process.argv[2] || root);
       assert(Math.abs(enlarged.width / first.width - 200 / 150) < .01, '실제 선택 배율대로 확대한다.');
       assert.equal(await page.evaluate(() => getSetting('eventSpotlight')), 'off', 'OFF 상태도 임시 견본만 표시한다.');
       assert.equal(await page.evaluate(() => JSON.stringify(window._eventsLastData)), fixtureBefore);
-      if (layout === 'main-small') {
-        fs.mkdirSync(path.join(root, 'screenshots/tests'), { recursive: true });
-        await page.screenshot({ path: path.join(root, 'screenshots/tests/event-size-preview.png') });
-      }
       await page.clock.runFor(5200);
       assert.equal(await preview.count(), 0, '견본은 자동으로 사라진다.');
     }
@@ -375,6 +444,77 @@ const draftRoot = path.resolve(process.argv[2] || root);
     assert.equal(await page.evaluate(() => getSetting('eventSpotlightScale')), 125);
     assert.equal(await preview.count(), 1);
     await page.clock.runFor(5200);
+    // 점수판 여러 개(Iter 12 D-3): 서브 점수판 경기의 새 골도 알리고 "홈 vs 원정" 줄을 붙인다.
+    // 두 경기의 새 이벤트는 들어온 순서대로 하나씩 보여 준다.
+    await page.evaluate(({ fixture }) => {
+      activatePage('main-big'); setSetting('statCycleAuto', 'off'); setSetting('eventSpotlight', 'board');
+      const make = id => { const d = structuredClone(fixture); Object.assign(d.matchInfo, { fixtureId: id, homeTeamName: `${id} 홈`, homeTeamNameShort: `${id} 홈`, awayTeamName: `${id} 원정`, awayTeamNameShort: `${id} 원정`, status: '2H', elapsed: 60, homePenaltyScore: null, awayPenaltyScore: null }); d.events = []; return d; };
+      window.multiFixtures = { 'mb-1': make('mb-1'), 'mb-2': make('mb-2') };
+      fetchFixture = async id => structuredClone(window.multiFixtures[String(id)]);
+      window.multiGoal = (id, name, elapsed) => window.multiFixtures[id].events.push({ elapsed, side: 'home', teamId: window.multiFixtures[id].matchInfo.homeTeamId, playerId: 990000 + elapsed, playerName: name, type: 'Goal', detail: 'Normal Goal' });
+      window.multiPoll = async (id, board) => { _pollGate = { board: null, at: 0 }; await fetchAndApplyFixtureData(id, { silent: true, board }); cancelPollingWake(board.poll); };
+      window.multiSub = addBoard(createBoardRoot());
+    }, { fixture: baseFixture });
+    await page.evaluate(async () => { await multiPoll('mb-1', boards[0]); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    assert.equal(await notice().count(), 0, '서브 점수판 첫 조회도 과거 이벤트를 알리지 않는다.');
+    await page.evaluate(async () => { multiGoal('mb-2', '서브경기득점자', 61); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    const subNotice = await notice().evaluate(host => ({ board: host.querySelector('.ev-spotlight-board')?.textContent || '', text: host.querySelector('.ev-row')?.innerText || '' }));
+    const spot = await notice().evaluate(host => { const r = host.getBoundingClientRect(); return { center: (r.left + r.right) / 2 - innerWidth / 2, gap: r.top - Math.max(...stagedBoards().map(({ root }) => boardPartIn(root, 'board').getBoundingClientRect().bottom)) }; });
+    assert(Math.abs(spot.center) < 2 && spot.gap > -20, `점수판이 여러 개면 알림은 화면 가운데, 점수판들 아래에 뜬다 ${JSON.stringify(spot)}`);
+    assert.equal(subNotice.board, 'mb-2 홈 vs mb-2 원정', JSON.stringify(subNotice));
+    assert(subNotice.text.includes('서브경기득점자'), JSON.stringify(subNotice));
+    assert.equal(await page.evaluate(() => document.querySelector('.page.active [data-events-panel]').dataset.evFixtureId), 'mb-1', '패널은 선택된 점수판 경기를 유지한다.');
+    await page.clock.runFor(5400);
+    await page.evaluate(async () => {
+      multiGoal('mb-1', '첫째경기득점자', 62); multiGoal('mb-2', '둘째경기득점자', 63);
+      await multiPoll('mb-1', boards[0]); await multiPoll('mb-2', multiSub);
+    });
+    await page.clock.runFor(100);
+    const order = [];
+    for (let i = 0; i < 2; i++) {
+      order.push(await notice().evaluate(host => `${host.querySelector('.ev-spotlight-board')?.textContent.slice(0, 4)}|${host.querySelector('.ev-row').innerText}`));
+      await page.clock.runFor(5400);
+    }
+    assert(order[0].startsWith('mb-1') && order[0].includes('첫째경기득점자') && order[1].startsWith('mb-2') && order[1].includes('둘째경기득점자'), JSON.stringify(order));
+    // 알림이 보이는 점수판의 경기를 바꾸면 기다리던 다른 점수판의 알림을 바로 이어서 보여 준다.
+    await page.evaluate(async () => {
+      multiGoal('mb-2', '바뀔경기득점자', 65); multiGoal('mb-1', '기다린득점자', 66);
+      await multiPoll('mb-2', multiSub); await multiPoll('mb-1', boards[0]);
+    });
+    await page.clock.runFor(100);
+    assert.match(await notice().locator('.ev-row').innerText(), /바뀔경기득점자/);
+    await page.evaluate(async () => {
+      multiFixtures['mb-3'] = structuredClone(multiFixtures['mb-2']);
+      Object.assign(multiFixtures['mb-3'].matchInfo, { fixtureId: 'mb-3' });
+      await multiPoll('mb-3', multiSub);
+    });
+    await page.clock.runFor(100);
+    assert.match(await notice().locator('.ev-row').innerText(), /기다린득점자/);
+    await page.clock.runFor(5400);
+    assert.equal(await notice().count(), 0);
+    await page.evaluate(() => multiPoll('mb-2', multiSub));
+    // 점수판이 두 줄이면 첫 줄 띠와 둘째 줄 띠 사이 가운데 높이에 뜬다.
+    await page.evaluate(async () => {
+      window.multiExtra = [addBoard(createBoardRoot()), addBoard(createBoardRoot())];
+      document.dispatchEvent(new CustomEvent('boards:change'));
+    });
+    await page.clock.runFor(1000);
+    await page.evaluate(async () => { multiGoal('mb-2', '두줄득점자', 64); await multiPoll('mb-2', multiSub); });
+    await page.clock.runFor(100);
+    const between = await notice().evaluate(host => {
+      host.getAnimations().forEach(animation => animation.finish()); // 나타나는 동안의 세로 이동을 끝낸다.
+      const bands = stagedBoards().map(({ root }) => ({ row: root.dataset.boardRow, rect: root.querySelector('.scoreboard-main').getBoundingClientRect() }));
+      const r = host.getBoundingClientRect(), upper = Math.max(...bands.filter(b => b.row === '0').map(b => b.rect.bottom)), lower = Math.min(...bands.filter(b => b.row === '1').map(b => b.rect.top));
+      return { rows: bands.map(b => b.row).join(''), middle: (r.top + r.bottom - upper - lower) / 2, center: (r.left + r.right) / 2 - innerWidth / 2 };
+    });
+    assert.equal(between.rows, '0011', JSON.stringify(between));
+    assert(Math.abs(between.middle) < 2 && Math.abs(between.center) < 2, `두 줄 사이 가운데에 뜬다 ${JSON.stringify(between)}`);
+    await page.clock.runFor(5400);
+    await page.evaluate(() => { for (const board of multiExtra) { boards.splice(boards.indexOf(board), 1); board.root.remove(); } });
+    await page.evaluate(() => { boards.splice(boards.indexOf(multiSub), 1); multiSub.root.remove(); document.dispatchEvent(new CustomEvent('boards:change')); clearPolling(); });
+    console.log('PASS: multiple boards alert sub-board events with a board line and show two fixtures in arrival order.');
     assert.deepEqual(errors, []);
     console.log('PASS: event lifecycle and size previews in both camera layouts, settings/schedule, quick menu, actual scale, cleanup and real-event priority.');
   } finally { await browser.close(); }

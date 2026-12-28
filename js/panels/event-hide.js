@@ -204,9 +204,38 @@ function evHideApplyToFixtureData(data) {
 }
 window.evHideApplyToFixtureData = evHideApplyToFixtureData;
 
-/** 현재 표시 중인 경기 ID — 이벤트 패널이 마지막으로 그린 데이터 기준. */
+/**
+ * 지금 수정·숨김 창이 다루는 경기의 점수판. 이벤트 패널 경기면 null이다.
+ * 같이보기 '타구장 소식'(js/watch/panels.js)은 다른 점수판 경기의 이벤트를 보여 주면서 같은 메뉴와 창을 쓴다.
+ * 그 목록(data-event-board)을 누르면 여기에 점수판을 적고, 메뉴나 창 밖의 다른 곳을 누르면 비운다.
+ */
+let evSourceBoard = null;
+['pointerdown', 'click'].forEach(type => document.addEventListener(type, event => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('.ev-row-menu, .ev-subst-picker-overlay')) return;
+  const id = target?.closest('[data-event-board]')?.dataset.eventBoard;
+  evSourceBoard = id ? boards.find(board => String(board.id) === id) || null : null;
+}, true));
+
+/** 다른 점수판 경기를 다루는 중이면 그 점수판. 그사이 지워졌거나 경기가 없으면 null. */
+function evOtherSource() {
+  return evSourceBoard && boards.includes(evSourceBoard) && evSourceBoard.poll.data ? evSourceBoard : null;
+}
+
+/** 수정·숨김 창이 다루는 경기 데이터. 보통은 이벤트 패널이 마지막으로 그린 데이터다. */
+function evSourceData() {
+  const board = evOtherSource();
+  return board ? withBoard(board, () => buildEffectiveFixtureData(board.poll.data)) : window._eventsLastData;
+}
+
+/** 창을 별도 창으로 열지. 별도 창은 선택된 경기만 다루므로 다른 점수판 경기는 이 화면에서 연다. */
+function evUsesPopout() {
+  return !evOtherSource() && typeof popoutModeEnabled === 'function' && popoutModeEnabled();
+}
+
+/** 수정·숨김 창이 다루는 경기 ID. */
 function evHideCurrentFixtureId() {
-  return String(window._eventsLastData?.matchInfo?.fixtureId ?? '').trim();
+  return String((evOtherSource()?.poll.data || window._eventsLastData)?.matchInfo?.fixtureId ?? '').trim();
 }
 
 /** 숨김/수정/복원 후 fixture.js가 원본 이벤트로 다시 적용해 점수판·모든 패널을 갱신. */
@@ -238,6 +267,10 @@ function evHideEvent(ev) {
   };
   evHideSetEntry(fixtureId, entry);
   evHideReapply();
+  // X를 잘못 눌러도 방송 점수가 말없이 바뀌지 않도록 알리고, 같은 알림에서 바로 되돌린다.
+  const sig = ev._hideSig;
+  window.boardEditing?.offerUndo(`이벤트를 숨겼습니다.${evIsGoalEvent(ev) ? ' 점수에도 반영됩니다.' : ''}`,
+    () => evHideRestore(fixtureId, sig), () => !!evHideGetItems(fixtureId)[sig]);
 }
 window.evHideEvent = evHideEvent;
 
@@ -247,6 +280,7 @@ function evHideRestore(fixtureId, sig) {
   if (sig) delete entry.items[sig];
   else entry.items = {};
   evHideSetEntry(fixtureId, entry);
+  window.boardEditing?.forgetInvalidUndo();
   evHideReapply();
 }
 
@@ -269,8 +303,7 @@ function evHideCreateRowButton(ev) {
 window.evHideCreateRowButton = evHideCreateRowButton;
 
 /** 필터 버튼 왼쪽 관리 버튼 — 현재 경기에 숨긴 이벤트가 있을 때만 생성, 없으면 null. */
-function evHideCreateManageButton() {
-  const fixtureId = evHideCurrentFixtureId();
+function evHideCreateManageButton(fixtureId = evHideCurrentFixtureId()) {
   const count = Object.keys(evHideGetItems(fixtureId)).length;
   if (!count) return null;
   const btn = document.createElement('button');
@@ -289,7 +322,7 @@ function evHideCreateManageButton() {
   btn.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
-    if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) window.Popout.open('evhidden', {});
+    if (evUsesPopout()) window.Popout.open('evhidden', {});
     else evHideOpenManager(fixtureId);
   });
   return btn;
@@ -425,7 +458,7 @@ window.evEditIsEditable = evEditIsEditable;
 
 /** 원본(API) 이벤트 — _rawEvents에서 서명으로 찾는다. 수정 전 값과 비교/되돌리기에 사용. */
 function evEditFindRawEvent(sig) {
-  const raw = window._eventsLastData?._rawEvents || [];
+  const raw = evSourceData()?._rawEvents || [];
   const sigs = evHideSignatures(raw);
   const index = sigs.indexOf(sig);
   return index >= 0 ? raw[index] : null;
@@ -452,7 +485,7 @@ function evEditSave(sig, patch) {
  * 선수를 선발 여부(substitute)로 나눠 쓴다.
  */
 function evEditLineupParts(side) {
-  const base = (typeof lineupPanelState !== 'undefined' && lineupPanelState?.lastFixture) || window._eventsLastData;
+  const base = evOtherSource()?.poll.data || (typeof lineupPanelState !== 'undefined' && lineupPanelState?.lastFixture) || window._eventsLastData;
   const data = base && typeof buildEffectiveFixtureData === 'function' ? buildEffectiveFixtureData(base) : base;
   const lineup = data?.[`${side}Lineup`];
   const starters = (lineup?.startXi || []).filter(Boolean);
@@ -495,7 +528,7 @@ function evSortPlayers(players) {
 }
 
 /** 공통 시간 판정 — 패널에서 HT 뒤인 교체는 전반 카드/골의 선수 후보에도 미리 적용하지 않는다. */
-function evEditTimeKey(ev, context = evBuildTimeContext(window._eventsLastData)) {
+function evEditTimeKey(ev, context = evBuildTimeContext(evSourceData())) {
   return evResolveEventTime(ev, context).sortKey;
 }
 
@@ -516,11 +549,11 @@ function evAvailablePlayers(ev, side, role) {
   const indexOf = (id, names) => evEditRosterIndex(roster, id, names);
   const onPitch = new Set(starters.map((_, i) => i));
   const usedIn = new Set();
-  const timeContext = evBuildTimeContext(window._eventsLastData);
+  const timeContext = evBuildTimeContext(evSourceData());
   const targetKey = evEditTimeKey(ev, timeContext);
   // 교체 선수 수정(override)을 반영한 이벤트 기준 - 앞선 교체를 고친 결과가 후보에 바로 반영되도록.
   const fixtureId = evHideCurrentFixtureId();
-  const baseEvents = window._eventsLastData?.events || [];
+  const baseEvents = evSourceData()?.events || [];
   const events = (typeof evPatchSubstEvents === 'function' ? evPatchSubstEvents(baseEvents, fixtureId) : baseEvents)
     .map((e, i) => ({ e, i }))
     .filter(({ e }) => e && e.side === side)
@@ -550,7 +583,7 @@ function evAvailablePlayers(ev, side, role) {
 window.evAvailablePlayers = evAvailablePlayers;
 
 function evEditTeamName(side) {
-  const mi = window._eventsLastData?.matchInfo || {};
+  const mi = evSourceData()?.matchInfo || {};
   const name = side === 'home'
     ? (mi.homeTeamNameShort || mi.homeTeamName)
     : (mi.awayTeamNameShort || mi.awayTeamName);
@@ -558,7 +591,7 @@ function evEditTeamName(side) {
 }
 
 function evEditTeamId(side) {
-  const mi = window._eventsLastData?.matchInfo || {};
+  const mi = evSourceData()?.matchInfo || {};
   return side === 'home' ? mi.homeTeamId : mi.awayTeamId;
 }
 
@@ -1012,7 +1045,7 @@ function evSubstMinute(ev) {
  * 이미 IN이 알려진 교체도 연결 고리에 포함한다. 미확인 교체만 추리면 중간 연결이 끊길 수 있다.
  * 묶음이 없으면 [ev].
  */
-function evSubstCluster(ev, fixtureData = window._eventsLastData) {
+function evSubstCluster(ev, fixtureData = evSourceData()) {
   const timeContext = evBuildTimeContext(fixtureData);
   const sameSubst = (fixtureData?.events || [])
     .map((e, i) => ({ e, i }))
@@ -1050,7 +1083,7 @@ function evSubstOverrideName(player) {
  * 확인 시 바꾼 칸만 교체 override(evSetSubstOverride)로 저장, 초기화는 묶음 전체의 override를 지운다.
  */
 function evOpenSubstClusterEditor(cluster, focusEv, focusField, fixtureData) {
-  const fixtureId = String(fixtureData?.matchInfo?.fixtureId ?? window._eventsLastData?.matchInfo?.fixtureId ?? '').trim();
+  const fixtureId = String(fixtureData?.matchInfo?.fixtureId ?? evSourceData()?.matchInfo?.fixtureId ?? '').trim();
   const side = focusEv.side;
   const previous = document.querySelector('.ev-subst-cluster-modal-overlay');
   if (previous?.evClose) previous.evClose(); else previous?.remove();
@@ -1283,7 +1316,7 @@ function evPeriodOpen(ev) {
       button.setAttribute('aria-pressed', String(active));
     });
     const preview = { ...ev, _eventPeriod: selected || undefined };
-    status.textContent = evEventTimeExplanation(evResolveEventTime(preview, evBuildTimeContext(window._eventsLastData)));
+    status.textContent = evEventTimeExplanation(evResolveEventTime(preview, evBuildTimeContext(evSourceData())));
   };
   ['', ...options].forEach(period => {
     const button = document.createElement('button');
@@ -1329,7 +1362,7 @@ function evRowMenuOpen(ev, clientX, clientY) {
     menu.appendChild(btn);
   };
   const isSubst = evIsSubstEvent(ev);
-  const popout = typeof popoutModeEnabled === 'function' && popoutModeEnabled();
+  const popout = evUsesPopout();
   if (evTimePeriodOptions(ev).length) add('구간 설정', () => evPeriodOpen(ev));
   // 설정 "입력창/설정을 새 창으로 열기"(popoutModals)가 켜져 있으면 수정 팝업을 별도 창으로 연다(popout.js).
   add('정보 수정', () => {
@@ -1337,7 +1370,7 @@ function evRowMenuOpen(ev, clientX, clientY) {
       // 교체는 교체 선수 수정 창 — 앞뒤 1분 이내로 이어진 교체가 있으면 묶음 전체, 없으면 한 칸.
       const cluster = evSubstCluster(ev);
       if (popout) window.Popout.open('substedit', { sig: ev._hideSig, ...(cluster.length > 1 ? { wide: '1' } : {}) });
-      else evOpenSubstClusterEditor(cluster, ev, 'player', window._eventsLastData);
+      else evOpenSubstClusterEditor(cluster, ev, 'player', evSourceData());
       return;
     }
     if (popout) window.Popout.open('evedit', { sig: ev._hideSig });

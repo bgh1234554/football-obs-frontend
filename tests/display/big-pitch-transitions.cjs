@@ -1,8 +1,10 @@
+const { pageDelay } = require('../helpers');
 // 실행: node tests/display/big-pitch-transitions.cjs (Playwright 필요).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { isAuditRun } = require('../fsm-themes');
 const root = path.resolve(__dirname, '../..');
 const frames = page => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const near = (actual, expected, label, tolerance = 1.5) => assert(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} vs ${expected}`);
@@ -46,7 +48,16 @@ async function fillLineups(page) {
   await page.evaluate(() => { applyStoredBigPanelHeights(); fitLineupNamePills(); });
 }
 
-const settle = page => page.waitForTimeout(220);
+// 창 크기 변경은 lineup-resize.js가 200ms 뒤 패널 높이를 다시 맞춘다(ResizeObserver 경로는 60/150ms).
+// 두 프레임 뒤(resize 이벤트와 ResizeObserver가 예약을 마친 뒤) 페이지 안에서 220ms 타이머를 걸면
+// 먼저 걸린 짧은 예약이 항상 먼저 실행되므로, 동시 실행으로 느려져도 재계산이 끝난 뒤에 잰다.
+const settle = page => page.evaluate(async () => {
+  const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+  await frame(); await frame();
+  await new Promise(resolve => setTimeout(resolve, 220));
+  await frame(); await frame();
+});
+// 드래그는 창 크기를 바꾸지 않고 드래그 종료 경로에서 바로 맞추므로 두 프레임이면 된다.
 async function geometry(page) {
   return page.evaluate(() => {
     const panel = document.querySelector('.layout-big .lp-lineup');
@@ -80,7 +91,7 @@ async function drag(page, edge, dy, dx = 0) {
   const x = box.x + box.width / 2, y = box.y + box.height / 2;
   await page.mouse.move(x, y); await page.mouse.down();
   await page.mouse.move(x + dx, y + dy, { steps: 5 }); await page.mouse.up();
-  await settle(page);
+  await frames(page);
   return check(page);
 }
 async function viewport(page, dpr, height) {
@@ -93,7 +104,6 @@ async function roundTrip(page, dpr, base, other) {
   const before = await check(page);
   const changed = await viewport(page, dpr, other);
   if (dpr === 1 && base === 960 && before.stored[1] == null) {
-    await page.screenshot({ path: 'screenshots/big-pitch-entry.png' });
   }
   // 선발 라인업 피치는 일반 화면과 전체화면에서 같은 픽셀 크기를 쓰고, 공간이 모자라면 모양을 유지한 채 줄인다.
   near(changed.height, Math.min(before.height, changed.maxHeight), 'transition preserves pixel height');
@@ -237,6 +247,53 @@ async function legacy(browser) {
   await page.close();
   console.log('PASS: legacy height migration and scoped reset');
 }
+async function cameraPanelHeights(browser) {
+  const { page, errors } = await openPage(browser, 1);
+  try {
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page);
+    const measure = async count => {
+      await page.evaluate(count => {
+        while (boards.length > count) removeBoard(boards.at(-1));
+        while (boards.length < count) addBoard(createBoardRoot());
+        boards.forEach((board, i) => {
+          board.poll.cacheId = String(i + 1);
+          withBoard(board, () => {
+            state.boardScalePinned = { windowed: true, fullscreen: true };
+            state.notes = { home: "12' 마커스 래시포드", away: '' };
+            render();
+          });
+        });
+      }, count);
+      await settle(page);
+      return page.evaluate(() => {
+        const height = name => getDisplayLayoutRect(document.querySelector('.layout-big .' + name)).height;
+        return { col: height('lp-col'), chat: height('lp-chat-big'), stat: height('lp-stat') };
+      });
+    };
+    const initial = await measure(4);
+    await drag(page, 'lp-big-height-resize', 32);
+    const adjusted = await measure(4);
+    near(adjusted.stat, initial.stat - 32, 'drag sets camera stat height');
+    const single = await measure(2);
+    assert(single.col > adjusted.col + 50);
+    await viewport(page, 1, 1080);
+    for (const panel of [single, await measure(2), await measure(4)]) {
+      near(panel.stat, adjusted.stat, 'scoreboard rows and fullscreen preserve stat height');
+      near(panel.chat - adjusted.chat, panel.col - adjusted.col, 'chat absorbs the height change');
+    }
+    await viewport(page, 1, 960);
+    await page.evaluate(() => setSetting('bigPanelLinked', 'off'));
+    const independent = await measure(2);
+    await page.setViewportSize({ width: 1920, height: 600 });
+    assert((await measure(4)).stat < adjusted.stat);
+    await page.setViewportSize({ width: 1920, height: 960 });
+    const restored = await measure(2);
+    near(restored.stat, adjusted.stat, 'temporary limits preserve the stored stat height');
+    near(restored.chat, independent.chat, 'independent chat height is restored');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
 async function fullscreenApi(browser) {
   const { page } = await openPage(browser, 1);
   await page.evaluate(() => activatePage('main-big'));
@@ -328,6 +385,43 @@ async function fullscreenDefaultSize(browser) {
     near(back.width, regular.width, 'first fullscreen load returns to the regular default width');
     near(back.height, regular.height, 'first fullscreen load returns to the regular default height');
     near((await viewport(page, 1, 1080)).height, regular.height, 'fullscreen default follows the recorded regular screen');
+    // 점수판이 두 줄일 때 처음 연 피치도 점수판을 지워 한 줄이 되면 기본 크기로 돌아온다(일반 화면, 전체화면).
+    const addRow = async () => {
+      await page.evaluate(() => {
+        boards[0].poll.cacheId = '1';
+        state.boardScalePinned = { windowed: true, fullscreen: true }; // 자동 배율이 한 줄로 맞추지 않게 한다.
+        const board = addBoard(createBoardRoot());
+        board.poll.cacheId = '2';
+        boards.forEach(item => withBoard(item, () => { state.notes = { home: `12' ${'가'.repeat(60)}`, away: '' }; render(); }));
+      });
+      await settle(page);
+      assert.equal(await page.evaluate(() => boards[1].root.dataset.boardRow), '1', 'long scorers need a second row');
+    };
+    const removeRow = async () => { await page.evaluate(() => removeBoard(boards[1])); await settle(page); return check(page); };
+    for (const height of [960, 1080]) {
+      await viewport(page, 1, 960);
+      await addRow();
+      await page.evaluate(() => { localStorage.removeItem(LINEUP_WINDOWED_BASIS_KEY); _lineupClearHeightOverride(document.querySelector('.layout-big .lp-lineup')); });
+      await settle(page);
+      assert((await check(page)).height < regular.height - 20, 'second scoreboard row shrinks the pitch');
+      await viewport(page, 1, height);
+      const single = await removeRow();
+      near(single.height, regular.height, `pitch grows back after the second row is removed (${height})`);
+      near(single.width, regular.width, `pitch width grows back after the second row is removed (${height})`);
+    }
+    // 창 크기를 바꾼 뒤 두 줄 상태에서 폭을 끌어도, 한 줄로 돌아오면 지금 창에 맞춘 높이와 끌어 놓은 모양을 유지한다.
+    // 화면을 가득 채운 피치는 높이가 창에 막혀 차이가 드러나지 않으므로 조금 줄여 둔다.
+    await viewport(page, 1, 960);
+    await page.evaluate(() => setSetting('lineupScale', 90)); await settle(page);
+    const beforeResize = await check(page);
+    const resized = await viewport(page, 1, 900);
+    assert(resized.height < beforeResize.height - 20, 'resizing the window rescales the pitch');
+    await addRow();
+    const shrunk = await drag(page, 'lp-lineup-right-edge', 0, -40);
+    assert(shrunk.height < resized.height - 20, 'second row shrinks the resized pitch');
+    const restored = await removeRow();
+    near(restored.height, resized.height, 'width drag in two rows keeps the resized one-row height');
+    near(restored.width / restored.height, shrunk.width / shrunk.height, 'width drag in two rows keeps the dragged ratio', .01);
     console.log('PASS: fullscreen default and reset keep the regular pitch size');
   } finally { await page.close(); }
 }
@@ -358,7 +452,7 @@ async function cameraLineupCycle(browser) {
     await page.getByRole('button', { name: '라인업 전환 주기 감소' }).click();
     assert.equal(await interval.inputValue(), '2.5');
     await page.evaluate(() => closeSettingsPopup());
-    await page.waitForTimeout(1200);
+    await pageDelay(page, 1200);
     await fillLineups(page);
     await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 2100 });
     assert.equal(await side(), 'away');
@@ -366,7 +460,7 @@ async function cameraLineupCycle(browser) {
     await page.locator('.layout-big .dp-lineup-switch-team').click();
     assert.equal(await side(), 'home');
     await page.evaluate(() => activatePage('main-small'));
-    await page.waitForTimeout(2700);
+    await pageDelay(page, 2700);
     assert.equal(await side(), 'home');
     await page.evaluate(() => activatePage('main-big'));
     await page.locator('.layout-big .dp-lineup-vertical-pitch.is-away').waitFor({ timeout: 4000 });
@@ -374,7 +468,7 @@ async function cameraLineupCycle(browser) {
     await page.locator('[data-sp-tab="events"]').click();
     await auto.locator('..').click();
     assert(await interval.isVisible() && await interval.isDisabled());
-    await page.waitForTimeout(2700);
+    await pageDelay(page, 2700);
     assert.equal(await side(), 'away');
     await auto.locator('..').click();
     await page.locator('#bigLineupPosition').selectOption('both');
@@ -543,6 +637,7 @@ async function cameraLineupPositions(browser) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
+    await cameraPanelHeights(browser);
     await cameraLineupPositions(browser);
     await cameraLineupCycle(browser);
     await fullscreenDefaultSize(browser);
@@ -552,7 +647,8 @@ async function cameraLineupPositions(browser) {
     await legacy(browser);
     await fullscreenApi(browser);
     if (process.argv.includes('--legacy-only')) return;
-    for (const dpr of [1, 1.5, 2]) {
+    // 기본 실행은 정수·소수 배율 하나씩(100%, 150%), 전체 검사(TEST_AUDIT)는 200%까지.
+    for (const dpr of isAuditRun() ? [1, 1.5, 2] : [1, 1.5]) {
       const { page } = await openPage(browser, dpr);
       await page.evaluate(() => activatePage('main-big'));
       await fillLineups(page);
@@ -584,7 +680,6 @@ async function cameraLineupPositions(browser) {
         await page.evaluate(() => activatePage('main-small')); await settle(page);
         await page.evaluate(() => activatePage('main-big')); await settle(page);
         near((await check(page)).height, before.height, 'hidden page preserves height');
-        if (dpr === 1) await page.screenshot({ path: 'screenshots/big-pitch-' + split + '.png' });
       }
       const before = await check(page);
       await page.reload({ waitUntil: 'load' });

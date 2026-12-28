@@ -25,6 +25,20 @@ body.sidebar-open #bmc-wbtn { display: flex !important; }
   transition: opacity .2s;
 }
 .float-hamburger:hover { opacity: .9; }
+/* 자동 갱신이 두 번 연달아 실패하면 점을 찍는다(fixture.js renderPollFailures). 막대의 진하기는 그대로 둔다. */
+.float-hamburger.is-poll-failed { opacity: 1; }
+:is(body:not(.watch-active) .float-hamburger, #watchTopMenu).is-poll-failed:not(:hover) span { opacity: .35; }
+.float-hamburger.is-poll-failed::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1.5px rgba(0,0,0,.45);
+}
 .float-hamburger span {
   display: block;
   width: 18px;
@@ -150,6 +164,7 @@ body.sidebar-open .sidebar-nav {
   font-size: 14px;
   transition: background .15s;
 }
+.action-btn-recent { font-style: normal; }
 .sidebar-action-btn:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.07); }
 
 /* 날짜·시각·결과를 분리해 좁은 메뉴에서도 줄이 어색하게 끊기지 않게 한다. */
@@ -168,6 +183,39 @@ body.sidebar-open .sidebar-nav {
 .fixture-poll-refresh .lp-force-refresh-label { display: none; }
 .fixture-poll-refresh .lp-force-refresh-count { font-size: 11px; font-weight: 700; }
 .fixture-poll-refresh:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+
+/* 세로 메뉴의 경기 정보 두 줄: "경기 ID / 번호 / 복사", "조회 결과 / 시각 / 새로고침". 번호와 시각, 두 버튼을 같은 세로선에 맞춘다.
+   같이보기 하단 메뉴는 watch.css가 따로 배치한다. */
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body .fixture-inline { flex-flow: row wrap; align-items: center; gap: 4px 8px; padding: 8px 9px; }
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body .fixture-inline > .fixture-inline-label { flex: 1; font-size: 11px; letter-spacing: 0; color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .65)); }
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body :is(.fixture-inline-id, .fixture-poll-clock) { align-self: center; font-size: 14px; font-weight: 700; line-height: 26px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body .fixture-inline-status:empty { display: none; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-card { flex: 1 0 100%; display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-last-polled { flex: 1; min-width: 0; margin: 0; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-header { order: 1; margin: 0; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-header .fixture-inline-label { display: none; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-result { flex-direction: row-reverse; margin: 0; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-status { padding: 0; background: none; font-size: 11px; gap: 5px; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-status[data-status="idle"] { color: rgba(var(--ui-ink-rgb, 255, 255, 255),max(var(--ui-min-text-alpha, 0), .65)); }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-status::before { width: 6px; height: 6px; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-poll-date { text-align: right; }
+body:is(:not(.watch-active), .wt-menu-top) .fixture-last-polled:is([data-day="today"], [data-day="none"]) .fixture-poll-date { display: none; }
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body :is(.fixture-copy-btn, .fixture-poll-refresh) {
+  display: grid; place-items: center; flex: none; box-sizing: border-box; min-width: 26px; height: 26px; padding: 0; border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.18); border-radius: 7px;
+  background: rgba(var(--ui-ink-rgb, 255, 255, 255),.08); color: var(--ui-text, #e2e8f0); cursor: pointer;
+}
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body :is(.fixture-copy-btn, .fixture-poll-refresh):hover:not(:disabled) { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.18); }
+/* 새로고침 대기 중에는 아이콘 자리에 남은 초만 표시해 버튼 크기와 시각 위치를 그대로 둔다. */
+body:is(:not(.watch-active), .wt-menu-top) .sidebar-body .fixture-poll-refresh.is-cooldown svg { display: none; }
+body.watch-active:not(.wt-menu-top) .fixture-copy-btn { display: none; }
+/* 선택하지 않은 줄의 경기 ID. 테두리 없이 두고 아이콘으로 복사할 수 있음을 알린다. */
+.fixture-id-copy {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 5px; border: 0; border-radius: 5px; background: none; color: inherit;
+  font: inherit; font-size: 12px; line-height: 20px; font-variant-numeric: tabular-nums; opacity: .8; cursor: pointer;
+}
+.fixture-id-copy svg { width: 12px; height: 12px; }
+.fixture-id-copy:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.16); opacity: 1; }
+:is(.fixture-id-copy, .fixture-copy-btn):focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
 /* 사이드바 내 fixture-inline 래퍼 */
 .sidebar-body .fixture-inline {

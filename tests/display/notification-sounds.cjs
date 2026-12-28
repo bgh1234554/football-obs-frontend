@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage, pageDelay } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -27,9 +27,11 @@ const { openPage } = require('../tactics/helpers');
         createBiquadFilter() { return { frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, Q: { value: 0 }, connect() {}, disconnect() {} }; }
       };
     });
+    // 소리가 나야 하는 곳은 예약될 때까지 기다린다. 소리가 나면 안 되는 곳만 짧게 실제 시간을 둔다(동시 실행으로 느려져도 거짓 실패가 없다).
+    const waitSounds = count => page.waitForFunction(count => soundLog.length >= count, count, { timeout: 6000 });
     assert.deepEqual(await page.evaluate(() => ['boardFlashSound', 'eventSpotlightSound'].map(getSetting)), ['off', 'off']);
     await page.evaluate(() => flashScore('home'));
-    await page.waitForTimeout(100);
+    await pageDelay(page, 100);
     assert.equal(await page.evaluate(() => soundLog.length), 0, '기본 OFF에서는 무음');
     assert.equal(await page.evaluate(() => getSetting('notificationSoundSet')), '1', '기본 세트는 첫 번째 차임');
     assert.equal(await page.locator('[data-settings-select="notificationSoundSet"] option:checked').textContent(), '차임');
@@ -40,16 +42,39 @@ const { openPage } = require('../tactics/helpers');
     assert(Math.abs(preview[0].stop - preview[0].start - .4) < 1e-6);
     assert(Math.abs(preview[3].start - preview[0].start - .825) < 1e-6);
     await page.evaluate(() => { notificationSounds.stop(); soundLog.length = 0; setSetting('boardFlashSound', 'on'); flashScore('home'); flashNote('home'); });
-    await page.waitForTimeout(100);
+    await waitSounds(9);
     assert.equal(await page.evaluate(() => soundLog.length), 9, '점수와 득점자가 함께 바뀌어도 소리는 겹치지 않음');
     await page.evaluate(() => { setSetting('boardFlashSound', 'off'); soundLog.length = 0; setSetting('eventSpotlightSound', 'on');
       const host = document.createElement('div'); host.className = 'ev-spotlight is-visible';
       host.innerHTML = '<div class="ev-row ev-row-new">새 이벤트</div>'; document.body.append(host);
     });
-    await page.waitForTimeout(100);
+    await waitSounds(3);
     const event = await page.evaluate(() => soundLog);
     assert.equal(event.length, 3);
     assert(Math.abs(event[0].stop - event[0].start - .9) < 1e-6, '실제 glow 애니메이션 길이와 일치');
+    // 점수판이 여러 개면 선택하지 않은 점수판의 골도 폴링 응답에서 깜빡임 소리와 이벤트 소리가 모두 난다.
+    await page.evaluate(async () => {
+      document.querySelector('.ev-spotlight')?.remove();
+      activatePage('main-small');
+      setSetting('eventSpotlight', 'bottom'); setSetting('boardFlashSound', 'on');
+      const originalFetch = fetchFixture;
+      const match = (id, homeScore, events) => ({ matchInfo: { fixtureId: id, status: '2H', elapsed: 60, homeTeamName: '홈', awayTeamName: '원정', homeScore, awayScore: 0 }, events });
+      const goal = elapsed => ({ elapsed, side: 'home', type: 'Goal', detail: 'Normal Goal', playerId: elapsed, playerName: `선수${elapsed}` });
+      const responses = { 1: match(1, 0, []), 2: match(2, 1, [goal(10)]) };
+      fetchFixture = async id => structuredClone(responses[id]);
+      const sub = addBoard(createBoardRoot());
+      try {
+        await fetchAndApplyFixtureData(1);
+        await fetchAndApplyFixtureData(2, { board: sub });
+        notificationSounds.stop(); soundLog.length = 0;
+        responses[2] = match(2, 2, [goal(10), goal(60)]);
+        await fetchAndApplyFixtureData(2, { board: sub, silent: true });
+      } finally { fetchFixture = originalFetch; clearPolling(); cancelPollingWake(sub.poll); }
+      window.subBoardSelected = selectedBoard() === sub;
+    });
+    await waitSounds(12);
+    assert.equal(await page.evaluate(() => subBoardSelected), false);
+    await page.evaluate(() => { removeBoard(boards[1]); evSpotlightAfterRender('', [document.createElement('div')]); setSetting('boardFlashSound', 'off'); });
     await page.evaluate(() => { notificationSounds.stop(); soundLog.length = 0; setSetting('notificationSoundVolume', 0); });
     await page.evaluate(() => notificationSounds.preview('event'));
     assert.equal(await page.evaluate(() => soundLog.length), 0, '볼륨 0은 완전 무음');
@@ -59,15 +84,16 @@ const { openPage } = require('../tactics/helpers');
     }, value);
     await page.evaluate(() => { setSetting('eventSpotlightSound', 'off'); soundLog.length = 0; });
     await volume(40);
-    await page.waitForTimeout(200);
+    await pageDelay(page, 200);
     assert.equal(await page.evaluate(() => soundLog.length), 0, '둘 다 OFF이면 볼륨 조절도 무음');
     await page.evaluate(() => setSetting('eventSpotlightSound', 'on'));
     await volume(45); await volume(50); await volume(55);
-    await page.waitForTimeout(220);
+    await waitSounds(3);
+    await pageDelay(page, 220);
     assert.equal(await page.evaluate(() => soundLog.length), 3, '연속 입력은 켜진 이벤트 알림음만 한 번 재생');
     await page.evaluate(() => { setSetting('boardFlashSound', 'on'); soundLog.length = 0; });
     await volume(60);
-    await page.waitForTimeout(2800);
+    await waitSounds(12);
     const audition = await page.evaluate(() => soundLog);
     assert.equal(audition.length, 12, '둘 다 ON이면 실제 세 번의 깜빡임 뒤 이벤트 음을 재생');
     for (let index = 0; index < 9; index++) {
@@ -80,14 +106,14 @@ const { openPage } = require('../tactics/helpers');
       await page.evaluate(() => { setSetting('boardFlashSound', 'off'); setSetting('eventSpotlightSound', 'off'); soundLog.length = 0; });
       await page.locator('[data-settings-select="notificationSoundSet"]').selectOption(set, { force: true });
       assert.equal(await page.evaluate(() => getSetting('notificationSoundSet')), set);
-      await page.waitForTimeout(180);
+      await pageDelay(page, 180);
       assert.equal(await page.evaluate(() => soundLog.length), 0, '둘 다 OFF이면 세트 변경도 무음');
       await page.evaluate(() => notificationSounds.preview('event'));
       const voices = await page.evaluate(() => soundLog);
       assert(voices.length > 0, '선택한 세트의 합성 음색 재생');
       assert(voices.every(voice => voice.stop <= voices[0].start + 4.80001), '신규 이벤트 음원은 사라지기 전에 끝남');
       await page.evaluate(() => { notificationSounds.stop(); soundLog.length = 0; setSetting('boardFlashSound', 'on'); flashScore('away'); });
-      await page.waitForTimeout(100);
+      await waitSounds(1);
       const schedule = await page.evaluate(() => soundLog.map(voice => ({ start: voice.start, stop: voice.stop })));
       const start = Math.min(...schedule.map(voice => voice.start));
       for (const end of [.4, 1.25, 2.075]) assert(schedule.some(voice => Math.abs(voice.stop - start - end) < .00001), '타격음이 짧아도 각 깜빡임의 전체 종료 시점은 유지');
@@ -163,8 +189,9 @@ const { openPage } = require('../tactics/helpers');
       });
       await obsPage.reload();
       await obsPage.evaluate(() => { clearPolling(); activatePage('main-big'); flashScore('home'); });
-      await obsPage.waitForTimeout(300);
-      assert(await obsPage.evaluate(() => obsSoundStarts > 0), 'OBS 브라우저 소스는 입력 없이도 첫 알림음 재생');
+      // 고정 대기 대신 재생 시작을 기다린다(동시 실행으로 느려져도 흔들리지 않게).
+      const started = await obsPage.waitForFunction(() => obsSoundStarts > 0, null, { timeout: 3000 }).then(() => true, () => false);
+      assert(started, 'OBS 브라우저 소스는 입력 없이도 첫 알림음 재생');
     } finally { await obsPage.close(); }
     console.log('notification-sounds: passed');
   } finally { await browser.close(); }

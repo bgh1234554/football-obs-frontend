@@ -82,6 +82,11 @@ function getLineupTransitionSlots(formation) {
       if (role === 'RM') role = 'RWB';
       if (role === 'LM') role = 'LWB';
     }
+    // 백5의 측면 수비수는 화면에 RB/LB로 적지만, 백3과 오갈 때는 같은 선수가 맡는 윙백 자리다.
+    if (formation.startsWith('5-')) {
+      if (role === 'RB') role = 'RWB';
+      if (role === 'LB') role = 'LWB';
+    }
     // 3-3-1-3/3-3-3-1의 중원3은 홀딩 한 명과 양쪽 측면 선수다. UI의 CM 표기를
     // 그대로 중앙 역할로 읽으면 기존 윙어를 중원으로 빼고 윙백을 공격수로 올리게 된다.
     if (formation === '3-3-1-3' || formation === '3-3-3-1') {

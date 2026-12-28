@@ -1,6 +1,7 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 // 처음 선택한 모습과 다른 테마를 거쳐 선택한 모습을 비교합니다.
 async function select(page, theme) {
@@ -26,7 +27,7 @@ async function sample(page) {
   const failures = [];
   try {
     const page = await openPage(browser, options);
-    const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+    const themes = fsmTestThemes();
     // 평소에는 각 팀컬러 표현의 대표 테마에서 전체 테마로 전환합니다.
     // 전체 조합 조사는 --all-pairs를 지정한 경우에만 수행합니다.
     const sources = process.argv.includes('--all-pairs') ? themes

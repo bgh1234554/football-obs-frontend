@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('./helpers');
+const { openPage } = require('../helpers');
 const fixture = require('../fixtures/1637598-lineup.json');
 
 (async () => {
@@ -24,7 +24,6 @@ const fixture = require('../fixtures/1637598-lineup.json');
       }, side);
       assert(spread.width > 70);
       assert.deepEqual(spread.kept, spread.moved);
-      await page.screenshot({ path: `screenshots/tests/tactics-single-${side}.png` });
       await page.locator(`#tactics-show-${other}`).check();
       assert.deepEqual(await page.evaluate(() => ({ home: tacticsState.homePositions, away: tacticsState.awayPositions })), initialTeams);
       assert.equal(await page.locator('.tactics-token').count(), 22);
@@ -130,7 +129,6 @@ const fixture = require('../fixtures/1637598-lineup.json');
     await page.keyboard.press('Escape');
     assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
     await trigger.click();
-    await page.screenshot({ path: 'screenshots/tests/tactics-formation-menu.png' });
     await page.keyboard.press('Escape');
     // 강제 터치 배치와 실제 터치 입력 모두에서 메뉴는 세로 목록이고 컨트롤끼리 겹치지 않는다.
     for (const { width, height, touch } of [
@@ -177,7 +175,6 @@ const fixture = require('../fixtures/1637598-lineup.json');
           assert(slider.width >= 65, JSON.stringify({ width, height, slider }));
           assert(slider.left >= -1 && slider.right <= slider.viewport + 1 && slider.resetRight <= slider.right + 1);
         }
-        await preview.screenshot({ path: `screenshots/tests/tactics-touch-${width}x${height}.png` });
       } finally { await preview.close(); }
     }
     // 선발이 늦게 공개된 팀만 지난 경기 기록을 표시하고 공식 명단으로 바뀌면 편집을 종료한다.

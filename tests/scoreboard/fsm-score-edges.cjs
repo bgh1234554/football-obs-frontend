@@ -1,11 +1,14 @@
-﻿const assert=require('node:assert/strict');const path=require('node:path');const {tmpdir}=require('node:os');const {chromium}=require('playwright');const {openPage,settle}=require('../tactics/helpers');
+﻿const { fsmTestThemes, isAuditRun } = require('../fsm-themes');
+const assert=require('node:assert/strict');const path=require('node:path');const {chromium}=require('playwright');const {openPage,settle}=require('../helpers');
+// DPR 1의 배율 훑기: 기본 실행은 5% 간격(+67%), 전체 검사(TEST_AUDIT)는 50~125% 1% 간격 전부.
+const DPR1_SCALES = Array.from({length:76}, (_,i) => 50+i).filter(scale => isAuditRun() || scale % 5 === 0 || scale === 67);
 // 합계 칸을 지원하는 모든 테마에서 양쪽 접합부를 직접 검사합니다.
 async function checkAggregateScoreJoins(browser) {
  for (const dpr of [1,1.25,2]) {
   const page=await openPage(browser,{dpr,platform:'Win32',viewport:{width:1335,height:650}});
   try {
    await page.addStyleTag({content:'#board :is(img,.score-left,.score-right,.total,.hipen) {visibility:hidden!important}'});
-   const themes=await page.evaluate(()=>Object.keys(FSM_THEMES));
+   const themes=fsmTestThemes(['kleague', 'seriea', 'dfb', 'pl', 'singapore']);
    for (const theme of themes) {
     await page.evaluate(theme=>{state.fsmTheme=theme;state.aggEnabled=true;state.aggHomeBase=3;state.aggAwayBase=2;state.homeScore=4;state.awayScore=1;state.homeName='코모';state.awayName='맨체스터 유나이티드';state.noteEnabled=true;state.notes={home:'2′, 57′ 니코 파스\n76′ 하코보 라몬',away:'90+1′ 조슈아 지르크지'};applyTheme(theme,null);render();fsmBoardRender();},theme);
     await page.waitForFunction(()=>!pendingThemeLink);
@@ -56,7 +59,7 @@ async function checkScoreBackgroundJoins(browser) {
      applyTheme(theme,null);
     }, theme);
     await page.waitForFunction(() => !pendingThemeLink);
-    const scales = dpr === 1 ? Array.from({length:76}, (_,i) => 50+i) : [50,67,75,80,85,90,100,110,125];
+    const scales = dpr === 1 ? DPR1_SCALES : [50,67,75,80,85,90,100,110,125];
     for (const aggregate of [false,true]) for (const scale of scales) for (const position of (scale === 75 || scale === 85 ? ['left','center','right'] : ['center'])) {
      await page.evaluate(({scale,position,aggregate}) => { state.aggEnabled=aggregate; state.boardScale=scale; state.boardPosition=position; render(); fsmBoardRender(); }, {scale,position,aggregate});
      await settle(page);
@@ -111,7 +114,7 @@ async function checkLogoBackgroundJoins(browser) {
     applyTheme('carabao',null); render();
    });
    await page.waitForFunction(() => !pendingThemeLink);
-   const scales = dpr === 1 ? Array.from({length:76},(_,i)=>50+i) : [50,67,75,80,85,90,100,110,125];
+   const scales = dpr === 1 ? DPR1_SCALES : [50,67,75,80,85,90,100,110,125];
    for (const mode of ['normal','aggregate','pso']) for (const scale of scales) for (const position of (scale===85?['left','center','right']:['center'])) {
     await page.evaluate(({mode,scale,position}) => {
      state.aggEnabled=mode==='aggregate'; state.aggHomeBase=3; state.aggAwayBase=2;
@@ -161,13 +164,13 @@ async function checkTeamStripExtensions(browser) {
   const page = await openPage(browser, {dpr, platform:'Win32', viewport:{width:1335,height:650}});
   try {
    await page.addStyleTag({content:'#board :is(img,.team-name,.score-left,.score-right,.total) {visibility:hidden!important}'});
-   const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+   const themes = fsmTestThemes(['kleague', 'seriea', 'dfb', 'pl', 'singapore']);
    for (const theme of themes) {
     await page.evaluate(theme => { state.fsmTheme=theme; state.aggEnabled=false; state.colors.homeBg='#00aaff'; state.colors.awayBg='#00aaff'; applyTheme(theme,null); render(); fsmBoardRender(); }, theme);
     await page.waitForFunction(() => !pendingThemeLink);
     const has = await page.evaluate(() => ['left','right'].every(side => { const s=getComputedStyle(document.querySelector('.fsm-board .teams-'+side),'::after'); return s.content!=='none' && parseFloat(s.borderBottomWidth)>0 && s.borderBottomColor==='rgb(0, 170, 255)'; }));
     if (!has) continue;
-    const scales = dpr === 1 ? Array.from({length:76},(_,i)=>50+i) : [50,67,70,75,80,85,90,100,110,125];
+    const scales = dpr === 1 ? DPR1_SCALES : [50,67,70,75,80,85,90,100,110,125];
     for (const scale of scales) {
      await page.evaluate(scale => { state.boardScale=scale; render(); fsmBoardRender(); }, scale);
      await settle(page);
@@ -203,7 +206,7 @@ async function checkTeamStripExtensions(browser) {
  }
 }
 
-(async()=>{const browser=await chromium.launch();try{const page=await openPage(browser,{dpr:1,platform:'Win32',viewport:{width:1920,height:1080}});await checkTeamStripExtensions(browser);await checkLogoBackgroundJoins(browser);await checkScoreBackgroundJoins(browser);await checkAggregateScoreJoins(browser);const themes=await page.evaluate(()=>Object.keys(FSM_THEMES));for(const theme of themes){await page.evaluate(theme=>{state.homeName='Home Team';state.awayName='Away Team';state.homeScore=10;state.awayScore=2;applyTheme(theme,null);render();},theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);for(const scale of [60,75,100,125,150]){await page.evaluate(scale=>{state.boardScale=scale;render();fsmBoardRender();},scale);await settle(page);const m=await page.evaluate(()=>{const rect=sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {scores:[rect('#team-score-left'),rect('#team-score-right')],center:rect('.score-div'),card:rect('.teams-left')};});if(theme==='pl'||theme==='seriea'||theme==='dfb'){/* 가운데 로고가 점수판 위아래로 나오는 디자인(DFB-포칼 트로피 포함) */assert(m.center.height>m.card.height);}else{for(const r of [...m.scores,m.center]){assert(Math.abs(r.top-m.card.top)<.1,JSON.stringify({theme,scale,m}));assert(Math.abs(r.bottom-m.card.bottom)<.1,JSON.stringify({theme,scale,m}));}}}if(['kleague','seriea'].includes(theme)){
+(async()=>{const browser=await chromium.launch();try{const page=await openPage(browser,{dpr:1,platform:'Win32',viewport:{width:1920,height:1080}});await checkTeamStripExtensions(browser);await checkLogoBackgroundJoins(browser);await checkScoreBackgroundJoins(browser);await checkAggregateScoreJoins(browser);const themes=fsmTestThemes(['kleague', 'seriea', 'dfb', 'pl', 'singapore']);for(const theme of themes){await page.evaluate(theme=>{state.homeName='Home Team';state.awayName='Away Team';state.homeScore=10;state.awayScore=2;applyTheme(theme,null);render();},theme);await page.waitForFunction(()=>!pendingThemeLink);await page.evaluate(()=>document.fonts.ready);for(const scale of [60,75,100,125,150]){await page.evaluate(scale=>{state.boardScale=scale;render();fsmBoardRender();},scale);await settle(page);const m=await page.evaluate(()=>{const rect=sel=>{const r=document.querySelector(sel).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {scores:[rect('#team-score-left'),rect('#team-score-right')],center:rect('.score-div'),card:rect('.teams-left')};});if(theme==='pl'||theme==='seriea'||theme==='dfb'){/* 가운데 로고가 점수판 위아래로 나오는 디자인(DFB-포칼 트로피 포함) */assert(m.center.height>m.card.height);}else{for(const r of [...m.scores,m.center]){assert(Math.abs(r.top-m.card.top)<.1,JSON.stringify({theme,scale,m}));assert(Math.abs(r.bottom-m.card.bottom)<.1,JSON.stringify({theme,scale,m}));}}}if(['kleague','seriea'].includes(theme)){
 const edges=await page.evaluate(()=>['home','away'].map(side=>{
  const score=document.getElementById(side==='home'?'team-score-left':'team-score-right');
  const box=score.getBoundingClientRect();const scale=box.height/score.offsetHeight;
@@ -222,4 +225,4 @@ if(theme==='kleague'){
  assert.equal(stripeEnds[0].right,'4px');assert.equal(stripeEnds[1].left,'-4px');assert.notEqual(gap.background,'rgba(0, 0, 0, 0)');
 }
 }
-if(['fnl','ligue1','kleague','wc26','cl'].includes(theme)){await page.locator('#board').screenshot({path:path.join(tmpdir(),`fsm-edges-${theme}.png`)});}console.log('PASS',theme);} }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+if(['fnl','ligue1','kleague','wc26','cl'].includes(theme)){}console.log('PASS',theme);} }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

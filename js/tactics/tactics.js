@@ -83,9 +83,9 @@
     "3-3-3-1": ['GK','CB','CB','CB','CM','CM','CM','RW','AM','LW','ST'],
     "3-4-1-2": ['GK','CB','CB','CB','RM','CM','CM','LM','AM','ST','ST'],
 
-    "5-4-1":   ['GK','RWB','CB','CB','CB','LWB','RM','CM','CM','LM','ST'],
-    "5-3-2":   ['GK','RWB','CB','CB','CB','LWB','CM','CM','CM','ST','ST'],
-    "5-2-3":   ['GK','RWB','CB','CB','CB','LWB','CM','CM','RW','ST','LW'],
+    "5-4-1":   ['GK','RB','CB','CB','CB','LB','RM','CM','CM','LM','ST'],
+    "5-3-2":   ['GK','RB','CB','CB','CB','LB','CM','CM','CM','ST','ST'],
+    "5-2-3":   ['GK','RB','CB','CB','CB','LB','CM','CM','RW','ST','LW'],
   };
 
   // ---------------------------------------------------------------
@@ -698,21 +698,21 @@
     // 발표 시점은 팀마다 다르다. 공식 선발을 받은 쪽만 출처 문구가 사라지도록
     // 경기 전체 상태 대신 전술판에 실제로 적용한 각 팀의 명단을 확인한다.
     const sourceLabel = team => team.previousFixture ? ' · 지난 경기' : team._currentLineup ? ' · 오늘 경기' : '';
-    if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && state.homeName) || lineup.home.teamName || '홈팀') + sourceLabel(lineup.home);
-    if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && state.awayName) || lineup.away.teamName || '어웨이팀') + sourceLabel(lineup.away);
+    if (homeLabel) homeLabel.textContent = ((typeof state !== 'undefined' && panelState().homeName) || lineup.home.teamName || '홈팀') + sourceLabel(lineup.home);
+    if (awayLabel) awayLabel.textContent = ((typeof state !== 'undefined' && panelState().awayName) || lineup.away.teamName || '어웨이팀') + sourceLabel(lineup.away);
 
     // 5. 점수판 state.colors에서 팀 색상 동기화
     // greenscreen 모드 ON일 때 초록 계열 팀 컬러를 시안으로 자동 치환 (Iter 5-7).
     const cs = (typeof chromaSafe === 'function') ? chromaSafe : (v => v);
     const homeColor = {
-      bg:     cs(state.colors.homeBg   || '#3B82F6'),
-      border: cs(state.colors.homeBg   || '#3B82F6'),
-      text:   cs(state.colors.homeText || '#ffffff'),
+      bg:     cs(panelState().colors.homeBg   || '#3B82F6'),
+      border: cs(panelState().colors.homeBg   || '#3B82F6'),
+      text:   cs(panelState().colors.homeText || '#ffffff'),
     };
     const awayColor = {
-      bg:     cs(state.colors.awayBg   || '#EF4444'),
-      border: cs(state.colors.awayBg   || '#EF4444'),
-      text:   cs(state.colors.awayText || '#ffffff'),
+      bg:     cs(panelState().colors.awayBg   || '#EF4444'),
+      border: cs(panelState().colors.awayBg   || '#EF4444'),
+      text:   cs(panelState().colors.awayText || '#ffffff'),
     };
 
     // 5-1. 팀 이름 라벨 — 캠 큰 메뉴 팀 chip과 같은 팀 컬러 pill(배경=팀 컬러, 글자=등번호색) + 현재 포메이션
@@ -842,8 +842,8 @@
       const circle = tok.querySelector('div');
       if (!circle) return;
       const bg = tok.dataset.team === 'home'
-        ? (state.colors.homeBg || '#3B82F6')
-        : (state.colors.awayBg || '#EF4444');
+        ? (panelState().colors.homeBg || '#3B82F6')
+        : (panelState().colors.awayBg || '#EF4444');
       circle.style.boxShadow =
         `0 0 0 2.5px rgba(255,255,255,0.9), 0 0 10px 4px ${bg}, 0 0 22px 8px ${bg}88`;
     });
@@ -1233,6 +1233,7 @@
 
   // [이벤트 등록] 전체화면 상태 변경 시 버튼 텍스트 동기화
   document.addEventListener('fullscreenchange', () => {
+    document.body.classList.toggle('tactics-fullscreen', document.fullscreenElement?.id === 'page-tactics');
     syncTacticsFullscreenButtonLabel();
     tacticsSyncPitchLayout();
   });
@@ -1398,7 +1399,7 @@
   let tdStart = null;
   let tdPreview = null;
   let tdPencilPoints = [];
-  let tdHistory = [];          // undo 스택: {type:'draw'|'erase'|'move'|'flip', ...}
+  let tdHistory = [];          // undo 스택: {type:'draw'|'erase'|'clear'|'move'|'flip', ...}
   let tdFuture = [];           // redo 스택 (Ctrl+Y)
   let tdDragHistoryData = null; // 드래그 시작 시 저장
 
@@ -1780,6 +1781,8 @@
     } else if (action.type === 'flip') {
       const d = tdDrawings[action.index];
       if (d) { d.cx = action.prevCx; d.cy = action.prevCy; }
+    } else if (action.type === 'clear') {
+      tdDrawings = [...action.drawings];
     }
     tdRenderAll();
   }
@@ -1841,6 +1844,8 @@
         d.cx = 2*mx - action.prevCx;
         d.cy = 2*my - action.prevCy;
       }
+    } else if (action.type === 'clear') {
+      tdDrawings = [];
     }
     tdRenderAll();
   }
@@ -2427,11 +2432,11 @@
     tdRedo();
   }
 
-  /** 모든 드로잉·히스토리를 완전 초기화 */
+  /** 모든 드로잉을 지운다. 실수로 눌러도 되돌리기로 한꺼번에 돌아온다. */
   function tacticsDrawClear() {
+    if (!tdDrawings.length) return;
+    tdHistoryPush({ type: 'clear', drawings: tdDrawings });
     tdDrawings = [];
-    tdHistory = [];
-    tdFuture = [];
     tdRenderAll();
   }
 
@@ -2529,7 +2534,7 @@
       const circle = tok.querySelector('div');
       if (!circle) return;
       if (highlighted.has(tok)) {
-        const bg = tok.dataset.team === 'home' ? (state.colors.homeBg || '#3B82F6') : (state.colors.awayBg || '#EF4444');
+        const bg = tok.dataset.team === 'home' ? (panelState().colors.homeBg || '#3B82F6') : (panelState().colors.awayBg || '#EF4444');
         circle.style.boxShadow = `0 0 0 2.5px rgba(255,255,255,0.9), 0 0 10px 4px ${bg}, 0 0 22px 8px ${bg}88`;
       } else {
         circle.style.boxShadow = '0 2px 8px rgba(0,0,0,.45)';

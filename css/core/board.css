@@ -6,6 +6,10 @@
       box-sizing: border-box;
       min-height: 44px;
       cursor: text;
+      /* 한 줄만 있어도 점수판 띠의 세로 가운데에 오게 한다. */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
     .note.manual-editable:hover { background: rgba(255,255,255,.08); }
     .note-inline-editor {
@@ -74,13 +78,13 @@
       flex-shrink: 0;
     }
     /* 정렬 모드 */
-    .board.align-outer #homeCard { flex-direction: row; }
-    .board.align-outer #awayCard { flex-direction: row-reverse; }
-    .board.align-inner #homeCard { flex-direction: row-reverse; }
-    .board.align-inner #awayCard { flex-direction: row; }
-    .board.align-hybrid #homeCard { flex-direction: row; }
-    .board.align-hybrid #awayCard { flex-direction: row-reverse; }
-    #homeLogo, #awayLogo { z-index: 2; }
+    .board.align-outer :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row; }
+    .board.align-outer :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row-reverse; }
+    .board.align-inner :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row-reverse; }
+    .board.align-inner :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row; }
+    .board.align-hybrid :is(#homeCard,[data-fsm-part="homeCard"]) { flex-direction: row; }
+    .board.align-hybrid :is(#awayCard,[data-fsm-part="awayCard"]) { flex-direction: row-reverse; }
+    :is(#homeLogo,[data-fsm-part="homeLogo"]),:is(#awayLogo,[data-fsm-part="awayLogo"]) { z-index: 2; }
 
     /* 인라인 시간 편집기 */
     .clock-editor {
@@ -183,10 +187,10 @@
     .clock-hover-controls .ce-confirm { margin: 0; flex: 0 0 auto; width: var(--clock-control-size, 24px); height: var(--clock-control-size, 24px); font-size: 11px; }
     /* 추가시간에 마우스를 올리면(.clock-controls-suppressed, timer.js) 버튼을 띄우지 않고 추가시간도 옆으로 밀지 않는다. */
     .scoreboard-timer:hover:not(.clock-controls-suppressed) > .clock-hover-controls,
-    .scoreboard-timer > .clock-hover-controls:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+    .scoreboard-timer.clock-controls-focus > .clock-hover-controls { opacity: 1; pointer-events: auto; }
     .scoreboard-timer:has(.clock-editor.active) > .clock-hover-controls { visibility: hidden; }
-    .scoreboard-timer:hover:not(.clock-controls-suppressed):not(:has(.clock-editor.active)) > #extra,
-    .scoreboard-timer:has(.clock-hover-controls :focus-visible):not(:has(.clock-editor.active)) > #extra { translate: var(--clock-extra-shift, 0px) 0; }
+    .scoreboard-timer:hover:not(.clock-controls-suppressed):not(:has(.clock-editor.active)) > :is(#extra,[data-fsm-part="extra"]),
+    .scoreboard-timer.clock-controls-focus:not(:has(.clock-editor.active)) > :is(#extra,[data-fsm-part="extra"]) { translate: var(--clock-extra-shift, 0px) 0; }
 
     /* 시간 프리셋은 편집기 아래 중앙에 띄우며, 네 버튼과 조작 단축키를 세로로 배치한다. */
     .ce-presets {
@@ -229,6 +233,22 @@
     .ce-presets-hint { padding: 4px 2px 2px; font: 14px/1.65 sans-serif; }
     .ce-presets-hint > span { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
     .ce-presets-hint kbd { white-space: nowrap; }
+    /* 시간 자동 표시 (timer.js createClockAutoToggle). 시계 편집기와 점수 메뉴에 같이 쓴다. 설명은 줄 아래에 겹쳐 띄워 메뉴 크기를 바꾸지 않는다. */
+    .clock-auto-setting { position: relative; }
+    .clock-auto-setting[hidden] { display: none !important; }
+    .ce-presets .clock-auto-setting { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px 2px; gap: 4px; white-space: nowrap; font: bold max(14px, var(--clock-help-size, 12px))/1.4 sans-serif; letter-spacing: 0; }
+    .ce-presets .clock-auto-setting .sp-toggle-cluster .sp-toggle-side { color: inherit; font-size: calc(var(--clock-help-size, 12px) * .75); opacity: .6; }
+    .ce-presets .clock-auto-setting .sp-toggle-cluster .sp-toggle-side.is-active { opacity: 1; }
+    .ce-presets .clock-auto-setting .sp-switch-slider { background: color-mix(in srgb, currentColor 30%, transparent); }
+    .ce-presets .clock-auto-setting input:checked + .sp-switch-slider { background: #3b82f6; }
+    .clock-auto-help {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 50; padding: 9px 11px; box-sizing: border-box; border: 1px solid #ffffff33; border-radius: 7px;
+      background: #111827; color: #f1f5f9; font: 500 var(--clock-help-size, 12px)/1.5 sans-serif; text-align: left; white-space: normal; word-break: keep-all; box-shadow: 0 6px 18px rgba(0,0,0,.4);
+      opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s .25s, visibility 0s .25s;
+    }
+    .clock-auto-help p { margin: 0; }
+    .clock-auto-help p + p { margin-top: 4px; }
+    .clock-auto-setting:hover .clock-auto-help, .clock-auto-setting:has(input:focus-visible) .clock-auto-help { opacity: 1; visibility: visible; }
     .ce-shortcut-keys { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 2px; }
     .ce-presets-hint kbd { padding: 1px 3px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 3px; font: inherit; font-weight: bold; }
 

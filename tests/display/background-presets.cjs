@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -73,32 +73,37 @@ const { openPage, settle } = require('../tactics/helpers');
     assert(presets.length > 0);
     assert.equal(new Set(presets).size, presets.length);
     assert.deepEqual([...presets].sort(), await page.evaluate(() => Object.keys(BACKGROUND_PRESET_IMAGES).sort()));
+    // 선택 창 조작은 위에서 확인했으므로, 모든 기본 배경은 설정값으로 바꿔 실제 그려진 이미지를 한 번에 디코딩한다.
+    const painted = await page.evaluate(async presets => {
+      const result = [];
+      for (const preset of presets) {
+        setSetting('bgPreset', preset);
+        const layer = getComputedStyle(document.body, '::before');
+        result.push({ preset, image: layer.backgroundImage, size: layer.backgroundSize });
+      }
+      await Promise.all(result.map(async item => {
+        const img = new Image(); img.src = item.image.match(/url\("([^"]+)"\)/)?.[1] || '';
+        await img.decode();
+        item.width = img.naturalWidth;
+      }));
+      return result;
+    }, presets);
+    for (const item of painted) {
+      assert(item.width > 0 && item.size === 'cover', `기본 배경 이미지 로딩: ${JSON.stringify(item)}`);
+    }
     for (const layout of ['main-big', 'main-small']) {
       await page.evaluate(layout => activatePage(layout), layout);
-      for (const preset of presets) {
-        await openSettings();
-        await choosePreset(preset);
-        assert.equal(await page.evaluate(() => getSetting('bgPreset')), preset);
-        await page.locator('#settingsCloseBtn').click();
-        await settle(page);
-        const value = await background();
-        assert(value.includes('url('));
-        // CSS에 경로만 들어간 상태가 아니라 실제 이미지 디코딩까지 확인합니다.
-        await page.evaluate(async () => {
-          const paintedImage = getComputedStyle(document.body, '::before').backgroundImage;
-          const img = new Image(); img.src = paintedImage.match(/url\("([^"]+)"\)/)[1];
-          await img.decode();
-          if (!img.naturalWidth) throw new Error('기본 배경 이미지 로딩 실패');
-        });
-        assert.equal(await page.evaluate(() => getComputedStyle(document.body, '::before').backgroundSize), 'cover');
-        await page.screenshot({ path: `screenshots/tests/background-${preset}-${layout}.png` });
-      }
+      await openSettings();
+      await choosePreset(presets[0]);
+      assert.equal(await page.evaluate(() => getSetting('bgPreset')), presets[0]);
+      await page.locator('#settingsCloseBtn').click();
+      await settle(page);
+      assert((await background()).includes('url('), `${layout}: 기본 배경 적용`);
       await openSettings();
       await choosePreset('off');
       await page.locator('[data-settings-select="bgTeamDirection"]').selectOption('mood');
       await page.locator('#settingsCloseBtn').click();
       assert((await background()).includes('radial-gradient'));
-      await page.screenshot({ path: `screenshots/tests/background-team-${layout}.png` });
     }
     const before = await background();
     await page.evaluate(() => { state.colors.homeBg = '#ef4422'; state.colors.awayBg = '#2255ee'; render(); });

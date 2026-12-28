@@ -1,12 +1,13 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 (async()=>{
 const browser=await chromium.launch();
 try {
 const page=await openPage(browser,{dpr:1,viewport:{width:1920,height:1080}});
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
-const themes=process.env.PSO_THEMES?.split(',') || await page.evaluate(()=>Object.keys(FSM_THEMES));
+const themes=process.env.PSO_THEMES?.split(',') || fsmTestThemes();
 /* 처음 승부차기에 들어와 메뉴 패널이 만들어지는 렌더에서도 팔레트 변수가 들어간다. */assert(await page.evaluate(()=>{state.manualMode=true;state.half='PK';fsmBoardRender();return document.getElementById('boardPsoControls').style.getPropertyValue('--fsm-pso-ink')!=='';}),'first PSO render applies menu palette');
 for(const theme of themes) for(const scale of [50,75,100,150]) {
 await page.evaluate(({theme,scale})=>{state.manualMode=true;state.half='PK';state.pk={home:[],away:[]};state.fsmTheme=theme;autoApplyTemplateByLeagueId(39,null);state.boardScale=scale;render();applyBoardScale(scale)}, {theme,scale});
@@ -55,7 +56,7 @@ await page.keyboard.press('Escape');assert(!(await page.locator('#boardPsoContro
 }
 assert.deepEqual(errors,[]);console.log('PASS PSO quick actions, alignment, sudden death, dismissal: '+themes.length+' themes x four scales');
 await page.evaluate(()=>{state.pk={home:[],away:[]};state.boardScale=75;render();applyBoardScale(75)});
-await page.locator('.pso-main').click();await page.screenshot({path:'screenshots/tests/pso-quick-controls.png'});
+await page.locator('.pso-main').click();
 } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 

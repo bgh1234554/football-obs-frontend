@@ -1,4 +1,3 @@
-require('../tactics/helpers');
 // 초안 실행: node tests/events/event-time-controls.cjs tools/event-timing-draft
 // 현재 코드 실행: node tests/events/event-time-controls.cjs
 const assert = require('node:assert/strict');
@@ -93,8 +92,6 @@ const fixture = {
       return button.clientHeight >= parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.fontSize);
     }));
     assert(labelsFit, 'period labels must not be clipped vertically');
-    fs.mkdirSync(path.join(root, 'screenshots'), { recursive: true });
-    await page.locator('.ev-period-modal').screenshot({ path: path.join(root, 'screenshots/event-time-period-draft.png') });
     await page.locator('.ev-period-modal').getByRole('button', { name: '취소', exact: true }).click();
     assert.equal((await read()).period, '2H');
     await choose('1H');
@@ -487,6 +484,16 @@ const fixture = {
     assert.deepEqual(await names(singleModal), ['Candidate A', 'Candidate B', 'Unused', 'Linked']);
     assert.equal(await singleModal.locator('.is-selected').count(), 0);
     await singleModal.getByRole('button', { name: '취소', exact: true }).click();
+    // 골을 숨기면 점수가 바뀐 것을 알리고, 그 알림에서 바로 되돌린다.
+    await poll({ ...fixture, matchInfo: { ...fixture.matchInfo, fixtureId: 1583699, awayScore: 1 },
+      events: [{ ...added, elapsed: 30, extra: null, type: 'Goal', detail: 'Normal Goal' }] });
+    const goalState = () => page.evaluate(() => [state.awayScore, document.querySelectorAll('[data-events-panel] .ev-row[data-ev-key]').length > 0]);
+    assert.deepEqual(await goalState(), [1, true]);
+    await page.locator('[data-events-panel]:visible .ev-row .ev-hide-btn').evaluate(button => button.click());
+    assert.deepEqual(await goalState(), [0, false]);
+    assert.match(await page.locator('.board-toast.is-visible').innerText(), /점수/);
+    await page.locator('.board-toast-undo').click();
+    assert.deepEqual(await goalState(), [1, true]);
     assert.deepEqual(errors, []);
     console.log('PASS: shared periods, lineup candidates, modal controls, polling/reload, fixture isolation, boundaries, real slider, missed penalties, shootout kickers/results/scores, VAR decisions/optional player/reset.');
   } finally { await browser.close(); }

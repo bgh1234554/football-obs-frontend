@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="cdr"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="cdr"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,14 +10,14 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="cdr"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
     display: flex;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="cdr"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="cdr"]) *) {
     width: 360px;
     height: 48px;
     background: #231C35;
@@ -27,7 +27,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="cdr"]) .team-name {
     width: 100%;
     height: 100%;
     color: white;
@@ -41,11 +41,11 @@
     align-items: center;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="cdr"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="cdr"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 40px;
@@ -59,33 +59,33 @@
 
 /* 점수 칸을 실제 모서리로 깎아 다른 테마에서 서서히 둥글어지게 한다.
    뒤쪽 팀 패널과 합계 칸을 연장하므로 곡선 안쪽으로 화면 배경이 비치지 않는다. */
-.fsm-board :is(.teams-left, .teams-right) { position: relative; }
+.fsm-board:where([data-fsm-theme="cdr"]) :is(.teams-left, .teams-right) { position: relative; }
 /* 연장부는 팀명 칸 안쪽(padding box) 높이 100% + 같은 팀 컬러 테두리로 만들어, 줄의 시작 위치와 두께가 팀명 칸과 같은 값으로 계산되게 한다.
    예전처럼 bottom:-5px로 늘리면 배율(zoom) 70~90%대에서 테두리 두께만 기기 픽셀로 내림되고 -5px은 소수 그대로 남아
    곡선 아래 팀 컬러 줄이 팀명 칸 줄보다 1px 낮게 그려지는 계단이 생겼다(2026-12-01). */
-.fsm-board :is(.teams-left, .teams-right)::after {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(.teams-left, .teams-right)::after {
     content: ''; position: absolute; top: 0; height: 100%; box-sizing: content-box; width: 26px;
     background: inherit; border-bottom: inherit; box-shadow: inherit;
     pointer-events: none;
 }
-.fsm-board .teams-left::after { left: 100%; }
-.fsm-board .teams-right::after { right: 100%; }
-.fsm-board .team-score { position: relative; z-index: 4; }
-.fsm-board #team-score-left { border-bottom-left-radius: 25px; box-shadow: 2px 0 0 #FE0B32; }
-.fsm-board #team-score-right { border-bottom-right-radius: 25px; box-shadow: -2px 0 0 #FE0B32; }
+.fsm-board:where([data-fsm-theme="cdr"]) .teams-left::after { left: 100%; }
+.fsm-board:where([data-fsm-theme="cdr"]) .teams-right::after { right: 100%; }
+.fsm-board:where([data-fsm-theme="cdr"]) .team-score { position: relative; z-index: 4; }
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { border-bottom-left-radius: 25px; box-shadow: 2px 0 0 #FE0B32; }
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { border-bottom-right-radius: 25px; box-shadow: -2px 0 0 #FE0B32; }
 /* 그림자는 합계 폭 계산에 쓰이는 scrollWidth를 늘리지 않고 곡선 뒤까지 배경을 잇습니다. */
-.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { box-shadow: 26px 0 0 var(--fsm-aggregate-background); }
-.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { box-shadow: -26px 0 0 var(--fsm-aggregate-background); }
+.fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="cdr"]) .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { box-shadow: 26px 0 0 var(--fsm-aggregate-background); }
+.fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="cdr"]) .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { box-shadow: -26px 0 0 var(--fsm-aggregate-background); }
 /* 합계 칸이 점수판 중앙의 바깥 끝이 되므로 점수 칸과 같은 아래 바깥 곡선으로 마감합니다. 곡선 뒤는 팀 패널 연장부가 채웁니다.
    border-radius는 위 그림자에도 적용되어 점수 칸 곡선 아래에 틈이 생기므로, 그림자까지 포함한 영역을 잘라 바깥 모서리만 둥글게 합니다. */
-.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreLeft) { clip-path: inset(0 -26px 0 0 round 0 0 0 25px); }
-.fsm-board[data-fsm-aggregate="true"] .total-score:has(#totalScoreRight) { clip-path: inset(0 0 0 -26px round 0 0 25px 0); }
+.fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="cdr"]) .total-score:has(:is(#totalScoreLeft,[data-fsm-part="totalScoreLeft"])) { clip-path: inset(0 -26px 0 0 round 0 0 0 25px); }
+.fsm-board[data-fsm-aggregate="true"]:where([data-fsm-theme="cdr"]) .total-score:has(:is(#totalScoreRight,[data-fsm-part="totalScoreRight"])) { clip-path: inset(0 0 0 -26px round 0 0 25px 0); }
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="cdr"]) .score {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="cdr"]) .score-div {
     width: 72px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -97,18 +97,18 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="cdr"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="cdr"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="cdr"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -117,21 +117,21 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board #team-logo-left {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#team-logo-left,[data-fsm-part="team-logo-left"]) {
     border-bottom-left-radius: 20px;
 }
 
-.fsm-board #team-logo-right {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#team-logo-right,[data-fsm-part="team-logo-right"]) {
     border-bottom-right-radius: 20px;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="cdr"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="cdr"]) .epl-lion {
     width: 42px;
     height: 48px;
     text-align: center;
@@ -139,7 +139,7 @@
     padding: 4px;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="cdr"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -157,7 +157,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="cdr"]) .time {
     width: 114px;
     height: 100%;
     background: white;
@@ -168,7 +168,7 @@
     border-bottom-right-radius: 15px;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="cdr"]) .extra-time {
     width: 80px;
     height: 32px;
     color: white;
@@ -180,7 +180,7 @@
     border-bottom-right-radius: 15px;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="cdr"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -194,7 +194,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="cdr"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -207,7 +207,7 @@
     border-bottom-right-radius: 10px;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="cdr"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -216,7 +216,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="cdr"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -229,7 +229,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="cdr"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -239,61 +239,61 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="cdr"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="cdr"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="cdr"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="cdr"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="cdr"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="cdr"]) .total-score {
     display: none;
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="cdr"]) .team-color {
     width: 8px;
     height: 48px;
     display: block;
 }
 /* 경계 보정용 2px(box-shadow)은 공통 CSS가 0.9초 전환 대상으로 넣어 두어, 합계 점수를 켜고 끌 때 팀명 칸 위에서
    서서히 나타나고 사라지며 세로선처럼 보였다(2026-10-17). 점수 칸에서는 전환 대상에서 뺀다. */
-#board.fsm-board :is(#team-score-left, #team-score-right) {
+:is(#board,[data-fsm-part="board"]).fsm-board:where([data-fsm-theme="cdr"]) :is(:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"])) {
     transition-property: background-color, color, font-size, border-color, border-radius;
 }

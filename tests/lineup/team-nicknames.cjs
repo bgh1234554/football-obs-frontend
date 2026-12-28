@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -64,7 +64,6 @@ const { openPage, settle } = require('../tactics/helpers');
     assert.equal((await displayed()).home, '피치 별명');
     await page.evaluate(async () => { await fetchAndApplyFixtureData(10001, { silent: true }); });
     assert.equal((await displayed()).home, '피치 별명');
-    await page.screenshot({ path: 'screenshots/tests/team-nicknames.png' });
     await page.evaluate(() => { activatePage('main-big'); setSetting('splitLineup', 'on'); });
     await settle(page);
     await edit('.page.active .dp-lineup-team-name[data-team-nickname-side="home"]', '피치 별명');
@@ -74,7 +73,6 @@ const { openPage, settle } = require('../tactics/helpers');
     await openEditor('#homeName');
     const popup = await page.locator('#teamNickPopup').boundingBox();
     assert(popup.x >= 0 && popup.y >= 0 && popup.x + popup.width <= 1920 && popup.y + popup.height <= 1080);
-    await page.screenshot({ path: 'screenshots/tests/team-nickname-editor.png' });
     await page.locator('#teamNickCancel').click();
 
     // 새로고침과 홈/원정이 바뀐 다른 경기에서도 ID로 같은 닉네임을 찾는다.

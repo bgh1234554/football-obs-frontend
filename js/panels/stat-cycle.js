@@ -20,7 +20,20 @@
 //   - 이벤트와 상대전적은 최신 페이지부터 표시한다. 신규 이벤트를 알릴 때만 과거부터 다시 읽는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const _lpStatCycle = { mode: 'stats', paused: false, fixturesPage: 0 };
+const LP_CYCLE_PAUSED_KEY = 'obs.statCycle.paused.v1';
+/** 이 탭에서 패널 전환을 일시정지해 두었는지. 새로고침해도 유지하고 새 탭은 전환 중으로 시작한다. */
+function _lpReadCyclePaused() {
+  try { return sessionStorage.getItem(LP_CYCLE_PAUSED_KEY) === '1'; } catch { return false; }
+}
+const _lpStatCycle = { mode: 'stats', paused: _lpReadCyclePaused(), fixturesPage: 0, manual: null };
+function _lpSetCyclePaused(paused) {
+  _lpStatCycle.paused = paused;
+  try {
+    if (paused) sessionStorage.setItem(LP_CYCLE_PAUSED_KEY, '1');
+    else sessionStorage.removeItem(LP_CYCLE_PAUSED_KEY);
+  } catch {}
+}
+const LP_EDITING_RECHECK_MS = 500; // 메뉴나 수정 창이 닫혔는지 다시 확인하는 간격
 let _lpNewEventReturn = null;
 window._lpStatCycle = _lpStatCycle;
 
@@ -48,6 +61,7 @@ const _STAT_CYCLE_LABELS = {
   fixtures: '최근·예정 경기',
   stats: '스탯',
   events: '이벤트',
+  others: '타구장 소식',
   hth: '상대전적',
   bench_home: '홈 교체',
   bench_away: '원정 교체',
@@ -70,6 +84,7 @@ const _STAT_CYCLE_LABELS = {
 const _STAT_CYCLE_ICONS = {
   fixtures: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="11" height="9.5" rx="1"/><path d="M4 1v4M10 1v4M2 6h10M4 8h2M8 8h2"/></svg>',
   stats:      `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="8" width="3" height="5"/><rect x="5.5" y="4" width="3" height="9"/><rect x="10" y="1" width="3" height="12"/></svg>`,
+  others: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H4zM8 21h8M12 17v4M9 9l3 2-3 2zM14 11h3"/></svg>`,
   events: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l3-9 4 18 2-9h4"/></svg>`,
   hth: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l16 14M20 5 4 19M4 10V5h5M15 5h5v5"/></svg>`,
   bench_home: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>`,
@@ -126,16 +141,23 @@ function _lpStatPageCount() {
   return Number(panel.querySelector('.st-controls')?.dataset.pages) || 1;
 }
 
-/** lp-stat 안의 이벤트/상대전적 패널 스크롤 컨테이너 */
-function _lpEventsScrollEl(mode = 'events') {
+// 대시보드 뷰 왼쪽 위 패널(.lp-events-s)의 페이지 상태는 'small_events'처럼 앞에 붙여 카메라 뷰와 구분한다.
+const _LP_SMALL_PREFIX = 'small_';
+const _lpIsSmallKey = key => key.startsWith(_LP_SMALL_PREFIX);
+const _lpBaseMode = key => _lpIsSmallKey(key) ? key.slice(_LP_SMALL_PREFIX.length) : key;
+
+/** 카메라 뷰(.lp-stat) 또는 대시보드 뷰(small_*) 패널의 목록 컨테이너 */
+function _lpEventsScrollEl(key = 'events') {
+  const mode = _lpBaseMode(key);
   let panelSelector = '[data-events-panel]';
   if (mode === 'fixtures') panelSelector = '[data-team-fixtures-panel]';
   if (mode === 'hth') panelSelector = '[data-hth-panel]';
+  if (mode === 'others') panelSelector = '[data-other-matches-panel]';
   if (mode === 'bench_home') panelSelector = '[data-bench-home-panel]';
   if (mode === 'bench_away') panelSelector = '[data-bench-away-panel]';
   if (mode === 'match_info') panelSelector = '[data-match-info-panel]';
   if (mode === 'injuries') panelSelector = '[data-injury-cycle-panel]';
-  const panel = document.querySelector(`.lp-stat ${panelSelector}`);
+  const panel = document.querySelector(`${_lpIsSmallKey(key) ? '.lp-events-s' : '.lp-stat'} ${panelSelector}`);
   if (mode === 'bench_home' || mode === 'bench_away') return panel?.querySelector('.bc-body') || null;
   if (mode === 'match_info') return panel?.querySelector('.mi-body') || null;
   if (mode === 'injuries') return panel?.querySelector('.ic-body') || null;
@@ -235,7 +257,8 @@ function _lpAdvanceAfterPanelScroll() {
     }
   }
   if (_lpStatCycle.mode === 'fixtures') {
-    if (_lpStatCycle.fixturesPage === 0) { window.lpStatShowTeamFixturesPage(1); return; }
+    const next = _lpStatCycle.fixturesPage + 1;
+    if (next < (window.teamFixturesPageCount?.() || 2)) { window.lpStatShowTeamFixturesPage(next); return; }
     if (_lpLoopCurrentMode()) { window.lpStatShowTeamFixturesPage(0); return; }
   }
   lpStatAutoAdvance();
@@ -384,7 +407,7 @@ function _lpStartListScroll(intervalMs, mode, _retryCount = 0, options = {}) {
   });
 }
 // ─── 목록 패널 페이지 전환 ─────────────────────────────────────────────────
-// 큰 카메라 뷰는 같은 경기의 폴링으로 목록이 교체되어도 페이지와 남은 타이머를 유지한다.
+// 카메라 뷰와 대시보드 뷰는 같은 경기의 폴링으로 목록이 교체되어도 페이지와 남은 타이머를 유지한다.
 // 행 높이가 서로 다르므로 고정 행 수로 자르면 교체나 긴 경기 정보가 다음 화면에 걸칠 수 있다.
 // 위쪽 버튼은 패널 종류만 고정한다. 아래쪽 버튼은 해당 목록의 페이지 이동만 멈춘다.
 
@@ -395,14 +418,15 @@ function _lpStartListScroll(intervalMs, mode, _retryCount = 0, options = {}) {
  */
 const _lpPausedPages = new Set();
 /**
- * 카메라 뷰 순환 패널용 페이지 조작부를 만든다. 스탯 패널과 같은 stPageControls()를 쓰고,
+ * 순환 패널용 페이지 조작부를 만든다. 스탯 패널과 같은 stPageControls()를 쓰고,
  * 일시정지 버튼만 _lpPausedPages에 연결한다.
  *
  * 참고:
  *   - 일시정지를 바꾸면 지금 보이는 패널일 때만 _lpAutoStart()로 남은 타이머를 다시 잡는다.
+ *     대시보드 뷰의 타이머는 small-panel-cycle.js가 다시 잡는다.
  *   - 이전/다음 버튼의 동작은 호출자가 onclick을 덮어써서 정한다.
  *
- * @param {string} mode 조작부가 속한 패널 모드(events, hth, fixtures, injuries).
+ * @param {string} mode 조작부가 속한 패널 모드(events, hth, fixtures, injuries, small_events 등).
  * @param {number} index 현재 페이지(0부터).
  * @param {number} count 전체 페이지 수.
  * @param {(index:number)=>void} select 페이지를 고를 때 부를 함수.
@@ -412,19 +436,24 @@ function lpCycleControls(mode,index,count,select) {
   return stPageControls(index,count,select,paused=>{
     if (paused) _lpPausedPages.add(mode);
     else _lpPausedPages.delete(mode);
-    if (_lpStatCycle.mode===mode) _lpAutoStart();
+    if (_lpIsSmallKey(mode)) window.smallPanelCycle?.restart();
+    else if (_lpStatCycle.mode===mode) _lpAutoStart();
   },_lpPausedPages.has(mode));
 }
 
 /**
- * 이벤트·상대전적의 페이지 상태.
+ * 이벤트·타구장 소식·상대전적의 페이지 상태. small_*은 대시보드 뷰의 같은 패널이다.
  *   index   - 지금 보여 주는 페이지(0이 최신).
  *   reverse - 신규 이벤트 직후 오래된 페이지에서 최신 페이지로 거꾸로 읽는 중인지.
  * _lpRenderPages()가 list, nav, rows, pages, observer를 채운다. 목록 요소가 바뀌면 다시 만든다.
  */
 const _lpPages = {
   events: { index: 0, reverse: false },
-  hth: { index: 0 }
+  others: { index: 0 },
+  hth: { index: 0 },
+  small_events: { index: 0, reverse: false },
+  small_others: { index: 0 },
+  small_hth: { index: 0 }
 };
 
 /**
@@ -468,15 +497,16 @@ function _lpMeasurePages(rows, height, gap, uniform = false) {
  * 사용자가 이전/다음 버튼이나 더보기로 페이지를 고른 경우.
  * 거꾸로 읽기와 신규 이벤트 대기를 끝내고, 고른 페이지부터 전환 타이머를 처음부터 다시 잡는다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode _lpPages의 키.
  * @param {number} index 보여 줄 페이지. 범위 밖이면 _lpRenderPages()가 보정한다.
  */
 function _lpSelectPage(mode, index) {
   const state = _lpPages[mode];
   state.index = index;
   state.reverse = false;
-  _lpAuto.pendingNewEventHoldMs = null;
   _lpRenderPages(mode);
+  if (_lpIsSmallKey(mode)) { window.smallPanelCycle?.pageSelected(); return; }
+  _lpAuto.pendingNewEventHoldMs = null;
   _lpAutoStart();
 }
 
@@ -489,17 +519,18 @@ function _lpSelectPage(mode, index) {
  *  2. _lpMeasurePages()로 페이지를 나누고 index를 범위 안으로 보정한다.
  *  3. 행 간격을 정한다.
  *     - 상대전적: 꽉 찬 페이지 기준 간격 하나를 모든 페이지에 쓰고 위에서부터 놓는다.
- *     - 이벤트: 남는 공간이 한 줄 미만이면 행 사이로 고르게 나눈다(space-evenly).
+ *     - 이벤트: 남는 공간이 적으면 이벤트 행 사이에 나눠 넣는다. 구간 구분선 앞뒤는 원래 간격을 유지한다.
  *  4. 다른 페이지의 행은 lp-off-page로 숨기고 버튼 사용 가능 여부와 번호를 맞춘다.
  *
  * 참고:
  *   - 숨은 패널(clientHeight 0)은 측정하지 않는다. 패널이 보이면 다시 불린다.
- *   - 이 함수는 타이머를 만들지 않는다. 전환 예약은 _lpSchedulePage()가 맡는다.
+ *   - 이 함수는 타이머를 만들지 않는다. 전환 예약은 _lpSchedulePage()(대시보드 뷰는 small-panel-cycle.js)가 맡는다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode _lpPages의 키.
  */
 function _lpRenderPages(mode) {
   const state = _lpPages[mode];
+  const isHth = _lpBaseMode(mode) === 'hth';
   const list = _lpEventsScrollEl(mode);
   if (!state) return;
   if (!list?.matches('.ev-list')) {
@@ -525,23 +556,23 @@ function _lpRenderPages(mode) {
     nav.children[2].onclick = () => _lpSelectPage(mode,state.index + 1);
     // 글자 크기, 표시 영역과 경기 정보 줄바꿈이 바뀔 때만 다시 나눈다.
     state.observer = new ResizeObserver(() => {
-      if (list.isConnected && list.closest('.lp-stat') && list.clientHeight) _lpRenderPages(mode);
+      if (list.isConnected && list.closest('.lp-stat, .lp-events-s') && list.clientHeight) _lpRenderPages(mode);
     });
     state.observer.observe(list);
     state.rows.forEach(row => state.observer.observe(row));
   }
   const {rows,nav} = state;
   // 상대전적은 아래에서 행 간격을 직접 정한다. 이전 계산값이 다음 측정의 기준이 되지 않게 지운다.
-  if (mode === 'hth') list.style.removeProperty('row-gap');
+  if (isHth) list.style.removeProperty('row-gap');
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   // 행의 화면 좌표와 같은 단위로 간격도 환산해야 OBS 배율을 줄여도 마지막 행이 잘리지 않는다.
   const height = list.getBoundingClientRect().height;
-  const pages = _lpMeasurePages(rows,height,gap * height / list.clientHeight,mode === 'hth');
+  const pages = _lpMeasurePages(rows,height,gap * height / list.clientHeight,isHth);
   state.pages = pages;
   state.index = Math.min(Math.max(0,state.index),Math.max(0,pages.length - 1));
   const visible = new Set(pages[state.index]);
   // 짧은 마지막 페이지는 그대로 두고, 한 줄 미만으로 남는 여백만 행 사이로 나눈다.
-  if (mode === 'hth') {
+  if (isHth) {
     // 페이지마다 남는 여백을 따로 나누면 간격이 매번 달라진다. 가장 긴 경기로 꽉 찬 한 페이지를
     // 기준으로 간격을 한 번만 정하고, 경기 수가 적은 마지막 페이지도 같은 간격으로 위에서부터 놓는다.
     const per = pages[0]?.length || 1;
@@ -552,7 +583,12 @@ function _lpRenderPages(mode) {
   } else {
     const used = [...visible].reduce((sum,row)=>sum+row.getBoundingClientRect().height,0);
     const slack = (height-used)*list.clientHeight/height - gap*(visible.size-1);
-    list.style.justifyContent = visible.size>1 && slack<height*.25 ? 'space-evenly' : 'flex-start';
+    // 구간 구분선(하프타임, 풀타임)은 원래 간격으로 붙여 두고, 남는 여백은 이벤트 행 사이에만 넣는다.
+    // 구분선 몫의 여백까지 이벤트 사이에 몰면 너무 벌어지므로 맨 아래에 남긴다.
+    const shown = rows.filter(row => visible.has(row));
+    const spread = shown.filter((row,i) => i && ![row,shown[i-1]].some(el => el.matches('.ev-period-marker')));
+    const extra = slack>0 && slack<height*.25 ? Math.floor(slack/(shown.length+1)) : 0;
+    for (const row of rows) row.style.marginTop = extra && spread.includes(row) ? extra+'px' : '';
   }
   for (const row of rows) row.classList.toggle('lp-off-page',!visible.has(row));
   // 패널을 아주 낮게 줄이면 줄바꿈된 행 하나가 목록보다 높을 수 있다. 그 페이지만 세로 스크롤을 허용해
@@ -569,6 +605,29 @@ function _lpRenderPages(mode) {
   state.top = list.scrollTop;
 }
 
+/** 목록의 마지막 페이지 뒤에 다음 패널로 가지 않고 지금 패널을 처음부터 다시 볼지. */
+function _lpLoopsInPlace() {
+  return _lpStatCycle.paused || !_lpIsCycleAutoOn()
+    || (!_lpNewEventReturn && _lpAutoCycleModes().every(mode => mode === _lpStatCycle.mode));
+}
+
+// 패널 위에서 마우스를 마지막으로 움직인 시각. 그대로 두고 방송하는 동안 멈춰 있지 않도록 최근 움직임만 본다.
+let _lpPointerMovedAt = 0;
+const LP_POINTER_HOLD_MS = 2000;
+document.addEventListener('pointermove', event => {
+  if (event.target.closest?.('.lp-stat, .lp-events-s')) _lpPointerMovedAt = Date.now();
+}, { passive: true });
+
+const _lpCameraVisible = () => !!document.getElementById('page-main-big')?.classList.contains('active');
+
+/**
+ * 이벤트나 선수 메뉴, 수정 창이 열려 있거나 누를 줄로 마우스를 옮기는 중인지.
+ * 그 사이에 패널이 바뀌면 다른 줄을 누르게 된다.
+ */
+function _lpIsEditing() {
+  return Date.now() - _lpPointerMovedAt < LP_POINTER_HOLD_MS || !!document.querySelector('.ev-row-menu, .ev-subst-picker-overlay, #pmContainer:not(:empty)');
+}
+
 /**
  * 지금 페이지를 보여 줄 시간을 정하고 다음 페이지(또는 다음 패널)로 넘기는 타이머를 잡는다.
  *
@@ -580,9 +639,9 @@ function _lpRenderPages(mode) {
  *
  * 표시 시간:
  *   stPageIntervalMs()로 그 페이지의 항목 수에 비례해 정한다. 구간 구분 행(하프타임 등)은
- *   읽을 내용이 없으므로 개수에서 뺀다.
+ *   읽을 내용이 없으므로 개수에서 뺀다. 직접 고른 패널은 항목이 적어도 설정한 간격만큼은 보여 준다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode events, others 또는 hth.
  * @param {number} intervalMs 설정한 전환 간격(ms).
  */
 function _lpSchedulePage(mode, intervalMs) {
@@ -590,8 +649,11 @@ function _lpSchedulePage(mode, intervalMs) {
   _lpRenderPages(mode);
   const hold = mode === 'events' && _lpAuto.pendingNewEventHoldMs;
   const count = state.pages?.[state.index]?.filter(row => !row.classList.contains('ev-period-marker')).length;
-  const delay = hold || stPageIntervalMs(intervalMs,count,stListBaselineItems());
-  _lpAuto.timer = setTimeout(() => {
+  const pageMs = stPageIntervalMs(intervalMs,count,stListBaselineItems());
+  const delay = hold || (_lpStatCycle.manual === mode ? Math.max(intervalMs, pageMs) : pageMs);
+  const advance = () => {
+    // 타구장 소식에서 보는 경기는 대시보드 뷰와 같이 쓰므로, 카메라 뷰가 숨어 있는 동안에는 넘기지 않는다.
+    if (_lpIsEditing() || (mode === 'others' && !_lpCameraVisible())) { _lpAuto.timer = setTimeout(advance, LP_EDITING_RECHECK_MS); return; }
     _lpAuto.timer = null;
     const last = (state.pages?.length || 1) - 1;
     const next = hold ? last : state.index + (state.reverse ? -1 : 1);
@@ -610,11 +672,18 @@ function _lpSchedulePage(mode, intervalMs) {
     }
     state.index = 0;
     state.reverse = false;
-    if (_lpStatCycle.paused || !_lpIsCycleAutoOn() || (!_lpNewEventReturn && _lpAutoCycleModes().length === 1)) {
+    // 타구장 소식은 이벤트가 있는 경기를 차례로 모두 보여 준 뒤 다음 패널로 간다.
+    if (mode === 'others') {
+      state.renderedIndex = null;
+      if (window.OtherMatches?.next()) { _lpSchedulePage(mode, intervalMs); return; }
+      if (_lpLoopsInPlace()) window.OtherMatches?.render();
+    }
+    if (_lpLoopsInPlace()) {
       window.evClearBigHeldGlow?.();
       _lpSchedulePage(mode,intervalMs);
     } else lpStatAutoAdvance();
-  },delay);
+  };
+  _lpAuto.timer = setTimeout(advance,delay);
 }
 
 /**
@@ -740,7 +809,7 @@ function _lpAutoStart() {
   _lpAutoClear();
   const pinned = _lpStatCycle.paused;
   const mode = _lpStatCycle.mode;
-  const paged = ['events','hth','fixtures','injuries'].includes(mode);
+  const paged = ['events','others','hth','fixtures','injuries'].includes(mode);
   if (!_lpIsCycleAutoOn() && !(paged && _lpIsStatsAutoSwipeOn())) return;
   if (pinned && !paged) return;
   const modes = pinned || !_lpIsCycleAutoOn() ? [mode] : _lpAutoCycleModes();
@@ -748,12 +817,14 @@ function _lpAutoStart() {
   // 현재 모드가 (체크 해제 등으로) 자동 전환 대상에서 빠져 있으면, 빈/제외된 패널을 잠깐이라도
   // 보여주지 않도록 즉시 첫 허용 모드로 전환한다. lpStatUpdateVisibility()가 화면 갱신 후
   // 다시 _lpAutoStart()를 불러 정상 스케줄을 잡으므로 여기서는 그대로 리턴.
+  // 버튼으로 직접 고른 패널은 자동 전환 대상이 아니어도 한 차례 보여 준 뒤 다음 패널로 넘긴다.
+  if (_lpStatCycle.manual === mode && !modes.includes(mode)) modes.push(mode);
   if (!modes.includes(_lpStatCycle.mode)) {
     _lpStatCycle.mode = modes[0];
     lpStatUpdateVisibility();
     return;
   }
-  if (modes.length < 2 && !['events','hth','injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
+  if (modes.length < 2 && !['events','others','hth','injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
 
   const intervalMs = _lpGetIntervalMs();
   if (_lpPausedPages.has(mode) && !_lpAuto.pendingNewEventHoldMs) {
@@ -775,7 +846,7 @@ function _lpAutoStart() {
         if (_lpAuto.listening) lpStatAutoAdvance();
       }, (intervalMs * stPageMaxStretch() * pages) + 500);
     }
-  } else if (mode === 'events') {
+  } else if (mode === 'events' || mode === 'others') {
     _lpSchedulePage(mode, intervalMs);
   } else if (mode === 'hth') {
     _lpStartHthPagesWhenReady(intervalMs);
@@ -802,6 +873,11 @@ function _lpAutoStart() {
 /** 다음 모드로 전환하고 자동 사이클 재시작 */
 function lpStatAutoAdvance() {
   if (_lpStatCycle.paused || !_lpIsCycleAutoOn()) return;
+  if (_lpIsEditing()) {
+    _lpAutoClear();
+    _lpAuto.timer = setTimeout(lpStatAutoAdvance, LP_EDITING_RECHECK_MS);
+    return;
+  }
   window.evClearBigHeldGlow?.();
   _lpAutoClear();
   // 새 이벤트 표시가 끝나면 중단했던 패널로 복귀한다.
@@ -815,15 +891,15 @@ function lpStatAutoAdvance() {
     _lpEnsureModeReadyUnlessAutoHandled(previous.mode);
     return;
   }
-  const modes = _lpAutoCycleModes();
-  if (modes.length < 2) return;
-  const idx = modes.indexOf(_lpStatCycle.mode);
-  const nextMode = modes[(idx + 1) % modes.length];
+  const nextMode = _lpNextCycleMode();
+  if (!nextMode) return;
   if (nextMode === 'fixtures') _lpStatCycle.fixturesPage = 0;
+  if (nextMode === 'others' && _lpCameraVisible()) window.OtherMatches?.restart();
   // 스탯 모드가 마지막 페이지까지 자동 스와이프된 뒤 다음 모드로 넘어간 것이므로,
   // 한 바퀴 돌아 다시 스탯 모드로 들어올 때는 첫 페이지부터 보여준다.
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
   _lpStatCycle.mode = nextMode;
+  _lpStatCycle.manual = null;
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
   // lpStatUpdateVisibility 내에서 _lpAutoStart() 호출됨
@@ -856,9 +932,11 @@ function lpStatAvailableModes(independent = false) {
   const hasBenchAway = !!(window._lpStatBenchData?.away);
   const hasMatchInfo = !!(window._lpStatMatchInfoAvailable);
   if (hasEvents) modes.push('events');
+  // 같이보기는 자기 목록에 타구장 소식을 따로 넣는다(js/watch/panels.js).
+  if (!independent && window.OtherMatches?.available()) modes.push('others');
   if (hasBenchHome) modes.push('bench_home');
   if (hasBenchAway) modes.push('bench_away');
-  if (window._lpStatInjuryCount > 0 && (independent || typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
+  if (window._lpStatInjuryCount > 0) modes.push('injuries');
   if (hasHth) modes.push('hth');
   if (window.hthCanLoadForFixture?.(window._eventsLastData)) modes.push('fixtures');
   if (hasMatchInfo) modes.push('match_info');
@@ -870,6 +948,7 @@ const _STAT_CYCLE_AUTO_SETTING_KEY = {
   fixtures: 'statCycleModeTeamFixtures',
   stats: 'statCycleModeStats',
   events: 'statCycleModeEvents',
+  others: 'statCycleModeOthers',
   hth: 'statCycleModeHth',
   bench_home: 'statCycleModeBenchHome',
   bench_away: 'statCycleModeBenchAway',
@@ -877,16 +956,17 @@ const _STAT_CYCLE_AUTO_SETTING_KEY = {
   injuries: 'statCycleModeInjuries',
 };
 
-/**
- * lpStatAvailableModes()(= 실제 데이터가 있는 모드) 중, 사용자가 설정 팝업에서
- * "자동 전환 시 표시할 패널" 체크박스로 켜둔 것만 남긴다. 수동 클릭 사이클(lpStatCycleNext)은
- * 이 필터를 타지 않고 lpStatAvailableModes()를 그대로 사용 — 체크 해제는 자동 전환에서
- * 건너뛰는 용도일 뿐, 수동 선택 자체를 막지는 않는다.
- */
-function _lpAutoCycleModes() {
-  const modes = lpStatAvailableModes();
+/** 자동 전환과 버튼 클릭은 켜 둔 패널만 순환하고, 마우스를 올려 여는 목록에는 모두 표시한다. */
+function _lpAutoCycleModes(modes = lpStatAvailableModes()) {
   if (typeof getSetting !== 'function') return modes;
   return modes.filter(mode => getSetting(_STAT_CYCLE_AUTO_SETTING_KEY[mode]) !== 'off');
+}
+/** 목록에서 제외된 패널을 직접 열었을 때도 원래 순서에서 그다음으로 켜진 패널을 찾는다. */
+function _lpNextCycleMode() {
+  const order = lpStatAvailableModes();
+  const enabled = _lpAutoCycleModes(order);
+  const idx = order.indexOf(_lpStatCycle.mode);
+  return [...order.slice(idx + 1), ...order.slice(0, Math.max(0, idx))].find(mode => enabled.includes(mode));
 }
 /**
  * lpStatEnsureModeReady(mode)를 호출하되, 자동 전환이 켜져 있을 때는 건너뛴다.
@@ -947,6 +1027,10 @@ function lpStatUpdateVisibility() {
     el.style.display = mode === 'events' ? '' : 'none';
     if (mode === 'events') requestAnimationFrame(() => window.evRefitPanelRows?.(el));
   });
+  document.querySelectorAll('.lp-stat [data-other-matches-panel]').forEach(el => {
+    el.style.display = mode === 'others' ? '' : 'none';
+  });
+  if (mode === 'others') window.OtherMatches?.render();
   document.querySelectorAll('.lp-stat [data-bench-home-panel]').forEach(el => {
     el.style.display = mode === 'bench_home' ? '' : 'none';
     if (mode === 'bench_home') requestAnimationFrame(() => window.lpBenchCycleRebalance?.(el));
@@ -1042,7 +1126,7 @@ function lpStatShowModeChoices(anchor) {
       _lpStatCycle.fixturesPage = 0;
       _lpAutoClear();
       if (mode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
-      _lpStatCycle.mode = mode;
+      _lpStatCycle.mode = _lpStatCycle.manual = mode;
       lpStatUpdateVisibility();
       _lpEnsureModeReadyUnlessAutoHandled(mode);
     });
@@ -1126,7 +1210,7 @@ function lpStatTogglePause() {
   _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
-  _lpStatCycle.paused = !_lpStatCycle.paused;
+  _lpSetCyclePaused(!_lpStatCycle.paused);
   _lpAutoStart();
   lpStatUpdatePauseBtn();
 }
@@ -1136,6 +1220,8 @@ function lpStatTogglePause() {
 /** 수동으로 다음 가용 패널로 전환한다. 기존 자동 작업을 정리하고 새 모드의 데이터와 순환을 준비한다. */
 function lpStatCycleNext() {
   document.querySelector('.lp-stat-mode-choices')?.remove();
+  const nextMode = _lpNextCycleMode();
+  if (!nextMode) return;
   window.evClearBigHeldGlow?.();
   _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
@@ -1143,11 +1229,8 @@ function lpStatCycleNext() {
   _lpStatCycle.fixturesPage = 0;
   // 수동 클릭 시 자동 타이머 초기화 후 수동 전환
   _lpAutoClear();
-  const modes = lpStatAvailableModes();
-  const idx = modes.indexOf(_lpStatCycle.mode);
-  const nextMode = modes[(idx + 1) % modes.length];
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
-  _lpStatCycle.mode = nextMode;
+  _lpStatCycle.mode = _lpStatCycle.manual = nextMode;
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
 }
@@ -1155,17 +1238,16 @@ function lpStatCycleNext() {
 /** 경기 전환 시 자동 작업·일시정지·벤치 데이터를 초기화하고 스탯을 우선으로 가용 패널을 표시한다. */
 function lpStatReset() {
   _lpPausedPages.clear();
-  _lpInjuries.index = _lpPages.events.index = _lpPages.hth.index = 0;
-  // 경기가 바뀌면 이전 경기의 스크롤 위치를 이어 가지 않는다.
-  _lpPages.events.renderedIndex = _lpPages.hth.renderedIndex = null;
+  _lpInjuries.index = 0;
+  // 경기가 바뀌면 이전 경기의 페이지와 스크롤 위치를 이어 가지 않는다.
+  for (const state of Object.values(_lpPages)) Object.assign(state, { index: 0, renderedIndex: null, reverse: false });
   window.evClearBigHeldGlow?.();
-  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
   _lpStatCycle.fixturesPage = 0;
   _lpAutoClear();
   _lpStatCycle.mode = 'stats';
-  _lpStatCycle.paused = false;
+  _lpSetCyclePaused(false);
   window._lpStatBenchData = null;
   lpStatUpdateVisibility();
 }
@@ -1229,7 +1311,7 @@ function _lpRebindPanelScroll(event, mode) {
   _lpSetEventsScrollTop(next, top);
   _lpBindEventsScrollInterruption(next);
 }
-for (const mode of ['events','hth']) {
+for (const mode of ['events','others','hth']) {
   document.addEventListener(mode+'-panel:rendered', event => {
     if (event.target.closest('.lp-stat') && _lpStatCycle.mode === mode) _lpRenderPages(mode);
   });
@@ -1258,7 +1340,8 @@ document.addEventListener('settings:change', e => {
     _lpPages.events.reverse = false;
     _lpNewEventReturn = null;
     _lpAuto.pendingNewEventHoldMs = null;
-    if (cat === 'statCycleAuto') _lpStatCycle.paused = false;
+    if (cat === 'statCycleAuto') _lpSetCyclePaused(false);
+    _lpStatCycle.manual = null;
     _lpAutoClear();
     lpStatUpdateVisibility();
     lpStatUpdateBtn();
@@ -1276,10 +1359,15 @@ window.lpStatCancelPanelScrollByUser = container => {
   if (_lpAuto.scrollEl && container?.contains?.(_lpAuto.scrollEl)) _lpCancelEventsScrollByUser();
 };
 window.lpStatCycleNext = lpStatCycleNext;
+/** 타구장 소식 목록에서 경기를 골랐을 때 그 경기의 첫 페이지부터 다시 시간을 잰다(other-matches-panel.js). */
+window.lpStatOtherMatchPicked = () => {
+  if (_lpStatCycle.mode === 'others') _lpSelectPage('others', 0);
+  if (window._hthState?.mode === 'others') _lpSelectPage(_LP_SMALL_PREFIX + 'others', 0);
+};
 window.lpStatShowTeamFixturesPage = index => {
   _lpAutoClear();
   _lpStatCycle.mode = 'fixtures';
-  _lpStatCycle.fixturesPage = index === 1 ? 1 : 0;
+  _lpStatCycle.fixturesPage = Math.min(Math.max(0, Number(index) || 0), (window.teamFixturesPageCount?.() || 2) - 1);
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
 };

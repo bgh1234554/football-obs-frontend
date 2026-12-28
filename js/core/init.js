@@ -16,38 +16,35 @@
   // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
   // 1. LocalStorage에서 상태 복원
-  restore();
+  //    점수판이 여러 개면 createBoardRoot로 나머지 점수판 화면을 만든다.
+  //    별도 창에서는 선택된 점수판 하나만 띄우고 나머지 저장값은 그대로 둔다.
+  restore(window.__POPOUT_MODE__ ? null : createBoardRoot);
   initFsmThemeSelect();
-  window.autoApplyTemplateByLeagueId(state.leagueId, state.leagueLogoUrl || null);
+  boards.forEach(board => withBoard(board, () => {
+    if (!Object.hasOwn(FSM_THEMES, state.fsmTheme)) state.fsmTheme = 'auto';
+    window.autoApplyTemplateByLeagueId(state.leagueId, state.leagueLogoUrl || null);
+  }));
   // 폰트 완료 콜백이 init.js 로딩보다 빨라도 저장 상태 복원 전에는 표시하지 않는다.
   fsmInitialStateReady = true;
   // 1-1. 수동 모드 상태 UI 반영
   if(state.manualMode){
     if(el.manualModeToggle) el.manualModeToggle.checked = true;
-    if(el.manualSection) el.manualSection.classList.add('visible');
+    showManualSection(true);
     syncManualInputs();
   }
   // 3. 시계 텍스트 초기화 및 전체 렌더
-  el.clock.textContent = fmtClock(state.seconds);
-  render();
+  boards.forEach(board => withBoard(board, () => {
+    refreshClockText();
+    render();
+  }));
   // 4. 배율은 DOM이 렌더된 뒤 적용해야 scrollHeight가 정확함
   requestAnimationFrame(initBoardScale);
 
   // 5. 창 크기 변경 시 (개발자도구 열고닫기 포함) 득점자 note 위치 재계산
-  window.addEventListener('resize', () => autoLayoutNotes());
-  if (window.ResizeObserver) {
-    const board = $('board');
-    if (board) {
-      // 전환 애니메이션 중에는 위치만 따라가고 끝난 뒤 한 번 피팅한다(render.js autoLayoutNotesOnResize).
-      const noteLayoutObserver = new ResizeObserver(() => autoLayoutNotesOnResize());
-      noteLayoutObserver.observe(board);
-      // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
-      const wrap = $('boardStageWrap');
-      if (wrap) noteLayoutObserver.observe(wrap);
-      board.querySelectorAll('.scoreboard-main, .scoreboard-timer, .time, .extra-time')
-        .forEach(node => noteLayoutObserver.observe(node));
-    }
-  }
+  window.addEventListener('resize', () => forEachStagedBoard(autoLayoutNotes));
+  // 1번 점수판과 스테이지 폭을 감지한다. 더 만든 점수판은 render.js가 boards:change를 받아 연결한다.
+  watchBoardLayout(boards[0]);
+  boardNoteObserver?.observe(boardStageWrap);
 
   /** about.md 파일을 fetch하여 markdown-it으로 파싱 + DOMPurify로 sanitize 후 about-rendered에 삽입 */
   const aboutEl = document.getElementById('about-rendered');
@@ -74,7 +71,7 @@
     const groups = [
       ['start', '시작하기'], ['broadcast', 'OBS 송출 환경'],
       ['guide', '데이터 안내'], ['keys', '단축키'],
-      ['scoreboard', '점수판 조작 메뉴'],
+      ['scoreboard', '점수판 조작 메뉴'], ['boards', '여러 경기 띄우기'],
       ['main', '중계 화면'], ['watch', '같이보기'], ['settings', '설정'], ['theme', '테마'],
       ['schedule', '일정 확인'], ['tactics', '전술판'], ['advanced', '고급'], ['info', '문의 / 기타'],
     ];
@@ -105,6 +102,7 @@
           : ['주요-안내-사항', '데이터가-없거나-잘못-표시될-때'].includes(title) ? 'guide'
           : title === '주요-키보드-단축키' ? 'keys'
           : title === '점수판-조작-메뉴' ? 'scoreboard'
+          : title === '여러-경기-띄우기' ? 'boards'
           : title.startsWith('고급-팁') ? 'advanced' : 'info';
       } else if (featureSection && node.tagName === 'H3') {
         const title = aboutSlug(node.textContent);
@@ -208,6 +206,8 @@
       nav.append(item);
     }
     function scrollToHeading(heading) {
+      // 접힌 설명이나 다른 방법 탭 안에 있으면 펼친 뒤 위치를 잰다.
+      window.aboutBlocks.reveal(heading);
       const rect = scrollPane.getBoundingClientRect();
       const scale = rect.height / scrollPane.offsetHeight || 1;
       scrollPane.scrollTop += (heading.getBoundingClientRect().top - rect.top) / scale - 12;
@@ -225,7 +225,7 @@
     start.prepend(...aboutEl.children);
     aboutEl.append(...[...sections.values()].map(item => item.panel));
     select(start);
-    return { select, scrollToHeading };
+    return { select, scrollToHeading, panels: [...sections.values()] };
   }
 
   /**
@@ -288,6 +288,8 @@
             },
           });
         });
+        // 접기·단계·방법별 탭 블록 (about-blocks.js)
+        window.aboutBlocks.use(md, containerPlugin);
       }
 
       // 5) 마크다운 → HTML → DOMPurify 정화 (custom-block 클래스 등은 ALLOWED_ATTR로 보존).
@@ -299,11 +301,16 @@
         image.loading = 'lazy';
         image.decoding = 'async';
       });
+      window.aboutBlocks.enhance(aboutEl);
 
       // 3) 내부 앵커(#section) 클릭은 hash routing과 충돌하지 않게 직접 가로채 scroll.
       const pageAbout = document.getElementById('page-about');
       const scrollPane = pageAbout?.querySelector('.panelBody');
       const tabs = buildAboutTabs(scrollPane);
+      window.initAboutSearch(tabs.panels, (panel, element) => {
+        tabs.select(panel, { resetScroll: false });
+        tabs.scrollToHeading(element);
+      });
       const allHeadings = Array.from(aboutEl.querySelectorAll('h1,h2,h3,h4,h5,h6'));
       aboutEl.querySelectorAll('a[href^="#"]').forEach(a => {
         a.addEventListener('click', e => {

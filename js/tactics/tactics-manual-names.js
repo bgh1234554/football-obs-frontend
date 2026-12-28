@@ -327,6 +327,7 @@ function openTacticsNamesPanel(preferredSide, page = 'start') {
 function closeTacticsNamesPanel() {
   const backdrop = document.getElementById('tacticsNamesBackdrop');
   if (!backdrop) return;
+  if (!switchingRosterTeam) rosterInputDirty = false;
   if (lineupPanelState.currentEditor) {
     lineupPanelState.currentEditor = null;
     backdrop.classList.remove('is-draft');
@@ -1011,7 +1012,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (event.target.id === 'tacticsNamesClose' || event.target.id === 'tacticsNamesCancel') {
-    closeTacticsNamesPanel();
+    dismissRosterInput(closeTacticsNamesPanel);
     return;
   }
   if (event.target.id === 'tacticsNamesSave') {
@@ -1023,7 +1024,7 @@ document.addEventListener('click', event => {
     return;
   }
   const backdrop = document.getElementById('tacticsNamesBackdrop');
-  if (backdrop && event.target === backdrop) closeTacticsNamesPanel();
+  if (backdrop && event.target === backdrop) dismissRosterInput(closeTacticsNamesPanel);
 });
 
 /**
@@ -1082,7 +1083,7 @@ document.addEventListener('change', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && isTacticsNamesPanelOpen()) {
     event.preventDefault();
-    closeTacticsNamesPanel();
+    dismissRosterInput(closeTacticsNamesPanel);
   }
 });
 

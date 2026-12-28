@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -140,7 +140,6 @@ const { openPage, settle } = require('../tactics/helpers');
     });
     assert.equal(pitch.initial, 'green'); assert.equal(pitch.dark, 'black'); assert.equal(pitch.restored, 'blue');
     assert.equal(pitch.lineup, pitch.tactics, '라인업과 전술판은 같은 모드의 피치 선택을 사용합니다.');
-    await page.screenshot({ path: 'screenshots/tests/ui-mode-settings-light.png' });
 
     await page.locator('#settingsBgPresetOpen').click();
     const gallery = page.locator('#backgroundPicker');
@@ -152,13 +151,11 @@ const { openPage, settle } = require('../tactics/helpers');
     assert(offAlignment < 1, '사용 안 함의 아이콘과 텍스트는 세로 가운데를 맞춥니다.');
     await gallery.locator('[data-bg-choice="stadium"]').click();
     assert.equal(await page.evaluate(() => getSetting('bgPreset')), before.preset, '미리보기는 실제 설정을 바꾸지 않습니다.');
-    await page.screenshot({ path: 'screenshots/tests/background-gallery-light.png' });
     const preview = gallery.locator('.bg-picker-preview-image');
     await preview.dblclick();
     await page.waitForFunction(() => document.fullscreenElement || document.querySelector('#backgroundPicker').classList.contains('is-preview-fullscreen'));
     assert.equal(await preview.evaluate(node => getComputedStyle(node).backgroundSize), 'contain', '전체화면에서는 배경 전체를 잘리지 않게 보여줍니다.');
     assert.equal(await page.evaluate(() => getSetting('bgPreset')), before.preset);
-    await page.screenshot({ path: 'screenshots/tests/background-preview-fullscreen.png' });
     await gallery.locator('.bg-picker-preview-exit').click();
     await page.waitForFunction(() => !document.fullscreenElement && !document.querySelector('#backgroundPicker').classList.contains('is-preview-fullscreen'));
     assert.equal(await gallery.evaluate(dialog => dialog.open), true);
@@ -176,7 +173,6 @@ const { openPage, settle } = require('../tactics/helpers');
     await page.locator('#settingsCloseBtn').click();
     for (const layout of ['main-big', 'main-small']) {
       await page.evaluate(layout => activatePage(layout), layout); await settle(page);
-      await page.screenshot({ path: `screenshots/tests/ui-mode-light-${layout}.png` });
     }
     await page.reload();
     assert.equal(await page.evaluate(() => getSetting('uiMode')), 'light');
@@ -197,7 +193,6 @@ const { openPage, settle } = require('../tactics/helpers');
     }
     await openSettings();
     await page.locator('#settingsBgPresetOpen').click();
-    await page.screenshot({ path: 'screenshots/tests/background-gallery-dark.png' });
     await page.locator('[data-bg-choice="sky-glass"]').click();
     await page.locator('#backgroundPickerApply').click();
     assert.equal(await page.evaluate(() => getSetting('bgPreset')), 'sky-glass');
@@ -221,12 +216,10 @@ const { openPage, settle } = require('../tactics/helpers');
     assert.equal(modes.lightAlpha, 25); assert.equal(modes.darkAlpha, 37); assert.equal(modes.restored, 12);
     await page.locator('#settingsCloseBtn').click();
     await page.evaluate(() => setSetting('panelAlpha', 0));
-    await page.screenshot({ path: 'screenshots/tests/ui-mode-light-mood.png' });
     await page.setViewportSize({ width: 740, height: 760 });
     await openSettings(); await page.locator('#settingsBgPresetOpen').click();
     const fits = await gallery.evaluate(dialog => { const r = dialog.getBoundingClientRect(); return r.width <= innerWidth && r.height <= innerHeight; });
     assert(fits, '작은 화면에서도 배경 갤러리는 화면 안에 있어야 합니다.');
-    await page.screenshot({ path: 'screenshots/tests/background-gallery-narrow.png' });
     await page.keyboard.press('Escape');
     await page.locator('#settingsCloseBtn').click();
     await page.setViewportSize({ width: 1920, height: 1080 });
@@ -239,7 +232,7 @@ const { openPage, settle } = require('../tactics/helpers');
       return route.fulfill({ body: fs.readFileSync(file), contentType: { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' }[path.extname(file)] || 'application/octet-stream' });
     });
     await page.evaluate(() => setSetting('popoutModals', 'on'));
-    await page.locator('.float-hamburger').click();
+    await page.locator('#tabsBar').click();
     const [popup] = await Promise.all([page.waitForEvent('popup'), page.locator('#settingsGearBtn').click()]);
     await popup.waitForLoadState();
     await popup.locator('[data-sp-tab="background"]').click();
@@ -248,7 +241,6 @@ const { openPage, settle } = require('../tactics/helpers');
     await popup.locator('[data-settings-select="uiMode"]').selectOption('light');
     await page.waitForFunction(() => document.documentElement.dataset.uiMode === 'light');
     await popup.locator('#settingsBgPresetOpen').click();
-    await popup.screenshot({ path: 'screenshots/tests/background-gallery-popout.png' });
     assert.equal(await popup.locator('#backgroundPicker').evaluate(dialog => dialog.open), true);
     await popup.keyboard.press('Escape');
     assert.equal(popup.isClosed(), false);
@@ -347,7 +339,6 @@ async function verifyEventPalette(page, fixture) {
       }
     }
   }
-  fs.writeFileSync('screenshots/tests/event-palette-results.json', JSON.stringify({ cases, failures }, null, 2));
   assert.deepEqual(failures, [], '모든 이벤트 종류의 배지·시간·선수·사유가 실제 합성 배경에서 읽혀야 합니다.');
 }
 
@@ -384,7 +375,6 @@ async function verifyStatsOutlines(page, fixture) {
     }
     return result;
   }, fixture);
-  fs.writeFileSync('screenshots/tests/stats-outline-results.json', JSON.stringify(results, null, 2));
   for (const result of results) {
     if (result.zeroShadows) { assert(result.zeroShadows.every(shadow => shadow.includes('inset')), '0:0 중립 막대도 패널에 묻히면 테두리가 필요합니다.'); continue; }
     assert(result.matching.length > 0);
@@ -418,7 +408,6 @@ async function verifyComponentColorPairs(page, fixture) {
       color: getComputedStyle(node).color, contrast: teamColorContrastRatio(getComputedStyle(node).color, teamPanelBackground(node)),
     })));
     assert(wins.length > 0 && wins.every(item => item.contrast >= 4.5), '승리 배지의 글자는 배지 배경과 대비가 충분해야 합니다.');
-    await page.locator('.lp-events-s').screenshot({ path: `screenshots/tests/color-pairs-${mode}-fixtures.png` });
     await page.locator('.lp-events-s [data-team-fixtures-panel] [data-small-panel-mode="events"]').click();
     await page.evaluate(() => {
       const event = { type: 'Card', detail: 'Yellow Card', side: 'home',
@@ -432,7 +421,6 @@ async function verifyComponentColorPairs(page, fixture) {
     const regular = await resetContrast();
     await reset.hover(); const hovered = await resetContrast();
     assert(regular >= 4.5 && hovered >= 4.5, '활성 초기화 버튼은 기본·호버 상태에서 모두 읽혀야 합니다.');
-    await page.locator('.ev-subst-picker-modal').screenshot({ path: `screenshots/tests/color-pairs-${mode}-event-edit.png` });
     await page.locator('.ev-subst-picker-close').click();
     await page.evaluate(async () => {
       fetchPlayerStats = async () => ({ player: { name: '검증 선수' }, statistics: {
@@ -447,7 +435,6 @@ async function verifyComponentColorPairs(page, fixture) {
       return { color: style.color, contrast: Math.min(...surfaces.map(background => teamColorContrastRatio(style.color, background))) };
     }));
     assert(cards.length > 0 && cards.every(item => item.contrast >= 4.5), '경고·퇴장 배지의 숫자는 모드 본문색과 별도로 읽혀야 합니다.');
-    await page.locator('.pm-modal').screenshot({ path: `screenshots/tests/color-pairs-${mode}-season.png` });
     await page.evaluate(() => pmHideAll());
     results.push({ mode, wins, regular, hovered, cards });
   }
@@ -485,5 +472,4 @@ async function verifyComponentColorPairs(page, fixture) {
     window.resolveScoreaxisStandingsEmbeds = window._paletteOriginalEmbeds;
     scoreaxisStandingsReset();
   });
-  fs.writeFileSync('screenshots/tests/component-color-pairs.json', JSON.stringify({ results, brightPanel, frameStyles }, null, 2));
 }

@@ -1,18 +1,16 @@
-@import url('./result_style_LIGUE1.css');
-
 /* 리그앙 배치를 유지하고 중앙과 팀명·시계의 색상을 서로 바꿉니다. */
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="ligamx"]) .scoreboard-main {
     background: linear-gradient(#54E663, #54E663) center / var(--fsm-center-background-width) 48px no-repeat;
 }
-.fsm-board :is(.teams-left, .teams-right) { position: relative; background: #002237; }
-.fsm-board .team-name { color: #54E663; }
-.fsm-board :is(.text, .score) { text-shadow: none; }
-.fsm-board :is(.team-score, #team-score-left, #team-score-right, .score-div) {
+.fsm-board:where([data-fsm-theme="ligamx"]) :is(.teams-left, .teams-right) { position: relative; background: #002237; }
+.fsm-board:where([data-fsm-theme="ligamx"]) .team-name { color: #54E663; }
+.fsm-board:where([data-fsm-theme="ligamx"]) :is(.text, .score) { text-shadow: none; }
+.fsm-board:where([data-fsm-theme="ligamx"]) :is(.team-score,:is(#team-score-left,[data-fsm-part="team-score-left"]),:is(#team-score-right,[data-fsm-part="team-score-right"]), .score-div) {
     background: #54E663; color: #002237;
 }
-.fsm-board .epl-lion { object-fit: contain; }
-.fsm-board .time { background: #002237; color: #54E663; }
-.fsm-board .extra-time { background: #000300; color: #ffffff; }
+.fsm-board:where([data-fsm-theme="ligamx"]) .epl-lion { object-fit: contain; }
+.fsm-board:where([data-fsm-theme="ligamx"]) .time { background: #002237; color: #54E663; }
+.fsm-board:where([data-fsm-theme="ligamx"]) .extra-time { background: #000300; color: #ffffff; }
 
 /* 라리가와 같이 점수 옆에 주색·번호색을 위아래 절반씩 표시합니다. */
-.fsm-board .team-color { display: block; width: 8px; height: 48px; }
+.fsm-board:where([data-fsm-theme="ligamx"]) .team-color { display: block; width: 8px; height: 48px; }

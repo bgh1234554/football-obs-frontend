@@ -1,6 +1,7 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -8,7 +9,7 @@ const { openPage, settle } = require('../tactics/helpers');
     const page = await openPage(browser, { dpr: 1, platform: 'Win32', viewport: { width: 1920, height: 1080 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+    const themes = fsmTestThemes(['romanian', 'ligamx', 'laliga2', 'eflleaguetwo', 'fnl2a']);
     for (const theme of themes) {
       await page.evaluate(theme => {
         state.half = 'PK'; state.homeName = 'HOME'; state.awayName = 'AWAY';

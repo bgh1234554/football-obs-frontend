@@ -119,7 +119,7 @@ const BACKGROUND_PRESET_IMAGES = {
 
 // 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
 const WATCH_PANELS = {
-  stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
+  stats:'경기 스탯', events:'이벤트', others:'타구장 소식', bench_home:'홈 교체', bench_away:'원정 교체',
   injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근/예정 경기', match_info:'경기 정보'
 };
 const WATCH_SETTINGS = {
@@ -154,6 +154,7 @@ const WATCH_SETTINGS = {
   watchBoardScale: [4,'점수판 크기',85,50,180,1,'%'],
   watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
   watchAlertScale: [4,'알림 크기',100,75,250,5,'%'],
+  watchOthers: [4,'경기 점수 목록','on',{on:'ON',off:'OFF'}],
   // 영상 자리 배경: 경기 영상이 들어갈 자리임을 보여 주고, 점수판을 켜 캠·광고를 넣을 때도 바탕이 된다.
   // 이미지·팀 컬러·배경 색은 설정 팝업 '배경' 탭 값을 그대로 쓰고(body::before와 같은 CSS 변수),
   // 표시 여부와 투명도만 따로 둔다. OBS에서 중계 영상 위에 브라우저 소스를 올리면 이 자리만 비워야 하기 때문.
@@ -213,6 +214,7 @@ const SETTINGS_DEFAULTS = {
   // 애초에 제외되므로, 이 토글은 "데이터는 있지만 자동 전환에서는 보고 싶지 않은" 패널 제외용.
   statCycleModeStats: 'on',
   statCycleModeEvents: 'on',
+  statCycleModeOthers: 'on', // 타구장 소식(다른 점수판의 경기)
   statCycleModeHth: 'on',
   statCycleModeTeamFixtures: 'on',
   statCycleModeBenchHome: 'on',
@@ -504,6 +506,7 @@ const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
   "statCycleAuto": "on",
   "statCycleModeStats": "on",
   "statCycleModeEvents": "on",
+  "statCycleModeOthers": "off",
   "statCycleModeHth": "on",
   "statCycleModeTeamFixtures": "on",
   "statCycleModeBenchHome": "on",
@@ -709,7 +712,7 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
   'noteShowRedCards', 'scoreboardSubs', 'greenscreen', 'bigPanelLinked',
-  'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeHth', 'statCycleModeTeamFixtures',
+  'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeOthers', 'statCycleModeHth', 'statCycleModeTeamFixtures',
   'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeMatchInfo', 'statCycleModeInjuries',
   'popoutModals',
 ]);
@@ -1691,15 +1694,32 @@ function bindPanelFontTitle(title, category) {
   title.title = '클릭하여 글자 크기·투명도 조절';
 }
 let panelFontPopup = null;
+/** 자동 전환에서만 제외한 패널은 제목 메뉴로 직접 복구하는 경로도 안내한다. */
+function offerPanelUndo(category, { label, cycle }) {
+  const { on, off } = getSwitchSides(category);
+  const group = cycle ? '순환할 패널' : '카메라 뷰 패널 표시';
+  const path = `설정 → 패널/스탯 → ${group} → ${label}`;
+  const message = cycle
+    ? [`이제 패널을 전환할 때 ‘${label}’ 패널을 건너뜁니다. 제목 메뉴나 설정에서 다시 켤 수 있습니다.`,
+       `• 패널 전환 버튼에 마우스 올리기 → ${label} → 제목 메뉴 → 패널 순환에 포함`,
+       `• ${path}`].join('\n')
+    : `${label} 패널을 숨겼습니다.\n${path}에서 다시 켤 수 있습니다.`;
+  window.boardEditing.offerUndo(message, () => setSetting(category, on), () => getSetting(category) === off, category);
+}
 /** 빠른 메뉴에서도 설정창과 같은 토글·저장·동기화를 사용한다. */
-function createQuickSettingRow(category, compact = false) {
-  const sourceCategory = category === 'lineupShowFormationButton' ? 'lineupHideInitial' : category;
+function createQuickSettingRow(category, compact = false, panel = null) {
+  // 패널별 설정은 설정 창에서 한 줄에 모아 두므로 빠른 메뉴에는 일반 ON/OFF 행을 사용한다.
+  const sourceCategory = panel ? 'statCycleAuto' : category === 'lineupShowFormationButton' ? 'lineupHideInitial' : category;
   const source = document.querySelector(`#settingsBackdrop input[data-settings-cat="${sourceCategory}"]`).closest('.sp-row');
   const row = document.createElement('div');
   row.className = 'sp-row quick-setting-row';
   row.append(source.querySelector('.sp-row-label').cloneNode(true), source.querySelector('.sp-toggle-cluster').cloneNode(true));
   const input = row.querySelector('input');
   input.dataset.settingsCat = category;
+  if (panel) {
+    row.querySelector('.sp-label-main').textContent = panel.cycle ? '패널 순환에 포함' : panel.label + ' 표시';
+    row.querySelector('.sp-label-sub')?.remove();
+  }
   if (category === 'lineupShowFormationButton') {
     row.classList.add('quick-formation-setting');
     row.querySelector('.sp-label-main').textContent = '포메이션 설정 버튼';
@@ -1723,7 +1743,10 @@ function createQuickSettingRow(category, compact = false) {
   input.checked = getSetting(category) === getSwitchSides(category).on;
   input.addEventListener('change', () => {
     const { off, on } = getSwitchSides(category);
-    setSetting(category, input.checked ? on : off);
+    const enabled = input.checked;
+    if (!setSetting(category, enabled ? on : off) || !panel) return;
+    closePanelFontPopup();
+    if (!enabled) offerPanelUndo(category, panel);
   });
   return row;
 }
@@ -1740,6 +1763,7 @@ function syncPanelFontPopup() {
   panelFontPopup._syncToken?.();
   panelFontPopup._syncTransparency?.();
   const category = panelFontPopup.dataset.category;
+  if (category === 'panelAlpha') return;
   const value = Number(getSetting(category));
   panelFontPopup.querySelector('input').value = String(value);
   panelFontPopup.querySelector('output').textContent = `${value}${category === 'eventSpotlightScale' ? '%' : 'px'}`;
@@ -1747,7 +1771,8 @@ function syncPanelFontPopup() {
 function openPanelFontPopup(title, clickPoint = null) {
   const category = title.dataset.panelFont;
   const isSpotlight = category === 'eventSpotlightScale';
-  if (!PANEL_FONT_SETTINGS.includes(category) && !isSpotlight) return;
+  const isFan = category === 'panelAlpha';
+  if (!PANEL_FONT_SETTINGS.includes(category) && !isSpotlight && !isFan) return;
   const source = document.querySelector(`input[data-settings-slider="${category}"]`);
   if (!source) return;
   if (panelFontPopup?._anchor === title) { closePanelFontPopup(); return; }
@@ -1759,7 +1784,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   if (title.closest('#benchPanel, #injuryPanel')) popup.dataset.rebalance = 'small-bench';
   popup._anchor = title;
   popup.setAttribute('role', 'dialog');
-  popup.setAttribute('aria-label', isSpotlight ? '신규 이벤트 표시 크기' : '패널 글자 크기');
+  popup.setAttribute('aria-label', isSpotlight ? '신규 이벤트 표시 크기' : isFan ? '팬 반응 패널 설정' : '패널 글자 크기');
   const cluster = document.createElement('label');
   cluster.className = 'sp-slider-cluster';
   const input = document.createElement('input');
@@ -1786,8 +1811,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   heading.title = source.closest('.sp-row')?.querySelector('.sp-label-sub')?.textContent.trim() || '';
   heading.textContent = isSpotlight ? '신규 이벤트 표시 크기' : category === 'lineupNameSize' ? '선발 라인업 이름 크기'
     : ['benchInjuryNameSize', 'eventNameSize'].includes(category) ? '이름 크기' : '글자 크기';
-  popup.append(heading);
-  popup.append(cluster, reset);
+  if (!isFan) popup.append(heading, cluster, reset);
   const nameSettings = category === 'lineupNameSize' ? ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode']
     : category === 'benchInjuryNameSize' ? ['roster'] : category === 'eventNameSize' ? ['event', 'eventHideInitial'] : [];
   if (nameSettings.length) popup.classList.add('has-name-settings');
@@ -1850,9 +1874,16 @@ function openPanelFontPopup(title, clickPoint = null) {
   }
   popup.classList.add('has-name-settings');
   nameSettings.forEach(setting => popup.append(createQuickSettingRow(setting, true)));
+  // 이벤트와 타구장 소식, 양 팀 교체 명단은 글자 설정만 공유하고 자동 전환 여부는 각각 저장한다.
+  if (title.closest('.layout-big')) {
+    const mode = title.closest('.lp-stat') && _lpStatCycle.mode;
+    const key = mode ? _STAT_CYCLE_AUTO_SETTING_KEY[mode] : isFan ? 'fanReaction' : 'bigLineupVisible';
+    const label = mode ? _STAT_CYCLE_LABELS[mode] : isFan ? '팬 반응' : '라인업';
+    if (key) popup.append(createQuickSettingRow(key, true, { label, cycle: !!mode }));
+  }
   (document.fullscreenElement || document.body).append(popup);
   panelFontPopup = popup;
-  nameSettings.forEach(syncSwitchUi);
+  popup.querySelectorAll('input[data-settings-cat]').forEach(toggle => syncSwitchUi(toggle.dataset.settingsCat));
   syncPanelFontPopup();
   const rect = title.getBoundingClientRect();
   // 긴 경기장 외곽선은 아래 끝이 아니라 실제 누른 지점 옆에 메뉴를 엽니다.
@@ -1863,7 +1894,7 @@ function openPanelFontPopup(title, clickPoint = null) {
   popup.style.left = `${point.x}px`;
   popup.style.top = `${point.y}px`;
   if (typeof pmClampPopupToViewport === 'function') pmClampPopupToViewport(popup);
-  input.focus({ preventScroll: true });
+  popup.querySelector('input:not(:disabled)')?.focus({ preventScroll: true });
 }
 document.addEventListener('click', event => {
   if (event.target.closest('button, a, input, select, [data-team-nickname-side], [data-team-nickname-key]')) return;
@@ -2653,7 +2684,7 @@ function shouldKeepLineupInitial(shortName, bases = lineupInitialCollisionBaseNa
  *    단, 양 팀 선발+교체 전체에서 이니셜을 제거했을 때 동명이인이 생기면 식별을 위해 이니셜을 유지.
  *    long 모드에선 hideInitial 무시(풀네임 형식이 깨짐).
  */
-function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
+function pickName(player, category, { preserveSurnameBreaks = false, forceShort = false } = {}) {
   if (!player) return '';
   // 포메이션 pill만 원본 경계를 받아 피팅 단계에서 사용한다.
   const display = preserveSurnameBreaks ? formatLatinPlayerName : formatPlayerDisplayName;
@@ -2678,7 +2709,7 @@ function pickName(player, category, { preserveSurnameBreaks = false } = {}) {
   const displayShortName = shouldHideInitial && !shouldKeepLineupInitial(shortName)
     ? stripLeadingLineupInitial(shortName) || shortName
     : shortName;
-  if (isLongName(category) && longName) return display(longName);
+  if (!forceShort && isLongName(category) && longName) return display(longName);
   // 이니셜 포함 shortname도 다른 선수와 동일하면 풀네임으로
   if (longName && (category === 'lineup' || category === 'roster')) {
     const normDisplay = normalizePlayerShortName(displayShortName);
@@ -2704,6 +2735,7 @@ function stripLeadingLineupInitial(name) {
 /** 설정 팝업 오픈. 사이드바가 열려있으면 먼저 닫고, 백드롭에 .open 추가. 탭 섹션 높이 일괄화도 같이 호출. */
 function openSettingsPopup() {
   if (typeof closeSidebar === 'function') closeSidebar();
+  window.flushSelectedPanels?.();
   const backdrop = document.getElementById('settingsBackdrop');
   if (backdrop) backdrop.classList.add('open');
   syncAllSettingsUi();
@@ -2789,7 +2821,9 @@ function syncGroupedSettingExamples() {
 // 별도 문서에서 운영 화면의 CSS와 렌더 함수를 재사용하여 설정 창의 스타일 간섭을 막는다.
 function renderSettingsLiveExample(container, category) {
   if (typeof buildLineupNodePairHtml !== 'function' || typeof evCreateRow !== 'function') return;
-  const loadedBoard = category === 'teamName' && !!lineupPanelState.lastFixture?.matchInfo?.fixtureId;
+  // 점수판이 여러 개면 패널에 남은 직전 경기가 아니라 선택한 점수판에 경기가 있는지를 본다. 수동 점수판은 경기 없이도 보여 준다.
+  const loadedBoard = category === 'teamName' && (!!state.manualMode
+    || !!(boards.length > 1 ? selectedBoard().poll.data : lineupPanelState.lastFixture)?.matchInfo?.fixtureId);
   if (category === 'teamName' && !loadedBoard) {
     container.classList.add('sp-preview-empty');
     container.textContent = '경기를 불러오면 점수판 예시가 표시됩니다.';
@@ -2797,7 +2831,9 @@ function renderSettingsLiveExample(container, category) {
     return;
   }
   container.classList.remove('sp-preview-empty');
-  const boardTheme = loadedBoard ? document.querySelector('#fsm-theme-link')?.href : 'fallback-default';
+  // 선택된 점수판 테마에 필요한 CSS 목록(기반 파일부터). 테마 CSS가 기반 파일을 @import하지 않고 따로 붙으므로 목록 전체를 쓴다.
+  const boardThemeChain = loadedBoard ? (window.fsmSelectedThemeStylesheets?.() || [document.querySelector('#fsm-theme-link')?.href]) : [];
+  const boardTheme = loadedBoard ? boardThemeChain.join(' ') : 'fallback-default';
   const nodeKeys = ['lineup', 'lineupHideInitial', 'lineupNode', 'lineupShowNumber', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating', 'lineupShowSubTime', 'lineupSubNameHighlight'];
   const keys = {
     lineup: nodeKeys,
@@ -2809,7 +2845,7 @@ function renderSettingsLiveExample(container, category) {
   }[category] || [];
   // 무관한 설정 변경으로 iframe과 높이 측정이 다시 시작되지 않게 한다.
   const signature = category === 'teamName'
-    ? JSON.stringify([category, boardTheme, loadedBoard ? document.querySelector('#board')?.outerHTML : getSetting('teamName')])
+    ? JSON.stringify([category, boardTheme, loadedBoard ? currentFsmBoard()?.outerHTML : getSetting('teamName')])
     : JSON.stringify([category, ...keys.map(key => getSetting(key)), getSetting('uiMode'), ['lineup', 'camera'].includes(category) ? state?.colors : null]);
   if (container.dataset.renderSignature === signature) return;
   container.dataset.renderSignature = signature;
@@ -2852,7 +2888,7 @@ function renderSettingsLiveExample(container, category) {
     });
     content = `<div class="preview-events">${goal.outerHTML}${substitution.outerHTML}</div>`;
   } else if (category === 'teamName') {
-    const source = document.querySelector('#board');
+    const source = currentFsmBoard();
     if (source) {
       const board = source.cloneNode(true);
       board.classList.remove('fsm-starting');
@@ -2970,28 +3006,30 @@ function renderSettingsLiveExample(container, category) {
   if (frame.dataset.initialized === 'true' && frame.contentDocument?.querySelector('.layout-big')) {
     const doc = frame.contentDocument;
     if (category === 'teamName') {
-      const href = boardTheme;
-      const current = doc.getElementById('fsm-theme-link') || doc.querySelector('link[href*="/theme/result_style_"]');
-      if (current && current.href !== href) {
+      const current = [...doc.querySelectorAll('link[href*="/theme/result_style_"]:not([data-preview-theme-pending])')];
+      if (current.length && current.map(link => link.href).join(' ') !== boardTheme) {
         // 새 테마가 준비될 때까지 기존 점수판을 유지해 글자와 배경 테마가 섞이지 않게 한다.
-        const pending = doc.querySelector('link[data-preview-theme-pending]');
-        if (pending?.href === href) return;
-        pending?.remove();
-        const next = doc.createElement('link');
-        next.rel = 'stylesheet';
-        next.href = href;
-        next.media = 'not all';
-        next.dataset.previewThemePending = '';
-        next.onload = () => {
-          if (!next.isConnected) return;
-          current.replaceWith(next);
-          next.id = 'fsm-theme-link';
-          next.media = 'all';
-          delete next.dataset.previewThemePending;
+        const pending = [...doc.querySelectorAll('link[data-preview-theme-pending]')];
+        if (pending.map(link => link.href).join(' ') === boardTheme) return;
+        pending.forEach(link => link.remove());
+        const next = boardThemeChain.map(href => {
+          const link = doc.createElement('link');
+          link.rel = 'stylesheet';
+          link.href = href;
+          link.media = 'not all';
+          link.dataset.previewThemePending = '';
+          return link;
+        });
+        Promise.all(next.map(link => new Promise(resolve => { link.onload = resolve; }))).then(() => {
+          if (!next.every(link => link.isConnected)) return;
+          current[0].before(...next);
+          current.forEach(link => link.remove());
+          next.forEach(link => { link.media = 'all'; delete link.dataset.previewThemePending; });
+          next[next.length - 1].id = 'fsm-theme-link';
           container.dataset.renderSignature = '';
           renderSettingsLiveExample(container, category);
-        };
-        doc.head.append(next);
+        });
+        doc.head.append(...next);
         return;
       }
     }
@@ -3036,7 +3074,9 @@ function syncSwitchUi(category) {
   const { off, on } = getSwitchSides(category);
   // 일반 설정과 테마 탭에 있는 같은 옵션을 함께 동기화한다.
   document.querySelectorAll(`input[data-settings-cat="${category}"]`).forEach(input => {
-    input.checked = value === on;
+    // 점수판 메뉴의 풀네임 토글은 자리가 모자라 짧은 이름을 쓰는 동안 저장된 설정이 아니라 지금 표시(OFF)를 보여 준다.
+    const shown = input.dataset.boardName && window.isBoardNameShortened?.(category) ? off : value;
+    input.checked = shown === on;
     syncSettingExample(input);
 
     const cluster = input.closest('.sp-toggle-cluster');
@@ -3044,8 +3084,8 @@ function syncSwitchUi(category) {
 
     const offEl = cluster.querySelector(`[data-side="${off}"]`);
     const onEl = cluster.querySelector(`[data-side="${on}"]`);
-    if (offEl) offEl.classList.toggle('is-active', value === off);
-    if (onEl) onEl.classList.toggle('is-active', value === on);
+    if (offEl) offEl.classList.toggle('is-active', shown === off);
+    if (onEl) onEl.classList.toggle('is-active', shown === on);
   });
   if (category === 'bigLineupAuto') {
     const input = document.querySelector('[data-settings-cat="bigLineupAuto"]');
@@ -3368,7 +3408,7 @@ function initSettingsPopup() {
     button.addEventListener('click', event => {
       event.stopPropagation();
       if (setSetting('fanReaction', 'off')) {
-        showToast('팬 반응 칼럼은 설정 → 패널/스탯 → 카메라 뷰 패널 표시 → 팬 반응 ON 을 통해 다시 켤 수 있습니다.');
+        offerPanelUndo('fanReaction', { label: '팬 반응' });
       }
     });
   });
@@ -3382,8 +3422,11 @@ function initSettingsPopup() {
       if (container) renderSettingsLiveExample(container, 'teamName');
     });
   };
-  const board = document.querySelector('#board');
-  if (board) new MutationObserver(refreshBoardPreview).observe(board, { subtree: true, childList: true, attributes: true, characterData: true });
+  // 예시는 선택된 점수판을 보여 준다. 다른 점수판의 시계가 바뀔 때는 다시 그리지 않는다.
+  onBoardRoot(root => new MutationObserver(() => {
+    if (selectedBoard().root === root) refreshBoardPreview();
+  }).observe(boardPartIn(root, 'board'), { subtree: true, childList: true, attributes: true, characterData: true }));
+  document.addEventListener('board:selected', refreshBoardPreview);
   new MutationObserver(refreshBoardPreview).observe(document.head, { subtree: true, childList: true, attributes: true, attributeFilter: ['href'] });
   document.getElementById('settingsBgPresetOpen')?.addEventListener('click', openBackgroundPicker);
   document.getElementById('settingsBgPresetClear')?.addEventListener('click', () => commitBackgroundImage({ source: 'preset', preset: 'off', src: '' }));

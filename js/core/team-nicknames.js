@@ -82,6 +82,18 @@ function scoreboardTeamDisplayName(side) {
   return getTeamNickname(scoreboardTeamIdentity(side)) || state[`${side}Name`] || side.toUpperCase();
 }
 
+/**
+ * 점수판 띠에 쓰는 팀 이름. 점수판이 여러 개면(render.js boardNameLevel) 짧은 이름을 쓴다.
+ * 닉네임과 직접 입력한 이름, 점수판 메뉴에서 직접 켠 풀네임은 사용자가 정한 것이라 줄이지 않는다.
+ * @param {'home'|'away'} side
+ * @param {number} [level] 이름을 줄이는 단계. 0이면 설정대로 표시한다
+ */
+function scoreboardTeamLabel(side, level = boardNameLevel) {
+  const name = scoreboardTeamDisplayName(side), info = currentBoard().poll.data?.matchInfo;
+  const shortName = info?.[`${side}TeamNameShort`];
+  return level > 0 && !state.boardLongNames?.teamName && shortName && name === info[`${side}TeamName`] ? shortName : name;
+}
+
 /** 현재 경기 홈/원정 팀 라벨에 붙일 클릭·키보드 편집용 HTML 속성 문자열 (앞에 공백 포함). */
 function teamNicknameLabelAttrs(side) {
   return ` data-team-nickname-side="${side}" role="button" tabindex="0" aria-label="${side === 'home' ? '홈' : '원정'} 팀 닉네임 편집"`;
@@ -184,7 +196,7 @@ function showTeamNicknameList() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const selector = '#homeName, #awayName, [data-team-nickname-side], [data-team-nickname-key]';
+  const selector = '[data-fsm-part="homeName"], [data-fsm-part="awayName"], [data-team-nickname-side], [data-team-nickname-key]';
   /** 클릭/키보드로 선택한 라벨의 팀을 찾아 편집 창을 연다 — 행 단위 키 > 점수판 > 현재 경기 라인업 순. */
   const open = (target, x, y) => {
     if (target.dataset.teamNicknameKey) {
@@ -195,8 +207,8 @@ document.addEventListener('DOMContentLoaded', () => {
       appendWatchTeamColor(side);
       return;
     }
-    const scoreboard = target.id === 'homeName' || target.id === 'awayName';
-    const side = scoreboard ? (target.id === 'homeName' ? 'home' : 'away') : target.dataset.teamNicknameSide;
+    const scoreboard = !!target.dataset.fsmPart;
+    const side = scoreboard ? (target.dataset.fsmPart === 'homeName' ? 'home' : 'away') : target.dataset.teamNicknameSide;
     if (scoreboard && window.openScoreboardTeamEditMenu?.(side, x, y)) return;
     const identity = scoreboard ? scoreboardTeamIdentity(side)
       : teamNicknameIdentity(lineupPanelState.lastEffectiveData?.matchInfo || lineupPanelState.lastFixture?.matchInfo, side);

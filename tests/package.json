@@ -1,9 +1,10 @@
 {
   "private": true,
   "scripts": {
-    "test": "node run-all.cjs",
+    "test": "node run-all.cjs --jobs=4",
     "test:unit": "node lineup/formation-transitions.cjs && node events/events-adaptive-scroll.cjs && node events/events-period-boundaries.cjs && node unit/review-regressions.cjs",
-    "test:lineup": "node lineup/formation-transitions-browser.cjs && node lineup/manual-lineup-controls.cjs"
+    "test:lineup": "node lineup/formation-transitions-browser.cjs && node lineup/manual-lineup-controls.cjs",
+    "test:audit": "node run-all.cjs --audit"
   },
   "devDependencies": {
     "playwright": "^1.60.0"

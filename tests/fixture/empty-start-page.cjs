@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -8,6 +8,21 @@ const { openPage, settle } = require('../tactics/helpers');
     const page = await openPage(browser, { dpr: 1, platform: 'Win32', viewport: { width: 1280, height: 720 } });
     const active = () => page.locator('.page.active').getAttribute('id');
     assert.equal(await active(), 'page-schedule', '첫 접속은 일정 확인');
+    // Details 칸을 좁혀도 안내 문구가 줄어들 뿐 경기 불러오기 버튼들은 한 줄을 지킨다.
+    assert.deepEqual(await page.evaluate(() => {
+      const tools = document.querySelector('#page-schedule .panel-fixture-tools');
+      const panel = tools.closest('.panel');
+      tools.querySelector('[data-fixture-inline-wrap]').style.display = '';
+      tools.querySelector('[data-selected-fixture-id]').textContent = '1557529';
+      const wrapped = [665, 640, 560, 480].filter(width => {
+        panel.style.width = `${width}px`;
+        const items = [...tools.children].map(el => el.getBoundingClientRect());
+        return items.some(rect => rect.top >= items[0].bottom || rect.bottom <= items[0].top);
+      });
+      panel.style.width = '';
+      tools.querySelector('[data-fixture-inline-wrap]').style.display = 'none';
+      return wrapped;
+    }), [], '일정 확인 Details 버튼 줄바꿈');
     for (const name of ['main-big', 'main-small']) {
       await page.evaluate(name => activatePage(name), name);
       assert.equal(await active(), `page-${name}`, '빈 상태에서도 직접 메인 메뉴 선택 가능');

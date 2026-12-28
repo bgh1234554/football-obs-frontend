@@ -1,11 +1,12 @@
-require('../tactics/helpers');
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { waitForAnimations } = require('../helpers');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '../..');
-const themes = { default: 'default', pl: 'EPL', cl: 'CL', uel: 'UEL', acle: 'ACLE', unl: 'UNL', er24: 'EURO24', ligue1: 'LIGUE1', seriea: 'SERIEA', kleague: 'KLEAGUE', wc26: 'WC26' };
+// 전환 중 배경·모서리·폭을 확인할 도착 테마(그리는 방식이 다른 대표 테마)
+const themes = ['default', 'pl', 'cl', 'uel', 'acle', 'unl', 'er24', 'ligue1', 'seriea', 'kleague', 'wc26'];
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
@@ -24,14 +25,14 @@ const themes = { default: 'default', pl: 'EPL', cl: 'CL', uel: 'UEL', acle: 'ACL
     await page.evaluate(() => { state.homeName='맨체스터 시티'; state.awayName='선덜랜드'; render(); fsmBoardRender(); });
     await page.evaluate(() => document.fonts.ready);
     // 모든 테마가 로고 마스크를 쓰는 테마를 드나들어도 로고는 전환 양 끝의 크기 범위를 넘지 않는다.
-    const registeredThemes = await page.evaluate(() => Object.keys(FSM_THEMES));
+    const registeredThemes = fsmTestThemes();
     await page.evaluate(() => {
       const logo='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><circle cx="200" cy="200" r="180" fill="orange"/></svg>');
       state.homeLogo=logo;state.awayLogo=logo;render();
     });
     await page.evaluate(()=>applyTheme('carabao',null));
     await page.waitForFunction(()=>!pendingThemeLink);
-    await page.waitForTimeout(1000);
+    await waitForAnimations(page);
     for (const theme of registeredThemes.filter(theme=>theme!=='carabao')) {
       for (const target of [theme,'carabao']) {
         const samples=await page.evaluate(async target=>{
@@ -63,10 +64,7 @@ const themes = { default: 'default', pl: 'EPL', cl: 'CL', uel: 'UEL', acle: 'ACL
     }
     console.log('PASS logo size bounds across every registered theme, both directions and both teams');
     const failures = [];
-    for (const [theme, file] of Object.entries(themes)) {
-      // Compare the original theme declarations; widths deliberately follow current layout.
-      const oldCss = execFileSync('git', ['show', `5d791aa:css/theme/result_style_${file}.css`], { cwd: root, encoding: 'utf8' });
-      const originalTransitions = [...oldCss.matchAll(/([^{}]+)\{[^{}]*transition:\s*([^;]+);[^{}]*\}/g)].map(match => match[1].trim());
+    for (const theme of themes) {
       for (const source of ['default', 'pl', 'wc26']) {
         if (source === theme) continue;
         await page.evaluate(source => { document.querySelector('#board').classList.add('fsm-starting'); applyTheme(source, null); fsmBoardRender(); }, source);
@@ -85,8 +83,7 @@ const themes = { default: 'default', pl: 'EPL', cl: 'CL', uel: 'UEL', acle: 'ACL
             transition: style.transitionProperty, radius: style.borderTopLeftRadius
           }; }) };
         });
-        if (source === 'default') await page.screenshot({ path: `screenshots/tests/transition-${theme}-middle.png` });
-        await page.waitForTimeout(theme === 'pl' ? 450 : 950);
+        await waitForAnimations(page);
         const final = await page.evaluate(() => ({ width: document.querySelector('.scoreboard-main').offsetWidth, names:[...document.querySelectorAll('.team-name .text')].map(n=>({text:n.textContent,width:n.scrollWidth,font:getComputedStyle(n).font,animations:n.parentElement.getAnimations().map(a=>a.transitionProperty)})),
           backgrounds: [...document.querySelectorAll('.team-score, .score-div, .team-logo, .time, .extra-time')].map(node => getComputedStyle(node).backgroundColor), backgroundImages: [...document.querySelectorAll('.team-score, .score-div, .team-logo, .time, .extra-time')].map(node => getComputedStyle(node).backgroundImage) }));
         metrics.nodes.forEach((node, index) => {
@@ -98,7 +95,6 @@ const themes = { default: 'default', pl: 'EPL', cl: 'CL', uel: 'UEL', acle: 'ACL
         });
         if(metrics.width !== final.width) failures.push(`${source}->${theme}: width moved ${metrics.width}->${final.width} ${JSON.stringify({before:metrics.names,after:final.names})}`);
       }
-      console.log('AUDIT', theme, 'original animated selectors:', originalTransitions.join(', '));
     }
     assert.deepEqual(errors, []);
     assert.deepEqual(failures, []);

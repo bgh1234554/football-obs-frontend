@@ -272,7 +272,7 @@ function evCreateSubstFixBtn(ev, field, fixtureData) {
   btn.dataset.evKey = `${evSubstEventKey(ev)}:${field}`;
   btn.addEventListener('click', e => {
     e.stopPropagation();
-    if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) {
+    if (evUsesPopout()) {
       window.Popout.open('subst', evSubstPopoutParams(ev, field));
     } else {
       evOpenSubstPicker(ev, field, fixtureData);
@@ -294,7 +294,7 @@ function evCreateSubstEditableName(ev, field, fixtureData, name) {
   btn.dataset.evKey = `${evSubstEventKey(ev)}:${field}`;
   btn.addEventListener('click', e => {
     e.stopPropagation();
-    if (typeof popoutModeEnabled === 'function' && popoutModeEnabled()) {
+    if (evUsesPopout()) {
       window.Popout.open('subst', evSubstPopoutParams(ev, field));
     } else {
       evOpenSubstPicker(ev, field, fixtureData);
@@ -1498,11 +1498,11 @@ function evCreateRow(ev, fixtureData, renderKey = '', timeContext, collisions = 
 function evResolveTeamLogo(ev, fixtureData) {
   const useState = typeof state !== 'undefined' && state;
   if (ev.side === 'home') {
-    if (useState && state.homeLogo) return state.homeLogo;
+    if (useState && panelState().homeLogo) return panelState().homeLogo;
     return fixtureData?.matchInfo?.homeTeamLogo || null;
   }
   if (ev.side === 'away') {
-    if (useState && state.awayLogo) return state.awayLogo;
+    if (useState && panelState().awayLogo) return panelState().awayLogo;
     return fixtureData?.matchInfo?.awayTeamLogo || null;
   }
   return null;
@@ -1606,7 +1606,8 @@ function evCreateFilterUi(filterOptions) {
   shell.className = 'ev-filter-shell';
 
   // 숨긴 이벤트가 있을 때만 필터 버튼 왼쪽에 관리 버튼 (event-hide.js).
-  const hideManageBtn = typeof window.evHideCreateManageButton === 'function' ? window.evHideCreateManageButton() : null;
+  const hideManageBtn = typeof window.evHideCreateManageButton === 'function' 
+    ? window.evHideCreateManageButton(String(window._eventsLastData?.matchInfo?.fixtureId ?? '').trim()) : null;
   if (hideManageBtn) shell.appendChild(hideManageBtn);
 
   const button = document.createElement('button');
@@ -1813,8 +1814,49 @@ function applyEventsPanel(fixtureData, options = {}) {
   if (typeof window.lpStatUpdateBtn === 'function') window.lpStatUpdateBtn();
 }
 
+/**
+ * 이벤트 패널이 그리지 않는 점수판 경기의 이벤트 행을 만든다(Iter 12). applyEventsPanel과 같은 가공·필터·행 생성을
+ * 쓰되 패널 상태(_eventsLastData, 필터 팝업)는 건드리지 않는다. create는 나중에 불러도 그 점수판의 로고와
+ * 동명이인 표기로 그린다.
+ * @param {object} board 경기의 점수판
+ * @param {object} fixtureData buildEffectiveFixtureData를 거친 경기 응답
+ * @returns {{create: () => HTMLElement, event: object, key: string, marker: boolean}[]}
+ */
+function evCreateBoardRows(board, fixtureData) {
+  const collisions = evBuildNameCollisions(fixtureData);
+  const timeContext = evBuildTimeContext(fixtureData);
+  const processedEvents = evProcess(fixtureData?.events);
+  const periodMarkers = evBuildPeriodMarkers(fixtureData?.matchInfo, processedEvents);
+  evAttachMarkerScores(periodMarkers, processedEvents, timeContext);
+  return evMergeWithPeriodMarkers(evFilterEvents(processedEvents), periodMarkers, timeContext.active, timeContext.observations)
+    .map(item => ({
+      create: () => withBoard(board, () => (item.kind === 'marker' ? evCreateMarkerRow(item.marker)
+        : evCreateRow(item.ev, fixtureData, item.renderKey || '', timeContext, collisions))),
+      event: item.ev, key: item.renderKey, marker: item.kind === 'marker',
+    }));
+}
+
+/**
+ * 서브 점수판 경기의 새 이벤트 알림용 목록을 화면 밖에서 만든다(Iter 12 B-3).
+ * 떼어 둔 컨테이너에 목록만 만들어 evSpotlightAfterRender에 넘긴다. 고쳐진 이벤트 무시와 구간 종료 마커 비교가
+ * 패널과 똑같이 적용된다.
+ * @param {object} fixtureData buildEffectiveFixtureData를 거친 경기 응답
+ * @param {object} board 경기의 점수판
+ */
+function evSpotlightRenderOffscreen(fixtureData, board) {
+  if (typeof window.evSpotlightAfterRender !== 'function') return;
+  const container = document.createElement('div');
+  const list = document.createElement('div');
+  list.className = 'ev-list';
+  list.append(...evCreateBoardRows(board, fixtureData).map(row => row.create()));
+  container.appendChild(list);
+  window.evSpotlightAfterRender(String(fixtureData?.matchInfo?.fixtureId ?? '').trim(), [container], { board });
+}
+
 // 전역 노출 (fixture.js에서 호출)
 window.applyEventsPanel = applyEventsPanel;
+window.evSpotlightRenderOffscreen = evSpotlightRenderOffscreen;
+window.evCreateBoardRows = evCreateBoardRows;
 window.evRefitPanelRows = evRefitPanelRows;
 
 // settings 변경(이벤트 풀네임 토글 + 폰트 크기 + 팀 로고 모드) 시 즉시 다시 그림.

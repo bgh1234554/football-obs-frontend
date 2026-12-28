@@ -115,6 +115,7 @@ const WatchView = (() => {
     if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
     if (commit && value !== dragStart) setSetting('watch' + axis, value);
     layout();
+    if (window.fsmScaleDrag) finishScoreboardScaleDrag();
   }
   function move(e) {
     if (drag?.id !== e.pointerId) return;
@@ -135,6 +136,7 @@ const WatchView = (() => {
       const start = axis === 'Up' && value(axis) === 'auto'
         ? view.box.up * 100 / view.box.w : clamp(value(axis), ...view.box.limits[axis]);
       drag = { grip, axis, id:e.pointerId, start, value:start, x:e.clientX, y:e.clientY, width:page.getBoundingClientRect().width, height:Math.max(1,right.clientHeight) };
+      window.startBoardStageResize?.();
       grip.setPointerCapture(e.pointerId);
     };
     grip.onpointermove = move;
@@ -159,6 +161,14 @@ const WatchView = (() => {
   document.addEventListener('settings:change', e => {
     if (['watchSize','watchUp','watchLeft'].includes(e.detail?.category)) layout();
   });
+  // 영상 자리 안내는 확인을 누를 때까지 보인다. 저장이 막힌 브라우저에서는 새로고침하면 다시 나온다.
+  const hint = document.getElementById('wt-video-hint');
+  const HINT_KEY = 'obs.watch.videoHint.v1';
+  try { hint.hidden = localStorage.getItem(HINT_KEY) === 'done'; } catch { hint.hidden = false; }
+  hint.querySelector('button').onclick = () => {
+    hint.hidden = true;
+    try { localStorage.setItem(HINT_KEY, 'done'); } catch { /* 저장하지 못해도 이번 화면에서는 닫는다. */ }
+  };
   new ResizeObserver(() => { finish(false); layout(); }).observe(page);
   layout();
   return view;

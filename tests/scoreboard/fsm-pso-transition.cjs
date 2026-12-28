@@ -1,6 +1,7 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -13,7 +14,7 @@ const { openPage, settle } = require('../tactics/helpers');
       state.manualMode = true; state.half = 'PK'; state.boardScale = 75;
       state.pk.home = ['G', 'M']; state.pk.away = ['G'];
     });
-    const themes = process.env.FSM_PSO_TRANSITION_THEMES?.split(',') || await page.evaluate(() => Object.keys(FSM_THEMES));
+    const themes = process.env.FSM_PSO_TRANSITION_THEMES?.split(',') || fsmTestThemes();
     /** 테마를 전환하고 로딩·폰트 준비가 끝날 때까지 기다린다. */
     const switchTheme = async theme => {
       await page.evaluate(theme => { state.fsmTheme = theme; autoApplyTemplateByLeagueId(39, null); render(); }, theme);
@@ -28,7 +29,8 @@ const { openPage, settle } = require('../tactics/helpers');
           const timer = document.querySelector('.time').getBoundingClientRect();
           const pso = document.querySelector('.pso-status').getBoundingClientRect();
           samples.push(pso.top - timer.top);
-        } while (performance.now() - start < 1000);
+          // 전환이 끝나면(최소 10프레임) 멈춘다. 끝나지 않는 전환이 있어도 1초에서 끊는다.
+        } while (performance.now() - start < 1000 && (samples.length < 10 || document.querySelector('.fsm-board').getAnimations({ subtree: true }).some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime))));
         return { theme: _currentTheme, maxError: Math.max(...samples.map(Math.abs)) };
       });
       assert.equal(result.theme, theme);

@@ -186,6 +186,28 @@ const { chromium } = require('playwright');
       }
       assert.deepEqual(result.saved, { seconds: result.expected, running: false }, result.name);
     }
+    // 시간 자동 표시: 응답의 분과 상태를 적고, 시계를 직접 다루면 그 분부터 평소 시계로 돌아온다.
+    const auto = await page.evaluate(() => {
+      const show = (status, elapsed) => {
+        _lastFixtureData = { matchInfo: { fixtureId: 987654, status, elapsed }, events: [] };
+        render();
+        return el.clock.textContent;
+      };
+      setClockSeconds(0);
+      setClockAuto(true);
+      const texts = [['1H', 22], ['HT', 45], ['ET2', 110], ['BT', 90], ['PSO', 120], ['FT', 90], ['INT', 60], ['NS', null]].map(args => show(...args));
+      show('2H', 61);
+      setClockSeconds(5400, { keepAuto: true });
+      const afterPoll = el.clock.textContent;
+      setClockSeconds(0, { keepAuto: true });
+      toggleClockRunning();
+      const started = { running: state.running, minute: Math.floor(state.seconds / 60), auto: state.clockAuto, clock: el.clock.textContent };
+      pauseClockTimer();
+      return { texts, afterPoll, started };
+    });
+    assert.deepEqual(auto.texts, ["22'", 'HT', "110'", 'BT', 'PEN', 'FT', 'INT', '00:00']);
+    assert.equal(auto.afterPoll, "61'");
+    assert.deepEqual(auto.started, { running: true, minute: 61, auto: false, clock: '61:00' });
     assert(results.settingsPreserved, 'settings must preserve manual clock edits');
     assert(results.livePreserved.every(Boolean), 'live polling must preserve running clocks');
     assert(results.manualPreserved, 'manual mode must skip fixture updates');

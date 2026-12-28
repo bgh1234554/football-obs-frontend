@@ -256,6 +256,18 @@
   cursor: pointer;
   transition: background 120ms, border-color 120ms, color 120ms, opacity 120ms;
 }
+/* 대시보드 뷰 패널 오른쪽 위의 순위표·일시정지 버튼(small-panel-cycle.js). 패널이 바뀌어도 자리가 그대로다. */
+.lp-events-s .small-panel-side-buttons {
+  position: absolute;
+  top: calc((4px + var(--panel-title-bar-height) - 1px - var(--panel-title-control-size)) / 2);
+  right: 8px;
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+}
+/* 제목 줄 오른쪽에 있던 필터와 순위표 팝업 버튼은 그 왼쪽에 놓는다. */
+.lp-events-s :is(.ev-filter-shell, .scoreaxis-small-popup-btn) { margin-right: calc(var(--panel-title-control-size) + 6px); }
+.lp-events-s.has-pause-btn :is(.ev-filter-shell, .scoreaxis-small-popup-btn) { margin-right: calc((var(--panel-title-control-size) + 4px) * 2 + 2px); }
 .small-panel-mode-btn svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
 .small-panel-mode-btn:hover:not(:disabled) {
   background: rgba(var(--ui-ink-rgb, 255, 255, 255),.18);
@@ -295,3 +307,19 @@
   color: var(--ui-text, #fff);
 }
 
+/* 카메라 뷰(.lp-stat)와 대시보드 뷰(.lp-events-s)는 방송 화면에서 멀리 보므로 한 페이지의 경기 수를 줄이고 글씨와 대비를 키운다.
+   첫 줄은 팀과 점수, 다음 두 줄은 대회와 경기장·날짜다. 넘치는 글자는 hthCheckMetaWrap()이 맞춘다. */
+:is(.lp-stat, .lp-events-s) .hth-content { gap: calc(4px * var(--hth-ui-scale, 1)); padding: calc(4px * var(--hth-ui-scale, 1)) calc(6px * var(--hth-ui-scale, 1)); }
+:is(.lp-stat, .lp-events-s) .hth-bar { flex-basis: 5px; }
+:is(.lp-stat, .lp-events-s) .hth-team-side { grid-template-columns: min(calc(32px * var(--hth-ui-scale, 1)), 35%) minmax(0, 1fr); gap: calc(6px * var(--hth-ui-scale, 1)); padding: 0; }
+:is(.lp-stat, .lp-events-s) .hth-team-away { grid-template-columns: minmax(0, 1fr) min(calc(32px * var(--hth-ui-scale, 1)), 35%); }
+:is(.lp-stat, .lp-events-s) .hth-team-side:not(:has(.hth-logo-box)) { grid-template-columns: minmax(0, 1fr); }
+:is(.lp-stat, .lp-events-s) .hth-row .hth-logo-box { flex-basis: calc(32px * var(--hth-ui-scale, 1)); width: calc(32px * var(--hth-ui-scale, 1)); height: calc(32px * var(--hth-ui-scale, 1)); }
+:is(.lp-stat, .lp-events-s) .hth-team-name { font-size: calc(16px * var(--hth-ui-scale, 1)); font-weight: 700; line-height: 1.15; letter-spacing: -.03em; text-align: center; color: var(--ui-text, #f0f0f0); }
+:is(.lp-stat, .lp-events-s) .hth-row .hth-score-main { font-size: calc(28px * var(--hth-ui-scale, 1)); }
+:is(.lp-stat, :where(.lp-events-s) [data-hth-panel]) .hth-score-draw { color: var(--ui-text, #ffffff); }
+:is(.lp-stat, :where(.lp-events-s) [data-hth-panel]) :is(.hth-score-loss, .hth-score-sep) { color: rgba(var(--ui-ink-rgb, 255, 255, 255), max(var(--ui-min-text-alpha, 0), .6)); }
+:is(.lp-stat, :where(.lp-events-s) [data-hth-panel]) .hth-pk-score { font-size: calc(13px * var(--hth-ui-scale, 1)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); }
+:is(.lp-stat, .lp-events-s) .hth-meta-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
+:is(.lp-stat, .lp-events-s) .hth-meta-row .hth-meta { flex: none; margin: 0; text-align: center; font-size: calc(14px * var(--hth-ui-scale, 1)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); word-break: keep-all; overflow-wrap: anywhere; }
+:is(.lp-stat, .lp-events-s) .lp-hth-record:not([hidden]) { font-size: 15px; }

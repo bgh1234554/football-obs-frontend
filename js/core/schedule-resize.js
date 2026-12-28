@@ -33,6 +33,32 @@ let schedGridResizeObserver = null;
 let schedGridResizeFallbackBound = false;
 let schedGridActiveResizePointer = null;
 
+/**
+ * 같이보기 일정 확인(js/watch/schedule.js)은 일정 탭 화면(#page-schedule)을 transform: scale로 줄여 겹쳐 띄운다.
+ * 화면 배율(display-scale.js) 위에 이 배율이 한 번 더 곱해지므로, 레이아웃 좌표로 바꿀 때 그만큼 더 나눈다.
+ * 일정 탭에서는 transform이 없어 1이다.
+ */
+function schedGridExtraScale() {
+  const page = document.getElementById('page-schedule');
+  const transform = page ? getComputedStyle(page).transform : 'none';
+  if (!transform || transform === 'none') return 1;
+  const scale = new DOMMatrixReadOnly(transform).a;
+  return scale > 0 ? scale : 1;
+}
+
+/** getDisplayLayoutRect에 일정 확인 배율까지 되돌린 레이아웃 좌표(left/right/width만 사용). */
+function schedGridLayoutRect(element) {
+  const rect = getDisplayLayoutRect(element);
+  const scale = schedGridExtraScale();
+  if (scale === 1) return rect;
+  return { left: rect.left / scale, right: rect.right / scale, top: rect.top / scale, bottom: rect.bottom / scale, width: rect.width / scale, height: rect.height / scale };
+}
+
+/** 포인터 x 좌표를 같은 레이아웃 좌표로 바꾼다. */
+function schedGridLayoutX(clientX) {
+  return toDisplayLayoutPixels(clientX) / schedGridExtraScale();
+}
+
 function scheduleGridEl() {
   return document.querySelector('#page-schedule .widgetGrid');
 }
@@ -118,19 +144,19 @@ function syncScheduleGridHandlePositions(grid, panels) {
   if (!grid) return;
   const targetPanels = panels || scheduleGridPanels(grid);
   if (targetPanels.length !== 4) return;
-  const gridRect = getDisplayLayoutRect(grid);
+  const gridRect = schedGridLayoutRect(grid);
   scheduleGridHandles(grid).forEach(handle => {
     const idx = Number(handle.dataset.idx);
     const panel = targetPanels[idx];
     if (!panel) return;
-    const boundaryX = getDisplayLayoutRect(panel).right - gridRect.left;
+    const boundaryX = schedGridLayoutRect(panel).right - gridRect.left;
     handle.style.left = `${Math.round(boundaryX - SCHED_HANDLE_WIDTH / 2)}px`;
   });
 }
 
 /** ratios(합=1)를 실제 grid 폭(레이아웃 px)으로 환산해 CSS 변수로 적용. 클램프 후 실제 적용된 비율 반환. */
 function scheduleGridApplyRatios(grid, ratios) {
-  const rect = getDisplayLayoutRect(grid);
+  const rect = schedGridLayoutRect(grid);
   const gapPx = scheduleGridGapPx(grid);
   const availableWidth = Math.max(0, rect.width - gapPx * 3);
   const safeRatios = scheduleGridClampRatios(ratios, availableWidth);
@@ -237,19 +263,19 @@ function startScheduleGridResize(event, idx) {
   const panels = scheduleGridPanels(grid);
   if (!grid || panels.length !== 4) return;
 
-  const rect = getDisplayLayoutRect(grid);
+  const rect = schedGridLayoutRect(grid);
   const gapPx = scheduleGridGapPx(grid);
   const availableWidth = Math.max(0, rect.width - gapPx * 3);
   if (availableWidth <= 0) return;
 
-  const startWidths = panels.map(p => getDisplayLayoutRect(p).width);
+  const startWidths = panels.map(p => schedGridLayoutRect(p).width);
   const pairSum = startWidths[idx] + startWidths[idx + 1];
   const minA = SCHED_GRID_MIN_PX[idx];
   const minB = SCHED_GRID_MIN_PX[idx + 1];
   if (pairSum < minA + minB) return;
 
   const baseRatios = startWidths.map(w => w / availableWidth);
-  const startX = toDisplayLayoutPixels(event.clientX);
+  const startX = schedGridLayoutX(event.clientX);
   const pointerId = event.pointerId;
   const handle = event.currentTarget;
   // idx(0/1/2) 순서로 미리 정렬 — fast apply가 매 이동마다 다시 쿼리하지 않도록.
@@ -263,7 +289,7 @@ function startScheduleGridResize(event, idx) {
 
   const onMove = (e) => {
     if (e.pointerId !== pointerId) return;
-    const deltaX = toDisplayLayoutPixels(e.clientX) - startX;
+    const deltaX = schedGridLayoutX(e.clientX) - startX;
     const nextA = Math.max(minA, Math.min(pairSum - minB, startWidths[idx] + deltaX));
     const nextB = pairSum - nextA;
     const nextRatios = baseRatios.slice();
@@ -306,12 +332,12 @@ function resetScheduleGridPair(event, idx) {
   const panels = scheduleGridPanels(grid);
   if (!grid || panels.length !== 4) return;
 
-  const rect = getDisplayLayoutRect(grid);
+  const rect = schedGridLayoutRect(grid);
   const gapPx = scheduleGridGapPx(grid);
   const availableWidth = Math.max(0, rect.width - gapPx * 3);
   if (availableWidth <= 0) return;
 
-  const currentRatios = panels.map(p => getDisplayLayoutRect(p).width / availableWidth);
+  const currentRatios = panels.map(p => schedGridLayoutRect(p).width / availableWidth);
   const defaultRatios = scheduleGridDefaultRatios(availableWidth);
 
   const nextRatios = currentRatios.slice();

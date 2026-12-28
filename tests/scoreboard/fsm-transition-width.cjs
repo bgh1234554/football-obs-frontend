@@ -1,8 +1,9 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle, waitForAnimations, pageDelay } = require('../helpers');
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -14,8 +15,8 @@ const { openPage, settle } = require('../tactics/helpers');
       state.homeName = '\uBD81\uC544\uC77C\uB79C\uB4DC'; state.awayName = '\uC870\uC9C0\uC544'; render();
     });
     await page.evaluate(() => document.fonts.ready);
-    await page.waitForTimeout(1000);
-    const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../../json/juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
+    await pageDelay(page, 1000);
+    const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/juveparma.json'), 'utf8').replace(/^\uFEFF/, ''));
     await page.evaluate(data => {
       activatePage('main-small');
       _lpStatCycle.mode = 'stats';
@@ -24,7 +25,7 @@ const { openPage, settle } = require('../tactics/helpers');
       applyStatsPanel(data);
       applyTheme('ekstraklasa', null);
     }, fixture);
-    await page.waitForTimeout(1200);
+    await pageDelay(page, 1200);
     const injuryResize = await page.evaluate(async () => {
       const panel = document.querySelector('#injuryPanel');
       const original = window.fitInjuryReasons;
@@ -44,7 +45,7 @@ const { openPage, settle } = require('../tactics/helpers');
     });
     assert(injuryResize.fits > 0, 'real injury panel width change still refits reasons');
     assert(injuryResize.freshMatches, 'observer injury fit matches explicit fit at the new width');
-    await page.waitForTimeout(150);
+    await pageDelay(page, 150);
     for (const theme of ['romanian', 'ekstraklasa']) {
       const transition = await page.evaluate(async theme => {
         const wrap = document.querySelector('#boardStageWrap');
@@ -107,7 +108,7 @@ const { openPage, settle } = require('../tactics/helpers');
       state.notes.away = "73' 마티아스 라보르다";
       render();
     });
-    await page.waitForTimeout(1200);
+    await pageDelay(page, 1200);
     for (const theme of ['russiancup', 'cl', 'ekstraklasa']) {
       const notes = await page.evaluate(async theme => {
         const original = window.autoLayoutNotes;
@@ -153,10 +154,10 @@ const { openPage, settle } = require('../tactics/helpers');
         return original.apply(this, args);
       };
     });
-    for (const theme of await page.evaluate(() => Object.keys(FSM_THEMES).filter(theme => theme !== 'pl'))) {
+    for (const theme of fsmTestThemes().filter(theme => theme !== 'pl')) {
       await page.evaluate(() => applyTheme('pl', null));
       await page.waitForFunction(() => !pendingThemeLink);
-      await page.waitForTimeout(500);
+      await waitForAnimations(page);
       await page.evaluate(() => { transitionStatsRenders = 0; transitionStatsStacks = []; });
       await page.evaluate(theme => applyTheme(theme, null), theme);
       await page.waitForFunction(() => !pendingThemeLink);
@@ -168,10 +169,13 @@ const { openPage, settle } = require('../tactics/helpers');
         const wrap = document.querySelector('#boardStageWrap');
         let maxError = 0;
         const end = performance.now() + 1000;
+        let frames = 0;
+        // 전환이 끝나면(최소 10프레임) 멈춘다. 끝나지 않는 전환이 있어도 1초에서 끊는다.
+        const running = () => document.querySelector('.fsm-board').getAnimations({ subtree: true }).some(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
         function sample() {
           const scale = stage.getBoundingClientRect().width / stage.offsetWidth;
           maxError = Math.max(maxError, Math.abs(parseFloat(wrap.style.height) - stage.scrollHeight * scale));
-          if (performance.now() < end) requestAnimationFrame(afterLayout);
+          if (performance.now() < end && (++frames < 10 || running())) requestAnimationFrame(afterLayout);
           else resolve(maxError);
         }
         // ResizeObserver의 높이 반영이 끝난 뒤 전환 중의 실제 표시 영역을 확인한다.

@@ -31,6 +31,17 @@ const read=p=>fs.readFileSync(path.resolve(__dirname,'../..',p),'utf8').replace(
   assert.equal(context.result.boardScaleFullscreen,fullscreen===85?100:95);
  }
 }
+// 준결승과 3위 결정전 이름에도 Final이 들어가지만 결승으로 표시하지 않는다.
+{
+ const api={window:{addEventListener(){}},document:{addEventListener(){}}};
+ vm.runInNewContext(read('js/data/round-names.js')+'\n'+read('js/panels/hth-panel.js'),api);
+ for(const [round,label] of Object.entries({'Regular Season - 10':'정규시즌 10R','Semi-finals':'4강','3rd Place Final':'3위 결정전','Final':'결승',
+  '8th Finals':'16강','Group A - 2':'A조 2차전','League Stage - 6':'리그 스테이지 6R','Knockout Round Play-offs':'녹아웃 플레이오프','Clausura - Semi-finals':'클라우수라 4강','Round - 15':'15R',
+  '3rd Round Replays':'3라운드 재경기','North America - 2':'North America - 2','':''})) assert.equal(api.formatRoundKo(round),label);
+ // 결과가 비어 있는 경기를 0-0 무승부로 세지 않는다. 실제 0-0은 남긴다.
+ const match=(homeScore,awayScore)=>({date:'2026-01-01T00:00:00Z',homeScore,awayScore});
+ assert.equal(api.hthFilterPastMatches([match(0,0),match(null,null)]).length,1);
+}
 // 누적 퇴장 추정은 카드 종류만 바꾸며, 사유와 API 원본은 그대로 보존한다.
 {
  const api={window:{},document:{addEventListener(){},querySelectorAll(){return[];}},localStorage:{getItem(){return null;}}};
@@ -394,13 +405,44 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
   assert(slugs.has(decodeURIComponent(anchor)), `README의 about.md 링크 대상 제목이 없습니다: ${anchor}`);
  }
 }
-// 저장 용량 초과 시 직렬화 크기가 큰 로고부터 제외하고, 양쪽 제외는 마지막에 시도합니다.
+// 저장 용량 초과 시 직렬화 크기가 큰 로고부터 하나씩 더 제외합니다.
 const persist=extract('js/core/state.js','persist','  /**');
 for(const larger of ['home','away'])for(const combined of [false,true]){
  const state={homeLogo:'h',homeLogoManual:'',awayLogo:'a',awayLogoManual:'',score:3};state[larger+'LogoManual']='x'.repeat(100);
- const attempts=[];const c={state,SKEY:'state',console:{warn(){}},localStorage:{setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?4:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
+ const attempts=[];const c={state,SKEY:'state',isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{getItem(){return null;},setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
  vm.runInNewContext(persist+';persist()',c);assert.equal(attempts[1][larger+'Logo'],'');assert.equal(attempts[1].score,3);assert.equal(state[larger+'LogoManual'].length,100);
- if(combined){const smaller=larger==='home'?'away':'home';assert.equal(attempts[2][smaller+'Logo'],'');assert.equal(attempts[3].homeLogo,'');assert.equal(attempts[3].awayLogo,'');}
+ if(combined){assert.equal(attempts[2].homeLogo,'');assert.equal(attempts[2].awayLogo,'');}
+}
+// 점수판이 여러 개면 선택된 점수판은 SKEY에만, 나머지는 목록에만 저장하고(로고 이중 저장 없음),
+// 용량이 모자라면 선택 여부와 관계없이 가장 큰 로고부터 뺍니다. 메모리의 로고는 그대로 둡니다.
+{
+ const store=new Map();let budget=Infinity;
+ const localStorage={getItem:k=>store.get(k)??null,removeItem:k=>store.delete(k),setItem(k,v){
+  const used=[...store].reduce((sum,[key,value])=>sum+(key===k?0:value.length),0);
+  if(used+v.length>budget)throw Object.assign(new Error(),{name:'QuotaExceededError'});store.set(k,v);}};
+ const c={console:{warn(){}},$:()=>null,window:{},document:{addEventListener(){}},clampNum:(v,min,max,fallback)=>Number(v)||fallback,expireStalePkState(){},localStorage,MAX_BOARDS:4,queueMicrotask(){}};
+ vm.createContext(c);vm.runInContext(read('js/core/state.js')+read('js/core/board-storage.js')+`
+  const make=(id,home,away)=>{const s=createBoardState();s.homeLogo=home;s.awayLogo=away;s.homeScore=id;return {id,state:s,poll:{cacheId:String(id)}};};
+  const boards=[make(1,'a'.repeat(3000),'b'.repeat(2000)),make(2,'c'.repeat(6000),'d'.repeat(1000))];let picked=0;
+  const selectedBoard=()=>boards[picked];const pick=i=>{picked=i;};globalThis.api={boards,pick,persist,SKEY,BOARDS_KEY,readSavedBoards};`,c);
+ const {api}=c;const main=()=>JSON.parse(store.get(api.SKEY)),list=()=>JSON.parse(store.get(api.BOARDS_KEY)).boards;
+ api.persist();
+ assert.equal(main().boardId,1);assert.equal(list()[0].state,undefined);assert.equal(list()[1].state.homeLogo.length,6000);
+ assert.equal('boardScale' in list()[1].state,false);assert.equal('noteText' in list()[1].state.colors,false);
+ // 선택을 바꾸면 큰 점수판이 자리를 옮길 뿐이므로 용량이 빠듯해도 로고를 빼지 않습니다.
+ budget=[...store.values()].join('').length+200;api.pick(1);api.persist();
+ assert.equal(main().boardId,2);assert.equal(main().homeLogo.length,6000);assert.equal(list()[0].state.homeLogo.length,3000);
+ api.pick(0);budget-=4000;api.persist();
+ assert.equal(list()[1].state.homeLogo,'');assert.equal(main().homeLogo.length,3000);assert.equal(main().awayLogo.length,2000);assert.equal(list()[1].state.homeScore,2);
+ assert.equal(api.boards[1].state.homeLogo.length,6000);
+ // 로고를 모두 빼도 모자라면 선택된 점수판과 목록이 어긋나지 않게 둘 다 이전 값을 유지합니다.
+ const saved=[store.get(api.SKEY),store.get(api.BOARDS_KEY)];budget=saved.join('').length;
+ api.boards[0].state.homeLogo='';api.boards[0].state.awayLogo='';api.boards[0].state.homeName='새 이름';api.boards[1].state.homeName='x'.repeat(50000);api.persist();
+ assert.deepEqual([store.get(api.SKEY),store.get(api.BOARDS_KEY)],saved);
+ // 손상되거나 조작된 목록은 유효한 번호와 숫자 경기 ID만 받아들입니다.
+ budget=Infinity;store.set(api.BOARDS_KEY,JSON.stringify({boards:[{id:3,fixtureId:'../x',state:{homeScore:1,boardScale:5}},{id:3},{id:9},{id:'1'},null,{id:1,fixtureId:12,state:[]}]}));
+ assert.deepEqual(JSON.parse(JSON.stringify(api.readSavedBoards())),[{id:1,fixtureId:'12',state:null},{id:3,fixtureId:null,state:{homeScore:1}}]);
+ store.set(api.BOARDS_KEY,'{broken');assert.equal(api.readSavedBoards().length,0);
 }
 // 닉네임 삭제 표시가 있으면 두 localStorage 맵을 모두 변경하지 않습니다.
 const demote=extract('js/player/player-menu.js','demotePromotedNickname','window.demotePromotedNickname');
@@ -421,3 +463,6 @@ const logo=extract('js/theme/theme.js','readLogoFile','  // [이벤트 등록]')
 (async()=>{for(const size of [100,1800,1801]){let compressed=0,result;class FileReader{readAsDataURL(){this.result='original';this.onload();}}const c={BG_IMAGE_SAFE_PERSIST_BYTES:1800,FileReader,compressBackgroundImage:async()=>{compressed++;return 'compressed';},file:{type:'image/png',size},cb:v=>result=v};vm.runInNewContext(logo+';readLogoFile(file,cb)',c);await new Promise(r=>setImmediate(r));assert.equal(compressed,size>1800?1:0);assert.equal(result,size>1800?'compressed':'original');}
 // Escape의 기본 동작이 취소되면 닫지 않고, 기존 닫기 지연을 유지합니다.
 const s=read('js/core/popout.js'),start=s.indexOf("window.addEventListener('keydown', event => {");const listener=s.slice(start,s.indexOf('\n    });',start)+8);let handler,closes=0;vm.runInNewContext(listener,{window:{addEventListener:(t,h)=>handler=h,close:()=>closes++},setTimeout:(cb,delay)=>{assert.equal(delay,50);cb();}});handler({key:'Enter'});handler({key:'Escape',defaultPrevented:true});assert.equal(closes,0);handler({key:'Escape',defaultPrevented:false});assert.equal(closes,1);console.log('PASS quota ordering, suppressed nicknames, own-goal identity, logo budget and Escape handling');})().catch(e=>{console.error(e);process.exitCode=1});
+// :has()를 body/html에 직접 걸거나 결과 대상을 *로 두면 요소 하나를 넣고 뺄 때마다 문서 전체의 스타일을 다시 계산한다.
+// 이런 상태는 클래스로 표시한다(예: body.schedule-active).
+{const cssFiles=fs.readdirSync(path.resolve(__dirname,'../../css'),{recursive:true}).filter(f=>f.endsWith('.css'));assert(cssFiles.length>10);const bad=cssFiles.flatMap(f=>[...read(path.join('css',f)).replace(/\/\*[\s\S]*?\*\//g,'').matchAll(/[^{}]+(?=\{)/g)].flatMap(([sel])=>/(?:^|[\s,])(?:body|html|:root)[^\s>+~]*:has\(/.test(sel)||/:has\((?:[^()]|\([^()]*\))*\)[^,]*[\s>+~]\*\s*(?:,|$)/.test(sel)?[`${f}: ${sel.trim()}`]:[]));assert.deepEqual(bad,[]);}

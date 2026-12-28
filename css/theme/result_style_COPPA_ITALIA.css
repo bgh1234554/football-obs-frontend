@@ -1,36 +1,34 @@
-@import url('./result_style_SERIEA.css');
-
 /* 세리에 A의 배치와 기울기를 그대로 사용하고 대회 색상만 바꿉니다. */
-.fsm-board .teams-left,
-.fsm-board .teams-right {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .teams-left,
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .teams-right {
     background: var(--italian-cup-team-bg, #A52931);
 }
 
 /* 사선 칸과 팀명 칸 사이의 삼각형 영역에도 팀명 배경을 이어줍니다. */
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .div-background {
     background: var(--italian-cup-team-bg, #A52931);
     z-index: -1;
 }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .scoreboard-main {
     isolation: isolate;
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .team-score {
     background: #ffffff;
     color: var(--italian-cup-score-color, #661729);
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .divider {
     background: #ffffff;
 }
 
 /* 72px 로고 하단을 48px 본체 하단보다 2px 위에 맞춥니다. */
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .epl-lion {
     transform: translateY(-14px) skewX(10deg);
 }
 
-#board.fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]) .score-div {
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]):where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .score-div {
     /* 합계 표시로 일반 흐름에 들어와도 본체 높이가 늘어나지 않게 합니다. */
     box-sizing: border-box;
     width: 80px;
@@ -44,29 +42,29 @@
 }
 
 /* 같은 흰색 사선 경계의 안티앨리어싱 틈을 1px 겹쳐 닫습니다. */
-#board.fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]) :is(.team-score, .score-div) {
+:is(#board,[data-fsm-part="board"]).fsm-board:is([data-fsm-theme="coppaitalia"], [data-fsm-theme="supercoppaitaliana"]):where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) :is(.team-score, .score-div) {
     box-shadow: -1px 0 #ffffff, 1px 0 #ffffff;
 }
 
-#board.fsm-board[data-fsm-theme="coppaitalia"] .total-score {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coppaitalia"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .total-score {
     box-shadow: -1px 0 #661729, 1px 0 #661729;
 }
 
 /* 합계 칸은 바깥에만 추가하고 기존 점수와 중앙 로고의 겹침은 유지합니다. */
-#board.fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"] #team-score-left {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     margin-right: -30px;
 }
 
-#board.fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"] #team-score-right {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     margin-left: -30px;
 }
 
-#board.fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"] .teams-right {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .teams-right {
     position: relative;
 }
 
 /* 원정 합계 칸의 아래 사선 끝까지 기존 가로 팀컬러 띠만 연장합니다. */
-#board.fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"] .teams-right::after {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="coppaitalia"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .teams-right::after {
     content: '';
     position: absolute;
     left: -6px;
@@ -78,12 +76,12 @@
     pointer-events: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .time {
     background: var(--italian-cup-score-color, #661729);
     color: #ffffff;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="supercoppaitaliana"]) .extra-time {
     background: #ffffff;
     color: #661729;
 }

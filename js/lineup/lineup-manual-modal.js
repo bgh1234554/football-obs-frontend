@@ -366,8 +366,8 @@ function buildManualGridPitchHtml(grid = lineupPanelState.gridState) {
   if (!grid || !coords.length) return '';
   const cs = typeof chromaSafe === 'function' ? chromaSafe : (value => value);
   const fallback = grid.side === 'away' ? ['#dc2626', '#ffffff'] : ['#2563eb', '#ffffff'];
-  const bg = cs(normalizeHexColor(state?.colors?.[`${grid.side}Bg`], fallback[0]));
-  const text = cs(normalizeHexColor(state?.colors?.[`${grid.side}Text`], fallback[1]));
+  const bg = cs(normalizeHexColor(panelState()?.colors?.[`${grid.side}Bg`], fallback[0]));
+  const text = cs(normalizeHexColor(panelState()?.colors?.[`${grid.side}Text`], fallback[1]));
   const labels = getFormationSlotLabels(grid.formation);
   const tokens = coords.map((coord, index) => {
     const { left, top } = mapManualGridPitchPosition(coord);
@@ -847,8 +847,8 @@ function buildInjuryManualFormHtml(injuries) {
 
 // 미니 피치와 같은 팀 색을 사용하되 작은 포지션 글자는 대비가 부족하면 흑백으로 보정한다.
 function syncPositionLabelColors(side, preview = {}) {
-  const bg = chromaSafe(preview.Bg || state.colors[side + 'Bg'] || (side === 'home' ? '#2563eb' : '#dc2626'));
-  const text = chromaSafe(preview.Text || state.colors[side + 'Text'] || '#ffffff');
+  const bg = chromaSafe(preview.Bg || panelState().colors[side + 'Bg'] || (side === 'home' ? '#2563eb' : '#dc2626'));
+  const text = chromaSafe(preview.Text || panelState().colors[side + 'Text'] || '#ffffff');
   const ink = teamColorContrastRatio(bg, text) >= 4.5 ? text : teamColorReadableText(bg);
   document.querySelectorAll(`[data-tn-side-panel="${side}"], #manualPanelContent[data-position-side="${side}"], .tn-tab[data-side="${side}"]`).forEach(el => {
     el.style.setProperty('--position-team', bg);
@@ -1013,8 +1013,25 @@ function openManualPanel(kind, side, resume = null) {
   }
 }
 
+// 명단 편집창에 저장하지 않은 입력이 있는지. 팀 이름과 색은 입력 즉시 반영되므로 세지 않는다.
+let rosterInputDirty = false;
+for (const type of ['input', 'change']) document.addEventListener(type, event => {
+  if (event.isTrusted && event.target.closest?.('#tacticsNamesBackdrop, #manualPanelBackdrop')
+    && !event.target.matches('.tn-teamname-input, .tn-color-bg, .tn-color-text')) rosterInputDirty = true;
+});
+
+/**
+ * Esc, 창 바깥, 닫기, 취소로 명단 편집창을 닫는다. 입력한 내용이 있으면 버릴지 먼저 묻는다.
+ * @param {() => void} close 실제로 창을 닫는 함수
+ */
+function dismissRosterInput(close) {
+  if (rosterInputDirty && !confirm('저장하지 않은 입력 내용을 버리고 닫을까요?')) return;
+  close();
+}
+
 /** 수동 입력 모달 닫기. 모달 상태 + 그리드 편집 상태 모두 비우고 백드롭의 .open 제거. */
 function closeManualPanel() {
+  if (!switchingRosterTeam) rosterInputDirty = false;
   closePlayerSearchSidePanel(document.querySelector('#manualPanelBackdrop .dp-manual-modal'));
   lineupPanelState.manualModal = null;
   lineupPanelState.gridState = null;
@@ -1454,7 +1471,7 @@ document.addEventListener('click', event => {
   }
 
   if (event.target.id === 'manualPanelClose' || event.target.id === 'manualPanelCancel') {
-    closeManualPanel();
+    dismissRosterInput(closeManualPanel);
     return;
   }
   if (event.target.id === 'manualPanelSave') {
@@ -1472,7 +1489,7 @@ document.addEventListener('click', event => {
   }
 
   const backdrop = document.getElementById('manualPanelBackdrop');
-  if (backdrop && event.target === backdrop) closeManualPanel();
+  if (backdrop && event.target === backdrop) dismissRosterInput(closeManualPanel);
 });
 
 /**
@@ -1579,7 +1596,7 @@ document.addEventListener('dblclick', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && isManualPanelOpen()) {
     event.preventDefault();
-    closeManualPanel();
+    dismissRosterInput(closeManualPanel);
     return;
   }
   // 이름 입력 칸에서 Enter → blur시켜 'change' 저장을 즉시 트리거.

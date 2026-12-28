@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="css/core/variables.css"/>
   <link rel="stylesheet" href="css/core/board.css"/>
   <link rel="stylesheet" href="css/core/layout.css"/>
+  <link rel="stylesheet" href="css/core/board-editing.css"/>
   <link rel="stylesheet" href="css/tactics/tactics-timeline.css"/>
   <link rel="stylesheet" href="css/tactics/tactics-bench.css"/>
   <link rel="stylesheet" href="css/panels/events-panel.css"/>
@@ -77,6 +78,7 @@
   <script src="https://code.jquery.com/jquery-4.0.0.min.js" integrity="sha256-OaVG6prZf4v69dPg6PhVattBXkcOWQB62pdZ3ORyrao=" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="css/core/event-icons.css">
 <link rel="stylesheet" href="css/core/appearance.css">
+<link rel="stylesheet" href="css/panels/other-matches-panel.css">
 <link rel="stylesheet" href="css/watch.css">
 </head>
 <body>
@@ -84,70 +86,70 @@
   <div class="board-stage-wrap" id="boardStageWrap">
     <div class="board-stage-inner" id="boardStageInner">
       <!-- 홈 득점자 (좌측) -->
-      <div class="note-side" id="homeNoteSide"><div class="note home" id="homeNote"></div></div>
+      <div class="note-side" id="homeNoteSide" data-fsm-part="homeNoteSide"><div class="note home" id="homeNote" data-fsm-part="homeNote"></div></div>
       <!-- 보드 -->
-      <div class="board fsm-board align-outer fsm-starting" id="board">
+      <div class="board fsm-board align-outer fsm-starting" id="board" data-fsm-part="board" data-fsm-theme="default">
         <div class="scoreboard-main">
-          <div class="team-logo" id="team-logo-left">
-              <img class="logo-imgLeft" id="homeLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_United_FC.svg'/>
+          <div class="team-logo" id="team-logo-left" data-fsm-part="team-logo-left">
+              <img class="logo-imgLeft" id="homeLogo" data-fsm-part="homeLogo" alt="" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_United_FC.svg'/>
           </div>
           <div class="div-background"></div>
-          <div class="teams-left" id="homeCard">
-              <div class="div-rc home" id="rcHome">
+          <div class="teams-left" id="homeCard" data-fsm-part="homeCard">
+              <div class="div-rc home" id="rcHome" data-fsm-part="rcHome">
               </div>
-              <div class="team-name" id="homeName">
-                  <span class="text" id="team-text-left">맨유</span>
-                  <span class="fsm-subs home" id="subsHome" aria-hidden="true"></span>
+              <div class="team-name" id="homeName" data-fsm-part="homeName">
+                  <span class="text" id="team-text-left" data-fsm-part="team-text-left">맨유</span>
+                  <span class="fsm-subs home" id="subsHome" data-fsm-part="subsHome" aria-hidden="true"></span>
               </div>
-              <div class="team-color" id="homeColor"></div>
+              <div class="team-color" id="homeColor" data-fsm-part="homeColor"></div>
           </div>
           <div class="total-score">
-            <span class="total" id="totalScoreLeft">0</span>
+            <span class="total" id="totalScoreLeft" data-fsm-part="totalScoreLeft">0</span>
           </div>
-          <div class="team-score" id="team-score-left">
-              <span class="score-left" id="homeScore">0</span>
+          <div class="team-score" id="team-score-left" data-fsm-part="team-score-left">
+              <span class="score-left" id="homeScore" data-fsm-part="homeScore">0</span>
           </div>
           <div class="score-div">
               <span class="hipen">-</span>
               <div class="divider"></div>
-              <img class="epl-lion" src='https://indvel.github.io/utils/fsm/logos/EPL/premierleague-1536x1536.png'/>
+              <img class="epl-lion" alt="" src='https://indvel.github.io/utils/fsm/logos/EPL/premierleague-1536x1536.png'/>
           </div>
-          <div class="team-score" id="team-score-right">
-              <span class="score-right" id="awayScore">0</span>
+          <div class="team-score" id="team-score-right" data-fsm-part="team-score-right">
+              <span class="score-right" id="awayScore" data-fsm-part="awayScore">0</span>
           </div>
           <div class="total-score">
-            <span class="total" id="totalScoreRight">0</span>
+            <span class="total" id="totalScoreRight" data-fsm-part="totalScoreRight">0</span>
           </div>
-          <div class="teams-right" id="awayCard">
-              <div class="div-rc away" id="rcAway">
+          <div class="teams-right" id="awayCard" data-fsm-part="awayCard">
+              <div class="div-rc away" id="rcAway" data-fsm-part="rcAway">
               </div>
-              <div class="team-name" id="awayName">
-                  <span class="text" id="team-text-right">맨시티</span>
-                  <span class="fsm-subs away" id="subsAway" aria-hidden="true"></span>
+              <div class="team-name" id="awayName" data-fsm-part="awayName">
+                  <span class="text" id="team-text-right" data-fsm-part="team-text-right">맨시티</span>
+                  <span class="fsm-subs away" id="subsAway" data-fsm-part="subsAway" aria-hidden="true"></span>
               </div>
-              <div class="team-color" id="awayColor"></div>
+              <div class="team-color" id="awayColor" data-fsm-part="awayColor"></div>
           </div>
-          <div class="team-logo" id="team-logo-right">
-              <img class="logo-imgRight" id="awayLogo" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_City_FC.svg'/>
+          <div class="team-logo" id="team-logo-right" data-fsm-part="team-logo-right">
+              <img class="logo-imgRight" id="awayLogo" data-fsm-part="awayLogo" alt="" src='https://indvel.github.io/utils/fsm/logos/EPL/Manchester_City_FC.svg'/>
           </div>
         </div>
         <div class="scoreboard-timer">
-            <span class="time" id="clock">00:00</span>
-            <span class="extra-time" id="extra">+ 0</span>
-      <div class="clock-editor" id="clockEditor" style="position:absolute">
+            <span class="time" id="clock" data-fsm-part="clock">00:00</span>
+            <span class="extra-time" id="extra" data-fsm-part="extra">+ 0</span>
+      <div class="clock-editor" id="clockEditor" data-fsm-part="clockEditor" data-fsm-theme="default" style="position:absolute">
         <div class="ce-unit">
-          <button class="ce-arrow" id="ceMinUp" tabindex="-1">▲</button>
-          <input class="ce-num" id="ceMin" type="number" min="0" max="999" value="0" />
-          <button class="ce-arrow" id="ceMinDown" tabindex="-1">▼</button>
+          <button class="ce-arrow" id="ceMinUp" data-fsm-part="ceMinUp" tabindex="-1">▲</button>
+          <input class="ce-num" id="ceMin" data-fsm-part="ceMin" type="number" min="0" max="999" value="0" />
+          <button class="ce-arrow" id="ceMinDown" data-fsm-part="ceMinDown" tabindex="-1">▼</button>
         </div>
-        <div class="ce-colon" id="ceColon" title="시간 프리셋 보기">:</div>
+        <div class="ce-colon" id="ceColon" data-fsm-part="ceColon" title="시간 프리셋 보기">:</div>
         <div class="ce-unit">
-          <button class="ce-arrow" id="ceSecUp" tabindex="-1">▲</button>
-          <input class="ce-num" id="ceSec" type="number" min="0" max="59" value="0" />
-          <button class="ce-arrow" id="ceSecDown" tabindex="-1">▼</button>
+          <button class="ce-arrow" id="ceSecUp" data-fsm-part="ceSecUp" tabindex="-1">▲</button>
+          <input class="ce-num" id="ceSec" data-fsm-part="ceSec" type="number" min="0" max="59" value="0" />
+          <button class="ce-arrow" id="ceSecDown" data-fsm-part="ceSecDown" tabindex="-1">▼</button>
         </div>
-        <button class="ce-confirm" id="ceConfirm">✓</button>
-        <div class="ce-presets" id="cePresets">
+        <button class="ce-confirm" id="ceConfirm" data-fsm-part="ceConfirm">✓</button>
+        <div class="ce-presets" id="cePresets" data-fsm-part="cePresets">
           <button class="ce-preset-btn" data-min="0">00:00</button>
           <button class="ce-preset-btn" data-min="45">45:00</button>
           <button class="ce-preset-btn" data-min="90">90:00</button>
@@ -157,13 +159,13 @@
         </div>
       </div>
         <div class="clock-hover-controls">
-          <button type="button" class="ce-confirm clock-toggle" id="clockToggle" aria-label="타이머 시작" title="타이머 시작">▶</button>
-          <button type="button" class="ce-confirm" id="clockStop" aria-label="타이머 정지" title="타이머 정지 · 최근 시작 시각으로 돌아가기">■</button>
+          <button type="button" class="ce-confirm clock-toggle" id="clockToggle" data-fsm-part="clockToggle" aria-label="타이머 시작" title="타이머 시작">▶</button>
+          <button type="button" class="ce-confirm" id="clockStop" data-fsm-part="clockStop" aria-label="타이머 정지" title="타이머 정지 · 최근 시작 시각으로 돌아가기">■</button>
         </div>
         </div>
         <div class="pso-status">
             <div class="pso-main">
-              <div class="pso-content" id="pso-left">
+              <div class="pso-content" id="pso-left" data-fsm-part="pso-left">
                   <ul>
                       <li class="pso-circle"></li>
                       <li class="pso-circle"></li>
@@ -175,7 +177,7 @@
               <div class="pso-middle">
                   <span class="pso-text">PSO</span>
               </div>
-              <div class="pso-content" id="pso-right">
+              <div class="pso-content" id="pso-right" data-fsm-part="pso-right">
                   <ul>
                       <li class="pso-circle"></li>
                       <li class="pso-circle"></li>
@@ -188,7 +190,7 @@
           </div>
       </div><!-- /board -->
       <!-- 원정 득점자 (우측) -->
-      <div class="note-side" id="awayNoteSide"><div class="note away" id="awayNote"></div></div>
+      <div class="note-side" id="awayNoteSide" data-fsm-part="awayNoteSide"><div class="note away" id="awayNote" data-fsm-part="awayNote"></div></div>
     </div><!-- /board-stage-inner -->
   </div><!-- /board-stage-wrap -->
 
@@ -211,11 +213,15 @@
       <button class="tab sidebar-tab" data-page="tactics">전술판 <span class="tab-key">5</span></button>
       <button class="tab sidebar-tab" data-page="about">About <span class="tab-key">6</span></button>
       <div class="sidebar-divider"></div>
+      <!-- 점수판 목록 (js/core/board-list.js, 추가 버튼은 board-editing.js). 2개 이상일 때만 목록이 보인다. -->
+      <div class="board-list-card">
+      <div class="board-list-head"><span>점수판<span id="boardCount">1/4</span></span><button class="lp-force-refresh-btn board-refresh-all" type="button" data-board-id="all" aria-label="전체 경기 새로고침"></button><button id="boardAddBtn" class="board-add-btn" type="button" title="점수판 추가" aria-label="점수판 추가"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 2v10M2 7h10"/></svg></button></div>
+      <div id="boardList" class="board-list" role="group" aria-label="점수판 목록" hidden></div>
       <!-- 선택된 경기 ID -->
       <div class="fixture-inline" id="fixture-inline-wrap" data-fixture-inline-wrap style="display:none">
         <span class="fixture-inline-label">경기 ID</span>
         <span id="selected-fixture-id" data-selected-fixture-id class="fixture-inline-id" title="클릭해서 복사">-</span>
-        <span id="fixture-status" class="fixture-inline-status"></span>
+        <button id="fixture-copy-btn" class="fixture-copy-btn" type="button" title="경기 ID 복사" aria-label="경기 ID 복사"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg></button>
         <div class="fixture-poll-card">
           <div class="fixture-poll-header">
             <span class="fixture-inline-label">마지막 폴링 시각</span>
@@ -227,12 +233,13 @@
           </time>
         </div>
       </div>
+      </div>
       <div class="sidebar-divider"></div>
       <div id="manual-toggle-tabbar" style="display:none;"></div>
       <!-- 수동 모드 (사이드바 미러 토글) -->
       <div class="manual-toggle-wrap" style="padding:6px 4px;"><label class="toggle-switch" for="sidebarManualMirror"><input type="checkbox" id="sidebarManualMirror" /><span class="toggle-track"></span></label><label for="sidebarManualMirror" style="cursor:pointer;">수동 모드</label></div>
       <!-- 경기ID 입력 -->
-      <button id="open-fixture-overlay" class="sidebar-action-btn">경기 ID 입력 <span style="opacity:.4;font-size:10px;font-weight:400;">7</span></button>
+      <button id="open-fixture-overlay" class="sidebar-action-btn">경기 ID 입력<em class="action-btn-recent"> / 최근 경기</em> <span style="opacity:.4;font-size:10px;font-weight:400;">7</span></button>
       <!-- 탭 숨기기 -->
       <button onclick="toggleTabsAndPages()" class="sidebar-action-btn" id="btn-toggle-tabs">메뉴 바 숨기기 (H)</button>
     </div>
@@ -249,13 +256,15 @@
       </div>
       <div class="sp-body">
         <!-- 카테고리 탭 — 클릭 시 data-sp-tab-section과 매칭하는 섹션만 표시. 기본 'names'. -->
-        <div class="sp-tabs" role="tablist">
+        <div class="sp-tabs">
+          <div class="sp-tablist" role="tablist" aria-label="설정 종류">
           <button class="sp-tab is-active" type="button" data-sp-tab="names" role="tab">선수/팀 이름</button>
           <button class="sp-tab"            type="button" data-sp-tab="lineup" role="tab">라인업</button>
           <button class="sp-tab"            type="button" data-sp-tab="events" role="tab">패널/스탯</button>
           <button class="sp-tab"            type="button" data-sp-tab="watch" role="tab">같이보기</button>
           <button class="sp-tab"            type="button" data-sp-tab="background" role="tab">배경/OBS</button>
           <button class="sp-tab"            type="button" data-sp-tab="general" role="tab">관리</button>
+          </div>
           <button class="sp-search-toggle" id="settingsSearchToggle" type="button" aria-label="설정 검색" aria-expanded="false" aria-controls="settingsSearchBar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
         </div>
         <div id="settingsSearchBar" class="sp-search-bar" hidden>
@@ -276,7 +285,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="short">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineup" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineup" aria-label="라인업 이름 풀네임" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="long">ON</span>
             </div>
           </div>
@@ -287,7 +296,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupHideInitial" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupHideInitial" aria-label="라인업 이니셜 제거" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -298,7 +307,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="short">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="scorer" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="scorer" checked aria-label="득점자 이름 풀네임"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="long">ON</span>
             </div>
           </div>
@@ -309,7 +318,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="short">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="roster" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="roster" checked aria-label="벤치/미출전 선수 이름 풀네임"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="long">ON</span>
             </div>
           </div>
@@ -321,7 +330,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="short">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="event" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="event" checked aria-label="이벤트 이름 풀네임"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="long">ON</span>
             </div>
           </div>
@@ -344,7 +353,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="short">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="teamName" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="teamName" checked aria-label="점수판 팀명 풀네임"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="long">ON</span>
             </div>
           </div>
@@ -355,7 +364,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="scoreboardSubs" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="scoreboardSubs" checked aria-label="점수판 교체 장수 표시"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -367,7 +376,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="noteShowPenaltyMisses" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="noteShowPenaltyMisses" checked aria-label="PK 실축 텍스트 표시"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -378,7 +387,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="noteShowRedCards" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="noteShowRedCards" checked aria-label="퇴장자 텍스트 표시"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -432,7 +441,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="number">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupNode" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupNode" checked aria-label="선수 얼굴 표시"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="photo">ON</span>
             </div>
           </div>
@@ -443,7 +452,7 @@
               <span class="sp-label-sub">화면과 이름·얼굴 표시에 따라 기본 크기가 달라집니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="9" max="23" step="1" data-settings-slider="lineupNameSize" />
+              <input type="range" min="9" max="23" step="1" data-settings-slider="lineupNameSize" aria-label="선발 라인업 이름 크기" />
               <span class="sp-slider-value">12px</span>
             </div>
           </div>
@@ -464,7 +473,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="splitLineup" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="splitLineup" checked aria-label="라인업 분할 (카메라 뷰)"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -502,7 +511,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="subReflect" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="subReflect" checked aria-label="교체 선수 라인업에 반영"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -515,7 +524,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowGoals" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowGoals" checked aria-label="골 / 어시스트 이모티콘"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -526,7 +535,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowCards" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowCards" checked aria-label="카드"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -537,7 +546,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowRating" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowRating" aria-label="평점" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -548,7 +557,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowSubTime" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowSubTime" aria-label="교체 투입 시간" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -559,7 +568,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowNumber" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowNumber" checked aria-label="등번호"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -570,7 +579,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupSubNameHighlight"/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupSubNameHighlight" aria-label="교체 선수 이름 강조"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -581,7 +590,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowOutScorers" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="lineupShowOutScorers" aria-label="교체 OUT 공격포인트 배지" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -615,7 +624,7 @@
               <span class="sp-label-sub">카메라 뷰 기본 16px, 대시보드 뷰 기본 12px. 크기 비율만큼 아래 막대 굵기도 같이 조정됩니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="21" step="1" data-settings-slider="statsNameSize" />
+              <input type="range" min="10" max="21" step="1" data-settings-slider="statsNameSize" aria-label="경기 스탯 패널 글씨 크기" />
               <span class="sp-slider-value">12px</span>
             </div>
           </div>
@@ -625,7 +634,7 @@
               <span class="sp-label-sub">기본 15px.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="25" step="1" data-settings-slider="eventNameSize" />
+              <input type="range" min="10" max="25" step="1" data-settings-slider="eventNameSize" aria-label="이벤트 패널 글씨 크기" />
               <span class="sp-slider-value">15px</span>
             </div>
           </div>
@@ -635,7 +644,7 @@
               <span class="sp-label-sub">기본 13px.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="21" step="1" data-settings-slider="benchInjuryNameSize" />
+              <input type="range" min="10" max="21" step="1" data-settings-slider="benchInjuryNameSize" aria-label="교체/미출전 선수 명단 패널 글씨 크기" />
               <span class="sp-slider-value">13px</span>
             </div>
           </div>
@@ -645,7 +654,7 @@
               <span class="sp-label-sub">카메라 뷰에서만 조정됩니다. 기본 16px.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="21" step="1" data-settings-slider="matchInfoNameSize" />
+              <input type="range" min="10" max="21" step="1" data-settings-slider="matchInfoNameSize" aria-label="카메라뷰 경기 정보 패널 글씨 크기" />
               <span class="sp-slider-value">16px</span>
             </div>
           </div>
@@ -655,7 +664,7 @@
               <span class="sp-label-sub">기본 12px. 점수와 경기 세부 정보도 함께 조정됩니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="21" step="1" data-settings-slider="hthNameSize" />
+              <input type="range" min="10" max="21" step="1" data-settings-slider="hthNameSize" aria-label="상대전적 패널 글씨 크기" />
               <span class="sp-slider-value">12px</span>
             </div>
           </div>
@@ -665,7 +674,7 @@
               <span class="sp-label-sub">기본 11px. 점수와 날짜도 함께 조정됩니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="10" max="21" step="1" data-settings-slider="teamFixturesNameSize" />
+              <input type="range" min="10" max="21" step="1" data-settings-slider="teamFixturesNameSize" aria-label="최근/다음 5경기 패널 글씨 크기" />
               <span class="sp-slider-value">11px</span>
             </div>
           </div>
@@ -741,26 +750,26 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="bigPanelLinked" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="bigPanelLinked" checked aria-label="팬 반응·스탯 패널 연결"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
-          <div class="sp-section-title">카메라 뷰 경기 패널 전환</div>
+          <div class="sp-section-title">경기 패널 전환</div>
           <div class="sp-row">
             <div class="sp-row-label">
               <span class="sp-label-main">패널 자동 전환</span>
-              <span class="sp-label-sub">카메라 뷰에서 하단 스탯/이벤트/HTH/교체명단 패널 등을 순서대로 자동 전환합니다.</span>
+              <span class="sp-label-sub">카메라 뷰의 경기 스탯 자리와 대시보드 뷰의 왼쪽 위 패널을 순서대로 자동 전환합니다.</span>
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="statCycleAuto"/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="statCycleAuto" aria-label="패널 자동 전환"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
           <div class="sp-row sp-row-manual-reset sp-row-panel-modes">
             <div class="sp-row-label">
-              <span class="sp-label-main">자동 전환 시 표시할 패널</span>
-              <span class="sp-label-sub">경기 데이터 자체가 없는 패널(예: 스탯 미제공 리그)은 체크돼 있어도 자동으로 건너뜁니다.</span>
+              <span class="sp-label-main">순환할 패널</span>
+              <span class="sp-label-sub">자동 전환과 전환 버튼 클릭 시 켜 둔 패널만 표시합니다. 데이터가 없는 패널은 건너뜁니다. 대시보드 뷰에서는 이벤트, 타구장 소식, 상대전적, 최근 경기만 해당합니다.</span>
               <div class="sp-manual-reset-toggles sp-panel-mode-toggles">
                 <label class="sp-mini-toggle-item" title="경기 스탯">
                   <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeStats" checked/><span class="sp-switch-slider"></span></span>
@@ -769,6 +778,10 @@
                 <label class="sp-mini-toggle-item" title="문자중계 이벤트">
                   <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeEvents" checked/><span class="sp-switch-slider"></span></span>
                   <span class="sp-mini-toggle-label">이벤트</span>
+                </label>
+                <label class="sp-mini-toggle-item" title="함께 띄운 다른 점수판의 경기 이벤트">
+                  <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeOthers" checked/><span class="sp-switch-slider"></span></span>
+                  <span class="sp-mini-toggle-label">타구장 소식</span>
                 </label>
                 <label class="sp-mini-toggle-item" title="홈팀 교체 명단">
                   <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeBenchHome" checked/><span class="sp-switch-slider"></span></span>
@@ -805,7 +818,7 @@
             </div>
             <div class="sp-num-cluster">
               <button type="button" class="sp-num-step-btn" data-num-step="-1" aria-label="전환 간격 감소">−</button>
-              <input type="number" class="sp-num-input" min="2.5" max="60" step="0.5" data-settings-number="statsAutoSwipeSec" />
+              <input type="number" class="sp-num-input" min="2.5" max="60" step="0.5" data-settings-number="statsAutoSwipeSec" aria-label="전환 간격" />
               <button type="button" class="sp-num-step-btn" data-num-step="1" aria-label="전환 간격 증가">+</button>
               <span class="sp-num-unit">초</span>
             </div>
@@ -818,7 +831,7 @@
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-lock-note" data-stats-auto-swipe-lock hidden>패널 자동 전환 ON 상태에서는 OFF 불가</span>
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="statsAutoSwipe" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="statsAutoSwipe" checked aria-label="스탯 패널 자동 스와이프"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -840,18 +853,18 @@
               <span class="sp-label-sub">신규 이벤트 표시 크기를 조정하며, 조절 후 견본을 잠시 보여줍니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="100" max="250" step="5" data-settings-slider="eventSpotlightScale" />
+              <input type="range" min="100" max="250" step="5" data-settings-slider="eventSpotlightScale" aria-label="신규 이벤트 표시 크기" />
               <span class="sp-slider-value">125%</span>
             </div>
           </div>
           <div class="sp-section-title">알림음 설정</div>
           <div class="sp-row">
             <div class="sp-row-label"><span class="sp-label-main">점수·득점자 깜빡임 알림음</span><span class="sp-label-sub">경기 점수 또는 득점자 텍스트박스 업데이트 시 알림음이 재생됩니다.<br>브라우저 소스로 송출 시, 속성 > OBS를 통해 오디오 조절 옵션을 체크하는 것을 권장합니다.</span></div>
-            <div class="sp-toggle-cluster"><span class="sp-toggle-side" data-side="off">OFF</span><label class="sp-switch"><input type="checkbox" data-settings-cat="boardFlashSound" /><span class="sp-switch-slider"></span></label><span class="sp-toggle-side" data-side="on">ON</span></div>
+            <div class="sp-toggle-cluster"><span class="sp-toggle-side" data-side="off">OFF</span><label class="sp-switch"><input type="checkbox" data-settings-cat="boardFlashSound" aria-label="점수·득점자 깜빡임 알림음" /><span class="sp-switch-slider"></span></label><span class="sp-toggle-side" data-side="on">ON</span></div>
           </div>
           <div class="sp-row">
             <div class="sp-row-label"><span class="sp-label-main">신규 이벤트 알림음</span><span class="sp-label-sub">신규 이벤트가 나타날 경우 알림음이 재생됩니다.</span></div>
-            <div class="sp-toggle-cluster"><span class="sp-toggle-side" data-side="off">OFF</span><label class="sp-switch"><input type="checkbox" data-settings-cat="eventSpotlightSound" /><span class="sp-switch-slider"></span></label><span class="sp-toggle-side" data-side="on">ON</span></div>
+            <div class="sp-toggle-cluster"><span class="sp-toggle-side" data-side="off">OFF</span><label class="sp-switch"><input type="checkbox" data-settings-cat="eventSpotlightSound" aria-label="신규 이벤트 알림음" /><span class="sp-switch-slider"></span></label><span class="sp-toggle-side" data-side="on">ON</span></div>
           </div>
           <div class="sp-row">
             <div class="sp-row-label"><span class="sp-label-main">알림음 볼륨</span><span class="sp-label-sub">세트나 볼륨을 바꾸면 켜진 알림음을 들어볼 수 있습니다.</span></div>
@@ -1007,7 +1020,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="greenscreen" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="greenscreen" aria-label="크로마키 모드" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -1055,7 +1068,7 @@
               <span class="sp-label-sub">이벤트·스탯·교체·미출전 선수 명단 배경 투명도입니다. 높을수록 더 투명합니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="0" max="100" step="5" data-settings-slider="panelAlpha" />
+              <input type="range" min="0" max="100" step="5" data-settings-slider="panelAlpha" aria-label="데이터 패널 투명도" />
               <span class="sp-slider-value">25%</span>
             </div>
           </div>
@@ -1065,7 +1078,7 @@
               <span class="sp-label-sub">라인업 칼럼과 피치 배경 투명도입니다. 높을수록 더 투명합니다.</span>
             </div>
             <div class="sp-slider-cluster">
-              <input type="range" min="0" max="100" step="5" data-settings-slider="pitchAlpha" />
+              <input type="range" min="0" max="100" step="5" data-settings-slider="pitchAlpha" aria-label="라인업 투명도" />
               <span class="sp-slider-value">25%</span>
             </div>
           </div>
@@ -1074,7 +1087,7 @@
               <span class="sp-label-main">전술판 전체화면 시 정렬</span>
               <span class="sp-label-sub">전술판 전체화면에서 피치를 왼쪽, 가운데, 오른쪽 중 어디에 둘지 정합니다.</span>
             </div>
-            <select class="sp-select" data-settings-select="tacticsFullscreenAlign">
+            <select class="sp-select" data-settings-select="tacticsFullscreenAlign" aria-label="전술판 전체화면 시 정렬">
               <option value="left">왼쪽</option>
               <option value="center">가운데</option>
               <option value="right">오른쪽</option>
@@ -1094,7 +1107,7 @@
               <span class="sp-label-main">기본 메인 화면</span>
               <span class="sp-label-sub">불러오기 후 자동으로 열릴 메인 화면입니다.</span>
             </div>
-            <select class="sp-select" data-settings-select="mainPage">
+            <select class="sp-select" data-settings-select="mainPage" aria-label="기본 메인 화면">
               <option value="big">카메라 뷰</option>
               <option value="small">대시보드 뷰</option>
               <option value="watch">같이보기 뷰</option>
@@ -1107,7 +1120,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="logo">국기</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="teamLogo" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="teamLogo" aria-label="국대 로고 형식" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="fa">협회</span>
             </div>
           </div>
@@ -1116,11 +1129,11 @@
           <div class="sp-row">
             <div class="sp-row-label">
               <span class="sp-label-main">입력창/설정을 새 창으로 열기</span>
-              <span class="sp-label-sub">ON 선택 시, 방송 화면에 잡히지 않도록 테마 탭과 모든 팝업창이 새창에서 열립니다.<br>(단, OBS 브라우저 소스에선 제외)</span>
+              <span class="sp-label-sub">ON 선택 시, 방송 화면에 잡히지 않도록 테마 탭과 입력/설정 팝업이 새 창에서 열립니다.<br>(경기 ID 입력 창과 OBS 브라우저 소스는 제외)</span>
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="popoutModals" /><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="popoutModals" aria-label="입력창/설정을 새 창으로 열기" /><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -1131,7 +1144,7 @@
               <span class="sp-label-main">태블릿/모바일 전술판 배치</span>
               <span class="sp-label-sub">터치 기기에서는 전체화면이 아니어도 전술판을 전체화면과 같은 배치(작은 점수판, 넓은 피치, 버튼으로 여는 패널)로 보여줍니다. 자동은 터치가 주 입력인 기기에서만 켜집니다.</span>
             </div>
-            <select class="sp-select" data-settings-select="tacticsTouchLayout">
+            <select class="sp-select" data-settings-select="tacticsTouchLayout" aria-label="태블릿/모바일 전술판 배치">
               <option value="auto">자동</option>
               <option value="on">켜기</option>
               <option value="off">끄기</option>
@@ -1146,7 +1159,7 @@
             </div>
             <div class="sp-toggle-cluster">
               <span class="sp-toggle-side" data-side="off">OFF</span>
-              <label class="sp-switch"><input type="checkbox" data-settings-cat="autoLinkPlayerIdByName" checked/><span class="sp-switch-slider"></span></label>
+              <label class="sp-switch"><input type="checkbox" data-settings-cat="autoLinkPlayerIdByName" checked aria-label="이벤트 선수 ID 자동 매칭 (ON 권장)"/><span class="sp-switch-slider"></span></label>
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
@@ -1217,12 +1230,16 @@
   <div class="dp-manual-backdrop" id="tacticsNamesBackdrop" aria-hidden="true"><div class="dp-manual-modal" role="dialog" aria-modal="true" aria-labelledby="tacticsNamesTitle"><div class="dp-manual-header"><div><div class="dp-manual-title" id="tacticsNamesTitle">전술판 명단 편집</div><div class="dp-manual-meta">경기 ID가 연동되면 입력한 이름은 사라집니다.</div></div><button class="dp-manual-close" id="tacticsNamesClose" aria-label="닫기" type="button"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m5 5 6 6M11 5l-6 6" /></svg></button></div><div class="tn-tabs"><button type="button" class="tn-tab active" data-side="home">HOME</button><button type="button" class="tn-tab" data-side="away">AWAY</button></div><div class="dp-manual-body"><form id="tacticsNamesForm"><div id="tacticsNamesContent"></div></form></div><div class="dp-manual-footer"><button type="button" class="dp-manual-secondary" id="tacticsNamesReset">초기화</button><div class="dp-manual-footer-actions"><button type="button" class="dp-manual-secondary" id="tacticsNamesCancel">취소</button><button type="button" class="dp-manual-primary" id="tacticsNamesSave">저장</button></div></div></div></div>
   <!-- ========== 플로팅 햄버거 버튼 ========== -->
   <button class="float-hamburger" id="tabsBar" aria-label="메뉴 열기"><span></span><span></span><span></span></button>
+  <!-- 같이보기 전용 왼쪽 위 메뉴 버튼(영상 자리 위). 아래쪽 #tabsBar의 하단 가로 메뉴와 달리 일반 화면 같은 세로 메뉴를 연다(sidebar.js). -->
+  <button class="float-hamburger" id="watchTopMenu" aria-label="메뉴 열기" aria-expanded="false"><span></span><span></span><span></span></button>
   <!-- 토스트 알림 -->
   <div id="copy-toast" class="copy-toast">복사했습니다</div>
   <!-- ========== 페이지 영역 ========== -->
   <div class="pages">
     <div id="page-watch" class="page">
       <div id="wt-video" aria-hidden="true"></div>
+      <!-- 처음 여는 사람에게만 보이는 자리 안내. 확인을 누르면 이 브라우저에서 다시 나오지 않는다(js/watch/layout.js). -->
+      <div id="wt-video-hint" hidden><div><strong>중계 영상 자리</strong><p>OBS에서 중계 영상 소스를 이 위치에 맞춰 놓으세요.<br>캠은 오른쪽 아래 빈 곳에 놓으면 됩니다.</p><button type="button">확인</button></div></div>
       <aside id="wt-right" aria-label="오른쪽 선발 라인업"></aside>
       <section id="wt-bottom" aria-label="같이보기 경기 정보">
         <div id="wt-content"></div>
@@ -1255,7 +1272,7 @@
           <div class="lp lp-chat-big">
             <button class="fan-reaction-close" type="button" aria-label="팬 반응 패널 숨기기" title="팬 반응 패널 숨기기"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m5 5 6 6M11 5l-6 6"/></svg></button>
             <div class="dp-panel">
-              <div class="dp-title">팬 반응</div>
+              <div class="dp-title" data-panel-font="panelAlpha" role="button" tabindex="0" title="팬 반응 패널 설정">팬 반응</div>
             </div>
           </div>
           <div class="lp lp-stat">
@@ -1269,6 +1286,7 @@
             <div data-team-fixtures-panel style="display:none"></div>
             <div data-hth-panel style="display:none"></div>
             <div data-events-panel style="display:none"></div>
+            <div data-other-matches-panel style="display:none"></div>
             <div data-bench-home-panel style="display:none"></div>
             <div data-bench-away-panel style="display:none"></div>
             <div data-match-info-panel style="display:none"></div>
@@ -1287,6 +1305,7 @@
           <div class="lp lp-events-s">
             <div data-team-fixtures-panel style="display:none"></div>
             <div data-events-panel></div>
+            <div data-other-matches-panel style="display:none"></div>
             <div data-scoreaxis-standings-panel style="display:none"></div>
             <div data-hth-panel style="display:none"></div>
           </div>
@@ -1384,15 +1403,15 @@
         <!-- 팀 이름 + 로고 -->
         <div class="manual-team-grid">
           <div class="manual-team-fields">
-          <div class="pgroup"><label>홈 팀명</label><input id="manualHomeName" type="text" placeholder="HOME" /></div>
-          <div class="pgroup"><label>홈 로고 (파일)</label><input id="manualHomeLogo" type="file" accept="image/png,image/svg+xml,image/*" class="file" /></div>
-          <div class="pgroup"><label>홈 로고 URL</label><input id="manualHomeLogoUrl" type="text" placeholder="https://..." /></div>
+          <div class="pgroup"><label for="manualHomeName">홈 팀명</label><input id="manualHomeName" type="text" placeholder="HOME" /></div>
+          <div class="pgroup"><label for="manualHomeLogo">홈 로고 (파일)</label><input id="manualHomeLogo" type="file" accept="image/png,image/svg+xml,image/*" class="file" /></div>
+          <div class="pgroup"><label for="manualHomeLogoUrl">홈 로고 URL</label><input id="manualHomeLogoUrl" type="text" placeholder="https://..." /></div>
           <div class="pgroup"><label>홈 로고 삭제</label><button id="manualHomeLogoClear" type="button" class="ghost">로고 제거</button></div>
           </div>
           <div class="manual-team-fields">
-          <div class="pgroup"><label>원정 팀명</label><input id="manualAwayName" type="text" placeholder="AWAY" /></div>
-          <div class="pgroup"><label>원정 로고 (파일)</label><input id="manualAwayLogo" type="file" accept="image/png,image/svg+xml,image/*" class="file" /></div>
-          <div class="pgroup"><label>원정 로고 URL</label><input id="manualAwayLogoUrl" type="text" placeholder="https://..." /></div>
+          <div class="pgroup"><label for="manualAwayName">원정 팀명</label><input id="manualAwayName" type="text" placeholder="AWAY" /></div>
+          <div class="pgroup"><label for="manualAwayLogo">원정 로고 (파일)</label><input id="manualAwayLogo" type="file" accept="image/png,image/svg+xml,image/*" class="file" /></div>
+          <div class="pgroup"><label for="manualAwayLogoUrl">원정 로고 URL</label><input id="manualAwayLogoUrl" type="text" placeholder="https://..." /></div>
           <div class="pgroup"><label>원정 로고 삭제</label><button id="manualAwayLogoClear" type="button" class="ghost">로고 제거</button></div>
           </div>
         </div>
@@ -1420,13 +1439,13 @@
         <div class="section-title">타이머 · 경기 정보</div>
         <div class="prow">
           <div class="pgroup"><label>경기 타이머</label><div class="prow"><button id="startPause" class="primary">시작 (Space)</button><button id="resetTime">리셋 (R)</button></div></div>
-          <div class="pgroup"><label>시작 시각 (mm:ss)</label><div class="prow"><input id="startAt" type="text" inputmode="numeric" placeholder="예: 45:00" style="width:110px" /><button id="applyStartAt">적용</button><button id="quick45" class="ghost">45:00</button><button id="quick90" class="ghost">90:00</button></div></div>
-          <div class="pgroup"><label>배속</label><input id="secPerTick" type="number" step="0.1" value="1" title="가상 배속" /></div>
-            <div class="pgroup"><label>추가시간 <span style="font-weight:400;opacity:.6;font-size:11px;"><span class="kbd">T</span></span></label><div class="prow"><input id="extraInput" type="number" min="0" value="0" style="width:72px;" /><button id="toggleExtra" class="ghost">표시 토글 (T)</button><button id="extraPlus">+1</button><button id="extraMinus">-1</button></div></div>
-          <div class="pgroup"><label>합계 점수 표시 <span style="font-weight:400;opacity:.6;font-size:11px;">체크 시 현재 점수에 자동 반영</span></label><div class="prow"><label style="display:flex;align-items:center;gap:6px;"><input id="aggToggle" type="checkbox"> 표시</label><input id="aggHomeBase" type="number" min="0" step="1" value="0" placeholder="홈 합계" title="홈 합계 기준값" style="width:90px;"><input id="aggAwayBase" type="number" min="0" step="1" value="0" placeholder="원정 합계" title="원정 합계 기준값" style="width:90px;"></div></div>
+          <div class="pgroup"><label for="startAt">시작 시각 (mm:ss)</label><div class="prow"><input id="startAt" type="text" inputmode="numeric" placeholder="예: 45:00" style="width:110px" /><button id="applyStartAt">적용</button><button id="quick45" class="ghost">45:00</button><button id="quick90" class="ghost">90:00</button></div></div>
+          <div class="pgroup"><label for="secPerTick">배속</label><input id="secPerTick" type="number" step="0.1" value="1" title="가상 배속" /></div>
+            <div class="pgroup"><label for="extraInput">추가시간 <span style="font-weight:400;opacity:.6;font-size:11px;"><span class="kbd">T</span></span></label><div class="prow"><input id="extraInput" type="number" min="0" value="0" style="width:72px;" /><button id="toggleExtra" class="ghost">표시 토글 (T)</button><button id="extraPlus">+1</button><button id="extraMinus">-1</button></div></div>
+          <div class="pgroup"><label>합계 점수 표시 <span style="font-weight:400;opacity:.6;font-size:11px;">체크 시 현재 점수에 자동 반영</span></label><div class="prow"><label style="display:flex;align-items:center;gap:6px;"><input id="aggToggle" type="checkbox"> 표시</label><input id="aggHomeBase" aria-label="홈 합계 기준값" type="number" min="0" step="1" value="0" placeholder="홈 합계" title="홈 합계 기준값" style="width:90px;"><input id="aggAwayBase" aria-label="원정 합계 기준값" type="number" min="0" step="1" value="0" placeholder="원정 합계" title="원정 합계 기준값" style="width:90px;"></div></div>
           <!-- 점수판 배율 -->
           <div class="pgroup"><label for="boardPosition">점수판 위치</label><select id="boardPosition"><option value="left">좌</option><option value="center" selected>가운데 (기본)</option><option value="right">우</option></select></div>
-          <div class="pgroup"><label>점수판 배율 (<span id="boardScaleLabel">85</span>%)</label><div class="prow"><input type="range" id="boardScaleRange" min="50" max="125" step="1" value="85" style="width:160px; cursor:pointer;" /><button id="boardScaleReset">초기화</button></div></div>
+          <div class="pgroup"><label for="boardScaleRange">점수판 배율 (<span id="boardScaleLabel">85</span>%)</label><div class="prow"><input type="range" id="boardScaleRange" min="50" max="125" step="1" value="85" style="width:160px; cursor:pointer;" /><button id="boardScaleReset">초기화</button></div></div>
         </div>
         <div class="theme-pso-row" id="psoControls">
           <label class="theme-pso-toggle"><input id="manualPsoMode" type="checkbox">승부차기 (PSO)</label>
@@ -1438,7 +1457,7 @@
       <!-- ─── 색상 ─── -->
       <div class="theme-appearance-grid">
       <div class="theme-card theme-selector-card"><div class="section-title">점수판 테마</div><div class="prow"><div class="pgroup"><div class="theme-selector-heading"><label for="fsmThemeSelect">FSM 테마 선택</label><div id="themeCycleShortcutHint" class="theme-cycle-shortcut-hint"></div></div><select id="fsmThemeSelect" style="min-width:240px"></select><small>자동 선택은 경기의 리그에 맞춰 적용됩니다.</small><div class="fsm-theme-tour-row"><button type="button" id="fsmThemeTourBtn" class="fsm-theme-tour-btn" aria-pressed="false" title="모든 점수판을 차례로 2초씩 보여준 뒤 원래 점수판으로 돌아갑니다. 한 번 더 누르거나 Esc로 멈춤">점수판 둘러보기</button><div id="themeTourShortcutHint" class="theme-cycle-shortcut-hint"></div></div></div></div></div>
-      <div class="theme-card theme-colors-card"><div class="theme-color-header"><div class="section-title">색상</div><div class="theme-color-actions"><button id="swapHomeTeamColors" type="button" title="홈 배경색과 글자색 바꾸기" aria-label="홈 배경색과 글자색 바꾸기">홈 &#8644;</button><button id="swapAwayTeamColors" type="button" title="원정 배경색과 글자색 바꾸기" aria-label="원정 배경색과 글자색 바꾸기">원정 &#8644;</button><button id="resetApiTeamColors" class="theme-color-reset" type="button" title="API 색상으로 초기화" aria-label="API 색상으로 초기화">&#8634;</button></div></div><div class="prow"><div class="pgroup"><label>홈 배경</label><input id="inHomeBg" type="color" value="#1d4ed8"></div><div class="pgroup"><label>홈 글자</label><input id="inHomeText" type="color" value="#ffffff"></div><div class="pgroup"><label>원정 배경</label><input id="inAwayBg" type="color" value="#ef4444"></div><div class="pgroup"><label>원정 글자</label><input id="inAwayText" type="color" value="#ffffff"></div><div class="pgroup"><label for="inPkGoal">승부차기 성공</label><input id="inPkGoal" type="color" value="#32cd32"></div><div class="pgroup"><label for="inPkMiss">승부차기 실패</label><input id="inPkMiss" type="color" value="#ff0000"></div></div></div>
+      <div class="theme-card theme-colors-card"><div class="theme-color-header"><div class="section-title">색상</div><div class="theme-color-actions"><button id="swapHomeTeamColors" type="button" title="홈 배경색과 글자색 바꾸기" aria-label="홈 배경색과 글자색 바꾸기">홈 &#8644;</button><button id="swapAwayTeamColors" type="button" title="원정 배경색과 글자색 바꾸기" aria-label="원정 배경색과 글자색 바꾸기">원정 &#8644;</button><button id="resetApiTeamColors" class="theme-color-reset" type="button" title="API 색상으로 초기화" aria-label="API 색상으로 초기화">&#8634;</button></div></div><div class="prow"><div class="pgroup"><label for="inHomeBg">홈 배경</label><input id="inHomeBg" type="color" value="#1d4ed8"></div><div class="pgroup"><label for="inHomeText">홈 글자</label><input id="inHomeText" type="color" value="#ffffff"></div><div class="pgroup"><label for="inAwayBg">원정 배경</label><input id="inAwayBg" type="color" value="#ef4444"></div><div class="pgroup"><label for="inAwayText">원정 글자</label><input id="inAwayText" type="color" value="#ffffff"></div><div class="pgroup"><label for="inPkGoal">승부차기 성공</label><input id="inPkGoal" type="color" value="#32cd32"></div><div class="pgroup"><label for="inPkMiss">승부차기 실패</label><input id="inPkMiss" type="color" value="#ff0000"></div></div></div>
         <div class="theme-card theme-notes-card">
           <div class="theme-notes-heading"><div class="section-title">득점자 표시</div><div id="noteSizeShortcutHint" class="theme-cycle-shortcut-hint"></div></div>
           <div class="theme-note-toggles">
@@ -1460,7 +1479,7 @@
           </div>
         </div>
       </div>
-      <div class="theme-card theme-font-card"><div class="section-title">폰트</div><div class="theme-font-basic"><div class="pgroup"><label>프리셋</label><select id="fontPreset"><option value="">직접 입력 / 사용자 지정</option><optgroup label="기본 / 시스템"><option value="'Ubuntu', 'Nanum Barun Gothic', 'Malgun Gothic', sans-serif">기본값</option><option value="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', Arial, sans-serif">시스템 기본</option><option value="'Segoe UI', 'Malgun Gothic', Arial, sans-serif">Segoe UI + 맑은 고딕</option><option value="'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">맑은 고딕</option><option value="'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">Apple SD Gothic Neo</option><option value="'Arial', Helvetica, sans-serif">Arial</option><option value="'Helvetica Neue', Helvetica, Arial, sans-serif">Helvetica Neue</option><option value="'Tahoma', Geneva, sans-serif">Tahoma</option><option value="'Verdana', Geneva, sans-serif">Verdana</option><option value="'Trebuchet MS', Helvetica, sans-serif">Trebuchet MS</option></optgroup><optgroup label="웹 폰트"><option value="'Ubuntu', sans-serif">Ubuntu</option><option value="'Nanum Barun Gothic', 'Malgun Gothic', sans-serif">Nanum Barun Gothic</option><option value="'Roboto', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap">Roboto</option><option value="'Noto Sans KR', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">Noto Sans KR</option><option value="'Montserrat', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;900&display=swap">Montserrat</option><option value="'Bebas Neue', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">Bebas Neue</option></optgroup><optgroup label="세리프 / 모노 / 디스플레이"><option value="'Georgia', 'Times New Roman', serif">Georgia</option><option value="'Times New Roman', Times, serif">Times New Roman</option><option value="'Courier New', Courier, monospace">Courier New</option><option value="'Consolas', 'Courier New', monospace">Consolas</option><option value="'Impact', 'Arial Black', sans-serif">Impact</option><option value="sans-serif">sans-serif</option><option value="serif">serif</option><option value="monospace">monospace</option></optgroup></select></div><button id="resetFont" type="button">초기화</button></div><div class="theme-font-advanced"><div class="prow"><div class="pgroup"><label>기기에 설치된 폰트 (권한 필요)</label><div class="prow"><button id="askLocalFonts">설치 폰트 찾기</button><select id="systemFonts" style="min-width:200px"></select></div></div><div class="pgroup"><label>폰트 파일 업로드 (.ttf/.otf/.woff/.woff2)</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" class="file" /></div><div class="pgroup" style="min-width:340px"><label>커스텀 폰트 CSS URL (Google Fonts 등)</label><input id="fontCssUrl" type="text" placeholder="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" /></div><div class="pgroup"><label>폰트 패밀리</label><input id="fontFamily" type="text" placeholder="'Montserrat', sans-serif" /></div><div class="pgroup theme-font-actions"><label style="visibility:hidden">Font actions</label><div class="prow"><button id="applyFont" class="primary">폰트 적용</button></div></div></div></div></div>
+      <div class="theme-card theme-font-card"><div class="section-title">폰트</div><div class="theme-font-basic"><div class="pgroup"><label for="fontPreset">프리셋</label><select id="fontPreset"><option value="">직접 입력 / 사용자 지정</option><optgroup label="기본 / 시스템"><option value="'Ubuntu', 'Nanum Barun Gothic', 'Malgun Gothic', sans-serif">기본값</option><option value="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', 'Malgun Gothic', Arial, sans-serif">시스템 기본</option><option value="'Segoe UI', 'Malgun Gothic', Arial, sans-serif">Segoe UI + 맑은 고딕</option><option value="'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif">맑은 고딕</option><option value="'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif">Apple SD Gothic Neo</option><option value="'Arial', Helvetica, sans-serif">Arial</option><option value="'Helvetica Neue', Helvetica, Arial, sans-serif">Helvetica Neue</option><option value="'Tahoma', Geneva, sans-serif">Tahoma</option><option value="'Verdana', Geneva, sans-serif">Verdana</option><option value="'Trebuchet MS', Helvetica, sans-serif">Trebuchet MS</option></optgroup><optgroup label="웹 폰트"><option value="'Ubuntu', sans-serif">Ubuntu</option><option value="'Nanum Barun Gothic', 'Malgun Gothic', sans-serif">Nanum Barun Gothic</option><option value="'Roboto', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap">Roboto</option><option value="'Noto Sans KR', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap">Noto Sans KR</option><option value="'Montserrat', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;900&display=swap">Montserrat</option><option value="'Bebas Neue', sans-serif" data-font-url="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">Bebas Neue</option></optgroup><optgroup label="세리프 / 모노 / 디스플레이"><option value="'Georgia', 'Times New Roman', serif">Georgia</option><option value="'Times New Roman', Times, serif">Times New Roman</option><option value="'Courier New', Courier, monospace">Courier New</option><option value="'Consolas', 'Courier New', monospace">Consolas</option><option value="'Impact', 'Arial Black', sans-serif">Impact</option><option value="sans-serif">sans-serif</option><option value="serif">serif</option><option value="monospace">monospace</option></optgroup></select></div><button id="resetFont" type="button">초기화</button></div><div class="theme-font-advanced"><div class="prow"><div class="pgroup"><label for="systemFonts">기기에 설치된 폰트 (권한 필요)</label><div class="prow"><button id="askLocalFonts">설치 폰트 찾기</button><select id="systemFonts" style="min-width:200px"></select></div></div><div class="pgroup"><label for="fontFile">폰트 파일 업로드 (.ttf/.otf/.woff/.woff2)</label><input id="fontFile" type="file" accept=".ttf,.otf,.woff,.woff2" class="file" /></div><div class="pgroup" style="min-width:340px"><label for="fontCssUrl">커스텀 폰트 CSS URL (Google Fonts 등)</label><input id="fontCssUrl" type="text" placeholder="https://fonts.googleapis.com/css2?family=Montserrat:wght@700&display=swap" /></div><div class="pgroup"><label for="fontFamily">폰트 패밀리</label><input id="fontFamily" type="text" placeholder="'Montserrat', sans-serif" /></div><div class="pgroup theme-font-actions"><label style="visibility:hidden">Font actions</label><div class="prow"><button id="applyFont" class="primary">폰트 적용</button></div></div></div></div></div>
     </div><!-- /theme-panel-inner -->
   </div>
 </div><!-- /page-theme -->
@@ -1475,7 +1494,7 @@
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 4v6h-6"/><path d="M20 10a8 8 0 1 0-.8 6"/></svg>
         </button>
         <button id="games-home-btn" class="panel-fixture-btn games-home-btn" type="button" hidden title="리그 화면을 닫고 날짜별 경기 목록으로 돌아갑니다"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>날짜별 경기</button></div><div class="hint">날짜별 리그 일정/경기 결과 확인</div></div><div class="panelBody" id="games-list"></div></div>
-      <div class="panel"><div class="panelHeader"><div style="display:flex;align-items:center;gap:10px;"><div>Details</div><div class="hint">경기 클릭 후 상세 정보, 순위, 경기 ID 확인</div></div><div class="panel-fixture-tools"><div class="fixture-inline fixture-inline-compact" data-fixture-inline-wrap style="display:none"><span class="fixture-inline-label">선택 경기</span><span data-selected-fixture-id class="fixture-inline-id" title="클릭해서 복사">-</span></div><button id="panel-fixture-load-btn" class="panel-fixture-btn panel-fixture-btn-primary" disabled title="선택된 경기를 바로 메인 화면에 불러옵니다">경기 불러오기</button><button class="panel-fixture-btn" title="경기 ID를 직접 입력해 특정 경기를 불러옵니다" onclick="openOverlay()">경기 ID 입력</button></div></div><div class="panelBody" id="game-content"></div></div>
+      <div class="panel"><div class="panelHeader"><div class="details-header-title"><div>Details</div><div class="hint">경기 클릭 후 상세 정보, 순위, 경기 ID 확인</div></div><div class="panel-fixture-tools"><div class="fixture-inline fixture-inline-compact" data-fixture-inline-wrap style="display:none"><span class="fixture-inline-label">선택 경기</span><span data-selected-fixture-id class="fixture-inline-id" title="클릭해서 복사">-</span></div><button id="panel-fixture-load-btn" class="panel-fixture-btn panel-fixture-btn-primary" disabled title="선택된 경기를 바로 메인 화면에 불러옵니다. 마우스를 잠시 올려 두면 새 점수판에 띄울 수 있습니다">경기 불러오기</button><button class="panel-fixture-btn" title="경기 ID를 직접 입력하거나 최근에 불러온 경기를 다시 불러옵니다" onclick="openOverlay()">경기 ID 입력 / 최근 경기</button></div></div><div class="panelBody" id="game-content"></div></div>
       <div class="panel"><div class="panelHeader"><div class="standings-header-title"><div>Standings</div><div class="hint">경기 클릭 시 자동으로 해당 리그의 순위가 표시됩니다</div></div><div class="support-button schedule-support-button"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="bgh1234554" data-color="#5f7fff" data-emoji="☕" data-font="Cookie" data-text="후원하기" data-outline-color="#ffffff" data-font-color="#ffffff" data-coffee-color="#FFDD00"></script></div></div><div class="panelBody"><div id="standings-content"></div><div id="team-content"></div></div></div>
     </div>
   </div>
@@ -1508,11 +1527,11 @@
     </div>
     <!-- 포메이션 선택 묶음 — 세로 화면 전체화면에선 팀 컬러 점이 붙은 필드 카드로 표시(--td-team-accent는 tacticsRenderTokens가 주입) -->
     <div class="td-fm-pair td-fm-home"><input type="checkbox" id="tactics-show-home" checked aria-label="HOME &#54016; &#54364;&#49884;" title="HOME &#54016; &#54364;&#49884;" onchange="tacticsChangeTeamVisibility()"><span class="td-fm-tag" style="font-size:11px;color:var(--muted,#64748b);font-weight:700;">HOME</span>
-    <select id="tactics-home-fm" onchange="tacticsApplyFm()" style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 7px;font-size:12px;"><option value="4-4-2">4-4-2</option><option value="4-3-3">4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="4-2-1-3">4-2-1-3</option><option value="4-1-2-3">4-1-2-3</option><option value="3-5-2">3-5-2</option><option value="3-1-4-2">3-1-4-2</option><option value="3-5-1-1">3-5-1-1</option><option value="5-4-1">5-4-1</option><option value="4-5-1">4-5-1</option><option value="3-4-3">3-4-3</option><option value="5-3-2">5-3-2</option><option value="4-1-4-1">4-1-4-1</option><option value="4-4-1-1">4-4-1-1</option><option value="3-4-2-1">3-4-2-1</option><option value="4-3-2-1">4-3-2-1</option><option value="4-2-2-2">4-2-2-2</option><option value="5-2-3">5-2-3</option><option value="3-3-1-3">3-3-1-3</option><option value="3-4-1-2">3-4-1-2</option><option value="4-3-1-2">4-3-1-2</option><option value="4-1-2-1-2">4-1-2-1-2</option><option value="4-1-3-2">4-1-3-2</option></select></div>
+    <select id="tactics-home-fm" aria-label="HOME 포메이션" onchange="tacticsApplyFm()" style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 7px;font-size:12px;"><option value="4-4-2">4-4-2</option><option value="4-3-3">4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="4-2-1-3">4-2-1-3</option><option value="4-1-2-3">4-1-2-3</option><option value="3-5-2">3-5-2</option><option value="3-1-4-2">3-1-4-2</option><option value="3-5-1-1">3-5-1-1</option><option value="5-4-1">5-4-1</option><option value="4-5-1">4-5-1</option><option value="3-4-3">3-4-3</option><option value="5-3-2">5-3-2</option><option value="4-1-4-1">4-1-4-1</option><option value="4-4-1-1">4-4-1-1</option><option value="3-4-2-1">3-4-2-1</option><option value="4-3-2-1">4-3-2-1</option><option value="4-2-2-2">4-2-2-2</option><option value="5-2-3">5-2-3</option><option value="3-3-1-3">3-3-1-3</option><option value="3-4-1-2">3-4-1-2</option><option value="4-3-1-2">4-3-1-2</option><option value="4-1-2-1-2">4-1-2-1-2</option><option value="4-1-3-2">4-1-3-2</option></select></div>
     <div class="td-topbar-sep" style="width:1px;height:18px;background:rgba(255,255,255,.12);"></div>
     <!-- 포메이션 선택 묶음 — 세로 화면 전체화면에선 팀 컬러 점이 붙은 필드 카드로 표시(--td-team-accent는 tacticsRenderTokens가 주입) -->
     <div class="td-fm-pair td-fm-away"><input type="checkbox" id="tactics-show-away" checked aria-label="AWAY &#54016; &#54364;&#49884;" title="AWAY &#54016; &#54364;&#49884;" onchange="tacticsChangeTeamVisibility()"><span class="td-fm-tag" style="font-size:11px;color:var(--muted,#64748b);font-weight:700;">AWAY</span>
-    <select id="tactics-away-fm" onchange="tacticsApplyFm()" style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 7px;font-size:12px;"><option value="4-4-2">4-4-2</option><option value="4-3-3">4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="4-2-1-3">4-2-1-3</option><option value="4-1-2-3">4-1-2-3</option><option value="3-5-2">3-5-2</option><option value="3-1-4-2">3-1-4-2</option><option value="3-5-1-1">3-5-1-1</option><option value="5-4-1">5-4-1</option><option value="4-5-1">4-5-1</option><option value="3-4-3">3-4-3</option><option value="5-3-2">5-3-2</option><option value="4-1-4-1">4-1-4-1</option><option value="4-4-1-1">4-4-1-1</option><option value="3-4-2-1">3-4-2-1</option><option value="4-3-2-1">4-3-2-1</option><option value="4-2-2-2">4-2-2-2</option><option value="5-2-3">5-2-3</option><option value="3-3-1-3">3-3-1-3</option><option value="3-4-1-2">3-4-1-2</option><option value="4-3-1-2">4-3-1-2</option><option value="4-1-2-1-2">4-1-2-1-2</option><option value="4-1-3-2">4-1-3-2</option></select></div>
+    <select id="tactics-away-fm" aria-label="AWAY 포메이션" onchange="tacticsApplyFm()" style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 7px;font-size:12px;"><option value="4-4-2">4-4-2</option><option value="4-3-3">4-3-3</option><option value="4-2-3-1">4-2-3-1</option><option value="4-2-1-3">4-2-1-3</option><option value="4-1-2-3">4-1-2-3</option><option value="3-5-2">3-5-2</option><option value="3-1-4-2">3-1-4-2</option><option value="3-5-1-1">3-5-1-1</option><option value="5-4-1">5-4-1</option><option value="4-5-1">4-5-1</option><option value="3-4-3">3-4-3</option><option value="5-3-2">5-3-2</option><option value="4-1-4-1">4-1-4-1</option><option value="4-4-1-1">4-4-1-1</option><option value="3-4-2-1">3-4-2-1</option><option value="4-3-2-1">4-3-2-1</option><option value="4-2-2-2">4-2-2-2</option><option value="5-2-3">5-2-3</option><option value="3-3-1-3">3-3-1-3</option><option value="3-4-1-2">3-4-1-2</option><option value="4-3-1-2">4-3-1-2</option><option value="4-1-2-1-2">4-1-2-1-2</option><option value="4-1-3-2">4-1-3-2</option></select></div>
     <div class="td-topbar-sep" style="width:1px;height:18px;background:rgba(255,255,255,.12);"></div>
     <button id="btn-tactics-manual-names" class="td-topbar-secondary" onclick="handleTacticsNamesBtnClick()" title="경기 ID가 없을 때 포지션별로 선수 이름을 직접 입력합니다." style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 11px;font-size:12px;cursor:pointer;">선수 이름 입력</button>
     <button class="td-btn-reset" onclick="tacticsReset()" style="background:var(--ui-control-surface,#1e293b);color:var(--ui-text,#e5e7eb);border:1px solid #ffffff20;border-radius:7px;padding:4px 11px;font-size:12px;cursor:pointer;">선수 원위치</button>
@@ -1608,7 +1627,7 @@
         <!-- 홈팀 이벤트 칩 — 슬라이더 위쪽. 겹치는 칩은 아래쪽 lane으로 stacking. -->
         <div id="tactics-timeline-events-home" class="td-tl-events td-tl-events-home"></div>
         <!-- 슬라이더 (수평 진행 바) -->
-        <input type="range" id="tactics-time-slider" min="0" max="120" step="1" value="0" />
+        <input type="range" id="tactics-time-slider" aria-label="경기 시간" min="0" max="120" step="1" value="0" />
         <!-- 원정팀 이벤트 칩 — 슬라이더 아래쪽. 겹치는 칩은 위쪽 lane으로 stacking. -->
         <div id="tactics-timeline-events-away" class="td-tl-events td-tl-events-away"></div>
         <!-- 0'/max 경계 라벨 -->
@@ -1677,6 +1696,16 @@
         <div class="support-button"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="bgh1234554" data-color="#5f7fff" data-emoji="☕" data-font="Cookie" data-text="후원하기" data-outline-color="#ffffff" data-font-color="#ffffff" data-coffee-color="#FFDD00"></script></div>
       </nav>
       <header class="about-header md-body">
+        <div id="aboutSearch" class="about-search sp-search-bar" role="search">
+          <div class="sp-search-field">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+            <input id="aboutSearchInput" type="search" role="combobox" aria-label="사용 안내 검색어" aria-autocomplete="list" aria-expanded="false" aria-controls="aboutSearchList" placeholder="사용 안내 전체 검색" autocomplete="off">
+          </div>
+          <div id="aboutSearchResults" class="about-search-results" hidden>
+            <div class="about-search-status" role="status"></div>
+            <div id="aboutSearchList" class="about-search-list" role="listbox" aria-label="검색 결과"></div>
+          </div>
+        </div>
         <div class="support-button"><script type="text/javascript" src="https://cdnjs.buymeacoffee.com/1.0.0/button.prod.min.js" data-name="bmc-button" data-slug="bgh1234554" data-color="#5f7fff" data-emoji="☕" data-font="Cookie" data-text="후원하기" data-outline-color="#ffffff" data-font-color="#ffffff" data-coffee-color="#FFDD00"></script></div>
       </header>
       <div class="panelBody">
@@ -1727,6 +1756,11 @@
       <button id="close-fixture-overlay" class="overlay-close">닫기</button>
     </div>
     <div class="overlay-body">
+      <!-- 불러올 점수판 고르기 (js/core/board-list.js). 점수판이 하나면 숨긴다. -->
+      <div id="boardPicker" class="board-picker" hidden>
+        <div class="board-picker-title">불러올 점수판</div>
+        <div class="board-picker-cards"></div>
+      </div>
       <div class="fixture-search-box">
         <div class="input-group">
           <input id="main-fixture-input" class="form-control" placeholder="경기 ID (예: 1537578)" autocomplete="off" />
@@ -1752,6 +1786,8 @@
 <script src="js/core/utils.js"></script>
 <script src="js/core/event-icons.js"></script>
 <script src="js/core/state.js"></script>
+<script src="js/core/board-registry.js"></script>
+<script src="js/core/board-storage.js"></script>
 <!-- 점수판 render가 LogoTrim을 사용하므로 로고 경계 분석·캐시 모듈을 먼저 로드한다. -->
 <script src="js/data/logo-fill-exceptions.js"></script>
 <!-- 로고 픽셀 분석 공용 함수. logo-trim.js와 Web Worker(logo-trim-worker.js)가 함께 쓴다. -->
@@ -1771,6 +1807,7 @@
 <script src="js/tactics/tactics.js"></script>
 <script src="js/tactics/tactics-manual-names.js"></script>
 <script src="js/data/injury-reason.js"></script>
+<script src="js/data/round-names.js"></script>
 <script src="js/settings/settings-popup.js"></script>
 <script src="js/core/notification-sounds.js"></script>
 <script src="js/core/notification-sound-demo.js"></script>
@@ -1804,17 +1841,27 @@
 <script src="js/panels/event-hide.js"></script>
 <script src="js/panels/hth-panel.js"></script>
 <script src="js/panels/team-fixtures-panel.js"></script>
+<script src="js/panels/other-matches-panel.js"></script>
 <script src="js/panels/stats-panel.js"></script>
 <script src="js/panels/stat-cycle.js"></script>
+<script src="js/panels/small-panel-cycle.js"></script>
 <script src="js/tactics/tactics-timeline.js"></script>
 <script src="js/tactics/tactics-bench.js"></script>
 <script src="js/core/fsm-board.js"></script>
+<script src="js/core/board-editing.js"></script>
+<script src="js/core/board-list.js"></script>
+<script src="js/core/board-swap.js"></script>
+<script src="js/core/board-schedule.js"></script>
 <script src="js/core/support-buttons.js"></script>
+<script src="js/core/about-blocks.js"></script>
+<script src="js/core/about-search.js"></script>
 <script src="js/core/init.js"></script>
 <script src="js/watch/layout.js"></script>
 <script src="js/watch/settings.js"></script>
 <script src="js/watch/lineup.js"></script>
+<script src="js/watch/others.js"></script>
 <script src="js/watch/panels.js"></script>
+<script src="js/watch/schedule.js"></script>
 <script src="js/sidebar/sidebar.js"></script>
 <script src="js/core/popout.js"></script>
 <!--
@@ -1832,6 +1879,7 @@
   css/lineup/lineup-manual.css     — 수동 입력 모달 + 그리드 모드, 전술판 선수 이름 모달
   css/player/player-menu.css       — 선수 컨텍스트 메뉴, ID 연결 팝업
   css/player/player-search.css     — 선수 검색 후보 선택기
+  css/panels/other-matches-panel.css — 타구장 소식 패널과 경기 한 줄(같이보기 공용)
   css/panels/hth-panel.css         — 상대전적 패널, 대시보드 뷰 패널 모드 버튼
   css/panels/team-fixtures-panel.css — 최근·예정 경기 패널
   css/settings-popup.css           — 설정 모달 (사이드바 톱니버튼, 백드롭, 토글 스위치, 확장 섹션)
@@ -1846,6 +1894,8 @@
   js/core/utils.js                 — 공통 유틸 ($, setCSS, fmtClock, clampNum, downloadBlob 등) + 팀 컬러 함수 + 크로마키 색 변환
   js/core/event-icons.js           — 이벤트 아이콘 이미지 정의 (원본을 렌더 시 잘라서 사용)
   js/core/state.js                 — 전역 state 객체, DOM el 참조, LocalStorage 저장/복원
+  js/core/board-registry.js        — 점수판 목록과 선택(Iter 12), 선택된 점수판으로 state/el 전환, withBoard
+  js/core/board-storage.js         — 점수판 목록 저장/복원 형식과 검증 (Iter 12, obs.boards.v1)
   js/data/logo-fill-exceptions.js  — 로고 내부 투명 영역 자동 채우기 제외 URL 목록
   js/core/logo-trim-analysis.js    — 로고 픽셀 분석 공용 함수 (메인 스레드와 워커 공용)
   js/core/logo-trim.js             — 점수판 홈·원정 로고 바깥 투명 여백 자동 보정
@@ -1863,6 +1913,7 @@
   js/tactics/tactics.js            — 전술판 (토큰, 드래그, 포메이션, 드로잉, SVG, Undo/Redo)
   js/tactics/tactics-manual-names.js — 경기 ID 미연동 시 전술판 포지션별 선수 이름 수동 입력 모달 (홈/원정 탭). 경기 ID 로딩 시 자동 소멸
   js/data/injury-reason.js         — 부상 사유 한글화 (INJURY_REASON_KO 매핑) + isSuspension/isOffRoster 판별(선수단 미등록은 부상/징계와 별도 카테고리, 빨간 X 아이콘)
+  js/data/round-names.js           — 라운드 이름 한글 매핑 + formatRoundKo
   js/settings/settings-popup.js    — 설정 팝업 + 토글 상태 localStorage + 'settings:change' 이벤트
   js/settings/shortcut-settings.js — 설정 팝업 내부 단축키 관리 화면
   js/lineup/lineup-events.js       — 라인업 노드/벤치 행에 골/카드/교체/평점 표시 헬퍼
@@ -1891,9 +1942,13 @@
   js/panels/hth-panel.js           — 상대전적 패널 렌더 (/api/hth 호출 + lp-stat/lp-events-s 연동)
   js/panels/team-fixtures-panel.js — 양 팀 최근·예정 경기 패널 (팀별 요청 공유, 늦은 응답 폐기)
   js/panels/stats-panel.js         — 경기 스탯 패널 렌더 (lp-stat + lp-stat-s, 페이지네이션 + 자동 스와이프)
+  js/panels/other-matches-panel.js — 타구장 소식: 함께 띄운 다른 점수판의 점수와 이벤트 (같이보기 공용)
   js/panels/stat-cycle.js          — 카메라 뷰 lp-stat 패널 사이클 (스탯/이벤트/HTH/교체 명단/순위표 + 자동 전환)
+  js/panels/small-panel-cycle.js   — 대시보드 뷰 왼쪽 위 패널 자동 전환과 순위표/일시정지 버튼
   js/tactics/tactics-timeline.js   — 전술판 타임라인 패널 (교체/퇴장 기반 시간대별 라인업 시뮬레이션)
   js/core/fsm-board.js             — FSM 점수판 (리그별 테마 매핑/적용, 폭·팀명 맞춤, 합계 점수, 승부차기)
+  js/core/about-blocks.js          — 사용 안내(About) 접기·단계·방법별 탭 블록, 이미지 크게 보기
+  js/core/about-search.js          — 사용 안내(About) 전체 검색, 결과 목록과 본문 이동
   js/core/init.js                  — 초기화, 첫 render, 이벤트 핸들러 등록
   js/sidebar/sidebar.js            — 햄버거 사이드바 제어 (open/close, 미러 토글, Tab/Esc 단축키)
   js/core/popout.js                — 입력창/설정 새 창 분리 (popoutModals 설정)

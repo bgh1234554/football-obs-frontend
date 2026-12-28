@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,7 +10,7 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
@@ -19,7 +19,7 @@
     display: flex;
 }
 
-.fsm-board .teams-left, .teams-right {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .teams-left, .teams-right:where(.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) *) {
     width: 360px;
     height: 48px;
     background: #04235E;
@@ -30,7 +30,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .team-name {
     width: 360px;
     height: 100%;
     font-family: 'GmarketSansMedium';
@@ -43,23 +43,23 @@
     align-items: center;
 }
 
-.fsm-board .teams-left > .team-name {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .teams-left > .team-name {
     display: flex;
     justify-content: flex-start;
     margin-left: 20px;
 }
 
-.fsm-board .teams-right > .team-name {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .teams-right > .team-name {
     display: flex;
     justify-content: flex-end;
     margin-right: 20px;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .team-score {
     width: 70px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -73,28 +73,28 @@
     transform: skewX(-10deg);
 }
 
-.fsm-board #team-score-left {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     margin-right: 90px;
 }
 
-.fsm-board .score-left {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .score-left {
     margin-right: 15px;
 }
 
-.fsm-board #team-score-right {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     margin-left: 90px;
 }
 
-.fsm-board .score-right {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .score-right {
     margin-left: 15px;
 }
 
-.fsm-board .score-left, .score-right {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .score-left, .score-right:where(.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) *) {
     display: inline-block;
     transform: skewX(10deg);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .score-div {
     height: auto;
     font-family: 'Pretendard-Medium';
     font-size: 28px;
@@ -108,7 +108,7 @@
     transform: skewX(-10deg);
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
@@ -116,11 +116,11 @@
     transform: skewX(10deg);
 }
 
- .fsm-board .divider {
+ .fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .divider {
     background: #0456E5;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -129,13 +129,13 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .epl-lion {
     width: 64px;
     height: 72px;
     display: flex;
@@ -145,11 +145,11 @@
     transform: skewX(10deg);
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .team-color {
     display: none;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .scoreboard-timer {
     width: 260px;
     height: 32px;
     margin: 0 auto;
@@ -169,7 +169,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .time {
     width: 114px;
     height: 100%;
     background: white;
@@ -178,7 +178,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .extra-time {
     width: 80px;
     height: 32px;
     color: #04235E;
@@ -188,7 +188,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -202,7 +202,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -213,7 +213,7 @@
     background: linear-gradient(0deg, #03E7DB 80%, #02b1a9);
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -222,7 +222,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -235,7 +235,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -245,68 +245,68 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .total-score {
     display: none;
 }
 /* 코파 이탈리아처럼 합계 칸만 바깥에 추가하고 중앙 점수 배치를 유지합니다. */
-#board.fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"] #team-score-left {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     margin-right: -30px;
 }
 
-#board.fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"] #team-score-right {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     margin-left: -30px;
 }
 
-#board.fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"] .teams-right {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .teams-right {
     position: relative;
 }
 
 /* 원정 합계 칸의 아래 사선 끝까지 기존 가로 팀컬러 띠만 연장합니다. */
-#board.fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"] .teams-right::after {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .teams-right::after {
     content: '';
     position: absolute;
     left: -6px;
@@ -319,7 +319,7 @@
 }
 
 /* 중앙 로고는 돌출된 모양을 유지하되 본체 높이를 늘리지 않습니다. */
-#board.fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"] .score-div {
+:is(#board,[data-fsm-part="board"]).fsm-board[data-fsm-theme="seriea"][data-fsm-aggregate="true"]:where([data-fsm-theme="coppaitalia"],[data-fsm-theme="seriea"],[data-fsm-theme="serieb"],[data-fsm-theme="supercoppaitaliana"]) .score-div {
     box-sizing: border-box;
     width: 80px;
     height: 48px;

@@ -20,11 +20,13 @@
   align-items: stretch;
   justify-content: center;
 }
-/* Iter 11-A후속: 교체 OUT 공격포인트 배지(.dp-lineup-node/.dp-lineup-name-wrap, buildOutScorerColumnHtml)는
-   그리드 노드와 완전히 같은 클래스를 재사용하고 left%만 100을 넘겨 피치 밖(오른쪽)으로
-   밀어낸다 — 새 CSS 불필요. 단, .dp-lineup-vertical-pitch(overflow:hidden) 안이 아니라
-   그걸 감싸는 .dp-lineup-pitch(여기, overflow 제약 없음)의 직속 자식으로 둬야 한다 — 이
-   컨테이너의 폭이 피치와 정확히 같아 100% 지점이 피치의 실제 오른쪽 가장자리와 일치한다. */
+/* 피치 밖 선수의 원, 교체 배지와 이름을 같은 중심점 기준으로 함께 이동한다. */
+.dp-outscorer-row {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
 /* 전술판 잔디 텍스처 — 135deg 대각 그라디언트 + 가로 흰줄 (opacity .08).
    배율은 전술판(가로형)과 동일하게 4.54% 간격 (대략 11줄). */
 .dp-lineup-vertical-pitch {
@@ -333,8 +335,8 @@
   justify-content: flex-start;
   gap: 4px 6px;
 }
-.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) > * { order: 2; }
-.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) > :is(.dp-side-name, .dp-side-formation, .dp-side-edit-btn) { order: 0; }
+/* :has() 뒤의 대상을 *, div 같은 넓은 선택자로 두면 요소를 하나 넣고 뺄 때마다 페이지 전체 스타일을 다시 계산한다. 클래스로 적는다. */
+.dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation) > :is(.dp-lineup-switch-team, .lp-previous-match) { order: 2; }
 .dp-lineup-list-wrap .dp-side-header:has(> .dp-side-formation)::after {
   content: '';
   order: 1;

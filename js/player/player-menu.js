@@ -681,7 +681,7 @@ async function pmShowIdInput(pid, player, displayName, clientX, clientY) {
 <button class="pm-close" id="pmIdBack" aria-label="뒤로가기" style="left:10px;right:auto">&#8592;</button>
 <div class="pm-nick-wrap">
   <div class="pm-nick-title">선수 검색 및 연결</div>
-  <div style="font-size:11px;color:var(--ui-text,#8af);margin-bottom:6px">
+  <div class="pm-id-help" style="font-size:11px;color:var(--ui-text,#8af);margin-bottom:6px">
     원본 데이터의 선수 ID: ${pmEsc(String(currentApiId))}${existing ? ` &nbsp;·&nbsp; 연결한 ID: ${pmEsc(String(existing.playerId))}` : ''}${autoLinkedAltId ? ` &nbsp;·&nbsp; 자동 연결한 ID: ${pmEsc(autoLinkedAltId)}` : ''}
   </div>
   <div class="ps-search-help">선수 ID 또는 영문 이름으로 검색하세요.<br>이름은 공백 포함 4글자 이상 입력하세요. 예: Saka</div>
@@ -836,7 +836,7 @@ function pmEditNickname(playerId, currentDisplay, origName, popupId = 'pmPopup')
 
   popup.innerHTML = `
 <div class="pm-nick-wrap">
-  <div class="pm-nick-title">닉네임 설정</div>
+  <div class="pm-nick-title">닉네임 설정${currentDisplay ? ` · ${pmEsc(currentDisplay)}` : ''}</div>
   <input class="pm-nick-input" id="pmNickInput" type="text"
     placeholder="빈 칸으로 저장하면 초기화" value="${pmEsc(current)}" maxlength="30" autocomplete="off"/>
   <div class="pm-nick-btns">

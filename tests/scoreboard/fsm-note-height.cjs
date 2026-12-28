@@ -1,5 +1,5 @@
-require('../tactics/helpers');
-﻿const assert = require('node:assert/strict');
+﻿const { pageDelay } = require('../helpers');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -38,7 +38,7 @@ const root = path.resolve(__dirname, '../..');
           const rect = main.getBoundingClientRect();
           const scaleFactor = rect.height / main.offsetHeight;
           return {
-            limit: main.offsetHeight + 2 * timer.offsetHeight,
+            minText: NOTE_MIN_SCREEN_PX, limit: main.offsetHeight + 2 * timer.offsetHeight,
             notes: ['homeNote', 'awayNote'].map(id => {
               const node = document.getElementById(id), r = node.getBoundingClientRect();
               return { height: node.scrollHeight, centerError: Math.abs((r.top + r.bottom - rect.top - rect.bottom) / 2),
@@ -51,10 +51,13 @@ const root = path.resolve(__dirname, '../..');
           assert(note.height <= metrics.limit, JSON.stringify({ theme, scale, metrics }));
           assert(note.centerError < 1, JSON.stringify({ theme, scale, note }));
           assert(note.top >= -metrics.timerHeight - 1 && note.bottom <= metrics.timerHeight + 1);
-          assert(note.font >= 8 && note.font <= 20);
-          if (scale === 60) assert.equal(note.font, 20);
+          // 점수판이 작으면 화면에서 읽히는 최소 크기를 지키려고 설정보다 커진다.
+          const largest = Math.max(20, metrics.minText / scale * 100 + .1);
+          assert(note.font >= 8 && note.font <= largest);
+          if (scale === 60) assert(note.font * .6 >= metrics.minText - .1, JSON.stringify({ theme, note }));
         }
-        assert.equal(metrics.notes[0].rows, 4, 'Four rows should fit without premature compression');
+        // 60%에서는 최소 글자 크기를 지키느라 득점자를 같은 줄에 묶을 수 있다.
+        if (scale >= 100) assert.equal(metrics.notes[0].rows, 4, 'Four rows should fit without premature compression');
       }
       console.log('PASS', theme, 'symmetric timer allowance, centering and preview scales');
     }
@@ -155,7 +158,7 @@ const root = path.resolve(__dirname, '../..');
             await editor.fill('unsaved edit');
             await page.waitForFunction(() => document.activeElement?.matches('.note-inline-textarea'));
             // 다음 작업으로 등록되는 바깥 클릭 리스너를 기다린 뒤 취소합니다.
-            await page.waitForTimeout(20);
+            await pageDelay(page, 20);
             await page.mouse.click(5, 600);
             assert.equal(await editor.count(), 0, 'outside click closes editor');
             const restored = await note.evaluate(node => node.getBoundingClientRect().width);
@@ -219,7 +222,6 @@ const root = path.resolve(__dirname, '../..');
           assert.equal(await page.locator('#boardStageWrap').evaluate(node => node.getBoundingClientRect().height), closedHeight, 'note menu and editor do not grow scoreboard height');
           const menuBounds = await menu.boundingBox();
           assert(menuBounds.x >= 0 && menuBounds.x + menuBounds.width <= 1920, 'menu stays within viewport');
-          await page.screenshot({ path: `screenshots/tests/note-menu-${manual ? 'manual' : 'auto'}-${position}-${side}.png` });
           if (manual) await page.locator('.note-inline-textarea').press('Escape');
           else await page.keyboard.press('Escape');
           assert.equal(await menu.count(), 0);
@@ -227,6 +229,20 @@ const root = path.resolve(__dirname, '../..');
       }
     }
     await page.evaluate(() => { state.manualMode = false; render(); fsmBoardRender(); });
+    // 메뉴에서 득점자 박스를 끄면 켜는 곳을 알려 주고 Ctrl+Z로 되돌린다. 테마 탭에서 직접 켠 뒤에는 되돌릴 것이 없다.
+    const boxes = () => page.evaluate(() => [state.noteEnabled, getComputedStyle(document.getElementById('homeNoteSide')).display !== 'none', document.getElementById('noteOn').checked]);
+    const hide = async () => {
+      await page.locator('#homeNote').click();
+      await page.locator('.note-quick-menu .sp-switch', { has: page.getByLabel('득점자 박스 표시', { exact: true }) }).click();
+      assert.deepEqual(await boxes(), [false, false, false]);
+      assert.equal(await page.locator('.note-quick-menu').count(), 0);
+    };
+    await hide();
+    assert.match(await page.locator('.board-toast.is-visible').innerText(), /테마 탭.*Ctrl \+ Z/s);
+    await page.keyboard.press('Control+z');
+    assert.deepEqual(await boxes(), [true, true, true]);
+    await hide();
+    assert.equal(await page.evaluate(() => { state.noteEnabled = true; render(); return boardEditing.undo(); }), false);
     await page.locator('#homeNote').click();
     await page.getByRole('button', { name: '글자 크기 초기화', exact: true }).click();
     assert.equal(await page.evaluate(() => state.noteFontSize), 18);
@@ -241,10 +257,8 @@ const root = path.resolve(__dirname, '../..');
       return getComputedStyle(panel).boxShadow !== 'none';
     });
     assert(glow, 'details highlights scorer settings panel');
-    await page.screenshot({ path: 'screenshots/tests/note-settings-glow.png' });
     await page.locator('.theme-notes-card').evaluate(panel => panel.getAnimations().forEach(animation => animation.finish()));
     console.log('PASS automatic and manual note menus, settings, draft preservation and placement');
-    await page.screenshot({ path: 'screenshots/tests/fsm-note-height.png' });
     assert.deepEqual(errors, []);
     console.log('PASS dynamic clock height, hidden timer and automatic relayout');
   } finally { await browser.close(); }

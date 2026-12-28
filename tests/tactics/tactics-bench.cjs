@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('./helpers');
+const { openPage, settle, pageDelay } = require('../helpers');
 const fixture = require('../fixtures/1637598-lineup.json');
 
 (async () => {
@@ -33,7 +33,6 @@ const fixture = require('../fixtures/1637598-lineup.json');
       }, side), 'both benches use the same subtle scrollbar');
     };
     await open('home');
-    await page.screenshot({ path: 'screenshots/tests/tactics-bench-home.png' });
     const tray = page.locator('#tactics-bench-home');
     assert.equal(await tray.locator('.td-bench-token').count(), fixture.homeLineup.substitutes.length);
     const first = tray.locator('.td-bench-token').first();
@@ -49,13 +48,13 @@ const fixture = require('../fixtures/1637598-lineup.json');
     await page.waitForFunction(() => !document.querySelector('.td-bench-ghost'));
     assert.equal(await tray.getAttribute('aria-hidden'), 'false', 'invalid drop reopens tray');
     assert.equal(await page.evaluate(() => tacticsBenchState.changes.length), 0);
-    await page.waitForTimeout(320);
+    await pageDelay(page, 320);
     await page.mouse.click(pitch.x + pitch.width / 2, pitch.y + pitch.height / 2);
     assert.equal(await tray.getAttribute('aria-hidden'), 'true', 'outside click closes the tray');
     await open('home');
 
     for (const side of ['home', 'away']) {
-      await page.waitForTimeout(320);
+      await pageDelay(page, 320);
       if (side === 'away') await open(side);
       const source = page.locator(`#tactics-bench-${side} .td-bench-token`).first();
       const target = page.locator(`.tactics-token[data-team="${side}"][data-idx="${side === 'home' ? 4 : 15}"]`);
@@ -130,10 +129,27 @@ const fixture = require('../fixtures/1637598-lineup.json');
       assert.equal(geometry.lower, side === 'home');
       assert(geometry.extraHeight <= 1, JSON.stringify(geometry));
       assert.equal(geometry.overflowY, 'hidden');
-      await page.screenshot({ path: `screenshots/tests/tactics-bench-vertical-${side}.png` });
       await page.keyboard.press('Escape');
     }
-    await page.screenshot({ path: 'screenshots/tests/tactics-bench-vertical.png' });
+    // 전체 지우기도 한 번에 되돌릴 수 있어야 한다. 되돌리기 버튼 바로 옆이라 잘못 누르기 쉽다.
+    await page.evaluate(() => tacticsToggleOrientation()); await settle(page);
+    await page.evaluate(() => tacticsDrawSetTool('arrow'));
+    const field = await page.locator('#tactics-pitch').boundingBox();
+    for (const y of [.35, .65]) {
+      await page.mouse.move(field.x + field.width * .45, field.y + field.height * y);
+      await page.mouse.down();
+      await page.mouse.move(field.x + field.width * .55, field.y + field.height * y, { steps: 4 });
+      await page.mouse.up();
+    }
+    const drawn = () => page.locator('#tactics-draw-layer > :not(defs)').count();
+    const count = await drawn();
+    assert(count >= 2);
+    await page.locator('.td-btn-clear').click();
+    assert.equal(await drawn(), 0);
+    await page.keyboard.press('Control+z');
+    assert.equal(await drawn(), count);
+    await page.keyboard.press('Control+y');
+    assert.equal(await drawn(), 0);
     await page.evaluate(() => {
       const next = structuredClone(benchTestFixture); next.matchInfo.fixtureId++;
       applyLineupPanels(next); applyTacticsTimeline(next);

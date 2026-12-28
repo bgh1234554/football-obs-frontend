@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle, pageDelay } = require('../helpers');
 const assert = require('node:assert/strict');
 
 (async () => {
@@ -20,6 +20,17 @@ const assert = require('node:assert/strict');
     const video = await box('#wt-video');
     assert.equal(video.width * 9, video.height * 16);
     assert.equal(video.width / 1920, .8);
+    // 영상 자리 안내는 메뉴와 함께 숨고, 확인을 누르면 새로고침해도 다시 나오지 않는다.
+    const hint = p.locator('#wt-video-hint');
+    assert(await hint.isVisible());
+    await key('h');
+    assert(!await hint.isVisible());
+    await key('h');
+    await hint.getByRole('button').click();
+    assert(!await hint.isVisible());
+    await p.reload();
+    await settle(p);
+    assert(!await hint.isVisible());
     const checkSquare = async () => {
       const panel = await box('#wt-right');
       assert(Math.abs(panel.width - (p.viewportSize().height - panel.height)) < 1);
@@ -43,8 +54,12 @@ const assert = require('node:assert/strict');
     assert.equal(await get('watchUp'),'auto');
     await checkSquare();
     assert((await box('#tabsBar')).y >= video.height);
+    // 영상 자리 왼쪽 위에도 메뉴 버튼이 하나 더 있고, H로 함께 숨는다.
+    const topMenu = await box('#watchTopMenu');
+    assert(topMenu && topMenu.x < video.width/2 && topMenu.y+topMenu.height <= video.height/4);
     await key('h');
     assert.equal(await box('#wt-gear'), null);
+    assert.equal(await box('#watchTopMenu'), null);
     await key('h');
     await p.mouse.move(video.width,video.height-18);
     await p.mouse.down();
@@ -237,6 +252,14 @@ const assert = require('node:assert/strict');
     assert(Math.abs(close.x-hamburger.x)<1 && Math.abs(close.y-hamburger.y)<1);
     await p.mouse.click(hamburger.x+15,hamburger.y+15);
     assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'true');
+    // 왼쪽 위 버튼으로 열면 일반 화면처럼 영상 자리 왼쪽 위에서 나오는 세로 메뉴다(아래쪽 버튼의 하단 가로 메뉴와 구분).
+    await click('#watchTopMenu');
+    assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'false');
+    await settle(p);
+    const sideMenu = await box('#sidebarNav');
+    assert(sideMenu.x < 1 && sideMenu.y < 1 && sideMenu.width < video.width/2, JSON.stringify(sideMenu));
+    await key('Escape');
+    assert.equal(await p.locator('#sidebarNav').getAttribute('aria-hidden'),'true');
     for (const field of ['.dp-grid-slot-label','.dp-grid-photo','.dp-item-num','.dp-item-name']) {
       assert.equal(await p.locator('#wt-right .dp-item '+field).count(),22);
     }
@@ -275,7 +298,7 @@ const assert = require('node:assert/strict');
     }
     await click('.wt-panel-pause');
     await p.mouse.move(10,10);
-    await p.waitForTimeout(3500);
+    await pageDelay(p, 3500);
     assert.equal(await selected(),'lineup_home');
     assert.equal(await p.locator('#wt-content .dp-item').count(),11);
     assert.equal(await p.locator('#wt-content .dp-item .dp-grid-slot-label').count(),11);
@@ -299,7 +322,7 @@ const assert = require('node:assert/strict');
     await click('.wt-page-pause');
     assert.equal(await p.locator('.wt-page-pause').getAttribute('aria-pressed'),'true');
     const pinned = await p.locator('.wt-pages.wt-solo span').innerText();
-    await p.waitForTimeout(3500);
+    await pageDelay(p, 3500);
     assert.equal(await p.locator('.wt-pages.wt-solo span').innerText(),pinned);
     assert.equal(await selected(),'fixtures');
     await click('.wt-page-pause');
@@ -333,9 +356,53 @@ const assert = require('node:assert/strict');
     await set('watchShow_stats','off');
     await set('watchAuto','on');
     assert.notEqual(await selected(),'stats');
-    assert.equal(await p.locator('#wt-schedule').count(),0);
+    // 일정 확인: 같은 일정 화면을 같이보기 위에 겹쳐 띄우고 뷰는 그대로 둔다. 점수판 OFF면 영상 자리에 띄운다.
+    const sameBox = async (a, b) => {
+      const [x, y] = [await box(a), await box(b)];
+      for (const k of ['x','y','width','height']) assert(Math.abs(x[k]-y[k]) < 1, `${a} ${k}: ${x[k]} vs ${y[k]}`);
+    };
+    // 위쪽 조작 버튼 줄은 오른쪽 조작 칸 밖으로 삐져나와 패널 내용을 가리지 않는다.
+    assert((await box('#wt-actions')).x >= (await box('.wt-strip')).x);
+    await click('#wt-schedule');
+    await settle(p);
+    await sameBox('#page-schedule','#wt-video');
+    assert.equal(await p.evaluate(() => document.querySelector('.page.active').id),'page-watch');
+    // 4칸으로 겹쳐 띄우면 일정 탭처럼 칼럼 경계를 끌어 폭을 바꿀 수 있고, 줄인 배율과 상관없이 경계가 포인터를 따라간다.
+    assert.equal(await p.evaluate(() => document.body.classList.contains('wt-schedule-narrow')), false);
+    const schedHandle = p.locator('#page-schedule .sched-col-resize[data-idx="1"]');
+    const gamesBox = () => box('#page-schedule .widgetGrid > .panel:nth-of-type(2)');
+    const [handleBefore, gamesBefore] = [await schedHandle.boundingBox(), await gamesBox()];
+    await p.mouse.move(handleBefore.x+handleBefore.width/2, handleBefore.y+handleBefore.height/2);
+    await p.mouse.down();
+    await p.mouse.move(handleBefore.x+handleBefore.width/2+60, handleBefore.y+handleBefore.height/2, {steps:5});
+    await p.mouse.up();
+    const [handleAfter, gamesAfter] = [await schedHandle.boundingBox(), await gamesBox()];
+    assert(Math.abs(gamesAfter.width-gamesBefore.width-60) < 3, `${gamesBefore.width} -> ${gamesAfter.width}`);
+    assert(Math.abs(handleAfter.x-handleBefore.x-60) < 3, `${handleBefore.x} -> ${handleAfter.x}`);
+    await p.evaluate(() => { localStorage.removeItem('obs.scheduleGrid.colRatios.v1'); applyStoredScheduleGridWidths(); });
+    await key('Escape');
+    assert.equal(await box('#page-schedule'), null);
     await set('watchBoard','on');
     await settle(p);
+    // 점수판 ON(영상 자리에 캠)인 OBS 브라우저 소스는 캠을 피해 오른쪽 패널에 띄우고, 좁으면 한 칸씩 탭으로 보여 준다.
+    await p.evaluate(() => { window.obsstudio = {}; });
+    await click('#wt-schedule');
+    await settle(p);
+    await sameBox('#page-schedule','#wt-right');
+    const shownPanels = () => p.$$eval('#page-schedule .widgetGrid > .panel', list => list.map(el => el.getClientRects().length > 0));
+    assert.deepEqual(await shownPanels(), [false,true,false,false]);
+    // 열면 경기 탭이 선택된 상태다.
+    assert.equal(await p.locator('.wt-schedule-tabs button[aria-pressed=true]').textContent(), '경기');
+    // 경기를 고르면(Details 칸에 위젯이 들어오면) 상세 칸으로 넘어가고, 탭으로 다른 칸을 고를 수 있다.
+    await p.evaluate(() => document.getElementById('game-content').append(document.createElement('api-sports-widget')));
+    await settle(p);
+    assert.deepEqual(await shownPanels(), [false,false,true,false]);
+    await click('.wt-schedule-tabs button:nth-child(4)');
+    assert.deepEqual(await shownPanels(), [false,false,false,true]);
+    await click('#wt-schedule');
+    assert.equal(await p.locator('.wt-schedule-tabs').count(), 0);
+    await p.evaluate(() => { delete window.obsstudio; });
+    assert.equal(await box('#page-schedule'), null);
     // 영상 자리 배경은 점수판과 관계없이 기본으로 전체 배경을 깔고, 투명도·끄기만 따로 따른다.
     const videoBg = () => p.locator('#wt-video').evaluate(el => {
       const style = getComputedStyle(el);
@@ -453,7 +520,7 @@ const assert = require('node:assert/strict');
       return tag?.dataset.number ?? null;
     });
     assert.equal(ownGoalNumber,'77');
-    await p.waitForTimeout(1900);
+    await pageDelay(p, 1900);
     // 이벤트 종류 색 막대는 행 왼쪽 끝을 행 높이만큼 채운다.
     const bar = await p.locator('#wt-content>.ev-row').first().evaluate(row => {
       const a = row.querySelector('.ev-bar').getBoundingClientRect(), b = row.getBoundingClientRect();
@@ -461,7 +528,7 @@ const assert = require('node:assert/strict');
     });
     assert(bar.left < 1 && bar.height > .9);
     await goal();
-    await p.waitForTimeout(2800);
+    await pageDelay(p, 2800);
     assert.equal(await p.locator('#wt-content').getAttribute('data-mode'),'events');
     // 새 이벤트 표시 중에는 카메라 뷰와 같은 글로우가 새 행에만 유지된다.
     assert.equal(await p.locator('#wt-content .ev-row-new').count(),1);
@@ -736,8 +803,8 @@ const assert = require('node:assert/strict');
     await click('.wt-pages button[aria-label^="다음"]');
     assert.equal(await p.locator('.wt-pages .wt-page-pause').count(),1);
     await set('watchAuto','off');
-    assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
-    assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
+    assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*3/);
+    assert.match(await p.innerText('.wt-record'),/12경기\s*6승 1무 5패/);
     // 카드 설명의 줄 수가 달라도 승리 표시 줄은 같은 높이에 있어야 한다.
     assert(await p.locator('#wt-content .hth-row:visible .hth-bar').evaluateAll(bars=>{
       const tops=bars.map(bar=>bar.getBoundingClientRect().top);
@@ -968,7 +1035,7 @@ const assert = require('node:assert/strict');
       return active.left>=bar.left-1 && active.right<=bar.right+1;
     }));
     // 하단 자리에 붙은 스탯 모달은 영상·오른쪽 패널·빈 배경을 눌러도 닫히지 않고, Esc나 닫기 버튼으로만 닫힌다.
-    await p.locator('#wt-video').click({position:{x:20,y:20}});
+    await p.locator('#wt-video').click({position:{x:200,y:200}});
     const rightBox=await box('#wt-right');
     await p.mouse.click(rightBox.x+rightBox.width/2,rightBox.y+rightBox.height-4);
     await p.locator('#pmBackdrop').dispatchEvent('click');
@@ -1020,6 +1087,202 @@ const assert = require('node:assert/strict');
       const [[x,width],[home,homeWidth],[away]]=await notes();
       assert(homeWidth>0 && Math.abs(x-home-homeWidth)<10 && Math.abs(away-x-width)<10);
     }
+    // 점수판이 여러 개면 나머지 경기를 하단에서 함께 보여 준다. 점수 목록은 점수판을 선택하고, 타구장 소식의 목록은 볼 이벤트만 바꾼다.
+    await p.setViewportSize({width:1920,height:1080});
+    await p.evaluate(() => {
+      const goal=(id,elapsed)=>({elapsed,extra:null,side:'home',teamId:id,playerId:id+elapsed,playerName:'득점자'+elapsed,type:'Goal',detail:'Normal Goal',comments:null});
+      window.multiEvents={701:[goal(701,10)],702:[goal(702,20)],703:[]};
+      fetchFixture = async id => ({matchInfo:{fixtureId:Number(id),status:'2H',elapsed:60,homeTeamId:Number(id),awayTeamId:1,homeTeamName:'홈'+id,awayTeamName:'원정'+id,homeScore:multiEvents[id].length,awayScore:0},events:[...multiEvents[id]],playerStats:[],teamStats:[]});
+      setSetting('watchAuto','on');
+    });
+    for (const [i,id] of ['701','702','703'].entries()) {
+      await p.evaluate(([id,newBoard]) => { triggerFixtureLoad(id,{newBoard}); },[id,!!i]);
+      await p.waitForFunction(([id,count]) => boards.length===count && selectedBoard().poll.cacheId===id && !_mainShowBtnBusy,[id,i+1]);
+    }
+    await p.evaluate(() => selectBoard(0));
+    await settle(p);
+    const others=()=>p.evaluate(()=>({
+      overlap:(()=>{const list=document.querySelector('.wt-scores:not([hidden])');return !!list && [...list.parentElement.children].some(el=>el!==list && el.offsetHeight && el.getBoundingClientRect().bottom>list.getBoundingClientRect().top+1);})(),
+      selected:selectedBoard().id,
+      scores:[...document.querySelectorAll('.wt-scores:not([hidden]) .wt-match-row')].map(row=>row.dataset.board),
+      viewing:document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board || '',
+      events:document.querySelector('#wt-content[data-other]') ? [...document.querySelectorAll('#wt-content .ev-row')].filter(row=>row.textContent.includes('득점자')).length : 0,
+      clipped:[...document.querySelectorAll('.wt-match-name')].filter(name=>name.scrollWidth>name.clientWidth).length
+    }));
+    assert.deepEqual(await others(),{selected:1,scores:['1','2','3'],viewing:'',events:0,clipped:0,overlap:false});
+    const panelBefore=await selected();
+    await click('.wt-scores [data-board="2"]');
+    await settle(p);
+    assert.deepEqual([(await others()).selected,await selected()],[2,panelBefore],'점수 목록을 누르면 보던 패널 그대로 그 점수판을 선택한다');
+    await click('.wt-scores [data-board="1"]');
+    await settle(p);
+    await choose('others');
+    await click('.wt-other-card [data-board="3"]');
+    await click('.wt-other-card [data-board="2"]');
+    await settle(p);
+    assert.deepEqual(await others(),{selected:1,scores:['1','2','3'],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾸고, 오른쪽 점수 목록은 그대로 남는다');
+    // 타구장 소식에서 숨긴 이벤트는 그 경기에만 적용된다.
+    await p.locator('#wt-content .ev-row').filter({hasText:'득점자'}).click();
+    await p.locator('.ev-row-menu button',{hasText:'숨기기'}).click();
+    await settle(p);
+    assert.deepEqual(await p.evaluate(()=>boards.map(board=>board.state.homeScore)),[1,0,0]);
+    assert.equal((await others()).events,0);
+    // 이벤트를 모두 숨겨 목록이 비어도 되돌리는 버튼은 남는다.
+    const allHidden=await p.evaluate(()=>{
+      const board=boards[1],data=board.poll.data;
+      const before=!!document.querySelector('.wt-strip .wt-hidden-events');
+      board.poll.data={...data,events:[],matchInfo:{...data.matchInfo,status:'1H'}};
+      watchOtherUpdated(board,false);
+      return [before,data];
+    });
+    await settle(p);
+    assert.deepEqual([allHidden[0],await p.locator('#wt-content.wt-no-events').count(),await p.locator('.wt-strip .wt-hidden-events').count()],[true,1,1]);
+    await p.evaluate(data=>{boards[1].poll.data=data;watchOtherUpdated(boards[1],false);},allHidden[1]);
+    // 다른 경기에 새 이벤트가 들어오면 보던 패널 대신 그 경기를 잠시 보여 준다.
+    await p.evaluate(()=>{selectBoard(1);selectBoard(0);multiEvents[703].push({...multiEvents[701][0],elapsed:61,playerId:9});});
+    await settle(p);
+    while((await others()).viewing) await click('#wt-choose');
+    await p.evaluate(()=>document.querySelector('.board-row-refresh[data-board-id="3"]').click());
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
+    assert.deepEqual([(await others()).selected,(await others()).events],[1,1]);
+    // 마우스를 패널 버튼 위에 둔 채로도 목록이 저절로 열려 표시를 끊지 않는다.
+    // 자동 전환 대상에서 빼도 새 이벤트가 나온 경기는 잠시 보여 주고 원래 패널로 돌아간다.
+    await set('watchShow_others','off');
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await p.evaluate(()=>{multiEvents[703].push({...multiEvents[701][0],elapsed:62,playerId:10});boards[2].poll.refreshUntil=0;syncForceRefreshButtons();document.querySelector('.board-row-refresh[data-board-id="3"]').click();});
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await set('watchShow_others','on');
+    // 끄면 점수 목록이 사라지고, 하단 메뉴에는 점수판이 한 줄로 놓인다.
+    await set('watchAuto','off');
+    await p.evaluate(()=>{while(!document.querySelector('.wt-other-card').hidden)document.querySelector('#wt-choose').dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));});
+    await set('watchOthers','off');
+    assert.deepEqual((await others()).scores,[]);
+    await set('watchOthers','on');
+    await click('#tabsBar');
+    await p.waitForFunction(()=>!document.querySelector('#sidebarNav').getAnimations().length);
+    const cards=await p.evaluate(()=>[...document.querySelectorAll('.board-row')].map(row=>{const r=row.getBoundingClientRect();return [r.x,r.y,r.bottom];}));
+    assert(cards.length===3 && cards.every((card,i)=>card[1]===cards[0][1] && card[2]<=1080 && (!i || card[0]>cards[i-1][0])),JSON.stringify(cards));
+    await click('#sidebarClose');
+    // 경계를 끄는 동안과 놓은 뒤 모두 점수판이 영상 자리 안에 있다.
+    const inside=()=>p.evaluate(()=>{const wrap=boardStageWrap.getBoundingClientRect();return boards.every(({root})=>{const r=boardPartIn(root,'board').getBoundingClientRect();return r.width>0 && r.left>=wrap.left-1 && r.right<=wrap.right+1;});});
+    const area=await box('#wt-video');
+    await p.mouse.move(area.width,area.height-18);
+    await p.mouse.down();
+    await p.mouse.move(area.width-240,area.height-150,{steps:4});
+    await settle(p);
+    assert(await inside());
+    await p.mouse.up();
+    await settle(p);
+    assert(await inside());
+    assert.equal(await p.evaluate(()=>window.fsmScaleDrag),null);
+    // 카메라 뷰와 대시보드 뷰의 타구장 소식. 카메라 뷰의 자동 전환에는 켰을 때만 들어간다.
+    const news=root=>p.evaluate(root=>{
+      const panel=document.querySelector(root+' [data-other-matches-panel]');
+      return [selectedBoard().id,panel.offsetWidth>0,panel.querySelector('.om-events')?.dataset.eventBoard,panel.querySelectorAll('.om-events .ev-row').length>0];
+    },root);
+    await p.evaluate(()=>{setSetting('statCycleAuto','on');activatePage('main-big');});
+    await settle(p);
+    assert.deepEqual(await p.evaluate(()=>[SETTINGS_DEFAULTS.watchShow_others,_lpAutoCycleModes().includes('others')]),['on',true]);
+    const chooseOthers=async()=>{
+      await p.locator('.layout-big .lp-stat-cycle-btn:visible').first().hover();
+      await p.locator('.lp-stat-mode-choices').getByRole('button',{name:'타구장 소식'}).click();
+      await settle(p);
+    };
+    const toggleOthers=async()=>{
+      await chooseOthers();
+      await click('.lp-stat [data-other-matches-panel] .ev-title');
+      await p.locator('.panel-font-popover [data-settings-cat="statCycleModeOthers"]').locator('..').click();
+    };
+    await toggleOthers();
+    const notice=await p.locator('.board-toast.is-visible').textContent();
+    assert.match(notice,/순환할 패널 → 타구장 소식/);
+    assert.match(notice,/패널 전환 버튼에 마우스 올리기 → 타구장 소식 → 제목 메뉴 → 패널 순환에 포함/);
+    await p.locator('.board-toast-undo').click();
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes('others')));
+    await toggleOthers();
+    await toggleOthers();
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes('others')));
+    assert.equal(await p.locator('.board-toast.is-visible').count(),0);
+    await toggleOthers();
+    assert.deepEqual(await p.evaluate(()=>[lpStatAvailableModes().includes('others'),_lpAutoCycleModes().includes('others'), getSetting('watchShow_others')]),[true,false,'on']);
+    const modes=await p.evaluate(()=>_lpAutoCycleModes());
+    for(let i=0;i<modes.length;i++){
+      await p.locator('.layout-big .lp-stat-cycle-btn:visible').first().click();
+      assert.notEqual(await p.evaluate(()=>_lpStatCycle.mode),'others');
+    }
+    await chooseOthers();
+    await click('.lp-stat .om-list [data-board="3"]');
+    await settle(p);
+    assert.deepEqual(await news('.lp-stat'),[1,true,'3',true]);
+    // 방금까지 패널 위에서 마우스를 움직였다면 누르려던 줄이 바뀌지 않게 전환을 미룬다.
+    await p.evaluate(()=>lpStatAutoAdvance());
+    assert.equal(await p.evaluate(()=>_lpStatCycle.mode),'others');
+    await p.evaluate(()=>{_lpPointerMovedAt=0;lpStatAutoAdvance();});
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes(_lpStatCycle.mode)),'직접 고른 뒤에는 자동 전환 대상 패널로 넘어간다');
+    // 동일한 이벤트를 좁은 패널에서 줄였다가 폭을 돌려놓아도 작은 글자가 남지 않아야 한다.
+    const fit=await p.evaluate(()=>{
+      const panel=document.querySelector('.lp-stat [data-other-matches-panel]');
+      const original=panel.style.cssText;
+      const board=boards[1];
+      const mode=_lpStatCycle.mode;
+      const data=board.poll.data;
+      board.poll.data={...data,events:[{side:'home',type:'subst',elapsed:88,playerId:21,assistId:22,playerName:'유리 틸레망스',assistName:'조슈아 지르크지'}]};
+      _lpStatCycle.manual=_lpStatCycle.mode='others';
+      OtherMatches.restart();
+      lpStatUpdateVisibility();
+      try {
+        return [380,170,380].map(width=>{
+          panel.style.cssText+=';width:'+width+'px!important;max-width:none!important;min-width:0!important;flex:none';
+          OtherMatches.render();
+          return parseFloat(getComputedStyle(panel.querySelector('.ev-text-line')).fontSize);
+        });
+      } finally {
+        board.poll.data=data;
+        panel.style.cssText=original;
+        _lpStatCycle.manual=null;
+        _lpStatCycle.mode=mode;
+        lpStatUpdateVisibility();
+      }
+    });
+    assert(fit[0]>fit[1]&&fit[0]===fit[2],JSON.stringify(fit));
+    await set('statCycleModeOthers','on');
+    assert.equal(await p.evaluate(()=>_lpAutoCycleModes().includes('others')),true);
+    await p.evaluate(()=>activatePage('main-small'));
+    await settle(p);
+    await p.locator('.lp-events-s [data-small-panel-mode="others"]:visible').click();
+    await click('.lp-events-s .om-list [data-board="3"]');
+    await settle(p);
+    assert.deepEqual(await news('.lp-events-s'),[1,true,'3',true]);
+    // 숨어 있는 카메라 뷰의 자동 전환은 대시보드 뷰에서 보는 경기를 바꾸지 않는다. 앞뒤에 넘어갈 경기를 하나씩 둔다.
+    await p.evaluate(()=>{
+      const watched=boards[2].poll,copy=id=>{const data=structuredClone(watched.data);data.matchInfo.fixtureId=id;return data;};
+      boards[1].poll.data=copy(702);
+      const last=addBoard(createBoardRoot());
+      last.state.fixtureLinked=true;
+      last.poll.cacheId='704';
+      last.poll.data=copy(704);
+      OtherMatches.render();
+      const original=stPageIntervalMs;
+      stPageIntervalMs=()=>1;
+      _lpStatCycle.mode='others'; _lpPointerMovedAt=0; _lpSchedulePage('others',1);
+      stPageIntervalMs=original;
+    });
+    await pageDelay(p,100);
+    await p.evaluate(()=>{ _lpAutoClear(); OtherMatches.render(); });
+    assert.equal((await news('.lp-events-s'))[2],'3');
+    assert.equal(await p.evaluate(()=>boards.filter(board=>OtherMatches.playing().includes(board)).length),3);
+    // 앞 번호를 지워 번호가 당겨져도 보던 경기가 그대로 보인다.
+    const watched=await p.evaluate(()=>{ const id=boards[2].poll.cacheId; removeBoard(boards[1]); return id; });
+    await settle(p);
+    assert.equal(await p.evaluate(()=>boards.find(board=>String(board.id)===document.querySelector('.lp-events-s .om-events').dataset.eventBoard).poll.cacheId),watched);
+    // 다른 경기가 없어지면 버튼과 패널도 사라진다.
+    await p.evaluate(()=>{while(boards.length>1)removeBoard(boards.at(-1));});
+    await settle(p);
+    assert.equal((await news('.lp-events-s'))[1],false);
+    assert.equal(await p.locator('[data-small-panel-mode="others"]:visible').count(),0);
+    await key('0');
+    await settle(p);
     assert.deepEqual(errors,[]);
     // openPage가 주입한 애니메이션 비활성화 스타일을 새 문서에서 제거하고 실제 CSS로 검사한다.
     await p.reload();

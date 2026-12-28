@@ -160,10 +160,11 @@
     /* 쿨다운 중에는 숫자가 들어갈 폭만큼 살짝 넓힌다 */
     .lp-stat-refresh-btn.is-cooldown { width: auto; padding: 0 7px; }
     /* 캠 작음(lp-bench)은 .dp-title-actions-left의 flex 정렬에 맡긴다(절대좌표 X) —
-       "교체 명단" 텍스트와 같은 font(.dp-title에서 상속) + 그 글자 크기에 맞춘 얇은 패딩으로
+       "교체 명단" 텍스트와 같은 글꼴(.dp-title에서 상속)에 크기만 12px로 두고 얇은 패딩으로
        텍스트를 감싸는 정도로만 테두리를 두른다. */
     .lp-bench-refresh-btn {
       font: inherit;
+      font-size: 12px;
       height: 22px;
       padding: 0 7px;
       line-height: 1;
@@ -388,13 +389,13 @@
       height: var(--panel-title-bar-height);
       min-height: var(--panel-title-bar-height);
       box-sizing: border-box;
-      font-size: 12px;
+      font-size: var(--panel-title-size);
       font-weight: 700;
       letter-spacing: 0.04em;
       color: var(--ui-text, #fff);
       /* 상단 패널 여백 4px을 포함한 헤더 중앙에 제목을 맞춘다. */
       padding: 0 0 4px;
-      border-bottom: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
+      border-bottom: 1px solid transparent; /* 제목 아래에 선이나 음영을 두지 않고 여백으로만 나눈다. 1px은 제목 높이 계산에 포함된다. */
       margin-bottom: 6px;
     }
     .st-wrap {

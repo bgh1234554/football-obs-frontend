@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle, pageDelay } = require('../helpers');
 const root = path.resolve(__dirname, '../..');
 
 (async () => {
@@ -77,7 +77,6 @@ const root = path.resolve(__dirname, '../..');
     await nameHighlight.locator('..').click();
     assert.equal(await page.evaluate(() => getSetting('lineupSubNameHighlight')), 'on');
     await nameHighlight.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: 'screenshots/tests/substitution-name-highlight-setting.png' });
     await nameHighlight.locator('..').click();
     await page.evaluate(() => closeSettingsPopup());
     const popup = page.getByRole('dialog', { name: '패널 글자 크기' });
@@ -397,17 +396,18 @@ const root = path.resolve(__dirname, '../..');
         const menu = await popup.boundingBox();
         assert(Math.abs(menu.y - (box.y + position.y)) < 15, 'menu opens near the clicked point on a long boundary');
       }
-      if (side === 'left') await popup.screenshot({ path: path.join(root, 'screenshots/tests/lineup-name-menu-small.png') });
       await close();
     }
     // F11처럼 너비는 같고 높이만 달라져도 네 칼럼이 화면 너비를 모두 채운다.
     await page.setViewportSize({ width: 1920, height: 950 });
-    await page.waitForTimeout(350);
-    const gap = await page.evaluate(() => {
+    const rightGap = () => {
       const layout = document.querySelector('.layout-small');
       const last = layout.querySelector('.lp-cam-chat');
       return layout.getBoundingClientRect().right - last.getBoundingClientRect().right - (parseFloat(getComputedStyle(layout).paddingRight) || 0);
-    });
+    };
+    // 창 크기 변경 뒤 칼럼 재계산은 예약 작업이라 끝날 때까지 기다린다(시간 초과면 아래 검사가 실제 값을 보여 준다).
+    await page.waitForFunction(`Math.abs((${rightGap})()) < 2`, null, { timeout: 3000 }).catch(() => {});
+    const gap = await page.evaluate(rightGap);
     assert(Math.abs(gap) < 2, `height-only resize must not leave an unused right margin: ${gap}`);
     await page.evaluate(() => activatePage('main-big'));
     await settle(page);
@@ -418,7 +418,7 @@ const root = path.resolve(__dirname, '../..');
       await lines.nth(i).focus();
       await page.keyboard.press('Enter');
       assert.deepEqual(await popup.locator('input[type="checkbox"]').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode', 'splitLineup']);
+        ['lineup', 'lineupHideInitial', 'lineupSubNameHighlight', 'lineupShowOutScorers', 'lineupShowFormationButton', 'lineupNode', 'splitLineup', 'bigLineupVisible']);
       await change(19 + i);
       assert.equal(await page.evaluate(() => getSetting('lineupNameSize')), 19 + i);
       await close();
@@ -428,7 +428,6 @@ const root = path.resolve(__dirname, '../..');
       const box = await line.boundingBox();
       await line.click({ position: ['top', 'bottom'].includes(side) ? { x: box.width / 2, y: 6 } : { x: 6, y: 35 } });
       assert(await popup.isVisible());
-      if (side === 'left') await popup.screenshot({ path: path.join(root, 'screenshots/tests/lineup-name-menu-big.png') });
       await close();
     }
     // 분할을 끈 큰 캠에서도 같은 하프라인 편집기를 사용한다.
@@ -451,12 +450,14 @@ const root = path.resolve(__dirname, '../..');
     await page.keyboard.press('Escape');
     assert.equal(await popup.count(), 0);
     // 큰 캠의 순환 패널 제목도 같은 설정으로 연결된다.
-    for (const mode of ['events', 'stats', 'bench_home', 'injuries']) {
+    for (const mode of ['events', 'stats', 'bench_home', 'bench_away', 'injuries', 'match_info']) {
       await page.evaluate(mode => { _lpStatCycle.mode = mode; lpStatUpdateVisibility(); }, mode);
       const heading = page.locator('.layout-big .lp-stat [data-panel-font]:visible').first();
-      if (mode === 'bench_home') await heading.locator('.panel-font-title-text').click();
+      if (mode.startsWith('bench_')) await heading.locator('[data-long-name]').click();
       else await heading.click();
       assert(await popup.isVisible(), mode);
+      const category = await page.evaluate(mode => _STAT_CYCLE_AUTO_SETTING_KEY[mode], mode);
+      assert.equal(await popup.getByRole('checkbox', {name:'패널 순환에 포함'}).getAttribute('data-settings-cat'), category);
       await close();
     }
     await page.evaluate(() => document.documentElement.requestFullscreen());
@@ -675,7 +676,6 @@ const root = path.resolve(__dirname, '../..');
           if (width === 460) assert(words.every(lines => lines === 1), JSON.stringify(words));
         }
       }
-      await page.screenshot({ path: `screenshots/tests/panel-font-${mode}.png` });
       if (mode === 'hth') {
         const fallback = await page.evaluate(async () => {
           setSetting('teamName', 'long');
@@ -718,26 +718,25 @@ const root = path.resolve(__dirname, '../..');
         const cycleButton = page.locator('.layout-big .lp-stat-cycle-btn').first();
         await cycleButton.hover();
         const choices = page.locator('.lp-stat-mode-choices');
-        await page.waitForTimeout(200);
+        await pageDelay(page, 200);
         assert.equal(await choices.count(), 0, '0.5초 전에 목록이 나타나면 안 된다');
         await choices.waitFor({ state: 'visible' });
         const centerX = async locator => locator.evaluate(el => { const r = el.getBoundingClientRect(); return r.left + r.width / 2; });
         const iconCenters = [await centerX(cycleButton.locator('svg')), await centerX(choices.locator('svg').first())];
         assert(Math.abs(iconCenters[0] - iconCenters[1]) < 1, JSON.stringify(iconCenters));
         assert(await choices.locator('button').count() > 1);
-        const modeOrder = ['stats', 'events', 'bench_home', 'bench_away', 'injuries', 'hth', 'fixtures', 'match_info'];
+        const modeOrder = ['stats', 'events', 'others', 'bench_home', 'bench_away', 'injuries', 'hth', 'fixtures', 'match_info'];
         const availableModes = await page.evaluate(() => lpStatAvailableModes());
         assert.deepEqual(availableModes, modeOrder.filter(mode => availableModes.includes(mode)));
         assert.deepEqual(await page.locator('.sp-panel-mode-toggles input').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-          ['statCycleModeStats', 'statCycleModeEvents', 'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeInjuries', 'statCycleModeHth', 'statCycleModeTeamFixtures', 'statCycleModeMatchInfo']);
+          ['statCycleModeStats', 'statCycleModeEvents', 'statCycleModeOthers', 'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeInjuries', 'statCycleModeHth', 'statCycleModeTeamFixtures', 'statCycleModeMatchInfo']);
         assert.equal(await choices.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
-        await page.screenshot({ path: 'screenshots/tests/panel-mode-hover.png' });
         await choices.getByRole('button', { name: '이벤트', exact: true }).click();
         assert.equal(await page.evaluate(() => _lpStatCycle.mode), 'events');
         assert.equal(await choices.count(), 0);
         await page.evaluate(() => { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); });
         await page.mouse.move(900, 20);
-        await page.waitForTimeout(250);
+        await choices.waitFor({ state: 'hidden' });
         const originalZoom = await page.evaluate(() => { const value = document.documentElement.style.zoom; document.documentElement.style.zoom = '1.25'; return value; });
         await page.mouse.move(1, 1);
         await settle(page);
@@ -746,7 +745,7 @@ const root = path.resolve(__dirname, '../..');
         const scaledCenters = [await centerX(cycleButton.locator('svg')), await centerX(choices.locator('svg').first())];
         assert(Math.abs(scaledCenters[0] - scaledCenters[1]) < 1, JSON.stringify(scaledCenters));
         await page.mouse.move(900, 20);
-        await page.waitForTimeout(250);
+        await settle(page);
         await page.evaluate(value => { document.documentElement.style.zoom = value; }, originalZoom);
         const widths = await page.evaluate(() => {
           const list = document.querySelector('.layout-big .hth-list');
@@ -788,7 +787,7 @@ const root = path.resolve(__dirname, '../..');
       });
       assert.equal(await page.evaluate(category => getSetting(category), category), 19);
     }
-    // 대시보드에서도 상대전적 제목으로 조절하며 커진 목록은 패널 안에서 스크롤한다.
+    // 대시보드에서도 상대전적 제목으로 조절하며 커진 목록은 페이지로 나뉜다.
     await page.evaluate(() => {
       activatePage('main-small');
       hthSetMode('hth');
@@ -799,29 +798,17 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(await popup.getAttribute('data-category'), 'hthNameSize');
     await close();
     for (const view of ['main-small', 'main-big']) {
-      const scroll = await page.evaluate(view => {
+      const pages = await page.evaluate(view => {
         activatePage(view);
         const parent = document.querySelector(view === 'main-small' ? '.lp-events-s' : '.layout-big .lp-stat');
         if (view === 'main-small') hthSetMode('hth');
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
         parent.style.height = '180px'; parent.style.flex = '0 0 180px';
-        const list = parent.querySelector('.hth-list');
-        if (view === 'main-big') {
-          const match = _hthState.hthData.matches[0];
-          applyHthPanel({matches:Array.from({length:8},(_,i)=>({...match,fixtureId:800000+i}))}, _hthState.fixtureData);
-          return {pages:_lpPages.hth.pages.length};
-        }
-        const row = list.firstElementChild;
-        for (let i = 0; i < 8; i++) list.append(row.cloneNode(true));
-        list.scrollTop = list.scrollHeight;
-        return { top: list.scrollTop, height: list.clientHeight, total: list.scrollHeight,
-          overflow: getComputedStyle(list).overflowY,
-          parentHeight: parent.getBoundingClientRect().height };
+        const match = _hthState.hthData.matches[0];
+        applyHthPanel({matches:Array.from({length:8},(_,i)=>({...match,fixtureId:800000+i}))}, _hthState.fixtureData);
+        return _lpPages[view === 'main-small' ? 'small_hth' : 'hth'].pages.length;
       }, view);
-      if (view === 'main-big') { assert(scroll.pages>1); continue; }
-      assert(scroll.top > 0 && scroll.total > scroll.height, JSON.stringify({ view, ...scroll }));
-      assert.equal(scroll.overflow, 'auto');
-      await page.screenshot({ path: `screenshots/tests/hth-font-scroll-${view}.png` });
+      assert(pages > 1, view);
     }
     // 긴 상대전적도 행마다 강제 레이아웃을 만들지 않고 이름/메타정보를 함께 측정한다.
     await page.evaluate(() => {
@@ -878,7 +865,6 @@ const root = path.resolve(__dirname, '../..');
       assert.deepEqual(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, getSetting(key)])), Object.keys(untouched)), untouched);
     }
     await page.locator('[data-sp-tab="events"]').click();
-    await page.screenshot({ path: 'screenshots/tests/settings-slider-resets.png' });
     await page.evaluate(() => closeSettingsPopup());
     // 양쪽 뷰의 팬 반응 닫기는 기존 설정과 토스트를 사용하고 설정에서 다시 켤 수 있다.
     for (const view of ['main-big', 'main-small']) {
@@ -886,21 +872,31 @@ const root = path.resolve(__dirname, '../..');
       await settle(page);
       const fan = page.locator(view === 'main-big' ? '.layout-big .lp-chat-big' : '.layout-small .lp-cam-chat');
       const closeFan = fan.locator('.fan-reaction-close');
+      if (view === 'main-big') {
+        await fan.locator('.dp-title').click();
+        const menu = page.getByRole('dialog', { name: '팬 반응 패널 설정' });
+        await menu.locator('[data-settings-cat="fanReaction"]').locator('..').click();
+        assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'off');
+        assert.match(await page.locator('.board-toast.is-visible').textContent(), /카메라 뷰 패널 표시 → 팬 반응/);
+        await page.keyboard.press('Control+z');
+        assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'on');
+      }
+      const closeOpacity = async opacity => { await closeFan.evaluate((button, opacity) => new Promise(resolve => { const check = () => getComputedStyle(button).opacity === opacity ? resolve() : requestAnimationFrame(check); check(); setTimeout(resolve, 3000); }), opacity); };
       await page.mouse.move(0, 0);
-      await page.waitForTimeout(150);
+      await closeOpacity('0');
       assert.equal(await closeFan.evaluate(button => getComputedStyle(button).opacity), '0');
       await fan.hover();
-      await page.waitForTimeout(150);
+      await closeOpacity('1');
       assert.equal(await closeFan.evaluate(button => getComputedStyle(button).opacity), '1');
       await closeFan.click();
       assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'off');
-      assert(await page.locator('#copy-toast').evaluate(toast => toast.classList.contains('show')));
-      assert.match(await page.locator('#copy-toast').innerText(), /설정 → 패널\/스탯 → 카메라 뷰 패널 표시 → 팬 반응/);
+      assert.match(await page.locator('.board-toast.is-visible').textContent(), /설정 → 패널\/스탯 → 카메라 뷰 패널 표시 → 팬 반응/);
       await page.evaluate(() => openSettingsPopup());
       await page.locator('[data-sp-tab="events"]').click();
       await page.locator('input[data-settings-cat="fanReaction"]').locator('..').click();
       await page.evaluate(() => closeSettingsPopup());
       assert.equal(await page.evaluate(() => getSetting('fanReaction')), 'on');
+      assert.equal(await page.locator('.board-toast.is-visible').count(), 0);
     }
     // 큰 명단 글씨에서도 긴 이름·IN/OUT 배지가 다음 선수와 겹치거나 열 사이에서 분리되지 않는다.
     await page.evaluate(() => { activatePage('main-big'); setSetting('roster', 'long'); _lpStatCycle.mode = 'bench_home'; lpStatUpdateVisibility(); });
@@ -964,7 +960,6 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(tacticsPreview.label, `${tacticsPreview.value}%`, '전술판 투명도 라벨은 드래그 중 갱신');
     assert.equal(Number(tacticsPreview.alpha), (100 - Number(tacticsPreview.value)) / 100);
     assert(tacticsPreview.unchanged, '드래그 미리보기는 설정 저장을 지연');
-    await page.screenshot({ path: 'screenshots/tests/bench-large-font-rows.png' });
     console.log('PASS panel font controls, proportional injury reasons, fixed stats reset heights, new font settings and multiline roster rows');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -72,7 +72,7 @@
    */
   function bindColorWithHex(colorId, key, cssVar, signal){
     const colorInput=$(colorId); if(!colorInput) return;
-    const hexInput=document.createElement('input'); hexInput.type='text'; hexInput.id=colorId+'Hex'; hexInput.placeholder='#RRGGBB'; hexInput.style.width='92px'; hexInput.style.marginLeft='6px'; hexInput.value=state.colors[key]||colorInput.value||'#000000';
+    const hexInput=document.createElement('input'); hexInput.type='text'; hexInput.id=colorId+'Hex'; hexInput.placeholder='#RRGGBB'; hexInput.setAttribute('aria-label', `${colorInput.labels?.[0]?.textContent.trim() || ''} 색상 코드`.trim()); hexInput.style.width='92px'; hexInput.style.marginLeft='6px'; hexInput.value=state.colors[key]||colorInput.value||'#000000';
     // bootstrap 스타일 적용
     hexInput.style.background='var(--ui-control-surface, #0b1220)'; hexInput.style.color='var(--ui-text, #e5e7eb)'; hexInput.style.border='1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .125)'; hexInput.style.borderRadius='10px'; hexInput.style.padding='4px 8px'; hexInput.style.height='36px';
     colorInput.insertAdjacentElement('afterend', hexInput);
@@ -111,6 +111,7 @@
     toggle.addEventListener('click', () => {
       rgb.hidden = !rgb.hidden;
       hexInput.hidden = !rgb.hidden;
+      editor.classList.toggle('is-rgb', !rgb.hidden);
       sync();
       updateToggle();
       (rgb.hidden ? hexInput : rgb.querySelector('input')).focus();
@@ -156,7 +157,10 @@
       const nv = normalizeHex(e.target.value);
       if (!nv) {
         hexInput.value = state.colors[key];
-        alert('HEX 형식은 #RRGGBB 또는 #RGB입니다.');
+        // 별도 창에는 알림이 없으므로 브라우저 경고창을 쓴다.
+        const message = 'HEX 형식은 #RRGGBB 또는 #RGB입니다.';
+        if (window.boardEditing) window.boardEditing.notify(message);
+        else alert(message);
         return;
       }
       commitThemeColor(nv, true);
@@ -174,10 +178,7 @@
   function positionTeamMenu(menu, side) {
     const topLayer = menu === teamColorDialog;
     const rect = element => topLayer ? element.getBoundingClientRect() : getDisplayLayoutRect(element);
-    const home = rect(document.getElementById('homeName'));
-    const away = rect(document.getElementById('awayName'));
-    const clock = rect(document.getElementById('clock'));
-    const extra = rect(document.getElementById('extra'));
+    const [home, away, clock, extra] = ['homeName', 'awayName', 'clock', 'extra'].map(part => rect(currentBoardPart(part)));
     const center = clock.width ? clock.left + clock.width / 2 : (home.right + away.left) / 2;
     const showExtra = state.extraShown && state.extra > 0 && extra.width > 0;
     const radius = Math.max(clock.width / 2, center - home.right, away.left - center,
@@ -208,7 +209,7 @@
       const external = logoMenu._logoAnchor;
       if (external && !external.isConnected) return;
       // 메뉴 좌표는 배율이 적용된 body 안의 레이아웃 좌표이므로 하단 로고도 점수판 로고와 같이 레이아웃 좌표로 바꾼다.
-      const bounds = getDisplayLayoutRect(external || document.getElementById(logoMenu.dataset.logoAnchor));
+      const bounds = getDisplayLayoutRect(external || currentBoardPart(logoMenu.dataset.logoAnchor));
       logoMenu.style.left = (bounds.left + (bounds.width - logoMenu.offsetWidth) / 2) + 'px';
       logoMenu.style.top = (bounds.bottom + 2) + 'px';
       pmClampPopupToViewport(logoMenu);
@@ -276,6 +277,11 @@
     reset.addEventListener('click', () => window.resetFixtureTeamColors?.(side));
     return [swap, reset];
   }
+  // 다른 점수판을 선택하면 팀 이름·로고·선수 메뉴와 팀컬러 창을 닫는다. 열어 둔 채 바꾸면 새로 선택한 점수판을 고치게 된다.
+  document.addEventListener('board:will-select', () => {
+    pmHideAll();
+    if (teamColorDialog.matches(':popover-open')) teamColorDialog.hidePopover();
+  });
   let embeddedColorAbort;
   /**
    * 같이보기 팀 이름 편집 창 안에 팀컬러 편집 영역을 붙인다(점수판 팀컬러 팝업과 같은 행·버튼 구성).
@@ -304,8 +310,10 @@
     actions.append(...teamColorActionButtons(side));
     section.append(actions);
   };
-  ['home', 'away'].forEach(side => {
-    const chip = document.getElementById(side + 'Color');
+  /** 네이션스리그는 로고 칸으로 팀컬러를 표현한다. */
+  const isLogoColorTheme = root => boardPartIn(root, 'board')?.dataset.fsmTheme === 'unl';
+  onBoardRoot(root => ['home', 'away'].forEach(side => {
+    const chip = boardPartIn(root, side + 'Color');
     if (!chip) return;
     chip.tabIndex = 0;
     chip.setAttribute('role', 'button');
@@ -347,13 +355,13 @@
     };
     const choose = event => {
       event.stopPropagation?.();
-      const rect = document.getElementById(side + 'Card').getBoundingClientRect();
+      const rect = boardPartIn(root, side + 'Card').getBoundingClientRect();
       window.openScoreboardTeamEditMenu(side, event.clientX ?? rect.left, event.clientY ?? rect.bottom,
-        event.currentTarget !== chip || !!chip.closest('#board'));
+        event.currentTarget !== chip || !!chip.closest('[data-fsm-part="board"]'));
     };
     chip.addEventListener('click', choose);
     chip.openColorEditor = open;
-    const teamBox = document.getElementById(side + 'Card');
+    const teamBox = boardPartIn(root, side + 'Card');
     teamBox?.addEventListener('click', choose);
     if (teamBox) {
       teamBox.tabIndex = 0;
@@ -370,19 +378,19 @@
       event.preventDefault();
       choose(event);
     });
-    const logoBox = document.getElementById(side === 'home' ? 'team-logo-left' : 'team-logo-right');
+    const logoBox = boardPartIn(root, side === 'home' ? 'team-logo-left' : 'team-logo-right');
     logoBox?.addEventListener('click', event => {
-      if (document.getElementById('board')?.dataset.fsmTheme === 'unl') choose(event);
+      if (isLogoColorTheme(root)) choose(event);
     });
     logoBox?.addEventListener('keydown', event => {
-      if (document.getElementById('board')?.dataset.fsmTheme !== 'unl' || !['Enter', ' '].includes(event.key)) return;
+      if (!isLogoColorTheme(root) || !['Enter', ' '].includes(event.key)) return;
       event.preventDefault();
       const bounds = logoBox.getBoundingClientRect();
       choose({ clientX: bounds.left, clientY: bounds.bottom });
     });
     /** 로고 칸으로 팀컬러를 표현하는 네이션스리그에서만 로고에 키보드 편집 진입점을 둡니다. */
     const syncLogoColorButton = () => {
-      const enabled = document.getElementById('board')?.dataset.fsmTheme === 'unl';
+      const enabled = isLogoColorTheme(root);
       if (!logoBox) return;
       if (enabled) {
         logoBox.tabIndex = 0;
@@ -394,9 +402,9 @@
         logoBox.setAttribute('aria-label', side === 'home' ? '홈 로고 설정' : '원정 로고 설정');
       }
     };
-    new MutationObserver(syncLogoColorButton).observe(document.getElementById('board'), { attributes: true, attributeFilter: ['data-fsm-theme'] });
+    new MutationObserver(syncLogoColorButton).observe(boardPartIn(root, 'board'), { attributes: true, attributeFilter: ['data-fsm-theme'] });
     syncLogoColorButton();
-  });
+  }));
   /**
    * 점수판에서 팀 이름 또는 팀컬러 편집을 선택하는 메뉴를 엽니다.
    * @param {'home'|'away'} side 편집할 팀이다.
@@ -412,8 +420,7 @@
     const menu = document.getElementById('scoreboardTeamEditMenu');
     menu.prepend(createScoreboardScaleControl('boardScale', '점수판 배율'));
     // 점수·로고 메뉴와 같이 조작 버튼 아래에 구분선을 두고 설정 토글을 맨 아래에 둔다.
-    menu.append(createQuickSettingRow('teamName', true));
-    syncSwitchUi('teamName');
+    menu.append(createBoardNameRow('teamName'));
     // 팀 이름 풀네임 바로 아래에 교체 장수 점 표시 토글을 둔다.
     menu.append(createQuickSettingRow('scoreboardSubs', true));
     syncSwitchUi('scoreboardSubs');
@@ -431,7 +438,7 @@
     };
     menu.querySelector('[data-team-edit="color"]').onclick = () => {
       pmHideAll();
-      document.getElementById(side + 'Color').openColorEditor({ clientX: x, clientY: y }, boardAnchor);
+      currentBoardPart(side + 'Color').openColorEditor({ clientX: x, clientY: y }, boardAnchor);
     };
     menu.querySelector('button').focus();
     return true;
@@ -516,7 +523,7 @@
     state.manualMode = turningOn;
     if(checkbox) checkbox.checked = turningOn;
     // 4. 수동 모드 입력 섹션 표시/숨김
-    el.manualSection.classList.toggle('visible', turningOn);
+    showManualSection(turningOn);
     // 5. ON 시 현재 state 값을 입력 필드에 미리 채워 넣음
     if(turningOn){
       // 현재 경기 로고는 표시값으로만 이어 받고, 직접 지정한 수동 로고와 구분한다.
@@ -547,6 +554,22 @@
     if(el.manualHomeLogoUrl) el.manualHomeLogoUrl.value = (/^(https?:)?\/\//i.test(state.homeLogoManual || '') ? state.homeLogoManual : '');
     if(el.manualAwayLogoUrl) el.manualAwayLogoUrl.value = (/^(https?:)?\/\//i.test(state.awayLogoManual || '') ? state.awayLogoManual : '');
   }
+
+  /** 수동 입력 칸을 열고 닫는다. 테마 탭은 is-manual일 때 남은 높이를 모두 쓴다(layout.css). */
+  function showManualSection(on){
+    el.manualSection?.classList.toggle('visible', on);
+    $('page-theme')?.classList.toggle('is-manual', on);
+  }
+
+  /** 수동 모드 토글(테마 탭, 사이드바)과 수동 입력 칸을 선택된 점수판 값으로 맞춘다. */
+  function syncManualModeControls(){
+    if(el.manualModeToggle) el.manualModeToggle.checked = !!state.manualMode;
+    const mirror = $('sidebarManualMirror');
+    if(mirror) mirror.checked = !!state.manualMode;
+    showManualSection(!!state.manualMode);
+    syncManualInputs();
+  }
+  document.addEventListener('board:selected', syncManualModeControls);
 
   // [이벤트 등록] 수동 모드 — 팀 이름·득점자 텍스트 입력
   el.manualHomeName?.addEventListener('input', e=>{
@@ -635,8 +658,6 @@
    */
   window.openScoreboardLogoMenu = (side, anchor) => logoMenuOpeners[side]?.(anchor);
   for (const [side, id] of [['home', 'team-logo-left'], ['away', 'team-logo-right']]) {
-    const box = document.getElementById(id);
-    if (!box) continue;
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
@@ -644,19 +665,19 @@
     input.id = side + 'ScoreboardLogoUpload';
     document.body.append(input);
     let target;
-    /** 메뉴를 연 시점의 모드·경기. 파일을 읽거나 링크를 확인하는 동안 바뀌면 적용하지 않는다. */
-    const captureTarget = () => ({ manual: !!state.manualMode, fixtureId: String(getLastFixtureId() ?? '') });
+    /** 메뉴를 연 시점의 점수판·모드·경기. 파일을 읽거나 링크를 확인하는 동안 바뀌면 적용하지 않는다. */
+    const captureTarget = () => ({ board: selectedBoard(), manual: !!state.manualMode, fixtureId: String(getLastFixtureId() ?? '') });
     const isTargetCurrent = selected => selected.manual === !!state.manualMode
       && (selected.manual || selected.fixtureId === String(getLastFixtureId() ?? ''));
     /** 파일·링크 공통: 수동 모드는 수동 로고로, 자동 모드는 현재 경기 전용 교체 로고로 저장한다. */
-    const applyLogo = (selected, url) => {
+    const applyLogo = (selected, url) => runForBoard(selected.board, () => {
       if (!isTargetCurrent(selected)) return;
       if (selected.manual) state[side + 'LogoManual'] = url;
       else state[side + 'LogoUpload'] = { fixtureId: selected.fixtureId, url };
       state[side + 'Logo'] = url;
-      syncManualInputs();
+      if (currentBoard() === selectedBoard()) syncManualInputs();
       render(); persist();
-    };
+    });
     const upload = () => {
       target = captureTarget();
       input.value = '';
@@ -703,11 +724,7 @@
       urlInput.focus();
       urlInput.select();
     };
-    box.setAttribute('role', 'button');
-    box.tabIndex = 0;
-    box.style.cursor = 'pointer';
-    box.title = `${side === 'home' ? '홈' : '원정'} 로고 설정`;
-    box.setAttribute('aria-label', box.title);
+    const title = `${side === 'home' ? '홈' : '원정'} 로고 설정`;
     const restore = () => {
       if (state.manualMode) clearManualLogo(side);
       else {
@@ -719,23 +736,23 @@
     };
     /**
      * 로고 교체 메뉴(업로드 / 링크 입력 / 원래 로고)를 연다.
-     * @param {HTMLElement} [anchor] 메뉴를 붙일 요소. 생략하면 점수판 로고 칸.
+     * @param {HTMLElement} [anchor] 메뉴를 붙일 요소. 생략하면 선택된 점수판의 로고 칸.
      *   같이보기에서 점수판을 끈 경우 하단 패널의 팀 로고(js/watch/panels.js)를 넘겨 그 아래에 연다.
      */
-    const open = (anchor = box) => {
+    const open = anchor => {
       // 네이션스리그의 로고 칸은 기존 팀컬러 편집 기능을 유지한다.
-      if (document.getElementById('board')?.dataset.fsmTheme === 'unl') return;
+      if (isLogoColorTheme(selectedBoard().root)) return;
       pmHideAll();
-      pmContainer().innerHTML = `<div class="pm-popup" id="scoreboardLogoMenu" role="dialog" aria-label="${box.title}">
+      pmContainer().innerHTML = `<div class="pm-popup" id="scoreboardLogoMenu" role="dialog" aria-label="${title}">
         <button type="button" class="pm-btn" data-logo-action="upload">업로드</button>
         <button type="button" class="pm-btn" data-logo-action="link">링크 입력</button>
         <button type="button" class="pm-btn" data-logo-action="restore">원래 로고</button>
       </div>`;
       const menu = document.getElementById('scoreboardLogoMenu');
-      menu.dataset.logoAnchor = box.id;
+      menu.dataset.logoAnchor = id;
       // 점수판 밖의 요소에 붙일 때만 기록한다. 위치 계산(syncScoreboardMenuPosition)이 이 요소를 기준으로 삼는다.
       // data-external-anchor는 점수판 팔레트 대신 주변 화면(같이보기 하단) 디자인을 쓰도록 CSS가 구분하는 표시다.
-      if (anchor !== box) { menu._logoAnchor = anchor; menu.dataset.externalAnchor = ''; }
+      if (anchor) { menu._logoAnchor = anchor; menu.dataset.externalAnchor = ''; }
       menu.dataset.logoSide = side;
       const format = createQuickSettingRow('teamLogo', true);
       format.classList.add('logo-format-row');
@@ -748,9 +765,18 @@
       menu.querySelector('button').focus();
     };
     logoMenuOpeners[side] = open;
-    box.addEventListener('click', e => { e.stopPropagation(); open(); });
-    box.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); }
+    onBoardRoot(root => {
+      const box = boardPartIn(root, id);
+      if (!box) return;
+      box.setAttribute('role', 'button');
+      box.tabIndex = 0;
+      box.style.cursor = 'pointer';
+      box.title = title;
+      box.setAttribute('aria-label', title);
+      box.addEventListener('click', e => { e.stopPropagation(); open(); });
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); }
+      });
     });
     input.addEventListener('change', () => {
       const file = input.files?.[0];
@@ -775,14 +801,16 @@
     render();
     persist();
   }
-  el.manualHomeLogo?.addEventListener('change', e=>{
+  [['home', el.manualHomeLogo], ['away', el.manualAwayLogo]].forEach(([side, input]) => input?.addEventListener('change', e=>{
     const f=e.target.files?.[0]; if(!f) return;
-    readLogoFile(f, url=>{ state.homeLogoManual=url; if(state.manualMode) state.homeLogo=url; if(el.manualHomeLogoUrl) el.manualHomeLogoUrl.value=''; render(); persist(); });
-  });
-  el.manualAwayLogo?.addEventListener('change', e=>{
-    const f=e.target.files?.[0]; if(!f) return;
-    readLogoFile(f, url=>{ state.awayLogoManual=url; if(state.manualMode) state.awayLogo=url; if(el.manualAwayLogoUrl) el.manualAwayLogoUrl.value=''; render(); persist(); });
-  });
+    // 파일을 읽는 동안 다른 점수판을 선택해도 고른 점수판에 넣는다.
+    const board=selectedBoard();
+    readLogoFile(f, url=>runForBoard(board, ()=>{
+      state[side+'LogoManual']=url; if(state.manualMode) state[side+'Logo']=url;
+      if(board===selectedBoard()) syncManualInputs(); // 업로드 이미지면 URL 칸이 비워진다
+      render(); persist();
+    }));
+  }));
   // [이벤트 등록] 수동 모드 — 로고 URL 직접 입력 (URL 입력 시 파일 선택 초기화)
   el.manualHomeLogoUrl?.addEventListener('change', e=>{
     const url=e.target.value.trim(); if(!url){ clearManualLogo('home'); return; }

@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { settle } = require('../tactics/helpers');
+const { settle } = require('../helpers');
 const root = path.resolve(__dirname, '../..');
 
 // 외부 서비스의 가용성과 무관하게 공식 임베드의 DOM·기본 크기 계약을 재현한다.

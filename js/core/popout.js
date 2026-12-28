@@ -70,6 +70,7 @@ const POPOUT_WINDOW_SIZE = {
   evedit:         { width: 360, height: 640 },  // 골/카드 정보 수정(event-hide.js, 같은 모달 틀)
   evhidden:       { width: 400, height: 460 },  // 숨긴 이벤트 관리(event-hide.js)
   theme:          { width: 760, height: 700 },  // 페이지 하나(테마 탭) — 모달보다 살짝 넓게
+  schedule:       { width: 1440, height: 800 }, // 같이보기에서 연 일정 확인(js/watch/schedule.js). 경기 칸 제목과 안내가 겹치지 않는 폭
 };
 
 /**
@@ -124,6 +125,84 @@ function syncSettingsFromStorage(newValue) {
     : [];
 }
 
+// 별도 창 중 특정 경기의 입력창이 아니라 "선택된 점수판"을 다루는 것. 메인 창에서 선택이 바뀌면 따라간다.
+// 라인업/이벤트 입력창은 열 때의 경기를 계속 편집한다(입력 중인 내용이 다른 경기로 넘어가지 않게).
+const POPOUT_FOLLOW_SELECTION = ['theme', 'settings', 'schedule'];
+
+/**
+ * 메인 창이 다른 점수판을 선택했으면 이 별도 창을 그 점수판으로 다시 연다. 점수판 값은 SKEY에서,
+ * 경기 응답은 메인 창의 sessionStorage에서 가져온다. 다시 여는 동안 이전 점수판을 저장하지 않게 막는다.
+ * @param {number} boardId SKEY에 새로 적힌 점수판 번호
+ */
+function popoutFollowSelection(boardId) {
+  if (!POPOUT_FOLLOW_SELECTION.includes(window.__POPOUT_PARAMS__?.popout)) return;
+  try {
+    const opener = window.opener && !window.opener.closed ? window.opener : null;
+    if (opener) {
+      // 앱을 연 탭이 여러 개면 이 창을 연 탭의 선택만 따라간다.
+      if (opener.selectedBoard?.().id !== boardId) return;
+      const cache = opener.sessionStorage.getItem('cached_fixture_data');
+      if (cache) sessionStorage.setItem('cached_fixture_data', cache);
+      else sessionStorage.removeItem('cached_fixture_data');
+    }
+  } catch {}
+  window.__POPOUT_SWITCHING__ = true;
+  window.location.reload();
+}
+
+/**
+ * 메인 창이 점수판을 지우거나 되돌리거나 자리를 바꿔 번호가 바뀌면 이 별도 창의 점수판 번호도 바꾼다. 그대로 두면
+ * 이 창에서 고친 값이 그 번호를 이어받은 다른 점수판에 들어간다. 이 창을 연 탭이 보낸 것만 따른다.
+ * 점수판이 지워졌으면 선택을 따라가는 창은 새로 선택된 점수판으로 다시 열고, 경기별 입력창은 입력하던
+ * 내용을 잃지 않게 그대로 두되 어느 점수판에도 반영되지 않게 한다(라인업·이벤트 수정은 경기 ID로 저장됨).
+ */
+function receiveBoardRenumber(newValue) {
+  let message = null;
+  try { message = JSON.parse(newValue || 'null'); } catch {}
+  if (!message?.ids || message.tab !== currentBoardsTab()) return;
+  const next = message.ids[boards[0].id];
+  if (next === undefined) return;
+  boards[0].id = Number.isInteger(next) ? next : 0;
+  if (next === null) {
+    let selectedId = 1;
+    try { selectedId = window.opener.selectedBoard().id; } catch {}
+    popoutFollowSelection(selectedId);
+  }
+}
+
+/**
+ * SKEY storage 이벤트를 저장값에 적힌 점수판(boardId)으로 보낸다. 별도 창이 고치는 사이 메인 창에서
+ * 선택을 바꿔도 다른 점수판을 덮지 않는다. boardId가 없는 값(이전 버전 탭)은 선택된 점수판으로 본다.
+ * 점수판이 여러 개면 탭마다 목록과 번호가 달라 다른 탭이 적은 번호는 이 탭의 다른 경기일 수 있으므로 무시한다.
+ */
+function receiveScoreboardStorage(newValue) {
+  let saved = null;
+  try { saved = JSON.parse(newValue || 'null'); } catch {}
+  if (!saved || typeof saved !== 'object') return;
+  if ((saved.tab ?? null) !== currentBoardsTab() && Math.max(boards.length, readSavedBoards().length) > 1) return;
+  const boardId = saved.boardId ?? selectedBoard().id;
+  const board = boards.find(item => item.id === boardId);
+  if (window.__POPOUT_MODE__) {
+    if (board) syncScoreboardStateFromStorage(newValue);
+    else {
+      // 특정 경기 편집창은 선택을 따라가지 않아도 다음 저장에서 공통 설정을 되돌리지 않아야 한다.
+      // 창마다 다른 미리보기 배율은 같은 점수판의 저장 이벤트와 마찬가지로 유지한다.
+      for (const key of SHARED_BOARD_STATE_KEYS) {
+        if (!key.startsWith('boardScale') && Object.hasOwn(saved, key)) state[key] = saved[key];
+      }
+      for (const key of SHARED_BOARD_COLOR_KEYS) {
+        if (Object.hasOwn(saved.colors || {}, key)) state.colors[key] = saved.colors[key];
+      }
+      if (!saved.fromPopout) popoutFollowSelection(boardId);
+    }
+    return;
+  }
+  if (board) withBoard(board, () => syncScoreboardStateFromStorage(newValue));
+  // 별도 창이 선택되지 않은 점수판을 SKEY에 적었으면 선택된 점수판으로 되돌려 적는다. 메인 창끼리는
+  // 서로 되돌려 쓰기를 반복할 수 있어 별도 창이 쓴 값에만 한다.
+  if (saved.fromPopout && board !== selectedBoard()) persist();
+}
+
 /**
  * obs-scoreboard-state-v2(state.js SKEY) storage 이벤트 공통 처리 — 메인 창과 팝업 둘 다
  * 이 창의 로컬 state를 최신으로 맞추는 데 써야 한다. 이 함수를 메인 창에서만 등록해두면,
@@ -134,13 +213,16 @@ function syncSettingsFromStorage(newValue) {
  * event.oldValue와 비교해 "무엇이 바뀌었는지" 추정하지 않는다 — 오히려 그러면 이 창이 이미
  * 알고 있던 값과 반영해야 할 값이 어긋날 수 있다. 그 대신 저장된 최신 스냅샷(saved)을
  * 이 창의 현재 state와 직접 비교해 필드 단위로만 반영한다(항상 정확, 순서 무관).
+ * 지금 다루는 점수판(receiveScoreboardStorage의 withBoard)에 반영하고, 테마 탭 입력 요소는 선택된 점수판일 때만 맞춘다.
  */
 function syncScoreboardStateFromStorage(newValue) {
   try {
     const saved = JSON.parse(newValue || 'null');
     if (!saved) return;
+    const isSelected = currentBoard() === selectedBoard();
     let changed = false;
     const previousFsmTheme = state.fsmTheme;
+    const previousClockAuto = state.clockAuto;
     const previousLeagueId = state.leagueId;
     const previousLeagueLogoUrl = state.leagueLogoUrl;
     const previousLeagueThemeApplyVersion = state.leagueThemeApplyVersion;
@@ -150,10 +232,12 @@ function syncScoreboardStateFromStorage(newValue) {
     // 1) 수동 모드 ON/OFF — theme.js:toggleManualMode()의 부수효과를 확인창 없이 재현.
     if (typeof saved.manualMode === 'boolean' && saved.manualMode !== state.manualMode) {
       apply('manualMode', saved.manualMode);
-      if (el.manualModeToggle) el.manualModeToggle.checked = saved.manualMode;
-      const sidebarMirror = document.getElementById('sidebarManualMirror');
-      if (sidebarMirror) sidebarMirror.checked = saved.manualMode;
-      if (el.manualSection) el.manualSection.classList.toggle('visible', saved.manualMode);
+      if (isSelected) {
+        if (el.manualModeToggle) el.manualModeToggle.checked = saved.manualMode;
+        const sidebarMirror = document.getElementById('sidebarManualMirror');
+        if (sidebarMirror) sidebarMirror.checked = saved.manualMode;
+        showManualSection(!!saved.manualMode);
+      }
       if (!saved.manualMode) { apply('homeLogo', ''); apply('awayLogo', ''); }
     }
 
@@ -172,7 +256,7 @@ function syncScoreboardStateFromStorage(newValue) {
       'noteEnabled', 'noteFontSize', 'noteStrokeWidth', 'fontFamily', 'fsmTheme', 'leagueId', 'leagueLogoUrl',
       'leagueThemeUpdateSilent', 'leagueThemeApplyVersion',
       'homeLogoScale', 'awayLogoScale', 'homeLogoX', 'homeLogoY', 'awayLogoX', 'awayLogoY',
-      'rcSize',
+      'rcSize', 'clockAuto',
       'teamColorOverride', 'teamColorOverrideFixtureId', 'teamColorsByFixture',
       'homeLogoUpload', 'awayLogoUpload',
     ]);
@@ -204,15 +288,19 @@ function syncScoreboardStateFromStorage(newValue) {
     // 진행 중인 이벤트 시퀀스라 오래된 값으로 되돌리면 진행 상황이 깨진다).
 
     if (changed) {
+      if (state.clockAuto !== previousClockAuto) {
+        refreshClockText();
+        if (isSelected) syncClockAutoToggles();
+      }
       if (typeof reapplyFixtureLogos === 'function') reapplyFixtureLogos();
       if (state.fsmTheme !== previousFsmTheme || (!state.leagueThemeUpdateSilent && (
         state.leagueId !== previousLeagueId || state.leagueLogoUrl !== previousLeagueLogoUrl
         || state.leagueThemeApplyVersion !== previousLeagueThemeApplyVersion))) {
         const themeSelect = document.getElementById('fsmThemeSelect');
-        if (themeSelect) themeSelect.value = state.fsmTheme;
+        if (themeSelect && isSelected) themeSelect.value = state.fsmTheme;
         window.autoApplyTemplateByLeagueId?.(state.leagueId, state.leagueLogoUrl);
       }
-      if (state.manualMode && typeof syncManualInputs === 'function') syncManualInputs();
+      if (isSelected && state.manualMode && typeof syncManualInputs === 'function') syncManualInputs();
       if (typeof render === 'function') render();
     }
   } catch {}
@@ -235,6 +323,7 @@ if (window.__POPOUT_MODE__) {
       }
       if (p.popout === 'settings') return '#settingsGearBtn';
       if (p.popout === 'theme') return '.tab[data-page="theme"]';
+      if (p.popout === 'schedule') return '.tab[data-page="schedule"]';
       if (p.popout === 'tactics-names') return '#btn-tactics-manual-names';
       return null;
     }
@@ -296,10 +385,11 @@ if (window.__POPOUT_MODE__) {
       if (trigger.matches('.ev-subst-picker-confirm') && !pickerModal?.classList.contains('ev-hide-mgr-modal')
         && !pickerModal?.querySelector('.ev-subst-picker-item.is-selected')) return;
       setTimeout(() => {
+        // 입력을 버리지 않겠다고 답한 창도 그대로 둔다.
         // 저장 버튼을 누른 창과 오류를 수정할 창은 다를 수 있다. 예를 들어 홈 포메이션에서
         // 저장했더라도 원정 수동 명단의 인원이 부족하면 원정 탭이 열린다. 초기화로 상대 팀의
         // 미저장 입력을 다시 열었을 때도 브라우저 창이 닫히지 않도록 두 편집기를 모두 확인한다.
-        if (['tacticsNamesSave', 'manualPanelSave', 'manualPanelReset'].includes(trigger.id)
+        if (/^(tacticsNames|manualPanel)/.test(trigger.id)
             && (isTacticsNamesPanelOpen() || isManualPanelOpen())) return;
         window.close();
       }, 50);
@@ -325,7 +415,8 @@ if (window.__POPOUT_MODE__) {
       // 쪽에서 아무 필드나 하나 바꾸면, persist()가 이 팝업의 오래된 state 전체를 다시
       // 저장하면서 메인 창의 변경사항을 되돌려버린다. 메인 창과 동일한 필드별 규칙으로
       // 동기화한다(syncScoreboardStateFromStorage 참고).
-      if (event.key === 'obs-scoreboard-state-v2') syncScoreboardStateFromStorage(event.newValue);
+      if (event.key === SKEY) receiveScoreboardStorage(event.newValue);
+      if (event.key === BOARDS_RENUMBER_KEY) receiveBoardRenumber(event.newValue);
     });
   })();
 } else {
@@ -376,10 +467,12 @@ if (window.__POPOUT_MODE__) {
     // 테마 탭 컨트롤은 obs.settings.v3가 아니라 점수판 전체 state(state.js:
     // SKEY='obs-scoreboard-state-v2')에 실려 저장된다 — 필드별 동기화 규칙은
     // syncScoreboardStateFromStorage 참고(메인 창/팝업 공용).
-    if (event.key === 'obs-scoreboard-state-v2') {
-      syncScoreboardStateFromStorage(event.newValue);
+    if (event.key === SKEY) {
+      receiveScoreboardStorage(event.newValue);
       return;
     }
+    // 점수판 목록은 메인 창만 쓰고 시작할 때만 읽는다.
+    if (event.key === BOARDS_KEY) return;
     // 그 외(라인업 수동 입력, 교체 override, 선수 ID/닉네임 연결 등)는 전부 라인업/이벤트/전술판
     // 재렌더로 처리된다. rerenderLineupPanels가 없으면(예: 아직 fixture 미로딩) 조용히 무시.
     if (typeof rerenderLineupPanels === 'function') rerenderLineupPanels();

@@ -4,7 +4,7 @@
 
 `overlay_dashboard.html` — HTML 셸과 메뉴/설정/전술판 마크업. 주요 CSS/JS는 외부 파일로 분리하며 일부 인라인 스타일·이벤트 연결이 남아 있다.
 
-`guide/about.md`는 사용자용 안내서다. `js/core/init.js`에서 불러와 Markdown을 렌더링하고 DOMPurify로 정제한 뒤 About 탭에 표시한다. 이 구조 문서는 현재 브랜치의 실제 파일을 기준으로 한다.
+`guide/about.md`는 사용자용 안내서다. `js/core/init.js`에서 불러와 Markdown을 렌더링하고 DOMPurify로 정제한 뒤 About 탭에 표시한다. 접기·단계·방법별 탭 블록과 이미지 크게 보기는 `js/core/about-blocks.js`가 맡고, 쓰는 문법은 그 파일 맨 위에 있다. 이 구조 문서는 현재 브랜치의 실제 파일을 기준으로 한다.
 
 ---
 
@@ -107,6 +107,7 @@
 | 파일 | 역할 |
 |---|---|
 | `injury-reason.js` | 부상 사유 한글화 (`INJURY_REASON_KO`) + `isSuspension()` |
+| `round-names.js` | 라운드 이름 한글 매핑 + `formatRoundKo()` |
 | `event-comments.js` | 이벤트 코멘트와 VAR 세부 판정 한글화 (`translateEventComment()`, `translateEventVarDetail()`) |
 | `stats-config.js` | 경기 스탯 라벨 한글 매핑 + 표시 순서 + 자동 스와이프 간격 (사용자 편집용) |
 | `scoreaxis-standings-embed-map.js` | ScoreAxis 리그 순위 위젯 embed 코드 맵 (Iter 14) |
@@ -140,6 +141,7 @@
 | `hth-panel.js` | 상대 전적 패널 렌더. `/api/hth` 호출 → 결과 카드 |
 | `stats-panel.js` | 경기 스탯 패널 (`lp-stat` + `lp-stat-s`). 동적 페이지네이션, 막대 비율, 자동 스와이프 |
 | `stat-cycle.js` | 카메라 뷰 패널 모드 순환 — 스탯/이벤트/HTH/홈교체/원정교체/경기 정보. 데이터 유무·사용자 포함 설정에 따른 자동 전환과 스크롤. 순위표는 별도 팝업 |
+| `other-matches-panel.js` | 타구장 소식 — 함께 띄운 다른 점수판의 점수, 경기 목록, 이벤트. 경기 한 줄과 점수 머리는 같이보기도 사용. 스타일은 `css/panels/other-matches-panel.css` |
 | `scoreaxis-standings-panel.js` | ScoreAxis 실시간 순위 위젯의 대시보드 뷰 패널 및 공용 팝업. `<iframe srcdoc>` 렌더 |
 
 ### js/player/
@@ -151,6 +153,19 @@
 | `player-menu.js` | 선수 컨텍스트 메뉴. 등번호·이름·포지션·닉네임·ID 연결 진입·경기/시즌 스탯. 전체 UI 배율을 고려한 팝업 위치와 화면 안 배치 |
 | `player-id-resolve.js` | id=0 선수 ID 연결 (Iter 10). alt ID 수동/자동 연결, 유사도 매칭(Jaro-Winkler) |
 | `player-search.js` | ID/영문 이름 공통 후보 검색. 원본 페이지 보관, 높이별 화면 페이지 용량 계산, 팝업 높이 조절, 후보 선택, 이전 응답 무시, 오른쪽 결과 패널. ID 없는 선수·기존 ID 수정·빈 슬롯에서 공유 |
+
+### js/watch/
+
+같이보기 화면. `layout.js`가 전역 `WatchView`(lexical `const`, `window.WatchView` 아님)를 만들고 나머지 파일이 기능을 붙인다.
+
+| 파일 | 역할 |
+|---|---|
+| `layout.js` | 영상/오른쪽/하단/캠 영역 계산, 경계 드래그, 메뉴와 서랍 관리 |
+| `lineup.js` | 오른쪽 선발 라인업(피치/목록) |
+| `others.js` | 점수판이 여러 개일 때 경기 점수 목록(누르면 점수판 선택)과 타구장 소식의 점수 카드 |
+| `panels.js` | 하단 패널 렌더링과 자동 전환, 새 이벤트 우선 표시 |
+| `settings.js` | 같이보기 설정 |
+| `schedule.js` | 같이보기 위에 일정 확인 띄우기 |
 
 ### js/sidebar/
 

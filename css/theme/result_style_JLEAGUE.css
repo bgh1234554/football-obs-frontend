@@ -1,6 +1,6 @@
-.fsm-board { margin:0; padding:0; overflow:hidden; }
+.fsm-board:where([data-fsm-theme="jleague"]) { margin:0; padding:0; overflow:hidden; }
 
-.fsm-board .scoreboard-main {
+.fsm-board:where([data-fsm-theme="jleague"]) .scoreboard-main {
     width: 984px;
     display: flex;
     justify-content: center;
@@ -10,14 +10,14 @@
     margin-top: 30px;
 }
 
-.fsm-board .div-background {
+.fsm-board:where([data-fsm-theme="jleague"]) .div-background {
     width: 984px;
     height: 48px;
     position: absolute;
     display: flex;
 }
 
-.fsm-board .teams-left, .fsm-board .teams-right {
+.fsm-board:where([data-fsm-theme="jleague"]) .teams-left, .fsm-board:where([data-fsm-theme="jleague"]) .teams-right {
     width: 360px;
     height: 48px;
     background: rgb(31, 31, 31);
@@ -27,7 +27,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-name {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-name {
     width: 100%;
     height: 100%;
     color: white;
@@ -41,23 +41,23 @@
     align-items: center;
 }
 
-.fsm-board .teams-left > .team-name {
+.fsm-board:where([data-fsm-theme="jleague"]) .teams-left > .team-name {
     display: flex;
     justify-content: flex-start;
     margin-left: 20px;
 }
 
-.fsm-board .teams-right > .team-name {
+.fsm-board:where([data-fsm-theme="jleague"]) .teams-right > .team-name {
     display: flex;
     justify-content: flex-end;
     margin-right: 20px;
 }
 
-.fsm-board .text {
+.fsm-board:where([data-fsm-theme="jleague"]) .text {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-score {
     width: 50px;
     font-family: 'Pretendard-Medium';
     font-size: 32px;
@@ -70,21 +70,21 @@
     z-index: 1;
 }
 
-.fsm-board #team-score-left {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) {
     margin-right: 110px;
     background: white;
 }
 
-.fsm-board #team-score-right {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) {
     margin-left: 110px;
     background: white;
 }
 
-.fsm-board .score {
+.fsm-board:where([data-fsm-theme="jleague"]) .score {
     text-shadow: 0px 0px 5px rgba(0, 0, 0, 0.25);
 }
 
-.fsm-board .score-div {
+.fsm-board:where([data-fsm-theme="jleague"]) .score-div {
     width: 70px;
     height: 48px;
     font-family: 'Pretendard-Medium';
@@ -96,18 +96,18 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .hipen {
+.fsm-board:where([data-fsm-theme="jleague"]) .hipen {
     height: 100%;
     display: none;
     justify-content: center;
     align-items: center;
 }
 
-.fsm-board .divider {
+.fsm-board:where([data-fsm-theme="jleague"]) .divider {
     display: none;
 }
 
-.fsm-board .team-logo {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-logo {
     width: 80px;
     height: 48px;
     background: whitesmoke;
@@ -116,13 +116,13 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .team-logo > img {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-logo > img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-.fsm-board .epl-lion {
+.fsm-board:where([data-fsm-theme="jleague"]) .epl-lion {
     width: 100%;
     height: 48px;
     display: flex;
@@ -132,11 +132,11 @@
     padding: 4px;
 }
 
-.fsm-board .team-color {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-color {
     display: none;
 }
 
-.fsm-board .scoreboard-timer {
+.fsm-board:where([data-fsm-theme="jleague"]) .scoreboard-timer {
     width: 180px;
     height: 32px;
     margin: 0 auto;
@@ -154,7 +154,7 @@
     margin-left: none;
 }
 
-.fsm-board .time {
+.fsm-board:where([data-fsm-theme="jleague"]) .time {
     width: 114px;
     height: 100%;
     background: white;
@@ -163,7 +163,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .extra-time {
+.fsm-board:where([data-fsm-theme="jleague"]) .extra-time {
     width: 80px;
     height: 32px;
     color: black;
@@ -173,7 +173,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status {
+.fsm-board:where([data-fsm-theme="jleague"]) .pso-status {
     width: 360px;
     height: 32px;
     top: 78px;
@@ -187,7 +187,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-main {
+.fsm-board:where([data-fsm-theme="jleague"]) .pso-main {
     width: 100%;
     height: 0px;
     transition: 0.9s ease-in-out;
@@ -200,7 +200,7 @@
     border-bottom-right-radius: 10px;
 }
 
-.fsm-board .pso-circle {
+.fsm-board:where([data-fsm-theme="jleague"]) .pso-circle {
     width: 25px;
     height: 25px;
     border-radius: 20px;
@@ -209,7 +209,7 @@
     transition: 0.9s ease-in-out;
 }
 
-.fsm-board .pso-status > .pso-main ul {
+.fsm-board:where([data-fsm-theme="jleague"]) .pso-status > .pso-main ul {
     width: 100%;
     height: 32px;
     display: flex;
@@ -222,7 +222,7 @@
     margin: 0;
 }
 
-.fsm-board .pso-middle {
+.fsm-board:where([data-fsm-theme="jleague"]) .pso-middle {
     display: flex;
     font-family: 'NanumGothic';
     font-weight: bold;
@@ -232,61 +232,61 @@
     justify-content: center;
 }
 
-.clock-editor {
+.clock-editor:where([data-fsm-theme="jleague"]) {
     margin-top: 100px;
 }
 
-.fsm-board .div-rc {
+.fsm-board:where([data-fsm-theme="jleague"]) .div-rc {
     position: absolute;
     top: 16px;
     gap: 6px;
     z-index: -1;
 }
 
-.fsm-board #rcHome {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#rcHome,[data-fsm-part="rcHome"]) {
     display: flex;
     left: 40px;
     justify-content: flex-end; 
     flex-direction: row-reverse;
 }
 
-.fsm-board #rcAway {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#rcAway,[data-fsm-part="rcAway"]) {
     display: flex;
     right: 40px;
     justify-content: flex-start; 
     flex-direction: row-reverse;
 }
 
-.fsm-board .div-rc .rc-card {
+.fsm-board:where([data-fsm-theme="jleague"]) .div-rc .rc-card {
     width: 14px;
     height: 22px;
     background: #ef4444;
     border-radius: 3px;
 }
 
-.fsm-board #rcHome .rc-card {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#rcHome,[data-fsm-part="rcHome"]) .rc-card {
     transform: skewX(3deg);
 }
 
-.fsm-board #rcAway .rc-card {
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#rcAway,[data-fsm-part="rcAway"]) .rc-card {
     transform: skewX(-3deg);
 }
 
-.fsm-board .div-rc.hidden {
+.fsm-board:where([data-fsm-theme="jleague"]) .div-rc.hidden {
     display: none; 
 }
 
-.fsm-board .total-score {
+.fsm-board:where([data-fsm-theme="jleague"]) .total-score {
     display: none;
 }
 
 /* 가운데를 향해 어두워지는 점수와 팀명 배경. */
-.fsm-board .teams-left { position: relative; background: linear-gradient(to right, #45494F, #000000); }
-.fsm-board .teams-right { position: relative; background: linear-gradient(to left, #45494F, #000000); }
-.fsm-board .team-logo { background: #ffffff; border-color: #ffffff; }
-.fsm-board .score-div { background: #ffffff; color: #000000; }
-.fsm-board .epl-lion { background: #ffffff; object-fit: contain; }
-.fsm-board .team-score {
+.fsm-board:where([data-fsm-theme="jleague"]) .teams-left { position: relative; background: linear-gradient(to right, #45494F, #000000); }
+.fsm-board:where([data-fsm-theme="jleague"]) .teams-right { position: relative; background: linear-gradient(to left, #45494F, #000000); }
+.fsm-board:where([data-fsm-theme="jleague"]) .team-logo { background: #ffffff; border-color: #ffffff; }
+.fsm-board:where([data-fsm-theme="jleague"]) .score-div { background: #ffffff; color: #000000; }
+.fsm-board:where([data-fsm-theme="jleague"]) .epl-lion { background: #ffffff; object-fit: contain; }
+.fsm-board:where([data-fsm-theme="jleague"]) .team-score {
     position: relative;
     width: 64px;
     color: #ffffff;
@@ -294,18 +294,18 @@
     overflow: visible;
     z-index: 2;
 }
-.fsm-board #team-score-left { margin: 0; background: linear-gradient(to right, #323232, #0D0D0D); }
-.fsm-board #team-score-right { margin: 0; background: linear-gradient(to left, #323232, #0D0D0D); }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#team-score-left,[data-fsm-part="team-score-left"]) { margin: 0; background: linear-gradient(to right, #323232, #0D0D0D); }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#team-score-right,[data-fsm-part="team-score-right"]) { margin: 0; background: linear-gradient(to left, #323232, #0D0D0D); }
 /* 배경 높이는 고정하고 숫자만 위로 돌출시킨다. */
-.fsm-board .score-left, .fsm-board .score-right { display: block; line-height: 1; transform: translateY(-10px); }
-.fsm-board .scoreboard-timer { color: #000000; }
-.fsm-board .time { background: #ffffff; color: #000000; }
-.fsm-board .extra-time { background: #E12033; color: #ffffff; }
-.fsm-board .text, .fsm-board .score { text-shadow: none; }
+.fsm-board:where([data-fsm-theme="jleague"]) .score-left, .fsm-board:where([data-fsm-theme="jleague"]) .score-right { display: block; line-height: 1; transform: translateY(-10px); }
+.fsm-board:where([data-fsm-theme="jleague"]) .scoreboard-timer { color: #000000; }
+.fsm-board:where([data-fsm-theme="jleague"]) .time { background: #ffffff; color: #000000; }
+.fsm-board:where([data-fsm-theme="jleague"]) .extra-time { background: #E12033; color: #ffffff; }
+.fsm-board:where([data-fsm-theme="jleague"]) .text, .fsm-board:where([data-fsm-theme="jleague"]) .score { text-shadow: none; }
 
 /* 반지름 48px인 사분원의 바깥을 채우고 안쪽 곡선에만 번호색 선을 그린다. */
-.fsm-board .team-color { display: block; position: absolute; inset: 0; pointer-events: none; }
-.fsm-board[data-fsm-theme="jleague"] .jleague-arc {
+.fsm-board:where([data-fsm-theme="jleague"]) .team-color { display: block; position: absolute; inset: 0; pointer-events: none; }
+.fsm-board[data-fsm-theme="jleague"]:where([data-fsm-theme="jleague"]) .jleague-arc {
     display: block;
     position: absolute;
     top: 0;
@@ -313,13 +313,13 @@
     height: 48px;
     shape-rendering: geometricPrecision;
 }
-.fsm-board .jleague-arc-fill { fill: var(--jleague-primary); }
-.fsm-board .jleague-arc-border { fill: none; stroke: var(--jleague-number); stroke-width: .5px; }
-.fsm-board #homeColor { --jleague-primary: var(--fsm-home-primary-color); --jleague-number: var(--fsm-home-number-color); }
-.fsm-board #awayColor { --jleague-primary: var(--fsm-away-primary-color); --jleague-number: var(--fsm-away-number-color); }
-.fsm-board .jleague-arc-start { left: 0; }
-.fsm-board .jleague-arc-end { right: 0; }
-.fsm-board #homeColor .jleague-arc-end { transform: rotate(180deg); }
-.fsm-board #awayColor .jleague-arc-start { transform: scaleY(-1); }
-.fsm-board #awayColor .jleague-arc-end { transform: scaleX(-1); }
+.fsm-board:where([data-fsm-theme="jleague"]) .jleague-arc-fill { fill: var(--jleague-primary); }
+.fsm-board:where([data-fsm-theme="jleague"]) .jleague-arc-border { fill: none; stroke: var(--jleague-number); stroke-width: .5px; }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#homeColor,[data-fsm-part="homeColor"]) { --jleague-primary: var(--fsm-home-primary-color); --jleague-number: var(--fsm-home-number-color); }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#awayColor,[data-fsm-part="awayColor"]) { --jleague-primary: var(--fsm-away-primary-color); --jleague-number: var(--fsm-away-number-color); }
+.fsm-board:where([data-fsm-theme="jleague"]) .jleague-arc-start { left: 0; }
+.fsm-board:where([data-fsm-theme="jleague"]) .jleague-arc-end { right: 0; }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#homeColor,[data-fsm-part="homeColor"]) .jleague-arc-end { transform: rotate(180deg); }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#awayColor,[data-fsm-part="awayColor"]) .jleague-arc-start { transform: scaleY(-1); }
+.fsm-board:where([data-fsm-theme="jleague"]) :is(#awayColor,[data-fsm-part="awayColor"]) .jleague-arc-end { transform: scaleX(-1); }
 

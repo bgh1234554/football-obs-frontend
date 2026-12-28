@@ -1,6 +1,7 @@
+const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../tactics/helpers');
+const { openPage, settle } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -9,7 +10,7 @@ const { openPage, settle } = require('../tactics/helpers');
     await page.addStyleTag({ content: '* { transition: none !important; animation: none !important; }' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    const themes = await page.evaluate(() => Object.keys(FSM_THEMES));
+    const themes = fsmTestThemes();
     // 프리미어리그 계열 테마는 큰 점수뿐 아니라 작은 흰 점수·합계까지 같은 윤곽을 쓴다(css/core/fsm-board.css).
     const OUTLINED_THEMES = ['belarus', 'jleague', 'pl', 'romanian', 'saudi', 'singapore', 'turkishcup', 'uzbek'];
     const outlined = new Set();
@@ -53,10 +54,9 @@ const { openPage, settle } = require('../tactics/helpers');
         }
       }
       if (['romanian', 'uzbek', 'jleague'].includes(theme)) {
-        await page.locator('#board').screenshot({ path: `screenshots/tests/large-score-outline-${theme}.png` });
       }
     }
-    assert.deepEqual([...outlined].sort(), OUTLINED_THEMES);
+    assert.deepEqual([...outlined].sort(), OUTLINED_THEMES.filter(theme => themes.includes(theme)));
     assert.deepEqual(errors, []);
     console.log('PASS large white main and aggregate score outlines across all themes, both sides, 75/100% and aggregate on/off; ordinary scores remain unchanged');
   } finally { await browser.close(); }

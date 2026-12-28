@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -102,7 +102,6 @@ const { openPage } = require('../tactics/helpers');
         assert(boxes.every(r=>r.left>=0&&r.right<=width&&r.top>=0&&r.bottom<=900));
         assert(boxes[0].right<=boxes[1].left);
       }
-      await page.locator('#settingsBackdrop').screenshot({ path: path.resolve(__dirname, `../../screenshots/tests/nickname-csv-${width}.png`) });
     }
     assert.deepEqual(errors, []);
     console.log('PASS nickname CSV downloads/BOM, quoted cells/newlines, ID/name-key round trips, merge, validation, promotion, persistence and separate buttons');

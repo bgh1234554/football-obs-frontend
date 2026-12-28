@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage } = require('../tactics/helpers');
+const { openPage } = require('../helpers');
 (async () => {
  const browser=await chromium.launch();
  try {
@@ -49,6 +49,10 @@ const { openPage } = require('../tactics/helpers');
   const nameContrast=await page.evaluate(()=>['left','right'].map(side=>{const cell=document.querySelector(`.fsm-board .teams-${side}`);
    return teamColorContrastRatio(cell.style.background||getComputedStyle(cell).backgroundColor,getComputedStyle(cell.querySelector('.team-name')).color);}));
   nameContrast.forEach(ratio=>assert(ratio>=3,`pl team name contrast ${ratio}`));
+  // 검정과 흰색만 쓰는 팀은 지그재그도 섞은 회색이 아니라 등번호 색 그대로다.
+  assert.deepEqual(await page.evaluate(()=>[plZigzagAccentColor('#000000','#ffffff'),plZigzagAccentColor('#ffffff','#000000')]),['#ffffff','#000000']);
+  // 어둡게 섞으면 팀 칸에 묻히는 남색은 흰 등번호 색을 쓰고, 어둡게 해도 보이는 와인색은 대표색을 쓴다.
+  assert.deepEqual(await page.evaluate(()=>['#101e37','#480024'].map(bg=>plZigzagAccentColor(bg,'#ffffff')==='#ffffff')),[true,false]);
   console.log('PASS fixture-scoped team colors: polling, A/B/A, reload, one-side and full reset, similar-color swap, readable pl names');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
