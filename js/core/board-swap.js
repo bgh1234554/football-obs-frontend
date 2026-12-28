@@ -23,7 +23,7 @@
     {
       root: stage,
       find: node => { const board = editing.boardAt(node); return board && { board, item: editing.isSlot(board) ? editing.markOf(board) : board.root }; },
-      canStart: node => !document.body.classList.contains('controls-hidden') && !node.closest('button'),
+      canStart: node => !document.body.classList.contains('controls-hidden') && !node.closest('button') && !editing.inBoardMenu(node),
     },
     {
       root: document.getElementById('boardList'),

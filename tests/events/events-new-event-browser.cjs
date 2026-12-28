@@ -507,10 +507,12 @@ const draftRoot = path.resolve(process.argv[2] || root);
       host.getAnimations().forEach(animation => animation.finish()); // 나타나는 동안의 세로 이동을 끝낸다.
       const bands = stagedBoards().map(({ root }) => ({ row: root.dataset.boardRow, rect: root.querySelector('.scoreboard-main').getBoundingClientRect() }));
       const r = host.getBoundingClientRect(), upper = Math.max(...bands.filter(b => b.row === '0').map(b => b.rect.bottom)), lower = Math.min(...bands.filter(b => b.row === '1').map(b => b.rect.top));
-      return { rows: bands.map(b => b.row).join(''), middle: (r.top + r.bottom - upper - lower) / 2, center: (r.left + r.right) / 2 - innerWidth / 2 };
+      return { rows: bands.map(b => b.row).join(''), middle: (r.top + r.bottom - upper - lower) / 2, center: (r.left + r.right) / 2 - innerWidth / 2,
+        scale: Number(host.style.getPropertyValue('--ev-spotlight-scale')) / (Number(getSetting('eventSpotlightScale')) / 100) };
     });
     assert.equal(between.rows, '0011', JSON.stringify(between));
     assert(Math.abs(between.middle) < 2 && Math.abs(between.center) < 2, `두 줄 사이 가운데에 뜬다 ${JSON.stringify(between)}`);
+    assert.equal(between.scale, 1.25, '두 줄이어도 설정한 크기를 유지한다');
     await page.clock.runFor(5400);
     await page.evaluate(() => { for (const board of multiExtra) { boards.splice(boards.indexOf(board), 1); board.root.remove(); } });
     await page.evaluate(() => { boards.splice(boards.indexOf(multiSub), 1); multiSub.root.remove(); document.dispatchEvent(new CustomEvent('boards:change')); clearPolling(); });

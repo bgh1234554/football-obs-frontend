@@ -28,7 +28,6 @@
   const MISSED_ORDINARY_COUNT = 3;
   const SPOTLIGHT_FONT_SIZE = 15; // 패널 글씨 크기와 분리한 알림 전용 기준 크기
   const SPOTLIGHT_BASE_SCALE = 1.25; // 설정 100%일 때의 실제 배율(이벤트 패널 칼럼 너비 기준)
-  const SPOTLIGHT_ROW_MIN_SCALE = 0.8; // 점수판 두 줄 사이에 맞춰 줄일 때의 하한(설정 100% 대비)
   const SPOTLIGHT_BOARD_GAP = 6; // 점수판 아래 위치에서 점수판과의 간격(px)
   // 중복 판정 상태와 표시 대기열은 역할이 다르다. 알림이 꺼져 있어도 렌더 후 확인 키는
   // 갱신해 두며, 다시 켰을 때 이미 지나간 이벤트를 새로운 이벤트로 취급하지 않는다.
@@ -170,7 +169,7 @@
       : { x: window.innerWidth, y: window.innerHeight };
     const panelBottom = Math.max(...panels.map(rect => rect.bottom), columnRect.bottom);
     // 설정 100%는 이벤트 패널 칼럼 너비의 1.25배(SPOTLIGHT_BASE_SCALE). 칼럼 너비 그대로는 화면에서 너무 작았다.
-    let scale = SPOTLIGHT_BASE_SCALE * Math.max(100, Math.min(250, Number(getSetting('eventSpotlightScale')) || SETTINGS_DEFAULTS.eventSpotlightScale)) / 100;
+    const scale = SPOTLIGHT_BASE_SCALE * Math.max(100, Math.min(250, Number(getSetting('eventSpotlightScale')) || SETTINGS_DEFAULTS.eventSpotlightScale)) / 100;
     host.style.width = `${columnRect.width}px`;
     host.classList.toggle('is-board', mode() === 'board');
     if (mode() === 'board') {
@@ -185,10 +184,8 @@
       host.style.bottom = '';
       const gap = boardRowGap();
       if (gap) {
-        // 두 줄 사이에 들어가는 크기까지만 줄인다. 읽을 수 있는 최소 크기에서도 넘치면 가운데 높이를 지킨다.
-        const height = Math.max(1, host.offsetHeight);
-        scale = Math.max(SPOTLIGHT_BASE_SCALE * SPOTLIGHT_ROW_MIN_SCALE, Math.min(scale, (gap.bottom - gap.top) / height));
-        host.style.top = `${(gap.top + gap.bottom - height * scale) / 2}px`;
+        // 높이 중심만 두 줄 사이에 맞추고 크기는 설정값 그대로 둔다. 크게 키우면 점수판을 일부 덮을 수 있다.
+        host.style.top = `${Math.max(0, (gap.top + gap.bottom - host.offsetHeight * scale) / 2)}px`;
       } else host.style.top = `${Math.max(panelTop, boardBottom)}px`;
       host.style.left = `${rects.length === 1 ? (rects[0].left + rects[0].right) / 2 : viewport.x / 2}px`;
     } else {

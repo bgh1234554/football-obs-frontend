@@ -402,7 +402,8 @@ async function verifyScheduleLoading(page,requests,read){
  await load('990003');assert.equal((await shown())[0],'990003');
  requests.length=0;await page.evaluate(()=>boardEditing.undo());
  assert.deepEqual([await shown(),(await poll())[2],requests],[before,true,[]]);
- await page.evaluate(()=>{boardEditing.add();boardEditing.pick(boards[0]);activatePage('main-big');});
+ // 시간 자동 표시는 켠 점수판에만 적용되고 새 점수판에 복사되지 않는다.
+ assert.deepEqual(await page.evaluate(()=>{setClockAuto(true);const source=selectedBoard();boardEditing.add();const copied=boards.filter(b=>b!==source&&b.state.clockAuto).length;withBoard(source,()=>setClockAuto(false));boardEditing.pick(boards[0]);activatePage('main-big');return copied;}),0);
  console.log('PASS schedule loading: failures keep the match, row numbers, hover target, replace and undo');
 }
 
@@ -427,6 +428,12 @@ async function verifyBoardSwap(page,requests,read,center,menuOpen){
  const outside=await page.evaluate(()=>{const {left,bottom}=boardStageWrap.getBoundingClientRect();return [left+300,bottom+200];});
  await drag(await center(0,'homeName'),outside);await check(order,1,'밖에서 놓기');
  await drag(await center(0,'homeName'),await center(1,'homeName'),false);await check(order,1,'Esc로 취소');
+ // 점수판 위에 열린 편집창 안에서 끌면 글자가 선택되고 점수판은 움직이지 않는다.
+ await page.evaluate(()=>boardPartIn(boards[0].root,'clock').dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));await page.locator('.clock-editor.active .ce-colon').hover();await frame();
+ const text=await page.locator('.clock-editor.active .clock-auto-setting > span').boundingBox();
+ await page.mouse.move(text.x+1,text.y+text.height/2);await page.mouse.down();await page.mouse.move(text.x+text.width-1,text.y+text.height/2,{steps:6});
+ assert.deepEqual(await page.evaluate(()=>[document.querySelectorAll('.board-swap-ghost,.board-marquee').length,getSelection().toString().length>0]),[0,true],'편집창 글자 끌기');
+ await page.mouse.up();await page.keyboard.press('Escape');await page.evaluate(()=>getSelection().removeAllRanges());await frame();await check(order,1,'편집창 글자 끌기');
  // 메뉴 목록: 끄는 동안 경기가 갱신돼도 끊기지 않고, 선택은 바뀌지 않는다.
  await page.locator('#tabsBar').click();await page.waitForFunction(()=>document.getElementById('sidebarNav').getAnimations().length===0);
  const [first,second]=[await middle('.board-row-title',0),await middle('.board-row-title',1)];
@@ -512,7 +519,7 @@ async function verifyBoardEditing(page,requests){
  assert.deepEqual([now.ids,now.selected,now.idOwner,now.repeatedIds],[[1],1,0,[]]);
  assert.equal(await page.evaluate(()=>state.homeName),'수동 홈');
  assert.notEqual(now.panel,'990001','지운 경기를 패널에 남기지 않는다');
- await page.keyboard.press('Control+z');await frame();now=await read();
+ await page.keyboard.press('Control+z');await page.waitForFunction(()=>document.querySelector('.page.active [data-events-panel]')?.dataset.evFixtureId==='990001');now=await read();
  assert.deepEqual([now.ids,now.fixtures,now.selected,now.panel,now.idOwner,now.repeatedIds],[[1,2,3],['990001','990002',null],1,'990001',0,[]]);
  assert.ok(await page.evaluate(()=>boards.slice(0,2).every(b=>b.poll.wake)),'되돌린 경기는 폴링을 다시 예약한다');
  assert.deepEqual(requests,[],'되돌리기는 경기를 다시 요청하지 않는다');

@@ -113,6 +113,9 @@
 
   // ── 드래그로 여러 개 선택 ─────────────────────────────────────────────
 
+  /** 점수판 위에 열린 메뉴나 편집창 안인지. 그 안에서는 글자를 끌어 고를 수 있어야 하므로 점수판 끌기를 시작하지 않는다. */
+  const inBoardMenu = node => !!node.closest?.('.clock-editor, .extra-editor, .note-quick-menu, .note-inline-editor, #boardAggControls, #boardPsoControls, .pm-popup');
+
   /** 끌어서 자리를 바꿀 수 있는 부분(팀 띠와 시계, 득점자 글, 빈 자리 상자)의 점수판. 그 밖의 여백이면 null */
   function boardAt(node) {
     const slot = node.closest?.('.board-slot, .board-slot-time');
@@ -132,7 +135,7 @@
   wrap.addEventListener('pointerdown', event => {
     if (event.button !== 0 || event.pointerType === 'touch' || boards.length < 2 || controlsHidden()) return;
     if (event.target.closest('input, textarea, select, button, [contenteditable="true"], .fsm-scale-control')) return;
-    if (boardAt(event.target)) return;
+    if (boardAt(event.target) || inBoardMenu(event.target)) return;
     const start = { x: event.clientX, y: event.clientY };
     const session = new AbortController();
     const listen = (type, fn, options = {}) => window.addEventListener(type, fn, { signal: session.signal, ...options });
@@ -349,9 +352,7 @@
   // ── 추가 ──────────────────────────────────────────────────────────────
 
   function createEmptyBoard() {
-    const { clockAuto } = selectedBoard().state;
     const board = addBoard(createBoardRoot());
-    board.state.clockAuto = clockAuto; // 시간 표시 방식은 보고 있던 점수판을 따른다
     withBoard(board, () => {
       window.autoApplyTemplateByLeagueId(null, null);
       refreshClockText();
@@ -562,7 +563,7 @@
   window.syncBoardSlots = syncSlots;
   window.boardEditing = {
     add, undo, offerUndo, forgetInvalidUndo, removeSelected, targets, pick, toggleMulti, isSlot, isUnused, label: boardLabel, notify: showBoardToast, remove: removeBoards,
-    swap, boardAt, markOf: board => marks.get(board),
+    swap, boardAt, inBoardMenu, markOf: board => marks.get(board),
     /** 점수판을 끄는 중인지 */
     isSwapping: () => document.body.classList.contains('is-swapping-board'),
     /** 여러 개를 함께 선택한 상태에서 이 점수판도 들어 있는지 */
