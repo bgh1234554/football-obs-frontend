@@ -20,6 +20,17 @@ const assert = require('node:assert/strict');
     const video = await box('#wt-video');
     assert.equal(video.width * 9, video.height * 16);
     assert.equal(video.width / 1920, .8);
+    // 영상 자리 안내는 메뉴와 함께 숨고, 확인을 누르면 새로고침해도 다시 나오지 않는다.
+    const hint = p.locator('#wt-video-hint');
+    assert(await hint.isVisible());
+    await key('h');
+    assert(!await hint.isVisible());
+    await key('h');
+    await hint.getByRole('button').click();
+    assert(!await hint.isVisible());
+    await p.reload();
+    await settle(p);
+    assert(!await hint.isVisible());
     const checkSquare = async () => {
       const panel = await box('#wt-right');
       assert(Math.abs(panel.width - (p.viewportSize().height - panel.height)) < 1);
@@ -792,8 +803,8 @@ const assert = require('node:assert/strict');
     await click('.wt-pages button[aria-label^="다음"]');
     assert.equal(await p.locator('.wt-pages .wt-page-pause').count(),1);
     await set('watchAuto','off');
-    assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*2/);
-    assert.match(await p.innerText('.wt-record'),/10경기\s*5승 1무 4패/);
+    assert.match(await p.innerText('.wt-pages'),/2\s*\/\s*3/);
+    assert.match(await p.innerText('.wt-record'),/12경기\s*6승 1무 5패/);
     // 카드 설명의 줄 수가 달라도 승리 표시 줄은 같은 높이에 있어야 한다.
     assert(await p.locator('#wt-content .hth-row:visible .hth-bar').evaluateAll(bars=>{
       const tops=bars.map(bar=>bar.getBoundingClientRect().top);
@@ -1109,7 +1120,7 @@ const assert = require('node:assert/strict');
     await click('.wt-other-card [data-board="3"]');
     await click('.wt-other-card [data-board="2"]');
     await settle(p);
-    assert.deepEqual(await others(),{selected:1,scores:[],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾼다');
+    assert.deepEqual(await others(),{selected:1,scores:['1'],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾸고, 보는 경기의 점수는 남는다');
     // 타구장 소식에서 숨긴 이벤트는 그 경기에만 적용된다.
     await p.locator('#wt-content .ev-row').filter({hasText:'득점자'}).click();
     await p.locator('.ev-row-menu button',{hasText:'숨기기'}).click();
@@ -1161,14 +1172,69 @@ const assert = require('node:assert/strict');
     },root);
     await p.evaluate(()=>{setSetting('statCycleAuto','on');activatePage('main-big');});
     await settle(p);
-    assert.deepEqual(await p.evaluate(()=>[lpStatAvailableModes().includes('others'),_lpAutoCycleModes().includes('others')]),[true,false]);
-    await p.evaluate(()=>{while(_lpStatCycle.mode!=='others')lpStatCycleNext();});
-    await settle(p);
+    assert.deepEqual(await p.evaluate(()=>[SETTINGS_DEFAULTS.watchShow_others,_lpAutoCycleModes().includes('others')]),['on',true]);
+    const chooseOthers=async()=>{
+      await p.locator('.layout-big .lp-stat-cycle-btn:visible').first().hover();
+      await p.locator('.lp-stat-mode-choices').getByRole('button',{name:'타구장 소식'}).click();
+      await settle(p);
+    };
+    const toggleOthers=async()=>{
+      await chooseOthers();
+      await click('.lp-stat [data-other-matches-panel] .ev-title');
+      await p.locator('.panel-font-popover [data-settings-cat="statCycleModeOthers"]').locator('..').click();
+    };
+    await toggleOthers();
+    const notice=await p.locator('.board-toast.is-visible').textContent();
+    assert.match(notice,/순환할 패널 → 타구장 소식/);
+    assert.match(notice,/패널 전환 버튼에 마우스 올리기 → 타구장 소식 → 제목 메뉴 → 패널 순환에 포함/);
+    await p.locator('.board-toast-undo').click();
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes('others')));
+    await toggleOthers();
+    await toggleOthers();
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes('others')));
+    assert.equal(await p.locator('.board-toast.is-visible').count(),0);
+    await toggleOthers();
+    assert.deepEqual(await p.evaluate(()=>[lpStatAvailableModes().includes('others'),_lpAutoCycleModes().includes('others'), getSetting('watchShow_others')]),[true,false,'on']);
+    const modes=await p.evaluate(()=>_lpAutoCycleModes());
+    for(let i=0;i<modes.length;i++){
+      await p.locator('.layout-big .lp-stat-cycle-btn:visible').first().click();
+      assert.notEqual(await p.evaluate(()=>_lpStatCycle.mode),'others');
+    }
+    await chooseOthers();
     await click('.lp-stat .om-list [data-board="3"]');
     await settle(p);
     assert.deepEqual(await news('.lp-stat'),[1,true,'3',true]);
+    // 방금까지 패널 위에서 마우스를 움직였다면 누르려던 줄이 바뀌지 않게 전환을 미룬다.
     await p.evaluate(()=>lpStatAutoAdvance());
+    assert.equal(await p.evaluate(()=>_lpStatCycle.mode),'others');
+    await p.evaluate(()=>{_lpPointerMovedAt=0;lpStatAutoAdvance();});
     assert(await p.evaluate(()=>_lpAutoCycleModes().includes(_lpStatCycle.mode)),'직접 고른 뒤에는 자동 전환 대상 패널로 넘어간다');
+    // 동일한 이벤트를 좁은 패널에서 줄였다가 폭을 돌려놓아도 작은 글자가 남지 않아야 한다.
+    const fit=await p.evaluate(()=>{
+      const panel=document.querySelector('.lp-stat [data-other-matches-panel]');
+      const original=panel.style.cssText;
+      const board=boards[1];
+      const mode=_lpStatCycle.mode;
+      const data=board.poll.data;
+      board.poll.data={...data,events:[{side:'home',type:'subst',elapsed:88,playerId:21,assistId:22,playerName:'유리 틸레망스',assistName:'조슈아 지르크지'}]};
+      _lpStatCycle.manual=_lpStatCycle.mode='others';
+      OtherMatches.restart();
+      lpStatUpdateVisibility();
+      try {
+        return [380,170,380].map(width=>{
+          panel.style.cssText+=';width:'+width+'px!important;max-width:none!important;min-width:0!important;flex:none';
+          OtherMatches.render();
+          return parseFloat(getComputedStyle(panel.querySelector('.ev-text-line')).fontSize);
+        });
+      } finally {
+        board.poll.data=data;
+        panel.style.cssText=original;
+        _lpStatCycle.manual=null;
+        _lpStatCycle.mode=mode;
+        lpStatUpdateVisibility();
+      }
+    });
+    assert(fit[0]>fit[1]&&fit[0]===fit[2],JSON.stringify(fit));
     await set('statCycleModeOthers','on');
     assert.equal(await p.evaluate(()=>_lpAutoCycleModes().includes('others')),true);
     await p.evaluate(()=>activatePage('main-small'));

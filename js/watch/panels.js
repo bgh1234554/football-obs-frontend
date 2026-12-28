@@ -122,6 +122,9 @@
       });
       const badge = borrowed.querySelector('.bc-cycle-title > .lp-previous-match');
       if (badge) badge.parentElement.after(badge);
+      // 카메라 뷰에서는 팀 이름까지 제목 메뉴를 여는 영역으로 되돌린다.
+      const team = borrowed.querySelector('.bc-cycle-title [data-bench-team]');
+      if (team) for (const attr of ['data-team-nickname-side','role','tabindex','aria-label']) team.removeAttribute(attr);
       anchor.replaceWith(borrowed);
       borrowed = null;
       lpStatUpdateVisibility();
@@ -312,8 +315,14 @@
     // 카메라용 출처 버튼은 제목의 다음 형제다. 가로 명단에서는 별도 열이 되지 않도록 제목 안에 둔다.
     const badge = content.querySelector('.bc-cycle-title + .lp-previous-match');
     if (badge) badge.previousElementSibling.append(badge);
-    for (const el of content.querySelectorAll('.bc-cycle-title [data-team-nickname-side],[data-injury-side],.tf-team[data-fixture-side]')) {
-      const side=el.dataset.teamNicknameSide || el.dataset.injurySide || el.dataset.fixtureSide;
+    for (const el of content.querySelectorAll('.bc-cycle-title [data-bench-team],[data-injury-side],.tf-team[data-fixture-side]')) {
+      const side=el.dataset.benchTeam || el.dataset.injurySide || el.dataset.fixtureSide;
+      if (el.dataset.benchTeam) {
+        el.dataset.teamNicknameSide = side;
+        el.setAttribute('role','button');
+        el.tabIndex = 0;
+        el.setAttribute('aria-label', (side === 'home' ? '홈' : '원정') + ' 팀 닉네임 편집');
+      }
       const colors = getLineupSideColors(current(),side);
       const header=el.closest('.bc-cycle-title') || el.querySelector('.dp-side-header');
       if (header && side) {
@@ -915,7 +924,7 @@
     if (more) {
       const expand=document.createElement('button');
       expand.type='button';
-      expand.textContent='더보기 +'+Math.min(10,hthFilterPastMatches(_hthState.hthData?.matches).length-_hthState.displayMatches.length);
+      expand.textContent='더보기 +'+Math.min(HTH_DEFAULT_MATCHES,hthFilterPastMatches(_hthState.hthData?.matches).length-_hthState.displayMatches.length);
       expand.setAttribute('aria-label',more.getAttribute('aria-label'));
       expand.onclick=()=>{
         sectionPage.hth=Math.floor(borrowed.querySelectorAll('.hth-row').length/recordColumns());
@@ -1147,7 +1156,6 @@
     closing=null;
   }
   function leaveChoices() {
-    cancelHover();
     clearTimeout(leaveTimer);
     leaveTimer = setTimeout(() => {
       if (drawer.dataset.kind!=='panels' || drawer.matches(':hover,:focus-within') || select.matches(':hover')) return;
@@ -1168,7 +1176,12 @@
       if (select.matches(':hover') && !editing()) openChoices(false);
     },500);
   };
-  select.onpointerleave=e=>{ if (hoverAt!==pointerAt(e)) hoverAt=''; leaveChoices(); };
+  select.onpointerleave=e=>{
+    if (hoverAt!==pointerAt(e)) { hoverAt=''; cancelHover(); }
+    leaveChoices();
+  };
+  // 다시 그린 직후 마우스가 나가면 pointerleave가 오지 않기도 한다. 다른 곳에서 움직이면 벗어난 것으로 본다.
+  document.addEventListener('pointermove', e => { if (hoverAt && !select.contains(e.target)) hoverAt=''; }, {passive:true});
   drawer.addEventListener('pointerenter',keepChoices);
   drawer.addEventListener('focusin',keepChoices);
   page.addEventListener('watch:drawer',keepChoices);

@@ -161,6 +161,14 @@ const WatchView = (() => {
   document.addEventListener('settings:change', e => {
     if (['watchSize','watchUp','watchLeft'].includes(e.detail?.category)) layout();
   });
+  // 영상 자리 안내는 확인을 누를 때까지 보인다. 저장이 막힌 브라우저에서는 새로고침하면 다시 나온다.
+  const hint = document.getElementById('wt-video-hint');
+  const HINT_KEY = 'obs.watch.videoHint.v1';
+  try { hint.hidden = localStorage.getItem(HINT_KEY) === 'done'; } catch { hint.hidden = false; }
+  hint.querySelector('button').onclick = () => {
+    hint.hidden = true;
+    try { localStorage.setItem(HINT_KEY, 'done'); } catch { /* 저장하지 못해도 이번 화면에서는 닫는다. */ }
+  };
   new ResizeObserver(() => { finish(false); layout(); }).observe(page);
   layout();
   return view;

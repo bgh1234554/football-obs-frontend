@@ -47,33 +47,31 @@
   /**
    * 조작 칸 아래의 점수 목록. 보고 있는 경기도 점수판 순서대로 넣고 선택된 점수판을 강조한다. 높이와 글자는 남은 자리에 맞춘다.
    * 네 경기는 두 칸씩 놓고, 자리가 낮으면 한 줄씩 적는다. 그래도 모두 들어가지 않으면 보고 있는 경기를 빼 보고, 안 되면 숨긴다.
-   * 타구장 소식이 보일 때는 왼쪽 목록과 겹치므로 숨긴다.
+   * 타구장 소식이 보일 때는 나머지 경기가 왼쪽 목록에 있으므로 보고 있는 경기만 남긴다.
    */
   function syncScores(infos, viewing) {
     const strip = bottom.querySelector('.wt-strip');
     if (scores.parentElement !== strip) strip.append(scores);
     const enabled = infos.length > 0 && getSetting('watchOthers') === 'on';
-    const shown = !viewing && enabled;
-    // 타구장 소식으로 바뀌어도 조작 칸 폭이 그대로이도록 목록을 쓰는 동안 계속 넓혀 둔다.
     page.classList.toggle('has-match-scores',enabled);
-    strip.classList.toggle('has-scores',shown);
-    scores.hidden = !shown;
-    if (!shown) return;
+    strip.classList.toggle('has-scores',enabled);
+    scores.hidden = !enabled;
+    if (!enabled) return;
     const used = Math.max(0,...[...strip.children].filter(node => node !== scores && node.offsetHeight).map(node => node.offsetTop+node.offsetHeight));
     const room = strip.clientHeight-used-10;
     const own = shownBoard();
-    const all = boards.filter(board => board === own || infos.some(info => info.id === board.id))
+    const all = boards.filter(board => board === own || !viewing && infos.some(info => info.id === board.id))
       .map(board => infos.find(info => info.id === board.id) || describe(board));
     const heightFor = count => Math.floor((room+SCORE_ROW.gap)/count)-SCORE_ROW.gap;
     const cells = all.length === 4 && heightFor(2) >= SCORE_CELL.min;
-    const rows = cells || heightFor(all.length) >= SCORE_ROW.min ? all : infos;
+    const rows = cells || heightFor(all.length) >= SCORE_ROW.min || viewing ? all : infos;
     const height = cells ? Math.min(SCORE_CELL.max,heightFor(2)) : Math.min(SCORE_ROW.max,heightFor(rows.length));
     const current = rows.some(info => info.id === selectedBoard().id) ? selectedBoard().id : own.id;
     scores.hidden = height < SCORE_ROW.min;
     scores.style.setProperty('--wt-row-h',height+'px');
     scores.classList.toggle('is-cells',cells);
     scores.classList.toggle('has-kickoff',hasKickoff(rows));
-    const built = !scores.hidden && rebuild(scores,JSON.stringify([strip.clientWidth,height,cells,current,rows]),() => rows.map(info => createRow(info,info.id === current,select)));
+    const built = !scores.hidden && rebuild(scores,JSON.stringify([strip.clientWidth,height,cells,current,rows]),() => rows.map(info => createRow(info,info.id === current,select,'이 경기로 바꾸기')));
     if (scores.hidden) keys.delete(scores); // 숨긴 동안에는 이름 폭을 잴 수 없다
     else if (built) scores.querySelectorAll('.wt-match-row').forEach(fitRow);
   }
