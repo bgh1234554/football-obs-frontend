@@ -1399,6 +1399,8 @@
     } else {
       // 서브 점수판은 패널을 그리지 않는다. 새 이벤트 알림만 같은 행 생성 코드로 화면 밖에서 비교한다(B-3).
       window.evSpotlightRenderOffscreen?.(eventsPanelData, board);
+      window.watchOtherUpdated?.(board, isNewEventForSameFixture);
+      window.syncOtherMatches?.();
     }
 
     const m = data.matchInfo || {};
@@ -2028,7 +2030,9 @@
         if (_flashSnapshot) _flashSnapshot = scoreFlashSnapshot();
         saveFixtureCache(board.poll.cacheId || data?.matchInfo?.fixtureId, data);
       });
+      if (board !== selectedBoard()) window.watchOtherUpdated?.(board, false);
     });
+    window.syncOtherMatches?.();
     const data = _lastFixtureData;
     if (!data) return;
     if (typeof applyLineupPanels === 'function') applyLineupPanels(data);

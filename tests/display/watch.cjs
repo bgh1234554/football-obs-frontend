@@ -1076,6 +1076,114 @@ const assert = require('node:assert/strict');
       const [[x,width],[home,homeWidth],[away]]=await notes();
       assert(homeWidth>0 && Math.abs(x-home-homeWidth)<10 && Math.abs(away-x-width)<10);
     }
+    // 점수판이 여러 개면 나머지 경기를 하단에서 함께 보여 준다. 점수 목록은 점수판을 선택하고, 타구장 소식의 목록은 볼 이벤트만 바꾼다.
+    await p.setViewportSize({width:1920,height:1080});
+    await p.evaluate(() => {
+      const goal=(id,elapsed)=>({elapsed,extra:null,side:'home',teamId:id,playerId:id+elapsed,playerName:'득점자'+elapsed,type:'Goal',detail:'Normal Goal',comments:null});
+      window.multiEvents={701:[goal(701,10)],702:[goal(702,20)],703:[]};
+      fetchFixture = async id => ({matchInfo:{fixtureId:Number(id),status:'2H',elapsed:60,homeTeamId:Number(id),awayTeamId:1,homeTeamName:'홈'+id,awayTeamName:'원정'+id,homeScore:multiEvents[id].length,awayScore:0},events:[...multiEvents[id]],playerStats:[],teamStats:[]});
+      setSetting('watchAuto','on');
+    });
+    for (const [i,id] of ['701','702','703'].entries()) {
+      await p.evaluate(([id,newBoard]) => { triggerFixtureLoad(id,{newBoard}); },[id,!!i]);
+      await p.waitForFunction(([id,count]) => boards.length===count && selectedBoard().poll.cacheId===id && !_mainShowBtnBusy,[id,i+1]);
+    }
+    await p.evaluate(() => selectBoard(0));
+    await settle(p);
+    const others=()=>p.evaluate(()=>({
+      overlap:(()=>{const list=document.querySelector('.wt-scores:not([hidden])');return !!list && [...list.parentElement.children].some(el=>el!==list && el.offsetHeight && el.getBoundingClientRect().bottom>list.getBoundingClientRect().top+1);})(),
+      selected:selectedBoard().id,
+      scores:[...document.querySelectorAll('.wt-scores:not([hidden]) .wt-match-row')].map(row=>row.dataset.board),
+      viewing:document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board || '',
+      events:document.querySelector('#wt-content[data-other]') ? [...document.querySelectorAll('#wt-content .ev-row')].filter(row=>row.textContent.includes('득점자')).length : 0,
+      clipped:[...document.querySelectorAll('.wt-match-name')].filter(name=>name.scrollWidth>name.clientWidth).length
+    }));
+    assert.deepEqual(await others(),{selected:1,scores:['1','2','3'],viewing:'',events:0,clipped:0,overlap:false});
+    const panelBefore=await selected();
+    await click('.wt-scores [data-board="2"]');
+    await settle(p);
+    assert.deepEqual([(await others()).selected,await selected()],[2,panelBefore],'점수 목록을 누르면 보던 패널 그대로 그 점수판을 선택한다');
+    await click('.wt-scores [data-board="1"]');
+    await settle(p);
+    await choose('others');
+    await click('.wt-other-card [data-board="3"]');
+    await click('.wt-other-card [data-board="2"]');
+    await settle(p);
+    assert.deepEqual(await others(),{selected:1,scores:[],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾼다');
+    // 타구장 소식에서 숨긴 이벤트는 그 경기에만 적용된다.
+    await p.locator('#wt-content .ev-row').filter({hasText:'득점자'}).click();
+    await p.locator('.ev-row-menu button',{hasText:'숨기기'}).click();
+    await settle(p);
+    assert.deepEqual(await p.evaluate(()=>boards.map(board=>board.state.homeScore)),[1,0,0]);
+    assert.equal((await others()).events,0);
+    // 다른 경기에 새 이벤트가 들어오면 보던 패널 대신 그 경기를 잠시 보여 준다.
+    await p.evaluate(()=>{selectBoard(1);selectBoard(0);multiEvents[703].push({...multiEvents[701][0],elapsed:61,playerId:9});});
+    await settle(p);
+    while((await others()).viewing) await click('#wt-choose');
+    await p.evaluate(()=>document.querySelector('.board-row-refresh[data-board-id="3"]').click());
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
+    assert.deepEqual([(await others()).selected,(await others()).events],[1,1]);
+    // 마우스를 패널 버튼 위에 둔 채로도 목록이 저절로 열려 표시를 끊지 않는다.
+    // 자동 전환 대상에서 빼도 새 이벤트가 나온 경기는 잠시 보여 주고 원래 패널로 돌아간다.
+    await set('watchShow_others','off');
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await p.evaluate(()=>{multiEvents[703].push({...multiEvents[701][0],elapsed:62,playerId:10});boards[2].poll.refreshUntil=0;syncForceRefreshButtons();document.querySelector('.board-row-refresh[data-board-id="3"]').click();});
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await set('watchShow_others','on');
+    // 끄면 점수 목록이 사라지고, 하단 메뉴에는 점수판이 한 줄로 놓인다.
+    await set('watchAuto','off');
+    await p.evaluate(()=>{while(!document.querySelector('.wt-other-card').hidden)document.querySelector('#wt-choose').dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));});
+    await set('watchOthers','off');
+    assert.deepEqual((await others()).scores,[]);
+    await set('watchOthers','on');
+    await click('#tabsBar');
+    await p.waitForFunction(()=>!document.querySelector('#sidebarNav').getAnimations().length);
+    const cards=await p.evaluate(()=>[...document.querySelectorAll('.board-row')].map(row=>{const r=row.getBoundingClientRect();return [r.x,r.y,r.bottom];}));
+    assert(cards.length===3 && cards.every((card,i)=>card[1]===cards[0][1] && card[2]<=1080 && (!i || card[0]>cards[i-1][0])),JSON.stringify(cards));
+    await click('#sidebarClose');
+    // 경계를 끄는 동안과 놓은 뒤 모두 점수판이 영상 자리 안에 있다.
+    const inside=()=>p.evaluate(()=>{const wrap=boardStageWrap.getBoundingClientRect();return boards.every(({root})=>{const r=boardPartIn(root,'board').getBoundingClientRect();return r.width>0 && r.left>=wrap.left-1 && r.right<=wrap.right+1;});});
+    const area=await box('#wt-video');
+    await p.mouse.move(area.width,area.height-18);
+    await p.mouse.down();
+    await p.mouse.move(area.width-240,area.height-150,{steps:4});
+    await settle(p);
+    assert(await inside());
+    await p.mouse.up();
+    await settle(p);
+    assert(await inside());
+    assert.equal(await p.evaluate(()=>window.fsmScaleDrag),null);
+    // 카메라 뷰와 대시보드 뷰의 타구장 소식. 카메라 뷰의 자동 전환에는 켰을 때만 들어간다.
+    const news=root=>p.evaluate(root=>{
+      const panel=document.querySelector(root+' [data-other-matches-panel]');
+      return [selectedBoard().id,panel.offsetWidth>0,panel.querySelector('.om-events')?.dataset.eventBoard,panel.querySelectorAll('.om-events .ev-row').length>0];
+    },root);
+    await p.evaluate(()=>{setSetting('statCycleAuto','on');activatePage('main-big');});
+    await settle(p);
+    assert.deepEqual(await p.evaluate(()=>[lpStatAvailableModes().includes('others'),_lpAutoCycleModes().includes('others')]),[true,false]);
+    await p.evaluate(()=>{while(_lpStatCycle.mode!=='others')lpStatCycleNext();});
+    await settle(p);
+    await click('.lp-stat .om-list [data-board="3"]');
+    await settle(p);
+    assert.deepEqual(await news('.lp-stat'),[1,true,'3',true]);
+    await p.evaluate(()=>lpStatAutoAdvance());
+    assert(await p.evaluate(()=>_lpAutoCycleModes().includes(_lpStatCycle.mode)),'직접 고른 뒤에는 자동 전환 대상 패널로 넘어간다');
+    await set('statCycleModeOthers','on');
+    assert.equal(await p.evaluate(()=>_lpAutoCycleModes().includes('others')),true);
+    await p.evaluate(()=>activatePage('main-small'));
+    await settle(p);
+    await p.locator('.lp-events-s [data-small-panel-mode="others"]:visible').click();
+    await click('.lp-events-s .om-list [data-board="3"]');
+    await settle(p);
+    assert.deepEqual(await news('.lp-events-s'),[1,true,'3',true]);
+    // 다른 경기가 없어지면 버튼과 패널도 사라진다.
+    await p.evaluate(()=>{while(boards.length>1)removeBoard(boards.at(-1));});
+    await settle(p);
+    assert.equal((await news('.lp-events-s'))[1],false);
+    assert.equal(await p.locator('[data-small-panel-mode="others"]:visible').count(),0);
+    await key('0');
+    await settle(p);
     assert.deepEqual(errors,[]);
     // openPage가 주입한 애니메이션 비활성화 스타일을 새 문서에서 제거하고 실제 CSS로 검사한다.
     await p.reload();

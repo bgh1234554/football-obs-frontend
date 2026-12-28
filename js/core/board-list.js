@@ -38,11 +38,19 @@
     return { text, live: LIVE_STATUS.has(info.status) };
   }
 
+  window.describeBoardStatus = describeStatus; // 같이보기의 다른 경기 점수 목록(js/watch/others.js)도 같은 말을 쓴다
+
+  /** 같이보기는 메뉴 칸이 좁아 단축명을 쓴다. */
+  function teamNames() {
+    const name = document.body.classList.contains('watch-active') ? side => scoreboardTeamLabel(side, 1) : scoreboardTeamDisplayName;
+    return { home: name('home'), away: name('away') };
+  }
+
   /** 목록과 미리보기에 적을 값. 이 값이 그대로면 화면을 다시 만들지 않는다. */
   function describe(board) {
     return withBoard(board, () => ({
       id: board.id, slot: editing.isSlot(board), selected: board === selectedBoard(), multi: editing.isMulti(board),
-      home: scoreboardTeamDisplayName('home'), away: scoreboardTeamDisplayName('away'),
+      ...teamNames(),
       score: `${state.homeScore} : ${state.awayScore}`, theme: board.theme.current,
       fixtureId: state.manualMode ? '' : board.poll.cacheId || '', status: describeStatus(board),
     }));
@@ -73,7 +81,7 @@
     if (!info.slot) {
       const sub = make('span', 'board-row-sub');
       if (info.status.text) sub.append(make('span', info.status.live ? 'is-live' : '', info.status.text));
-      if (info.fixtureId && !info.selected) { // 선택된 줄은 아래 조회 상태 칸에 경기 ID가 있다.
+      if (info.fixtureId) { // 선택된 줄은 아래 조회 상태 칸에 같은 것이 있어 CSS로 숨긴다. 조회 상태 칸이 없는 같이보기 하단 메뉴에서만 보인다.
         // 선택과 별개로 어느 줄에서든 바로 복사한다. 버튼 안에 버튼을 둘 수 없어 선택 버튼 밖에 놓는다.
         const copy = make('button', 'fixture-id-copy', info.fixtureId);
         copy.append(document.querySelector('#fixture-copy-btn svg').cloneNode(true));
@@ -156,10 +164,9 @@
 
   // ── 갱신 ──────────────────────────────────────────────────────────────
 
-  /** 조회 상태 줄을 제자리에 둔다. 목록이 숨는 같이보기와 점수판이 하나일 때는 목록 카드 아래가 원래 자리다. */
+  /** 조회 상태 줄을 선택된 줄 안에 둔다. 점수판이 하나일 때는 목록 카드 아래가 원래 자리다. */
   function placePollStrip(multiple) {
-    const watching = document.body.classList.contains('watch-active');
-    const target = multiple && !watching && list.querySelector('.board-row.is-selected') || list.parentElement;
+    const target = multiple && list.querySelector('.board-row.is-selected') || list.parentElement;
     if (pollStrip.parentElement !== target) target.append(pollStrip);
   }
 

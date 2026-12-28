@@ -220,5 +220,6 @@
     if (e.key !== 'Escape' || !isOpen() || document.querySelector('body > modal-component, #fixture-overlay.open')) return;
     close();
   });
+  v.openSchedule = open; // 메뉴와 빈 점수판의 '일정에서 고르기'(board-editing.js)
   v.closeSchedule = close;
 })(WatchView);

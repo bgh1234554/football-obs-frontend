@@ -27,7 +27,7 @@ const HTH_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const HTH_CACHE_STORAGE_KEY = 'obs.hth.cache.v1';
 const _hthCache = new Map();
 const _hthState = {
-  mode: 'events',      // 'events' | 'hth' | 'fixtures'
+  mode: 'events',      // 'events' | 'hth' | 'fixtures' | 'others'
   manualSelection: false, // 직접 선택한 화면은 이벤트 갱신으로 전환하지 않는다.
   hthData: null,       // HthResponseDto { matches: HthMatchDto[] }
   fixtureData: null,   // 마지막 fixture 데이터 — 팀 ID 비교용
@@ -774,8 +774,8 @@ function hthShowForFixture(fixtureData = null, options = {}) {
  * 'events'로 전환 시 이벤트 패널 제목 바 재렌더 (토글 버튼 표시 갱신).
  */
 function hthSetMode(mode, { automatic = false } = {}) {
-  if (mode === 'hth' || mode === 'fixtures') window.scoreaxisStandingsHideSmall?.({ skipHthUpdate: true });
-  _hthState.mode = ['hth', 'fixtures'].includes(mode) ? mode : 'events';
+  if (['hth', 'fixtures', 'others'].includes(mode)) window.scoreaxisStandingsHideSmall?.({ skipHthUpdate: true });
+  _hthState.mode = ['hth', 'fixtures', 'others'].includes(mode) ? mode : 'events';
   _hthState.manualSelection = !automatic;
   hthUpdateVisibility();
   if (_hthState.mode === 'hth') {
@@ -792,7 +792,12 @@ function hthUpdateVisibility() {
   document.querySelectorAll('.lp-events-s [data-team-fixtures-panel]').forEach(el => {
     el.style.display = isFixtures ? '' : 'none';
   });
-  if (isFixtures) {
+  const isOthers = _hthState.mode === 'others' && !window.scoreaxisStandingsIsSmallMode?.();
+  document.querySelectorAll('.lp-events-s [data-other-matches-panel]').forEach(el => {
+    el.style.display = isOthers ? '' : 'none';
+  });
+  if (isOthers) window.OtherMatches?.render();
+  if (isFixtures || isOthers) {
     document.querySelectorAll('.lp-events-s [data-events-panel], .lp-events-s [data-hth-panel], .lp-events-s [data-scoreaxis-standings-panel]').forEach(el => { el.style.display = 'none'; });
     return;
   }

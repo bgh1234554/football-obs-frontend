@@ -20,7 +20,7 @@
 //   - 이벤트와 상대전적은 최신 페이지부터 표시한다. 신규 이벤트를 알릴 때만 과거부터 다시 읽는다.
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-const _lpStatCycle = { mode: 'stats', paused: false, fixturesPage: 0 };
+const _lpStatCycle = { mode: 'stats', paused: false, fixturesPage: 0, manual: null };
 let _lpNewEventReturn = null;
 window._lpStatCycle = _lpStatCycle;
 
@@ -48,6 +48,7 @@ const _STAT_CYCLE_LABELS = {
   fixtures: '최근·예정 경기',
   stats: '스탯',
   events: '이벤트',
+  others: '타구장 소식',
   hth: '상대전적',
   bench_home: '홈 교체',
   bench_away: '원정 교체',
@@ -70,6 +71,7 @@ const _STAT_CYCLE_LABELS = {
 const _STAT_CYCLE_ICONS = {
   fixtures: '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.5" y="3" width="11" height="9.5" rx="1"/><path d="M4 1v4M10 1v4M2 6h10M4 8h2M8 8h2"/></svg>',
   stats:      `<svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><rect x="1" y="8" width="3" height="5"/><rect x="5.5" y="4" width="3" height="9"/><rect x="10" y="1" width="3" height="12"/></svg>`,
+  others: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H4zM8 21h8M12 17v4M9 9l3 2-3 2zM14 11h3"/></svg>`,
   events: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h5l3-9 4 18 2-9h4"/></svg>`,
   hth: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l16 14M20 5 4 19M4 10V5h5M15 5h5v5"/></svg>`,
   bench_home: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>`,
@@ -131,6 +133,7 @@ function _lpEventsScrollEl(mode = 'events') {
   let panelSelector = '[data-events-panel]';
   if (mode === 'fixtures') panelSelector = '[data-team-fixtures-panel]';
   if (mode === 'hth') panelSelector = '[data-hth-panel]';
+  if (mode === 'others') panelSelector = '[data-other-matches-panel]';
   if (mode === 'bench_home') panelSelector = '[data-bench-home-panel]';
   if (mode === 'bench_away') panelSelector = '[data-bench-away-panel]';
   if (mode === 'match_info') panelSelector = '[data-match-info-panel]';
@@ -425,6 +428,7 @@ function lpCycleControls(mode,index,count,select) {
  */
 const _lpPages = {
   events: { index: 0, reverse: false },
+  others: { index: 0 },
   hth: { index: 0 }
 };
 
@@ -570,6 +574,12 @@ function _lpRenderPages(mode) {
   state.top = list.scrollTop;
 }
 
+/** 목록의 마지막 페이지 뒤에 다음 패널로 가지 않고 지금 패널을 처음부터 다시 볼지. */
+function _lpLoopsInPlace() {
+  return _lpStatCycle.paused || !_lpIsCycleAutoOn()
+    || (!_lpNewEventReturn && _lpAutoCycleModes().every(mode => mode === _lpStatCycle.mode));
+}
+
 /**
  * 지금 페이지를 보여 줄 시간을 정하고 다음 페이지(또는 다음 패널)로 넘기는 타이머를 잡는다.
  *
@@ -604,14 +614,22 @@ function _lpSchedulePage(mode, intervalMs) {
       _lpAutoStart();
       return;
     }
-    if (next >= 0 && next <= last && !(hold && !last)) {
+    // 타구장 소식은 경기마다 최신 페이지만 보여 준다. 패널 전환을 멈췄을 때만 지난 페이지까지 넘긴다.
+    const latestOnly = mode === 'others' && !_lpLoopsInPlace();
+    if (!latestOnly && next >= 0 && next <= last && !(hold && !last)) {
       state.index = next;
       _lpSchedulePage(mode,intervalMs);
       return;
     }
     state.index = 0;
     state.reverse = false;
-    if (_lpStatCycle.paused || !_lpIsCycleAutoOn() || (!_lpNewEventReturn && _lpAutoCycleModes().length === 1)) {
+    // 타구장 소식은 이벤트가 있는 경기를 차례로 모두 보여 준 뒤 다음 패널로 간다.
+    if (mode === 'others') {
+      state.renderedIndex = null;
+      if (window.OtherMatches?.next()) { _lpSchedulePage(mode, intervalMs); return; }
+      if (_lpLoopsInPlace()) window.OtherMatches?.render();
+    }
+    if (_lpLoopsInPlace()) {
       window.evClearBigHeldGlow?.();
       _lpSchedulePage(mode,intervalMs);
     } else lpStatAutoAdvance();
@@ -741,7 +759,7 @@ function _lpAutoStart() {
   _lpAutoClear();
   const pinned = _lpStatCycle.paused;
   const mode = _lpStatCycle.mode;
-  const paged = ['events','hth','fixtures','injuries'].includes(mode);
+  const paged = ['events','others','hth','fixtures','injuries'].includes(mode);
   if (!_lpIsCycleAutoOn() && !(paged && _lpIsStatsAutoSwipeOn())) return;
   if (pinned && !paged) return;
   const modes = pinned || !_lpIsCycleAutoOn() ? [mode] : _lpAutoCycleModes();
@@ -749,12 +767,14 @@ function _lpAutoStart() {
   // 현재 모드가 (체크 해제 등으로) 자동 전환 대상에서 빠져 있으면, 빈/제외된 패널을 잠깐이라도
   // 보여주지 않도록 즉시 첫 허용 모드로 전환한다. lpStatUpdateVisibility()가 화면 갱신 후
   // 다시 _lpAutoStart()를 불러 정상 스케줄을 잡으므로 여기서는 그대로 리턴.
+  // 버튼으로 직접 고른 패널은 자동 전환 대상이 아니어도 한 차례 보여 준 뒤 다음 패널로 넘긴다.
+  if (_lpStatCycle.manual === mode && !modes.includes(mode)) modes.push(mode);
   if (!modes.includes(_lpStatCycle.mode)) {
     _lpStatCycle.mode = modes[0];
     lpStatUpdateVisibility();
     return;
   }
-  if (modes.length < 2 && !['events','hth','injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
+  if (modes.length < 2 && !['events','others','hth','injuries', 'fixtures'].includes(_lpStatCycle.mode)) return;
 
   const intervalMs = _lpGetIntervalMs();
   if (_lpPausedPages.has(mode) && !_lpAuto.pendingNewEventHoldMs) {
@@ -776,7 +796,7 @@ function _lpAutoStart() {
         if (_lpAuto.listening) lpStatAutoAdvance();
       }, (intervalMs * stPageMaxStretch() * pages) + 500);
     }
-  } else if (mode === 'events') {
+  } else if (mode === 'events' || mode === 'others') {
     _lpSchedulePage(mode, intervalMs);
   } else if (mode === 'hth') {
     _lpStartHthPagesWhenReady(intervalMs);
@@ -817,10 +837,13 @@ function lpStatAutoAdvance() {
     return;
   }
   const modes = _lpAutoCycleModes();
-  if (modes.length < 2) return;
-  const idx = modes.indexOf(_lpStatCycle.mode);
-  const nextMode = modes[(idx + 1) % modes.length];
+  // 직접 고른 패널은 자동 전환 대상에 없을 수 있어 전체 순서에서 다음 대상을 찾는다.
+  const order = lpStatAvailableModes();
+  const idx = order.indexOf(_lpStatCycle.mode);
+  const nextMode = [...order.slice(idx + 1), ...order.slice(0, Math.max(0, idx))].find(mode => modes.includes(mode));
+  if (!nextMode) return;
   if (nextMode === 'fixtures') _lpStatCycle.fixturesPage = 0;
+  if (nextMode === 'others') window.OtherMatches?.restart();
   // 스탯 모드가 마지막 페이지까지 자동 스와이프된 뒤 다음 모드로 넘어간 것이므로,
   // 한 바퀴 돌아 다시 스탯 모드로 들어올 때는 첫 페이지부터 보여준다.
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
@@ -857,6 +880,8 @@ function lpStatAvailableModes(independent = false) {
   const hasBenchAway = !!(window._lpStatBenchData?.away);
   const hasMatchInfo = !!(window._lpStatMatchInfoAvailable);
   if (hasEvents) modes.push('events');
+  // 같이보기는 자기 목록에 타구장 소식을 따로 넣는다(js/watch/panels.js).
+  if (!independent && window.OtherMatches?.available()) modes.push('others');
   if (hasBenchHome) modes.push('bench_home');
   if (hasBenchAway) modes.push('bench_away');
   if (window._lpStatInjuryCount > 0 && (independent || typeof getSetting !== 'function' || getSetting('statCycleModeInjuries') !== 'off')) modes.push('injuries');
@@ -871,6 +896,7 @@ const _STAT_CYCLE_AUTO_SETTING_KEY = {
   fixtures: 'statCycleModeTeamFixtures',
   stats: 'statCycleModeStats',
   events: 'statCycleModeEvents',
+  others: 'statCycleModeOthers',
   hth: 'statCycleModeHth',
   bench_home: 'statCycleModeBenchHome',
   bench_away: 'statCycleModeBenchAway',
@@ -948,6 +974,10 @@ function lpStatUpdateVisibility() {
     el.style.display = mode === 'events' ? '' : 'none';
     if (mode === 'events') requestAnimationFrame(() => window.evRefitPanelRows?.(el));
   });
+  document.querySelectorAll('.lp-stat [data-other-matches-panel]').forEach(el => {
+    el.style.display = mode === 'others' ? '' : 'none';
+  });
+  if (mode === 'others') window.OtherMatches?.render();
   document.querySelectorAll('.lp-stat [data-bench-home-panel]').forEach(el => {
     el.style.display = mode === 'bench_home' ? '' : 'none';
     if (mode === 'bench_home') requestAnimationFrame(() => window.lpBenchCycleRebalance?.(el));
@@ -1043,7 +1073,7 @@ function lpStatShowModeChoices(anchor) {
       _lpStatCycle.fixturesPage = 0;
       _lpAutoClear();
       if (mode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
-      _lpStatCycle.mode = mode;
+      _lpStatCycle.mode = _lpStatCycle.manual = mode;
       lpStatUpdateVisibility();
       _lpEnsureModeReadyUnlessAutoHandled(mode);
     });
@@ -1148,7 +1178,7 @@ function lpStatCycleNext() {
   const idx = modes.indexOf(_lpStatCycle.mode);
   const nextMode = modes[(idx + 1) % modes.length];
   if (nextMode === 'stats' && _lpStatCycle.mode !== 'stats') window.stResetAllPanelPages?.();
-  _lpStatCycle.mode = nextMode;
+  _lpStatCycle.mode = _lpStatCycle.manual = nextMode;
   lpStatUpdateVisibility();
   _lpEnsureModeReadyUnlessAutoHandled(_lpStatCycle.mode);
 }
@@ -1156,7 +1186,7 @@ function lpStatCycleNext() {
 /** 경기 전환 시 자동 작업·일시정지·벤치 데이터를 초기화하고 스탯을 우선으로 가용 패널을 표시한다. */
 function lpStatReset() {
   _lpPausedPages.clear();
-  _lpInjuries.index = _lpPages.events.index = _lpPages.hth.index = 0;
+  _lpInjuries.index = _lpPages.others.index = _lpPages.events.index = _lpPages.hth.index = 0;
   // 경기가 바뀌면 이전 경기의 스크롤 위치를 이어 가지 않는다.
   _lpPages.events.renderedIndex = _lpPages.hth.renderedIndex = null;
   window.evClearBigHeldGlow?.();
@@ -1230,7 +1260,7 @@ function _lpRebindPanelScroll(event, mode) {
   _lpSetEventsScrollTop(next, top);
   _lpBindEventsScrollInterruption(next);
 }
-for (const mode of ['events','hth']) {
+for (const mode of ['events','others','hth']) {
   document.addEventListener(mode+'-panel:rendered', event => {
     if (event.target.closest('.lp-stat') && _lpStatCycle.mode === mode) _lpRenderPages(mode);
   });
@@ -1260,6 +1290,7 @@ document.addEventListener('settings:change', e => {
     _lpNewEventReturn = null;
     _lpAuto.pendingNewEventHoldMs = null;
     if (cat === 'statCycleAuto') _lpStatCycle.paused = false;
+    _lpStatCycle.manual = null;
     _lpAutoClear();
     lpStatUpdateVisibility();
     lpStatUpdateBtn();
@@ -1277,6 +1308,10 @@ window.lpStatCancelPanelScrollByUser = container => {
   if (_lpAuto.scrollEl && container?.contains?.(_lpAuto.scrollEl)) _lpCancelEventsScrollByUser();
 };
 window.lpStatCycleNext = lpStatCycleNext;
+/** 타구장 소식 목록에서 경기를 골랐을 때 그 경기의 첫 페이지부터 다시 시간을 잰다(other-matches-panel.js). */
+window.lpStatOtherMatchPicked = () => {
+  if (_lpStatCycle.mode === 'others') _lpSelectPage('others', 0);
+};
 window.lpStatShowTeamFixturesPage = index => {
   _lpAutoClear();
   _lpStatCycle.mode = 'fixtures';

@@ -18,13 +18,17 @@
     watchShare:'기존 카메라 뷰의 패널 색상과 투명도를 같이 사용합니다.',
     watchRightFont:'글씨 크기는 모두 1920px 화면 기준입니다. 공간이 좁으면 설정한 값보다 작게 표시됩니다.',
     watchBoard:'점수판을 끄면 경기 알림과 소리도 함께 꺼집니다.',
+    watchBoardScale:'점수판이 여러 개면 영상 자리에 들어가도록 이 크기보다 작게 표시될 수 있습니다.',
+    watchOthers:'점수판이 여러 개일 때 하단 오른쪽에 불러온 모든 경기의 점수를 표시합니다.',
+    boardFlashSound:'다른 화면의 알림음 설정과 함께 바뀝니다.',
+    eventSpotlightSound:'다른 화면의 알림음 설정과 함께 바뀝니다.',
     watchVideoBg:'영상 자리에 다른 화면과 같은 배경을 표시합니다.',
     bgPreset:'다른 화면의 배경과 함께 바뀝니다.',
     bgTeamDirection:'다른 화면의 배경과 함께 바뀝니다.',
     bgColor:'다른 화면의 배경과 함께 바뀝니다.',
     watchVideoAlpha:'영상 자리에만 적용됩니다. 100%면 배경 없이 비워 두어 OBS의 영상 소스가 그대로 보입니다.'
   };
-  const helpKeys = new Set(['watchMarks','watchPitchTeams','watchUp','watchLeft','watchShare','watchVideoAlpha','bgPreset','bgTeamDirection','bgColor']);
+  const helpKeys = new Set(['watchMarks','watchPitchTeams','watchUp','watchLeft','watchShare','watchVideoAlpha','watchOthers','boardFlashSound','eventSpotlightSound','bgPreset','bgTeamDirection','bgColor']);
   // 기존 공통 설정을 바로 조정한다. 같이보기 전용 저장 및 초기화 대상에는 포함하지 않는다.
   // 전체 설정의 문구와 선택값을 공유한다. 득점자 표기는 점수판 메뉴에서 관리한다.
   const shared = {};
@@ -41,6 +45,12 @@
     const select = key==='bgTeamDirection' && row.querySelector('select');
     shared[key] = [row.querySelector('.sp-label-main').textContent,
       key==='bgPreset' ? 'image' : key==='bgColor' ? 'color' : Object.fromEntries([...select.options].map(o=>[o.value,o.textContent])), 5];
+  }
+  // 알림음도 다른 화면과 같은 설정 키를 점수판 탭에서 바로 켜고 끈다.
+  const soundKeys = ['boardFlashSound','eventSpotlightSound'];
+  for (const key of soundKeys) {
+    const row = document.querySelector('#settingsBackdrop [data-settings-cat="'+key+'"]').closest('.sp-row');
+    shared[key] = [row.querySelector('.sp-label-main').textContent,{on:'ON',off:'OFF'},4];
   }
   const specs = Object.entries(WATCH_SETTINGS);
   const full = document.querySelector('[data-sp-tab-section="watch"]');
@@ -71,10 +81,11 @@
   const cycleKeys = specs.map(([key])=>key).filter(key=>key.startsWith('watchShow_'));
   // 패널별 순환 여부는 한 묶음으로 표시하므로 개별 행에서는 제외한다. 공통 이름 설정은 빠른 설정에서만 추가한다.
   function groupFields(group,compact) {
-    if (compact && group===groups.length) return Object.keys(shared).filter(key=>!backgroundKeys.includes(key)).map(key=>field(key,true));
+    if (compact && group===groups.length) return Object.keys(shared).filter(key=>!shared[key][2]).map(key=>field(key,true));
     // 영상 자리: 표시 여부 / 배경 탭과 같은 배경 항목 / 영상 자리 투명도 순서.
     if (group===5) return ['watchVideoBg',...backgroundKeys,'watchVideoAlpha'].map(key=>field(key,compact));
     const rows = specs.filter(([key,s])=>s[0]===group && !cycleKeys.includes(key)).map(([key])=>field(key,compact));
+    if (group===4) rows.push(...soundKeys.map(key=>field(key,compact)));
     if (group===2) {
       const row = document.createElement('div');
       row.className = compact?'wt-cycle':'sp-row sp-row-manual-reset sp-row-panel-modes';
@@ -203,7 +214,18 @@
       if (el.type==='number') row.append(el,'초');
       return row;
     }
+    if (key === 'watchBoardScale') {
+      el.addEventListener('pointerdown',()=>startScoreboardScaleDrag(null));
+      el.addEventListener('pointercancel',finishScoreboardScaleDrag);
+      el.addEventListener('lostpointercapture',finishScoreboardScaleDrag);
+    }
     el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      // 드래그하는 동안에는 점수판만 미리 키우고 줄이며, 저장과 재배치는 놓을 때 한 번 한다.
+      if (key === 'watchBoardScale' && window.fsmScaleDrag && view.active()) {
+        window.previewWatchBoardScale(Number(el.value));
+        row.querySelector('output').textContent = el.value+'%';
+        return;
+      }
       const auto = key === 'watchPitchFont' && el.value === el.min;
       if (!setSetting(key, auto ? 'auto' : el.type === 'range' ? Number(el.value) : el.value)) sync();
     });
@@ -224,7 +246,7 @@
   // 상위 선택에 따라 지금 적용할 수 없는 이유를 반환한다. 값을 지우지 않아 라인업이나 점수판을 다시 켜면 이전 선택을 그대로 쓸 수 있다.
   function disabledReason(key) {
     const board=getSetting('watchBoard')==='on';
-    if (!board && ['watchBoardScale','watchAlert','watchAlertScale'].includes(key)) return '점수판을 켜면 사용할 수 있습니다.';
+    if (!board && ['watchBoardScale','watchAlert','watchAlertScale',...soundKeys].includes(key)) return '점수판을 켜면 사용할 수 있습니다.';
     if (getSetting('watchVideoBg')==='off' && [...backgroundKeys,'watchVideoAlpha'].includes(key))
       return '영상 자리 배경을 켜면 사용할 수 있습니다.';
     if (key==='watchAlertScale' && getSetting('watchAlert')==='off') return '경기 알림 위치를 먼저 선택하세요.';
@@ -251,7 +273,9 @@
     if (!board && wasVisible) window.notificationSounds?.stop();
     // 점수판을 숨긴 동안 계산할 수 없었던 팀명 너비를 표시 직후 복원한다.
     if (board && !wasVisible) requestAnimationFrame(() => {
-      if (document.body.classList.contains('watch-board')) window.fsmBoardRender?.();
+      if (!document.body.classList.contains('watch-board')) return;
+      forEachStagedBoard(() => window.fsmBoardRender?.());
+      window.reapplyBoardScale?.();
     });
     document.body.classList.toggle('watch-board', board);
     // 점수판 크기는 render.js가 zoom으로 적용한다. 값이 바뀌었거나 같이보기에 들어오고 나갈 때만 다시 맞춘다.
@@ -428,10 +452,12 @@
         grid.style.gridTemplateColumns = 'minmax(190px,23%) minmax(260px,31%) 1fr';
         grid.style.gridTemplateRows = 'auto repeat(3,36px)';
         cycleRow.style.gridArea = '';
-        // 스위치 8개는 3열 폭에 맞춰 4열 2줄 / 3열 3줄 / 2열 4줄 중 하나로 둔다.
+        // 스위치 9개는 3열 폭에 맞춰 4열 3줄 / 3열 3줄 / 2열 5줄 중 하나로 둔다.
         // 긴 이름('미출전 선수 명단')이 줄바꿈되지 않는 칸 폭(약 150px)을 기준으로 고른다.
         const cycleWidth = w - Math.max(190,w*.23) - Math.max(260,w*.31) - 30;
-        grid.style.setProperty('--wt-cycle-cols', cycleWidth>=620 ? 4 : cycleWidth>=450 ? 3 : 2);
+        const cycleCols = cycleWidth>=620 ? 4 : cycleWidth>=450 ? 3 : 2;
+        grid.style.setProperty('--wt-cycle-cols', cycleCols);
+        grid.style.setProperty('--wt-cycle-gap', cycleCols===2 ? '1px' : '4px');
         pages = [activeFields];
       } else {
         grid.dataset.layout = 'pages';

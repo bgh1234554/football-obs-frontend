@@ -172,6 +172,13 @@
     return button;
   }
 
+  /** 경기를 고를 일정 확인을 연다. 같이보기에서는 화면을 떠나지 않고 그 안의 일정 확인을 연다. */
+  function openSchedule() {
+    if (!WatchView.active()) { activatePage('schedule'); return; }
+    closeSidebar();
+    WatchView.openSchedule();
+  }
+
   /** 점수판 하나의 표시 요소를 만든다. 빈 자리 버튼도 여기에 두고 상태에 따라 CSS로 보이고 숨긴다. */
   function createMark(board) {
     const node = document.createElement('div');
@@ -181,7 +188,7 @@
     slot.addEventListener('click', event => (event.ctrlKey || event.metaKey ? toggleMulti(board) : pick(board)));
     slot.append(
       createButton('board-slot-btn', '경기 ID 직접 입력', () => { pick(board); openOverlay(); }),
-      createButton('board-slot-btn is-schedule', '일정에서 고르기', () => { pick(board); activatePage('schedule'); }),
+      createButton('board-slot-btn is-schedule', '일정에서 고르기', () => { pick(board); openSchedule(); }),
       createButton('board-slot-btn', '수동 입력', () => {
         pick(board);
         if (el.manualModeToggle) el.manualModeToggle.checked = true;
@@ -340,7 +347,7 @@
     return true;
   }
   // 메뉴의 (+)로 추가하면 바로 경기를 고를 수 있게 일정 확인으로 옮긴다. 경기 ID 입력 창의 추가는 그 창에 머문다.
-  document.getElementById('boardAddBtn')?.addEventListener('click', () => { if (add()) activatePage('schedule'); });
+  document.getElementById('boardAddBtn')?.addEventListener('click', () => { if (add()) openSchedule(); });
 
   // ── 삭제와 되돌리기 ───────────────────────────────────────────────────
 

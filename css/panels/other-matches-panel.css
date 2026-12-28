@@ -1,0 +1,43 @@
+/* 타구장 소식 (js/panels/other-matches-panel.js, 같이보기는 js/watch/others.js): 왼쪽에는 보는 경기의 점수와 경기 목록, 오른쪽에는 그 경기의 이벤트. */
+.wt-other-card {flex:none;display:flex;flex-direction:column;justify-content:center;gap:10px;width:min(258px,30%);min-width:0;margin:6px 4px 6px 8px;padding:8px;box-sizing:border-box;border:1px solid rgba(var(--info-ink-rgb),.14);border-radius:8px;background:rgba(var(--info-ink-rgb),.04);overflow:hidden}
+.wt-other-card[hidden],.wt-scores[hidden] {display:none}
+.wt-other-match {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;text-align:center;gap:4px}
+.wt-other-team {display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.wt-other-logo {display:grid;place-items:center;width:46px;height:46px}
+.wt-other-logo img {width:100%;height:100%;object-fit:contain}
+.wt-other-name {max-width:100%;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap}
+.wt-other-score {font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.wt-other-score small {display:block;margin-top:8px;font-size:14px;font-weight:700;white-space:nowrap;opacity:.85}
+:is(.wt-other-score small,.wt-match-time).is-live {color:#22c55e;opacity:1}
+:root[data-ui-mode=light] :is(.wt-other-score small,.wt-match-time).is-live {color:#15803d}
+.wt-other-list {display:grid;gap:4px}
+.has-kickoff {--wt-time-w:32px}
+/* 경기 한 줄: 번호, 홈, 점수, 원정, 시간. 이름이 길면 자간을 좁히고(is-tight), 그래도 넘치면 두 이름이 남는 폭을 나눠 쓴다(is-free). */
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row {display:grid;grid-template-columns:var(--wt-time-w,24px) minmax(0,1fr) minmax(23px,auto) minmax(0,1fr) var(--wt-time-w,24px);align-items:center;gap:4px;width:100%;min-width:0;min-height:0;height:26px;padding:0 5px;box-sizing:border-box;border:0;border-radius:6px;background:rgba(var(--info-ink-rgb),.07);color:inherit;font-size:14px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer}
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row:hover:not(:disabled) {background:rgba(var(--control-accent-rgb),.2)}
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row:disabled {cursor:default;opacity:1}
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row[aria-current] {background:rgba(var(--control-accent-rgb),.3);box-shadow:inset 0 0 0 1px var(--control-accent)}
+.wt-match-number {display:grid;place-items:center;width:17px;height:17px;border-radius:4px;font-size:11px;background:rgba(var(--info-ink-rgb),.16)}
+[aria-current]>.wt-match-number {background:#4f8cff;color:#fff}
+.wt-match-name {min-width:0;overflow:hidden;line-height:1.3;text-align:left}
+.wt-match-name.is-home {text-align:right}
+.wt-match-row .wt-match-score {display:block;text-align:center;font-variant-numeric:tabular-nums}
+.wt-match-time {font-size:12px;text-align:right;opacity:.75}
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row.is-tight {letter-spacing:-.05em}
+:is(#page-watch,#page-main-big,#page-main-small) button.wt-match-row.is-free {grid-template-columns:17px minmax(0,auto) auto minmax(0,auto) auto;justify-content:space-between;gap:3px;padding:0 3px}
+
+/* 두 팀을 위아래로 적은 칸. 왼쪽은 번호와 시간, 오른쪽은 팀별 점수. */
+.is-cells .wt-match-number {grid-area:1/1}
+.is-cells .wt-match-time {grid-area:2/1;text-align:left}
+.is-cells .wt-match-name.is-home {grid-area:1/2;text-align:left}
+.is-cells .wt-match-name:not(.is-home) {grid-area:2/2}
+.is-cells .wt-match-row .wt-match-score {grid-area:1/3/3/4;align-self:stretch;display:grid;grid-template-rows:repeat(2,1fr);align-items:center}
+.is-cells .wt-match-score span:only-child {grid-row:1/3}
+.is-cells .wt-match-score span:nth-child(2) {display:none}
+
+/* 카메라 뷰와 대시보드 뷰의 타구장 소식. 점수판에 이미 점수가 보이므로 경기 고르기를 가로 한 줄로 줄이고 나머지는 이벤트에 쓴다. */
+[data-other-matches-panel] {width:100%;height:100%;min-height:0;display:flex;flex-direction:column;gap:4px;padding:4px 8px 6px;box-sizing:border-box;color:var(--ui-text,#f0f0f0);font-family:var(--font-family);overflow:hidden}
+.om-list {flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;--wt-time-w:24px}
+.om-list.has-kickoff {--wt-time-w:32px}
+:is(#page-main-big,#page-main-small) .om-list.is-cells button.wt-match-row {grid-template:repeat(2,1fr)/minmax(18px,auto) minmax(0,1fr) auto;gap:0 5px;height:40px;padding:3px 6px 3px 4px;font-size:13px}
+.om-events {flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}

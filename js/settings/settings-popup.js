@@ -119,7 +119,7 @@ const BACKGROUND_PRESET_IMAGES = {
 
 // 하단과 전체 설정에서 같은 항목을 구성한다. 각 행은 분류, 이름, 기본값, 선택지 또는 범위, 단위 순이다.
 const WATCH_PANELS = {
-  stats:'경기 스탯', events:'이벤트', bench_home:'홈 교체', bench_away:'원정 교체',
+  stats:'경기 스탯', events:'이벤트', others:'타구장 소식', bench_home:'홈 교체', bench_away:'원정 교체',
   injuries:'미출전 선수 명단', hth:'상대전적', fixtures:'최근/예정 경기', match_info:'경기 정보'
 };
 const WATCH_SETTINGS = {
@@ -154,6 +154,7 @@ const WATCH_SETTINGS = {
   watchBoardScale: [4,'점수판 크기',85,50,180,1,'%'],
   watchAlert: [4,'경기 알림 위치','board',{board:'위',bottom:'아래',off:'끄기'}],
   watchAlertScale: [4,'알림 크기',100,75,250,5,'%'],
+  watchOthers: [4,'경기 점수 목록','on',{on:'ON',off:'OFF'}],
   // 영상 자리 배경: 경기 영상이 들어갈 자리임을 보여 주고, 점수판을 켜 캠·광고를 넣을 때도 바탕이 된다.
   // 이미지·팀 컬러·배경 색은 설정 팝업 '배경' 탭 값을 그대로 쓰고(body::before와 같은 CSS 변수),
   // 표시 여부와 투명도만 따로 둔다. OBS에서 중계 영상 위에 브라우저 소스를 올리면 이 자리만 비워야 하기 때문.
@@ -213,6 +214,7 @@ const SETTINGS_DEFAULTS = {
   // 애초에 제외되므로, 이 토글은 "데이터는 있지만 자동 전환에서는 보고 싶지 않은" 패널 제외용.
   statCycleModeStats: 'on',
   statCycleModeEvents: 'on',
+  statCycleModeOthers: 'off', // 타구장 소식(다른 점수판의 경기)
   statCycleModeHth: 'on',
   statCycleModeTeamFixtures: 'on',
   statCycleModeBenchHome: 'on',
@@ -504,6 +506,7 @@ const SETTINGS_LEGACY_DEFAULTS = Object.freeze({
   "statCycleAuto": "on",
   "statCycleModeStats": "on",
   "statCycleModeEvents": "on",
+  "statCycleModeOthers": "off",
   "statCycleModeHth": "on",
   "statCycleModeTeamFixtures": "on",
   "statCycleModeBenchHome": "on",
@@ -709,7 +712,7 @@ const ON_OFF_TOGGLE_CATEGORIES = new Set([
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
   'lineupShowSubTime', 'lineupSubNameHighlight', 'lineupShowNumber', 'lineupShowOutScorers', 'noteShowPenaltyMisses',
   'noteShowRedCards', 'scoreboardSubs', 'greenscreen', 'bigPanelLinked',
-  'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeHth', 'statCycleModeTeamFixtures',
+  'statCycleModeStats', 'statCycleModeEvents', 'statCycleModeOthers', 'statCycleModeHth', 'statCycleModeTeamFixtures',
   'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeMatchInfo', 'statCycleModeInjuries',
   'popoutModals',
 ]);

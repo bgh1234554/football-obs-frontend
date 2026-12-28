@@ -115,6 +115,7 @@ const WatchView = (() => {
     if (grip.hasPointerCapture(id)) grip.releasePointerCapture(id);
     if (commit && value !== dragStart) setSetting('watch' + axis, value);
     layout();
+    if (window.fsmScaleDrag) finishScoreboardScaleDrag();
   }
   function move(e) {
     if (drag?.id !== e.pointerId) return;
@@ -135,6 +136,7 @@ const WatchView = (() => {
       const start = axis === 'Up' && value(axis) === 'auto'
         ? view.box.up * 100 / view.box.w : clamp(value(axis), ...view.box.limits[axis]);
       drag = { grip, axis, id:e.pointerId, start, value:start, x:e.clientX, y:e.clientY, width:page.getBoundingClientRect().width, height:Math.max(1,right.clientHeight) };
+      window.startBoardStageResize?.();
       grip.setPointerCapture(e.pointerId);
     };
     grip.onpointermove = move;

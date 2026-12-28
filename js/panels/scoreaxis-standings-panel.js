@@ -169,6 +169,14 @@
       disabled: !window.hthCanLoadForFixture?.(data),
       onClick: () => window.teamFixturesShow?.(data),
     }));
+    // 다른 점수판에 경기가 있을 때만 보인다. 경기가 생기거나 없어지면 other-matches-panel.js가 표시를 바꾼다.
+    const others = createSmallPanelModeButton({
+      mode: 'others', activeMode, title: '타구장 소식 보기',
+      iconHtml: _STAT_CYCLE_ICONS.others,
+      onClick: () => window.hthSetMode?.('others'),
+    });
+    others.style.display = window.OtherMatches?.available() ? '' : 'none';
+    group.appendChild(others);
     return group;
   }
 
@@ -678,7 +686,7 @@
    * 그 외에는 HTH 상태에 따라 이벤트/HTH 패널만 전환한다.
    */
   function scoreaxisStandingsUpdateSmallVisibility() {
-    if (window._hthState?.mode === 'fixtures') {
+    if (['fixtures', 'others'].includes(window._hthState?.mode)) {
       window.hthUpdateVisibility?.();
       return;
     }

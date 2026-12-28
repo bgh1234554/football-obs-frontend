@@ -288,7 +288,9 @@ const { openPage, settle } = require('../helpers');
       }
       const deferred = document.getElementById('boardStageInner').style.transform === initial;
       await new Promise(resolve => requestAnimationFrame(resolve));
-      const preview = document.getElementById('boardStageInner').style.transform;
+      const previewed = document.getElementById('boardStageInner').style;
+      // 드래그 중에는 zoom을 그대로 두고 transform만 바꾸므로 둘을 곱한 값이 화면에 보이는 배율이다.
+      const preview = Number(previewed.zoom || 1) * Number(previewed.transform.match(/scale\(([\d.]+)\)/)?.[1]);
       range.value = 80;
       range.dispatchEvent(new Event('input', { bubbles: true }));
       finishScoreboardScaleDrag();
@@ -297,7 +299,7 @@ const { openPage, settle } = require('../helpers');
       return { deferred, preview, final: Number(stage.style.zoom), transform: stage.style.transform };
     });
     assert.ok(burst.deferred, 'scale burst waits for the next frame');
-    assert.equal(burst.preview, 'scale(0.7)', 'scale burst previews the latest value');
+    assert.ok(Math.abs(burst.preview - .7) < .001, 'scale burst previews the latest value');
     assert.equal(burst.final, .8, 'release lays out the board at the final scale');
     assert.equal(burst.transform, '', 'release removes the preview transform');
     assert.equal(await page.evaluate(() => {

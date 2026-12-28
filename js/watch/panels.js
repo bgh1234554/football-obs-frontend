@@ -2,12 +2,14 @@
 // 1. 경기 데이터로 선택 가능한 목록을 구하고 자동 순환에 포함할 패널을 따로 추린다.
 // 2. 선발, 스탯, 이벤트는 하단 크기에 맞춰 구성하고 나머지는 큰 카메라 화면의 요소를 옮겨 쓴다.
 // 3. 현재 패널의 마지막 페이지까지 보여 준 뒤 다음 패널로 이동한다. 뷰를 떠나면 옮긴 요소를 돌려놓는다.
+// '타구장 소식'은 함께 띄운 다른 경기의 이벤트를 경기마다 차례로 보여 주는 패널 하나로 센다(점수와 경기 목록은 others.js).
 // 오른쪽 팀 전환과 하단 패널 전환은 각자 순서를 기억한다. 폴링은 전환 시간을 다시 시작하지 않는다.
 ((v) => {
   const {page,content,bottom,drawer} = v;
   const labels = {lineup_home:'홈 선발',lineup_away:'원정 선발',...WATCH_PANELS};
   const paths = {
     lineup_home:'M4 3h16v18H4zM4 12h16M9 3v4h6V3M9 21v-4h6v4', lineup_away:'M4 3h16v18H4zM4 12h16M9 3v4h6V3M9 21v-4h6v4',
+    others:'M4 5h16v12H4zM8 21h8M12 17v4M9 9l3 2-3 2zM14 11h3',
     grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     pause:'M8 5v14M16 5v14', play:'M7 4v16l12-8z', prev:'M15 5l-7 7 7 7', next:'M9 5l7 7-7 7', close:'M6 6l12 12M18 6 6 18'
   };
@@ -21,8 +23,9 @@
   bottom.prepend(strip);
   const select = strip.querySelector('#wt-choose'), pause = strip.querySelector('.wt-panel-pause');
   // mode는 사용자가 보던 패널이다. 새 이벤트가 들어오면 hold로 표시만 잠시 바꿔 원래 위치를 보존한다.
+  // hold는 이 경기의 새 이벤트면 'events', 다른 점수판 경기면 그 점수판 번호다. 겹쳐 들어온 경기는 holdQueue에서 차례를 기다린다.
   let mode = '', paused = false, timer, rightTimer, hold = false, statPage = 0, pages = 1;
-  let frame, fixture, borrowed, anchor, fixturePage=0;
+  let frame, fixture, borrowed, anchor, fixturePage=0, otherId=null, holdQueue=[];
   const current = () => window._eventsLastData || lineupPanelState.lastEffectiveData;
   const editing = () => !drawer.hidden || !!document.querySelector('.ev-subst-picker-overlay,.ev-row-menu,.dp-manual-backdrop.open,#settingsBackdrop.open,#fixture-overlay.open,#pmContainer:not(:empty),body.sidebar-open,body.wt-schedule-open,#wt-content .mi-value input,#page-watch .wt-coach-name input');
   const running = () => v.active() && !paused && !editing() && getSetting('watchAuto') === 'on';
@@ -39,10 +42,11 @@
    *   - 스탯: 페이지가 둘 이상일 때.
    *   - 이벤트·상대전적: paginate()가 계산한 페이지가 둘 이상일 때.
    *   - 최근/예정 경기: 항상 두 페이지.
+   *   - 타구장 소식: 한 경기의 페이지가 둘 이상이거나 이벤트가 있는 경기가 둘 이상일 때.
    * 페이지 일시정지 버튼의 표시 여부와, 패널 고정 중에도 타이머를 돌릴지(paging) 판단에 쓴다.
    */
   const hasPages = () => (isLineup(mode) && v.bottomSplit) || (mode==='stats' && pages>1) ||
-    (mode in sectionPage && sectionCount>1) || mode==='fixtures';
+    (mode in sectionPage && sectionCount>1) || mode==='fixtures' || (mode==='others' && v.others.playing().length>1);
   /**
    * 페이지 전환을 멈춘 패널 모드 목록. 카메라 뷰의 _lpPausedPages와 같은 방식으로 패널별로 기억하며,
    * 다른 경기를 불러오면 update()가 비운다.
@@ -61,16 +65,43 @@
   const paging = () => v.active() && !editing() && getSetting('watchAuto') === 'on' &&
     (!paused || (hasPages() && !pagePaused.has(mode)));
   const interval = () => getSetting('watchSeconds')*1000;
+  /** 타구장 소식에서 볼 점수판. 고른 경기가 없거나 목록에서 빠졌으면 이벤트가 있는 첫 경기다. */
+  function viewedOther(id = otherId) {
+    const list = v.others.list().filter(v.others.isFixture);
+    return list.find(board => board.id===id) || v.others.playing()[0] || list[0] || null;
+  }
+  function nextOther() {
+    const list = v.others.playing();
+    return list[list.indexOf(viewedOther())+1] || null;
+  }
+  function endHold() { hold=false; holdQueue=[]; }
+  /**
+   * 새 이벤트가 들어온 경기를 잠시 보여 준다. 선택된 경기는 바로 보여 주고, 다른 경기는 앞선 표시가 끝난 뒤 이어서 보여 준다.
+   * @param {'events'|number} key 'events' 또는 점수판 번호
+   */
+  function startHold(key) {
+    if (hold && hold!==key) {
+      if (key!=='events') { if (!holdQueue.includes(key)) holdQueue.push(key); return; }
+      holdQueue.unshift(hold);
+    }
+    hold=key;
+    sectionPage[key==='events' ? 'events' : 'others']=0;
+    draw(); schedule();
+  }
   // 수동 선택은 자동 순환에서 제외한 항목도 허용한다. 선발은 별도 체크박스 대신 라인업 표시 위치를 따른다.
   function modes() {
-    if (v.manualRoster()) return [...(v.lineupAt('bottom') ? ['lineup_home','lineup_away'] : []),'bench_home','bench_away'];
+    const others = v.others.list().some(v.others.isFixture) ? ['others'] : [];
+    if (v.manualRoster()) return [...(v.lineupAt('bottom') ? ['lineup_home','lineup_away'] : []),'bench_home','bench_away',...others];
     const list = lpStatAvailableModes(true);
+    list.splice(list.indexOf('events')+1 || list.length,0,...others);
     if (v.lineupAt('bottom')) list.unshift(...['home','away']
       .filter(side => lineupPanelState.lastEffectiveData?.[side+'Lineup']?.startXi?.length).map(side => 'lineup_'+side));
     return list;
   }
+  /** 이벤트가 하나도 없는 타구장 소식은 차례로 넘길 때 건너뛴다. 목록에서 직접 고르면 볼 수 있다. */
+  const hasContent = m => m!=='others' || v.others.playing().length>0;
   function cycle() {
-    return modes().filter(m => isLineup(m) || getSetting('watchShow_'+m)==='on');
+    return modes().filter(m => hasContent(m) && (isLineup(m) || getSetting('watchShow_'+m)==='on'));
   }
   // 이동한 실제 패널을 제자리에 돌려놓아 기존 이벤트 핸들러와 위젯 인스턴스를 유지한다.
   function release() {
@@ -454,7 +485,8 @@
     probe.remove();
     return result;
   }
-  const sectionPage={events:0,hth:0};
+  const sectionPage={events:0,hth:0,others:0};
+  const resetSections = () => { sectionPage.events=sectionPage.hth=sectionPage.others=0; otherId=null; };
   let sectionCount=1;
   let sectionItems, statItems;
   /**
@@ -486,7 +518,7 @@
     pager.querySelectorAll('button').forEach((btn,i)=>{
       btn.onclick=()=>{
         sectionPage[type]=(index+sectionCount+(i?1:-1))%sectionCount;
-        if (type==='events') draw(); else renderRecord();
+        if (type==='hth') renderRecord(); else draw();
         schedule();
         strip.querySelectorAll('.wt-pages button')[i]?.focus({preventScroll:true});
       };
@@ -527,7 +559,13 @@
    *   - until: 키별 글로우 종료 시각. 애니메이션(EVENTS_PANEL_ROW_GLOW_MS, 900ms) 동안만 클래스를 붙인다.
    *   - held: 새 이벤트 표시(hold) 중에 들어온 키. 카메라 뷰의 자동 전환 중 강조처럼 hold가 끝날 때까지 빛을 유지한다.
    */
-  const glow = {fixture:null, seen:new Set(), until:new Map(), held:new Set()};
+  const createGlow = () => ({fixture:null, seen:new Set(), until:new Map(), held:new Set(), data:null});
+  // 'events'는 선택된 경기, 나머지는 점수판 번호별 기록이다.
+  const glows = new Map();
+  function glowOf(key) {
+    if (!glows.has(key)) glows.set(key,createGlow());
+    return glows.get(key);
+  }
   /**
    * 현재 이벤트 목록과 seen을 비교해 새 키를 글로우 대상으로 올린다.
    *
@@ -539,30 +577,54 @@
    *
    * @param {{key:string}[]} rows createWatchEventRows() 결과.
    * @param {boolean} announce 이벤트 패널이 지금 그려지는 중인지.
+   * @param {'events'|number} [key] 어느 경기의 기록인지.
+   * @param {object} [data] 그 경기의 데이터.
+   * @returns {object} 그 경기의 글로우 기록
    */
-  function syncGlow(rows, announce) {
-    const id = current()?.matchInfo?.fixtureId;
+  function syncGlow(rows, announce, key = 'events', data = current()) {
+    const glow = glowOf(key);
+    const id = data?.matchInfo?.fixtureId;
     if (glow.fixture !== id) {
       glow.fixture = id;
       glow.seen = new Set(rows.map(row => row.key));
       glow.until.clear();
       glow.held.clear();
-      return;
+      return glow;
     }
     const now = performance.now();
-    for (const {key} of rows) {
-      if (!key || glow.seen.has(key)) continue;
-      glow.seen.add(key);
+    for (const row of rows) {
+      if (!row.key || glow.seen.has(row.key)) continue;
+      glow.seen.add(row.key);
       if (!announce) continue;
-      glow.until.set(key, now + (typeof EVENTS_PANEL_ROW_GLOW_MS === 'number' ? EVENTS_PANEL_ROW_GLOW_MS : 900));
-      if (hold) glow.held.add(key);
+      glow.until.set(row.key, now + (typeof EVENTS_PANEL_ROW_GLOW_MS === 'number' ? EVENTS_PANEL_ROW_GLOW_MS : 900));
+      if (hold===key) glow.held.add(row.key);
     }
-    if (!hold) glow.held.clear();
+    if (hold!==key) glow.held.clear();
+    return glow;
+  }
+  /** 화면에 없는 다른 경기의 이벤트는 본 것으로만 기록한다. 응답이 바뀐 경기만 다시 센다. */
+  function markOthersSeen(visible) {
+    for (const board of v.others.list()) {
+      const glow = glowOf(board.id);
+      if (board===visible || !v.others.isFixture(board) || glow.data===board.poll.data) continue;
+      glow.data = board.poll.data;
+      const data = v.others.eventData(board);
+      syncGlow(window.evCreateBoardRows(board,data),false,board.id,data);
+    }
   }
   // 공통 이벤트 렌더러가 만든 새 행에서 현재 페이지에 해당하는 부분만 꺼낸다. 원본 패널의 필터나 스크롤 위치는 변경하지 않는다.
-  function events() {
-    const rows = window.createWatchEventRows?.() || [];
-    syncGlow(rows, true);
+  // board를 주면 타구장 소식으로, 그 점수판 경기의 이벤트를 같은 모양으로 그린다.
+  function events(board = null) {
+    const type = board ? 'others' : 'events';
+    const data = board ? v.others.eventData(board) : lineupPanelState.lastEffectiveData;
+    const rows = (board ? window.evCreateBoardRows(board,data) : window.createWatchEventRows?.()) || [];
+    const glow = board ? syncGlow(rows, true, board.id, data) : syncGlow(rows, true);
+    if (board && !rows.length) {
+      content.classList.add('wt-no-events');
+      content.textContent = '아직 이벤트가 없습니다';
+      sectionCount = sectionItems = 1;
+      return;
+    }
     // 페이지당 이벤트 수 배치:
     //  1. 설정값(watchEventCount)은 최대 개수다. 12개는 3열, 6개 이상은 2열, 그 밖에는 1열로 나눈다.
     //  2. 한 열 폭이 좁으면(480px 미만, 1920 기준) 시간·내용을 두 줄로 쌓는 배치(wt-event-stack)를 쓴다.
@@ -582,7 +644,7 @@
     content.classList.toggle('wt-event-stack',narrow);
     content.classList.toggle('wt-multi-events',columns>1);
     content.style.setProperty('--wt-event-count',String(lines));
-    const first=Math.min(sectionPage.events,Math.max(0,Math.ceil(rows.length/per)-1))*per;
+    const first=Math.min(sectionPage[type],Math.max(0,Math.ceil(rows.length/per)-1))*per;
     const visibleRows=rows.slice(first,first+per);
     content.style.gridTemplateColumns='repeat('+columns+',minmax(0,1fr))';
     // 이벤트 선수를 그 팀 명단에서 찾아 등번호/포지션을 붙인다. 선수 ID 자동/수동 연결(player-id-resolve.js)이
@@ -590,7 +652,7 @@
     // 이름이 그 팀에서 한 명만 가리킬 때만 연결한다. 동명이인처럼 모호하면 붙이지 않는다.
     const rosters = {};
     for (const side of ['home','away']) {
-      const team = lineupPanelState.lastEffectiveData?.[side+'Lineup'];
+      const team = data?.[side+'Lineup'];
       if (!team) continue;
       const resolve=roleFor(team);
       const list=[...(team.startXi || []),...(team.substitutes || [])];
@@ -638,11 +700,11 @@
       if (i === latest) row.classList.add('wt-latest');
       content.append(row);
     });
-    paginate('events',content,rows,per);
+    paginate(type,content,rows,per);
     // 숨긴 이벤트가 있으면 오른쪽 조작 열(교체 명단의 '홈 편집' 자리)에 관리 버튼을 둔다.
     // 다른 뷰의 '숨김 N' 버튼(evHideCreateManageButton)을 그대로 받아 클릭 동작(관리 창 / 새 창 모드)을 공유한다.
     strip.querySelector('.wt-hidden-events')?.remove();
-    const hidden = window.evHideCreateManageButton?.();
+    const hidden = window.evHideCreateManageButton?.(board ? String(data.matchInfo.fixtureId) : undefined);
     if (hidden) {
       const count = hidden.querySelector('.ev-filter-badge')?.textContent || '';
       hidden.className = 'wt-control wt-btn dp-side-edit-btn wt-hidden-events';
@@ -687,6 +749,11 @@
   function draw() {
     drawPanel();
     syncPagePause();
+    syncOthers();
+  }
+  /** 다른 경기 점수 목록을 지금 패널에 맞춘다. 패널은 다시 그리지 않는다. */
+  function syncOthers() {
+    if (v.active()) v.others.sync(content.dataset.other ? viewedOther(Number(content.dataset.other)) : null);
   }
   /**
    * 패널 이름 아래 줄에 페이지 일시정지 버튼을 붙인다. 카메라 뷰처럼 페이지 번호 바로 옆에 둔다.
@@ -733,6 +800,7 @@
       } else {
         const label = document.createElement('span');
         label.textContent = mode==='fixtures' ? (fixturePage ? '예정 경기' : '최근 경기')
+          : mode==='others' ? '경기 '+(v.others.playing().indexOf(viewedOther())+1)+' / '+v.others.playing().length
           : (v.bottomSide ? '원정' : '홈')+' '+(v.bottomPage+1)+'/2';
         pager.append(label);
       }
@@ -759,9 +827,11 @@
     const available = modes(), allowed = cycle();
     const auto = getSetting('watchAuto')==='on';
     if (!available.includes(mode)) mode = (auto && allowed.length ? allowed : available)[0] || '';
-    const visible = hold ? 'events' : mode;
+    const visible = hold ? (hold==='events' ? hold : 'others') : mode;
+    const other = visible==='others' ? viewedOther(hold || otherId) : null;
     // 이벤트 패널이 안 보이는 동안 들어온 이벤트는 본 것으로만 기록한다(나중에 열었을 때 빛나지 않게).
     if (visible !== 'events') syncGlow(window.createWatchEventRows?.() || [], false);
+    markOthersSeen(other);
     // 버튼 아이콘도 패널 목록과 같은 그림으로 바꿔, 이름을 읽지 않아도 지금 패널을 알 수 있게 한다.
     select.innerHTML = icon(visible || 'grid')+'<span class="wt-choose-label"></span>';
     select.lastChild.textContent = labels[visible] || '패널 선택';
@@ -781,14 +851,17 @@
     strip.querySelectorAll('.wt-pages,.dp-side-edit-btn,.wt-swap,.wt-hidden-events').forEach(el => el.remove());
     release();
     content.replaceChildren();
-    content.dataset.mode = visible;
+    // 타구장 소식의 이벤트 목록은 이벤트 패널과 같은 모양이라 같은 CSS를 쓴다. 왼쪽 점수 칸을 먼저 놓아야 남은 폭을 잴 수 있다.
+    content.dataset.mode = other ? 'events' : visible;
+    if (other) content.dataset.other = other.id; else delete content.dataset.other;
+    v.others.sync(other);
     content.className = isLineup(visible) ? 'wt-rosters' : '';
     content.style.gridTemplateColumns='';
-    const font = visible==='stats'?'Stats':visible==='events'?'Events':'Other';
+    const font = visible==='stats'?'Stats':content.dataset.mode==='events'?'Events':'Other';
     content.style.fontSize = Math.min(getSetting('watch'+font+'Font')*v.box.scale,content.clientHeight/4.2)+'px';
     if (isLineup(visible)) { v.bottomSide = lineupSide(visible); v.drawLineup(content); }
     else if (visible==='stats') stats();
-    else if (visible==='events') events();
+    else if (content.dataset.mode==='events') events(other);
     else if (visible) {
       if (visible==='hth') lpStatEnsureModeReady(visible);
       const attr = {injuries:'injury-cycle',fixtures:'team-fixtures'}[visible] || visible.replace('_','-');
@@ -925,10 +998,10 @@
   /**
    * 다음 이동 한 번만 예약한다. 타이머가 끝나면 아래 순서로 한 가지만 하고 다시 예약한다.
    *
-   *  1. 새 이벤트 표시 중(hold): 표시를 끝내고 원래 패널로 돌아간다. 페이지는 넘기지 않는다.
+   *  1. 새 이벤트 표시 중(hold): 기다리는 다른 경기가 있으면 그 경기를 보여 주고, 없으면 원래 패널로 돌아간다. 페이지는 넘기지 않는다.
    *     표시 시간은 카메라 뷰와 같은 STATS_CONFIG.newEventHoldMs다.
    *  2. 페이지 일시정지가 아니면 그 패널 안에서 다음 페이지로 간다.
-   *     이벤트·상대전적 -> 최근 경기 -> 예정 경기 -> 선발 두 번째 페이지 -> 스탯 다음 페이지 순으로 확인한다.
+   *     이벤트·상대전적 -> 타구장 소식의 다음 경기 -> 최근 경기 -> 예정 경기 -> 선발 두 번째 페이지 -> 스탯 다음 페이지 순으로 확인한다.
    *  3. 넘길 페이지가 없으면 페이지를 처음으로 되돌리고, 패널 고정이 아니면 다음 패널로 간다.
    *
    * 대기 시간: hold면 newEventHoldMs, 페이지 일시정지면 설정 간격, 그 밖에는 pageInterval().
@@ -943,13 +1016,18 @@
     timer = setTimeout(() => {
       if (!paging()) return;
       const inner = !pagePaused.has(mode);
-      if (hold) hold = false;
-      else if (inner && mode in sectionPage && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
+      if (hold) {
+        hold = holdQueue.shift() || false;
+        if (hold) sectionPage[hold==='events' ? 'events' : 'others']=0;
+      }
+      // 타구장 소식은 경기마다 최신 이벤트 페이지만 보여 준다. 패널을 고정했을 때만 지난 페이지까지 넘긴다.
+      else if (inner && mode in sectionPage && (mode!=='others' || paused) && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
+      else if (inner && mode==='others' && nextOther()) { otherId=nextOther().id; sectionPage.others=0; }
       else if (inner && mode==='fixtures' && !fixturePage) { showPeriod(1); draw(); schedule(); return; }
       else if (inner && isLineup(mode) && v.bottomSplit && !v.bottomPage) v.bottomPage=1;
       else if (inner && mode==='stats' && statPage+1<pages) statPage++;
       else {
-        sectionPage.events=sectionPage.hth=0;
+        resetSections();
         const list = cycle();
         if (!paused && list.length) mode = list[(list.indexOf(mode)+1)%list.length];
         fixturePage = v.bottomPage = v.bottomSide = statPage = 0;
@@ -971,7 +1049,7 @@
   function restart() {
     clearTimeout(rightTimer);
     rightTimer = null;
-    if (!running()) hold=false;
+    if (!running()) endHold();
     draw(); schedule();
     if (rotateTeam()) rightTimer = setTimeout(swap,interval());
   }
@@ -992,8 +1070,8 @@
       if (fixture !== id) {
         fixture=id;
         pagePaused.clear();
-        sectionPage.events=sectionPage.hth=0;
-        hold=false;
+        resetSections();
+        endHold();
         fixturePage=v.rightSide=v.bottomPage=v.bottomSide=statPage=0;
         release();
         v.drawRight();
@@ -1005,12 +1083,22 @@
   // 목록을 열어 선택한 경우에는 닫힘 이벤트가 restart를 호출한다. 버튼으로 바로 이동했을 때만 여기서 직접 호출한다.
   function pick(id) {
     if (!modes().includes(id)) return;
-    if (mode!==id) { sectionPage.events=sectionPage.hth=0; fixturePage=statPage=0; v.bottomPage=v.bottomSide=0; }
+    if (mode!==id) { resetSections(); fixturePage=statPage=0; v.bottomPage=v.bottomSide=0; }
     mode=id;
-    hold=false;
+    endHold();
     if (drawer.hidden) restart();
     else v.close();
   }
+  /** 점수 목록에서 고른 경기의 타구장 소식을 연다. */
+  v.showOther = id => {
+    // 보고 있는 경기는 타구장 소식에 없으므로 이벤트 패널을 연다.
+    if (!v.others.list().some(board => board.id === id)) return pick('events');
+    if (!modes().includes('others')) return;
+    mode='others';
+    resetSections();
+    otherId=id;
+    pick('others');
+  };
   function openChoices(keyboard) {
     if (!v.active() || drawer.dataset.kind==='settings') return;
     const list = document.createElement('div');
@@ -1068,19 +1156,24 @@
       closing.onfinish=()=>{ if (drawer.dataset.kind==='panels') v.close(); };
     },180);
   }
+  // 버튼 안을 다시 그리면 마우스가 가만히 있어도 pointerenter가 다시 온다. 같은 자리면 목록을 열지 않는다.
+  let hoverAt = '';
+  const pointerAt = e => e.clientX+','+e.clientY;
   select.onpointerenter = e => {
     keepChoices();
+    if (hoverAt===pointerAt(e)) return;
+    hoverAt=pointerAt(e);
     cancelHover();
     if (e.pointerType==='mouse') hoverTimer=setTimeout(()=>{
       if (select.matches(':hover') && !editing()) openChoices(false);
     },500);
   };
-  select.onpointerleave=leaveChoices;
+  select.onpointerleave=e=>{ if (hoverAt!==pointerAt(e)) hoverAt=''; leaveChoices(); };
   drawer.addEventListener('pointerenter',keepChoices);
   drawer.addEventListener('focusin',keepChoices);
   page.addEventListener('watch:drawer',keepChoices);
   drawer.addEventListener('pointerleave',leaveChoices);
-  select.onpointerdown=cancelHover;
+  select.onpointerdown=e=>{ hoverAt=pointerAt(e); cancelHover(); };
   select.onkeydown=e=>{
     if (e.key!=='ArrowDown') return;
     e.preventDefault();
@@ -1090,7 +1183,7 @@
   select.onclick=e=>{
     cancelHover();
     if (e.pointerType==='touch' || !e.detail) return openChoices(true);
-    const options=modes();
+    const options=modes().filter(hasContent);
     if (options.length) pick(options[(options.indexOf(mode)+1)%options.length]);
   };
   document.addEventListener('pointerdown', e => {
@@ -1100,8 +1193,26 @@
   window.watchFixtureUpdated = fresh => {
     if (!v.active()) return;
     v.drawRight();
-    if (fresh && running()) { sectionPage.events=0; hold=true; draw(); schedule(); }
+    if (fresh && running()) startHold('events');
     else update();
+  };
+  /** 선택되지 않은 점수판의 경기 응답이 들어왔을 때(fixture.js). fresh면 그 경기의 타구장 소식을 잠시 보여 준다. */
+  window.watchOtherUpdated = (board, fresh) => {
+    if (!v.active() || !v.others.list().includes(board)) return;
+    if (fresh && running()) startHold(board.id);
+    else if (content.dataset.other===String(board.id)) update();
+    else syncOthers();
+  };
+  let othersFrame;
+  // 점수판을 추가하거나 지우고, 점수나 이름을 직접 고쳤을 때(render.js render)도 점수 목록을 맞춘다.
+  window.syncWatchOthers = () => {
+    if (!v.active()) return;
+    cancelAnimationFrame(othersFrame);
+    othersFrame = requestAnimationFrame(() => {
+      // 보고 있던 경기가 지워졌거나 선택된 경기가 됐으면 패널부터 다시 정한다.
+      const shown = content.dataset.other;
+      if (shown && viewedOther(Number(shown))?.id !== Number(shown)) draw(); else syncOthers();
+    });
   };
   page.addEventListener('watch:layout',update);
   // 하단 선발의 팀 전환 버튼은 lineup.js가 직접 다시 그린다. 페이지 이름만 맞춘다.
@@ -1113,12 +1224,13 @@
   document.addEventListener('theme:colors-changed',update);
   document.addEventListener('events-panel:rendered',update);
   document.addEventListener('page:activated',() => {
-    if (!v.active()) { stopScroll(); release(); hold=false; clearTimeout(timer); clearTimeout(rightTimer); rightTimer=null; }
+    if (!v.active()) { stopScroll(); release(); endHold(); clearTimeout(timer); clearTimeout(rightTimer); rightTimer=null; }
     else restart();
   });
   document.addEventListener('settings:change',e => {
     const k=e.detail.category;
-    if (!k?.startsWith('watch')) return;
+    // 점수판과 배경, 피치 투명도는 하단 패널과 관계없으므로 다시 그리거나 전환 시간을 처음부터 세지 않는다.
+    if (!k?.startsWith('watch') || /^watch(Board|Alert|Video|PitchAlpha)/.test(k)) return;
     if (k==='watchAuto') paused=false;
     if (k==='watchLocation' && v.lineupAt('bottom') && !mode) mode='lineup_home';
     if (getSetting('watchAuto')==='on' && !cycle().includes(mode)) mode='';

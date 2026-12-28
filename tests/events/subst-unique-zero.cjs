@@ -3,6 +3,8 @@ const source=fs.readFileSync(path.resolve(__dirname,'../../js/panels/events-pane
 vm.runInContext(fs.readFileSync(path.resolve(__dirname,'../../js/core/event-time.js'),'utf8'),c);
 const editSource=fs.readFileSync(path.resolve(__dirname,'../../js/panels/event-hide.js'),'utf8');
 vm.runInContext(editSource.slice(editSource.indexOf('function evEditTimeKey('),editSource.indexOf('\n/**',editSource.indexOf('function evEditTimeKey('))),c);
+c.evSourceBoard=null;
+vm.runInContext(editSource.slice(editSource.indexOf('function evOtherSource('),editSource.indexOf('/** 창을 별도 창으로',editSource.indexOf('function evOtherSource('))),c);
 vm.runInContext(editSource.slice(editSource.indexOf('function evSubstMinute('),editSource.indexOf('window.evSubstCluster = evSubstCluster;')),c);
 const fixture={matchInfo:{fixtureId:1490540},homeLineup:{startXi:[{playerId:265898,name:'Alejandro Alvarado'}],substitutes:[{playerId:0,name:'D. Mimbang',nameKoLong:'David Mimbang',number:36}]},awayLineup:{startXi:[],substitutes:[]},events:[{type:'subst',side:'home',elapsed:58,playerId:265898,playerName:'Alejandro Alvarado',assistId:null,assistName:null}]};
 const run=d=>c.evPatchSubstEvents(d.events,1490540,d);const original=JSON.stringify(fixture);let patched=run(fixture)[0];assert.equal(patched.assistName,'D. Mimbang');assert.equal(patched.assistNameKoLong,'David Mimbang');assert.equal(patched.assistId,null);assert(c.evSubstHasUnlinkedId(patched,'assist'));assert.equal(c.evSubstEventKey(patched),c.evSubstEventKey(fixture.events[0]));assert.equal(JSON.stringify(fixture),original);

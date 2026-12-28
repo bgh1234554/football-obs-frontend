@@ -35,8 +35,7 @@
   // ── "경기 불러오기"에 머무르면 뜨는 점수판 목록 ─────────────────────────
 
   /** 불러올 곳이 선택된 점수판 하나뿐이면 목록을 띄우지 않는다. */
-  const hasChoice = () => !loadBtn.disabled && !document.body.classList.contains('watch-active')
-    && (boards.length > 1 || !boards.every(editing.isUnused));
+  const hasChoice = () => !loadBtn.disabled && (boards.length > 1 || !boards.every(editing.isUnused));
 
   /** 목록 한 줄. @param {string} mark 번호나 + 표시 @param {string} text @param {() => void} load 눌렀을 때 불러오는 동작 */
   function createChoice(mark, text, load) {
@@ -91,7 +90,10 @@
     heading.textContent = '불러올 점수판';
     menu.append(heading, ...boards.map(boardChoice));
     if (boards.length < MAX_BOARDS && !boards.some(editing.isUnused)) {
-      const add = createChoice('+', '새 점수판', loadSelectedFixtureToNewBoard);
+      const add = createChoice('+', '새 점수판', () => {
+        loadSelectedFixtureToNewBoard();
+        WatchView.closeSchedule?.(); // 같이보기에서는 불러오면 일정 확인을 닫는다
+      });
       add.classList.add('is-add');
       menu.append(add);
     }

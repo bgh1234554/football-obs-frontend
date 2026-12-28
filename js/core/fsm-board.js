@@ -3226,11 +3226,16 @@ function createScoreboardScaleControl(key, label) {
   control.dataset.scaleKey = key;
   control.innerHTML = `<label><span>${label}</span><output></output></label><div><input type="range" min="50" max="125" step="1" aria-label="${label}"><button type="button">초기화</button></div>`;
   const update = value => {
+    if (scoreboardScaleUsesWatch() && window.fsmScaleDrag) {
+      window.previewWatchBoardScale(Number(value));
+      control.querySelector('output').textContent = `${value}%`;
+      return;
+    }
     if (scoreboardScaleUsesWatch()) {
       // 같이보기 점수판 크기는 설정 저장 -> 같이보기 sync -> reapplyBoardScale(getBoardScale이 이 값을 읽음)로 바로 반영된다.
       setSetting('watchBoardScale', Number(value));
       syncScoreboardScaleControl(control.parentElement || control, key);
-      if (!window.fsmScaleDrag) syncAggQuickControls(currentFsmBoard());
+      syncAggQuickControls(currentFsmBoard());
       return;
     }
     const source = document.getElementById('boardScaleRange');
@@ -3276,7 +3281,9 @@ function finishScoreboardScaleDrag() {
   window.fsmScaleDrag = null;
   document.body.classList.remove('is-scaling-board');
   syncAggQuickControls(currentFsmBoard());
-  window.reapplyBoardScale?.();
+  // 같이보기 크기는 설정이 바뀌면 js/watch/settings.js가 배율을 다시 적용한다. 값이 그대로여도 미리보기는 지워야 한다.
+  if (drag.watchScale != null && drag.watchScale !== getSetting('watchBoardScale')) setSetting('watchBoardScale', drag.watchScale);
+  else window.reapplyBoardScale?.();
   persist();
 }
 window.addEventListener('pointerup', finishScoreboardScaleDrag);

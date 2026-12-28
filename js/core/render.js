@@ -483,6 +483,8 @@
     // 경기나 수동 입력이 없는 점수판을 빈 자리로 바꾸거나 되돌린다(board-editing.js).
     window.syncBoardSlots?.();
     window.syncBoardList?.();
+    window.syncWatchOthers?.();
+    window.syncOtherMatches?.();
     // 다음 프레임에도 이 render()가 다룬 점수판을 그린다(선택되지 않은 점수판을 withBoard로 그린 경우 포함).
     const renderedBoard = currentBoard();
     requestAnimationFrame(() => {
@@ -518,7 +520,8 @@
     });
   }
   // 이름 표시 방식, 크로마키, 교체 장수 같은 설정과 팀 닉네임은 선택된 점수판만 다시 그려지므로 나머지도 맞춘다.
-  document.addEventListener('settings:change', () => scheduleOtherBoardsRender());
+  // 같이보기 설정은 점수판 내용과 관계없다. 크기와 표시 여부는 js/watch/settings.js가 직접 맞춘다.
+  document.addEventListener('settings:change', event => { if (!event.detail?.category?.startsWith('watch')) scheduleOtherBoardsRender(); });
   document.addEventListener('team-nicknames:change', () => scheduleOtherBoardsRender());
   // 선택이 바뀌면 테마 탭 입력과 페이지 배경을 새로 선택한 점수판 값으로 맞춘다.
   document.addEventListener('board:selected', () => render());
@@ -924,12 +927,15 @@
     return effectiveSize;
   }
 
+  let noteLayoutPaused = false; // applyBoardScale이 점수판을 차례로 다시 그리는 중
+
   /**
    * 홈/어웨이 득점자 패널을 각각 독립적으로 자동 레이아웃하고
    * note-side 박스를 스코어보드 양 옆에 절대 위치로 고정시키는 통합 함수.
    */
   // 득점자 배치 결과 기록은 점수판마다 따로 둔다(board.noteLayoutStamp).
   function autoLayoutNotes() {
+    if (noteLayoutPaused) return;
     if (activeNoteEditor?.board === currentBoard()) return;
     // 1. 보드 높이 측정 — 아직 렌더되지 않으면 종료
     const boardEl = currentFsmBoard();
@@ -1279,17 +1285,24 @@
   function isBoardFullscreen() {
     return !!document.fullscreenElement || boardFullscreenMedia.matches;
   }
+  /** 점수판이 같이보기의 영상 자리에 놓이는지. */
+  function isWatchStage() {
+    return document.body.classList.contains('watch-active') && typeof getSetting === 'function';
+  }
   function getBoardScaleDefault() {
     return BOARD_SCALE_DEFAULTS[isBoardFullscreen() ? 'fullscreen' : 'windowed'];
   }
   function getBoardScale() {
-    // 같이보기는 영상 자리 폭에 맞춘 별도 점수판 크기(watchBoardScale)를 다른 화면의 배율처럼 그대로 쓴다.
-    // 공통 배율에 곱하지 않으므로 메뉴에 보이는 값과 실제 크기가 같다.
-    if (document.body.classList.contains('watch-active') && typeof getSetting === 'function') return getSetting('watchBoardScale');
-    return isBoardScaleAuto() && fittedBoardScale ? Math.min(fittedBoardScale, savedBoardScale()) : savedBoardScale();
+    const pct = isBoardScaleAuto() && fittedBoardScale ? Math.min(fittedBoardScale, savedBoardScale()) : savedBoardScale();
+    const from = window.fsmScaleDrag?.stageWidth; // 같이보기 경계를 끄는 중(startBoardStageResize)
+    return from ? Math.round(pct * Math.min(1, boardStageWrap.clientWidth / from) * 10) / 10 : pct;
   }
   /** 사용자가 정한(없으면 기본) 배율. 점수판이 여러 개면 자동 배율의 최댓값이 된다. */
   function savedBoardScale() {
+    // 같이보기는 영상 자리 폭에 맞춘 별도 점수판 크기(watchBoardScale)를 다른 화면의 배율처럼 쓴다.
+    // 공통 배율에 곱하지 않으므로 메뉴에 보이는 값과 실제 크기가 같다.
+    // 드래그하는 동안에는 저장하지 않고 놓을 때 한 번 저장한다(previewWatchBoardScale).
+    if (isWatchStage()) return window.fsmScaleDrag?.watchScale ?? getSetting('watchBoardScale');
     return (isBoardFullscreen() ? state.boardScaleFullscreen : state.boardScale) ?? getBoardScaleDefault();
   }
   function setBoardScaleValue(value) {
@@ -1305,6 +1318,7 @@
   // 두 줄도 같은 순서로 정하며, 배율이 줄마다 다르면 어색하므로 두 줄이 모두 들어가는 하나의 배율을 쓴다.
   // 두 줄의 마지막 단계도 60%에 안 들어가면 60%로 놓고 득점자 글자만 더 줄인다. 직접 정한 배율은 그대로 두고 이름과 줄 수만 정한다.
   const BOARD_SCALE_MIN = 60;
+  const WATCH_BOARD_SCALE_MIN = 50; // 같이보기는 점수판 자리가 화면 폭의 80%쯤이라 조금 더 줄인다
   let fittedBoardScale = null;
   let boardFit = null;               // 지금 적용한 배치 { pct, level, minPx, rows }
   // 이름을 줄이는 단계. 0 설정대로, 1 팀 이름을 짧게, 2 득점자 이름도 짧게. 화면 표시만 바꾸고 state는 그대로 둔다.
@@ -1332,6 +1346,8 @@
   let boardScaleFitCount = 0;        // 한 프레임 안에서 자동 배율을 다시 정한 횟수
   const BOARD_SCALE_FIT_LIMIT = 8;
   function isBoardScaleAuto() {
+    // 같이보기의 점수판 크기는 직접 정해도 최댓값으로만 쓴다. 영상 자리 폭을 넘으면 옆의 명단에 가려진다.
+    if (isWatchStage()) return boards.length > 1;
     return boards.length > 1 && !state.boardScalePinned?.[isBoardFullscreen() ? 'fullscreen' : 'windowed'];
   }
   /** 이 배율에서 줄마다 점수판과 득점자가 화면 폭에 들어가는지. 득점자는 점수판과 같은 비율로 줄이되 최소 크기를 지킨다. ratio는 반올림 여유다. */
@@ -1348,8 +1364,8 @@
   function fitBoards() {
     const max = savedBoardScale();
     const staged = stagedBoards();
-    if (staged.length < 2 || document.body.classList.contains('watch-active')) return { pct: max, level: 0, minPx: NOTE_MIN_SCREEN_PX, rows: 1 };
-    const min = isBoardScaleAuto() ? Math.min(max, BOARD_SCALE_MIN) : max;
+    if (staged.length < 2 || !boardStageWrap.clientWidth) return { pct: max, level: 0, minPx: NOTE_MIN_SCREEN_PX, rows: 1 };
+    const min = isBoardScaleAuto() ? Math.min(max, isWatchStage() ? WATCH_BOARD_SCALE_MIN : BOARD_SCALE_MIN) : max;
     const half = Math.ceil(staged.length / 2);
     const plans = [[staged], [staged.slice(0, half), staged.slice(half)]]
       .flatMap(rows => [[0, NOTE_MIN_SCREEN_PX], [1, NOTE_MIN_SCREEN_PX], [1, NOTE_TIGHT_SCREEN_PX], [2, NOTE_MIN_SCREEN_PX], [2, NOTE_TIGHT_SCREEN_PX]]
@@ -1384,13 +1400,10 @@
     boardFit = fit;
     boardNoteMin = fit.minPx;
     fittedBoardScale = isBoardScaleAuto() ? fit.pct : null;
-    if (boardNameLevel !== fit.level) {
-      boardNameLevel = fit.level;
-      applyingBoardScale = true;
-      try { forEachStagedBoard(() => window.fsmBoardRender?.()); } finally { applyingBoardScale = false; }
-      ['teamName', 'scorer'].forEach(syncSwitchUi);
-    }
-    applyBoardScale(getBoardScale());
+    const renamed = boardNameLevel !== fit.level;
+    boardNameLevel = fit.level;
+    applyBoardScale(getBoardScale(), renamed);
+    if (renamed) ['teamName', 'scorer'].forEach(syncSwitchUi);
   }
   /** 득점자나 점수판 폭이 바뀐 뒤 배율과 이름 단계를 다시 정한다. 화면에 그려지기 전에 한 번만 실행한다. */
   function scheduleBoardScaleFit() {
@@ -1398,7 +1411,7 @@
     boardScaleFitQueued = true;
     queueMicrotask(() => {
       boardScaleFitQueued = false;
-      if (applyingBoardScale || boards.length < 2 || window.fsmScaleDrag || document.body.classList.contains('watch-active')) return;
+      if (applyingBoardScale || boards.length < 2 || window.fsmScaleDrag) return;
       const next = fitBoards();
       if (boardFit && next.pct === boardFit.pct && next.level === boardFit.level && next.minPx === boardFit.minPx) { boardFit = next; return; }
       // 점수판 폭도 배율에 따라 1px쯤 달라진다. 그래서 두 배율을 오가더라도 화면을 멈추지 않고 이 프레임에서는 그친다.
@@ -1579,7 +1592,8 @@
    * @param {number} pct 사용자가 선택한 백분율 배율.
    * @returns {void} 미리보기 배치 및 배율 컨트롤을 갱신한다.
    */
-  function applyBoardScale(pct){
+  /** @param {number} pct 배율(%) @param {boolean} [rerender] 이름 길이처럼 점수판 내용도 바뀌어 모든 점수판을 다시 그려야 하는지 */
+  function applyBoardScale(pct, rerender = false){
     // 종료·초기화 시 남은 미리보기가 최종 배율을 다시 덮어쓰지 않게 한다.
     if (boardScaleInputFrame !== null) {
       cancelAnimationFrame(boardScaleInputFrame);
@@ -1588,14 +1602,16 @@
     const s = boardScaleFactor(pct);
     appliedBoardScale = s;
     // 드래그 중에는 기존 배치를 확대하고, 놓으면 글자와 이미지의 실제 배치 크기를 바꾼다.
+    // 확대의 기준은 드래그를 시작할 때의 zoom 그대로다. zoom을 바꾸면 모든 점수판의 글자를 다시 재느라 시작할 때 멈춘다.
     const preview = Boolean(window.fsmScaleDrag);
-    const zoom = preview ? 1 : s;
-    const transform = preview ? `scale(${s})` : '';
-    const resized = stagedBoards().filter(({ root }) => {
+    const staged = stagedBoards();
+    const resized = staged.filter(({ root }) => {
       root.style.transition = 'none';
       // 브라우저는 zoom을 소수 여섯 자리로 저장한다. 그대로 비교하면 0.5599999 같은 배율(터치 전술판)이 매번 바뀐 것으로
       // 보여 교체 장수가 있을 때 fsmBoardRender와 서로 끝없이 부른다.
-      const layoutChanged = Math.abs(Number(root.style.zoom || 1) - zoom) > 1e-5;
+      const current = Number(root.style.zoom || 1), zoom = preview ? current : s;
+      const transform = preview ? `scale(${s / current})` : '';
+      const layoutChanged = Math.abs(current - zoom) > 1e-5;
       if (layoutChanged) {
         root.style.zoom = String(zoom);
         root.style.translate = '';
@@ -1608,15 +1624,17 @@
     });
     const outermost = !applyingBoardScale;
     applyingBoardScale = true;
-    try { resized.forEach(item => withBoard(item, () => {
+    // 점수판이 여러 개면 아래에서 모두 새 배율이 된 뒤 득점자를 한 번에 맞추므로, 하나씩 그리는 동안에는 건너뛴다.
+    noteLayoutPaused = !preview && staged.length > 1;
+    try { (rerender ? staged : resized).forEach(item => withBoard(item, () => {
       const board = currentFsmBoard();
       if (board) positionNoteSides(board, board.querySelector('.scoreboard-main'));
       // 글자가 새 배율의 실제 크기로 다시 그려지므로 시계 숫자와 팀 이름의 세로 가운데도 다시 맞춘다.
       if (board?.classList.contains('fsm-board')) { window.syncFsmTimerInk?.(board); window.syncFsmNameInk?.(board); }
       // 교체 장수 점은 점수판 배율 x 화면 배율의 화면 픽셀 정수로 크기를 맞추므로 배율이 바뀌면 다시 계산한다.
       // 그대로 두면 4.5px처럼 소수 크기가 돼 같은 기둥 안에서 점마다 4px/5px로 다르게 그려진다.
-      if (board?.classList.contains('fsm-board') && window.fsmSubsVisible?.()) window.fsmBoardRender?.();
-    })); } finally { if (outermost) applyingBoardScale = false; }
+      if (rerender || board?.classList.contains('fsm-board') && window.fsmSubsVisible?.()) window.fsmBoardRender?.();
+    })); } finally { noteLayoutPaused = false; if (outermost) applyingBoardScale = false; }
     syncBoardStageHeight();
     if(boardScaleLabel) boardScaleLabel.textContent = pct;
     if(boardScaleRange) boardScaleRange.value = pct;
@@ -1625,7 +1643,7 @@
       control.querySelector('output').textContent = `${pct}%`;
     });
     // 배율이 바뀌면 한 줄에 놓을 수 있는지와 득점자가 나눠 쓸 폭도 바뀐다. 한 점수판만 다시 맞추면 글자 크기가 어긋난다.
-    if (!preview && stagedBoards().length > 1) autoLayoutStagedNotes();
+    if (!preview && staged.length > 1) autoLayoutStagedNotes();
     syncBoardPosition();
     syncBoundaryPixelGrids();
   }
@@ -1850,6 +1868,7 @@
   const boardNoteObserver = window.ResizeObserver ? new ResizeObserver(entries => {
     // 같이보기로 전환하면 점수판 자체는 그대로여도 득점자를 배치할 전체 폭이 바뀐다.
     const all = entries.some(entry => entry.target === boardStageWrap);
+    if (window.fsmScaleDrag?.stageWidth) { if (all) previewBoardScale(); return; }
     const changed = all ? stagedBoards() : new Set(entries.map(entry => boardOfNode(entry.target)));
     changed.forEach(board => runForBoard(board, autoLayoutNotesOnResize));
   }) : null;
@@ -1905,19 +1924,33 @@
   });
 
   // [이벤트 등록] 배율 슬라이더 및 리셋 버튼
-  boardScaleRange?.addEventListener('input', e=>{
-    setBoardScaleValue(Number(e.target.value));
-    if (!window.fsmScaleDrag) {
-      applyBoardScale(getBoardScale());
-      return;
-    }
-    // 드래그 입력이 몰려도 프레임마다 최신 배율만 미리보기로 반영한다.
+  /** 드래그 입력이 몰려도 프레임마다 최신 배율만 미리보기로 반영한다. */
+  function previewBoardScale() {
     if (boardScaleInputFrame !== null) return;
     boardScaleInputFrame = requestAnimationFrame(() => {
       boardScaleInputFrame = null;
       applyBoardScale(getBoardScale());
     });
+  }
+  boardScaleRange?.addEventListener('input', e=>{
+    setBoardScaleValue(Number(e.target.value));
+    if (window.fsmScaleDrag) previewBoardScale();
+    else applyBoardScale(getBoardScale());
   });
+  /**
+   * 같이보기 경계를 끄는 동안 점수판 여러 개를 줄어든 폭만큼 미리 줄여 보여 준다. 폭이 바뀔 때마다 줄 수와 득점자를 다시 맞추면
+   * 화면이 끊긴다. 놓으면 finishScoreboardScaleDrag가 한 번 맞춘다.
+   */
+  window.startBoardStageResize = () => {
+    if (stagedBoards().length < 2 || !boardStageWrap.clientWidth) return;
+    startScoreboardScaleDrag(null);
+    window.fsmScaleDrag.stageWidth = boardStageWrap.clientWidth;
+  };
+  /** 같이보기 점수판 크기를 드래그하는 동안의 미리보기. 저장은 finishScoreboardScaleDrag(fsm-board.js)가 한다. */
+  window.previewWatchBoardScale = value => {
+    window.fsmScaleDrag.watchScale = value;
+    previewBoardScale();
+  };
   boardScaleRange?.addEventListener('change', () => persist());
 
   $('boardScaleReset')?.addEventListener('click', ()=>{

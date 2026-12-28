@@ -439,6 +439,7 @@ async function verifyBoardEditing(page,requests){
  await row(0,'.fixture-id-copy').click();await row(1,'.fixture-copy-btn').click();
  assert.deepEqual([await page.evaluate(()=>copied),(await read()).selected],[['990001','990002'],2]);
  // 줄의 새로고침은 선택을 바꾸지 않고 그 경기만 조회하며 그 줄만 대기한다.
+ await page.evaluate(()=>{boards.forEach(board=>{board.poll.refreshUntil=0;});syncForceRefreshButtons();});
  requests.length=0;await row(0,'.board-row-refresh').click();await frame();
  assert.deepEqual([(await read()).selected,requests.map(url=>String(url).match(/\d{6}/)?.[0]),await row(0,'.board-row-refresh').isDisabled(),await row(1,'.fixture-poll-refresh').isDisabled()],[2,['990001'],true,false]);
  // 일정 위젯이 다른 경기를 보여 주고 있어도 메뉴에는 그 점수판에 불러온 경기 ID가 남는다.
@@ -452,11 +453,11 @@ async function verifyBoardEditing(page,requests){
  const borders=()=>page.evaluate(()=>['.is-selected',':not(.is-selected)'].flatMap(name=>{const mark=document.querySelector('.board-mark'+name);return [getComputedStyle(mark,'::before').opacity,getComputedStyle(mark.querySelector('.board-mark-tag')).opacity];}));
  await page.evaluate(()=>activatePage('schedule'));await frame();assert.deepEqual(await borders(),['1','1','0','0']);
  await page.evaluate(()=>activatePage('main-big'));await frame();assert.deepEqual(await borders(),['0','0','0','0']);
- // 마지막 조회 상태와 새로고침 버튼은 선택된 줄을 따라다니고, 목록을 숨기는 같이보기와 점수판 하나에서는 원래 자리로 돌아온다.
+ // 마지막 조회 상태와 새로고침 버튼은 선택된 줄을 따라다니고, 점수판 하나에서는 원래 자리로 돌아온다.
  const strip=()=>page.evaluate(()=>{const wrap=document.getElementById('fixture-inline-wrap');const home=wrap.closest('.board-row');return [home?[...boardList.children].indexOf(home)+1:0,document.querySelectorAll('#fixture-inline-wrap').length];});
  assert.deepEqual(await strip(),[2,1]);
- await page.evaluate(()=>activatePage('watch'));assert.deepEqual(await strip(),[0,1]);
- assert.equal(await page.evaluate(()=>getComputedStyle(document.querySelector('.board-list-card')).display),'contents','같이보기 메뉴에서는 목록 카드가 칸을 차지하지 않는다.');
+ // 같이보기에서도 같은 목록을 쓰고, (+)는 화면을 떠나지 않고 그 안의 일정 확인을 연다.
+ await page.evaluate(()=>activatePage('watch'));assert.deepEqual(await strip(),[2,1]);
  await page.evaluate(()=>activatePage('main-big'));assert.deepEqual(await strip(),[2,1]);
  if(!await page.evaluate(()=>document.body.classList.contains('sidebar-open')))await page.locator('#tabsBar').click();
  await page.keyboard.down('Control');await row(0,'.board-row-main').click();await page.keyboard.up('Control');

@@ -66,6 +66,7 @@
   document.getElementById('open-fixture-overlay')?.addEventListener('click', () => {
     if (document.body.classList.contains('watch-active')) closeSidebar();
   });
+  window.closeSidebar = closeSidebar; // 메뉴의 점수판 추가(board-editing.js)가 같이보기 일정 확인을 열기 전에 부른다
   closeBtn.addEventListener('click', closeSidebar);
   backdrop.addEventListener('click', closeSidebar);
   document.addEventListener('controls:visibility', e => { if (e.detail.hidden) closeSidebar(); });

@@ -107,6 +107,7 @@ body.board-marquee-active { user-select: none; }
 .board-row-refresh .lp-force-refresh-label, .board-row-refresh.is-cooldown svg { display: none; }
 .board-row-sub { display: flex; align-items: center; gap: 4px; white-space: nowrap; min-height: 22px; padding: 0 8px 6px 33px; font-size: 12px; color: var(--ui-text, #e2e8f0); }
 .board-row.is-slot { padding-bottom: 5px; }
+body:is(:not(.watch-active), .wt-menu-top) .board-row.is-selected .board-row-sub > button { display: none; }
 .board-row-sub .is-live { color: #22c55e; font-weight: 700; }
 :root[data-ui-mode="light"] .board-row-sub .is-live { color: #15803d; }
 /* 선택된 줄 안의 조회 상태 (hamburger-nav.css의 한 줄 배치를 줄 안에 맞춘다) */
@@ -141,9 +142,36 @@ body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sideba
 .board-pick-preview, .board-pick-preview * { animation: none !important; transition: none !important; }
 .board-pick-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* 같이보기에는 목록 카드가 없으므로 안의 경기 카드만 원래 자리에 놓는다. */
-body.watch-active .sidebar-body .board-list-card:has(.board-list) { display: contents; }
-body.watch-active :is(.board-list-head, .board-list, .board-picker) { display: none; }
+/* 같이보기의 하단 메뉴는 가로로 넓고 낮아 점수판을 한 줄로 나란히 둔다. 왼쪽 위 버튼으로 연 메뉴(body.wt-menu-top)는 다른 화면과 같다.
+   점수판이 하나면 목록 없이 경기 ID 줄 오른쪽에 추가 버튼만 둔다. 경기 ID 줄도 없으면 버튼 앞에 '점수판 1/4'를 적는다. */
+body.watch-active:not(.wt-menu-top) .sidebar-body .board-list-card {
+  display: flex; flex-direction: row; align-items: stretch; order: 2; grid-column: 1 / -1; gap: 6px; min-width: 0; padding: 0; border: 0; background: none;
+}
+body.watch-active:not(.wt-menu-top) .board-list-card > .fixture-inline { flex: 1; }
+body.watch-active:not(.wt-menu-top, .wt-short) .sidebar-nav:has(.board-list:not([hidden])) { width: min(1240px, var(--wt-bw)); left: max(0px, calc(var(--wt-bw) - 1240px)); }
+body.watch-active:not(.wt-menu-top) .board-list { flex: 1; flex-direction: row; min-width: 0; }
+body.watch-active:not(.wt-menu-top) .board-row { flex: 1 1 0; min-width: 0; }
+body.watch-active:not(.wt-menu-top) .board-list-head { order: 3; justify-content: center; gap: 4px; padding: 0; }
+body.watch-active:not(.wt-menu-top) .board-list-card:not(:has(> .fixture-inline.is-empty)) .board-list-head > span, body.watch-active:not(.wt-menu-top) .board-list-card:has(.board-list:not([hidden])) .board-list-head > span { display: none; }
+body.watch-active:not(.wt-menu-top) .board-list-card:has(> .fixture-inline.is-empty):not(:has(.board-list:not([hidden]))) .board-list-head { flex-direction: row; gap: 10px; margin-left: auto; }
+body.watch-active:not(.wt-menu-top) .board-list-head .board-refresh-all { margin: 0; }
+/* 메뉴 버튼 공통 규칙(watch.css)의 배경과 테두리가 카드 안 버튼에는 겹치지 않게 한다. */
+body.watch-active:not(.wt-menu-top) .sidebar-body .board-row button:is(:hover, :focus-visible):not(.board-row-remove) { background: none !important; color: inherit !important; }
+body.watch-active:not(.wt-menu-top) .board-row-main { padding: 6px 8px 1px; }
+body.watch-active:not(.wt-menu-top) .board-row-sub { min-height: 20px; padding-bottom: 4px; }
+/* 낮은 칸이라 선택된 카드도 나머지와 같은 두 줄로 두고 조회 상태 칸은 뺀다. */
+body.watch-active:not(.wt-menu-top) .sidebar-body .board-row > .fixture-inline { display: none !important; }
+/* 하단이 낮으면(wt-short) 버튼 두 줄 오른쪽에 점수판을 한 줄짜리 2 x 2로 둔다. */
+body.watch-active.wt-short:not(.wt-menu-top) .sidebar-body .board-list-card { grid-area: 1 / 6 / 3 / 7; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-list:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-row { display: grid; align-items: center; max-width: none; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-row-main { padding: 0 7px; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-row-sub { display: none; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-list-card:has(.board-list:not([hidden])) .board-list-head { flex-direction: column; }
+body.watch-active:not(.wt-menu-top, .wt-short) .board-row-title { font-size: 15px; }
+body.watch-active:not(.wt-menu-top, .wt-short) .board-row-sub { font-size: 13px; }
+body.watch-active.wt-short:not(.wt-menu-top) .board-row-remove { top: calc(50% - 11px); }
+@media (pointer: coarse) { body.watch-active .board-picker { display: none; } }
 
 /* 일정 확인: 불러온 경기의 점수판 번호와 '경기 불러오기'에 머무르면 뜨는 버튼 (js/core/board-schedule.js) */
 #games-list game-item[data-board-number]::before {

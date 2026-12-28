@@ -78,6 +78,7 @@
   <script src="https://code.jquery.com/jquery-4.0.0.min.js" integrity="sha256-OaVG6prZf4v69dPg6PhVattBXkcOWQB62pdZ3ORyrao=" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="css/core/event-icons.css">
 <link rel="stylesheet" href="css/core/appearance.css">
+<link rel="stylesheet" href="css/panels/other-matches-panel.css">
 <link rel="stylesheet" href="css/watch.css">
 </head>
 <body>
@@ -776,6 +777,10 @@
                   <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeEvents" checked/><span class="sp-switch-slider"></span></span>
                   <span class="sp-mini-toggle-label">이벤트</span>
                 </label>
+                <label class="sp-mini-toggle-item" title="함께 띄운 다른 점수판의 경기 이벤트">
+                  <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeOthers"/><span class="sp-switch-slider"></span></span>
+                  <span class="sp-mini-toggle-label">타구장 소식</span>
+                </label>
                 <label class="sp-mini-toggle-item" title="홈팀 교체 명단">
                   <span class="sp-switch sp-switch-mini"><input type="checkbox" data-settings-cat="statCycleModeBenchHome" checked/><span class="sp-switch-slider"></span></span>
                   <span class="sp-mini-toggle-label">홈 교체</span>
@@ -1277,6 +1282,7 @@
             <div data-team-fixtures-panel style="display:none"></div>
             <div data-hth-panel style="display:none"></div>
             <div data-events-panel style="display:none"></div>
+            <div data-other-matches-panel style="display:none"></div>
             <div data-bench-home-panel style="display:none"></div>
             <div data-bench-away-panel style="display:none"></div>
             <div data-match-info-panel style="display:none"></div>
@@ -1295,6 +1301,7 @@
           <div class="lp lp-events-s">
             <div data-team-fixtures-panel style="display:none"></div>
             <div data-events-panel></div>
+            <div data-other-matches-panel style="display:none"></div>
             <div data-scoreaxis-standings-panel style="display:none"></div>
             <div data-hth-panel style="display:none"></div>
           </div>
@@ -1829,6 +1836,7 @@
 <script src="js/panels/event-hide.js"></script>
 <script src="js/panels/hth-panel.js"></script>
 <script src="js/panels/team-fixtures-panel.js"></script>
+<script src="js/panels/other-matches-panel.js"></script>
 <script src="js/panels/stats-panel.js"></script>
 <script src="js/panels/stat-cycle.js"></script>
 <script src="js/tactics/tactics-timeline.js"></script>
@@ -1844,6 +1852,7 @@
 <script src="js/watch/layout.js"></script>
 <script src="js/watch/settings.js"></script>
 <script src="js/watch/lineup.js"></script>
+<script src="js/watch/others.js"></script>
 <script src="js/watch/panels.js"></script>
 <script src="js/watch/schedule.js"></script>
 <script src="js/sidebar/sidebar.js"></script>
@@ -1863,6 +1872,7 @@
   css/lineup/lineup-manual.css     — 수동 입력 모달 + 그리드 모드, 전술판 선수 이름 모달
   css/player/player-menu.css       — 선수 컨텍스트 메뉴, ID 연결 팝업
   css/player/player-search.css     — 선수 검색 후보 선택기
+  css/panels/other-matches-panel.css — 타구장 소식 패널과 경기 한 줄(같이보기 공용)
   css/panels/hth-panel.css         — 상대전적 패널, 대시보드 뷰 패널 모드 버튼
   css/panels/team-fixtures-panel.css — 최근·예정 경기 패널
   css/settings-popup.css           — 설정 모달 (사이드바 톱니버튼, 백드롭, 토글 스위치, 확장 섹션)
@@ -1924,6 +1934,7 @@
   js/panels/hth-panel.js           — 상대전적 패널 렌더 (/api/hth 호출 + lp-stat/lp-events-s 연동)
   js/panels/team-fixtures-panel.js — 양 팀 최근·예정 경기 패널 (팀별 요청 공유, 늦은 응답 폐기)
   js/panels/stats-panel.js         — 경기 스탯 패널 렌더 (lp-stat + lp-stat-s, 페이지네이션 + 자동 스와이프)
+  js/panels/other-matches-panel.js — 타구장 소식: 함께 띄운 다른 점수판의 점수와 이벤트 (같이보기 공용)
   js/panels/stat-cycle.js          — 카메라 뷰 lp-stat 패널 사이클 (스탯/이벤트/HTH/교체 명단/순위표 + 자동 전환)
   js/tactics/tactics-timeline.js   — 전술판 타임라인 패널 (교체/퇴장 기반 시간대별 라인업 시뮬레이션)
   js/core/fsm-board.js             — FSM 점수판 (리그별 테마 매핑/적용, 폭·팀명 맞춤, 합계 점수, 승부차기)

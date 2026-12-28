@@ -723,11 +723,11 @@ const root = path.resolve(__dirname, '../..');
         const iconCenters = [await centerX(cycleButton.locator('svg')), await centerX(choices.locator('svg').first())];
         assert(Math.abs(iconCenters[0] - iconCenters[1]) < 1, JSON.stringify(iconCenters));
         assert(await choices.locator('button').count() > 1);
-        const modeOrder = ['stats', 'events', 'bench_home', 'bench_away', 'injuries', 'hth', 'fixtures', 'match_info'];
+        const modeOrder = ['stats', 'events', 'others', 'bench_home', 'bench_away', 'injuries', 'hth', 'fixtures', 'match_info'];
         const availableModes = await page.evaluate(() => lpStatAvailableModes());
         assert.deepEqual(availableModes, modeOrder.filter(mode => availableModes.includes(mode)));
         assert.deepEqual(await page.locator('.sp-panel-mode-toggles input').evaluateAll(inputs => inputs.map(input => input.dataset.settingsCat)),
-          ['statCycleModeStats', 'statCycleModeEvents', 'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeInjuries', 'statCycleModeHth', 'statCycleModeTeamFixtures', 'statCycleModeMatchInfo']);
+          ['statCycleModeStats', 'statCycleModeEvents', 'statCycleModeOthers', 'statCycleModeBenchHome', 'statCycleModeBenchAway', 'statCycleModeInjuries', 'statCycleModeHth', 'statCycleModeTeamFixtures', 'statCycleModeMatchInfo']);
         assert.equal(await choices.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
         await choices.getByRole('button', { name: '이벤트', exact: true }).click();
         assert.equal(await page.evaluate(() => _lpStatCycle.mode), 'events');
