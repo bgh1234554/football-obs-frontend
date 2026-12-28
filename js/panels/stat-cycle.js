@@ -141,8 +141,14 @@ function _lpStatPageCount() {
   return Number(panel.querySelector('.st-controls')?.dataset.pages) || 1;
 }
 
-/** lp-stat 안의 이벤트/상대전적 패널 스크롤 컨테이너 */
-function _lpEventsScrollEl(mode = 'events') {
+// 대시보드 뷰 왼쪽 위 패널(.lp-events-s)의 페이지 상태는 'small_events'처럼 앞에 붙여 카메라 뷰와 구분한다.
+const _LP_SMALL_PREFIX = 'small_';
+const _lpIsSmallKey = key => key.startsWith(_LP_SMALL_PREFIX);
+const _lpBaseMode = key => _lpIsSmallKey(key) ? key.slice(_LP_SMALL_PREFIX.length) : key;
+
+/** 카메라 뷰(.lp-stat) 또는 대시보드 뷰(small_*) 패널의 목록 컨테이너 */
+function _lpEventsScrollEl(key = 'events') {
+  const mode = _lpBaseMode(key);
   let panelSelector = '[data-events-panel]';
   if (mode === 'fixtures') panelSelector = '[data-team-fixtures-panel]';
   if (mode === 'hth') panelSelector = '[data-hth-panel]';
@@ -151,7 +157,7 @@ function _lpEventsScrollEl(mode = 'events') {
   if (mode === 'bench_away') panelSelector = '[data-bench-away-panel]';
   if (mode === 'match_info') panelSelector = '[data-match-info-panel]';
   if (mode === 'injuries') panelSelector = '[data-injury-cycle-panel]';
-  const panel = document.querySelector(`.lp-stat ${panelSelector}`);
+  const panel = document.querySelector(`${_lpIsSmallKey(key) ? '.lp-events-s' : '.lp-stat'} ${panelSelector}`);
   if (mode === 'bench_home' || mode === 'bench_away') return panel?.querySelector('.bc-body') || null;
   if (mode === 'match_info') return panel?.querySelector('.mi-body') || null;
   if (mode === 'injuries') return panel?.querySelector('.ic-body') || null;
@@ -401,7 +407,7 @@ function _lpStartListScroll(intervalMs, mode, _retryCount = 0, options = {}) {
   });
 }
 // ─── 목록 패널 페이지 전환 ─────────────────────────────────────────────────
-// 큰 카메라 뷰는 같은 경기의 폴링으로 목록이 교체되어도 페이지와 남은 타이머를 유지한다.
+// 카메라 뷰와 대시보드 뷰는 같은 경기의 폴링으로 목록이 교체되어도 페이지와 남은 타이머를 유지한다.
 // 행 높이가 서로 다르므로 고정 행 수로 자르면 교체나 긴 경기 정보가 다음 화면에 걸칠 수 있다.
 // 위쪽 버튼은 패널 종류만 고정한다. 아래쪽 버튼은 해당 목록의 페이지 이동만 멈춘다.
 
@@ -412,14 +418,15 @@ function _lpStartListScroll(intervalMs, mode, _retryCount = 0, options = {}) {
  */
 const _lpPausedPages = new Set();
 /**
- * 카메라 뷰 순환 패널용 페이지 조작부를 만든다. 스탯 패널과 같은 stPageControls()를 쓰고,
+ * 순환 패널용 페이지 조작부를 만든다. 스탯 패널과 같은 stPageControls()를 쓰고,
  * 일시정지 버튼만 _lpPausedPages에 연결한다.
  *
  * 참고:
  *   - 일시정지를 바꾸면 지금 보이는 패널일 때만 _lpAutoStart()로 남은 타이머를 다시 잡는다.
+ *     대시보드 뷰의 타이머는 small-panel-cycle.js가 다시 잡는다.
  *   - 이전/다음 버튼의 동작은 호출자가 onclick을 덮어써서 정한다.
  *
- * @param {string} mode 조작부가 속한 패널 모드(events, hth, fixtures, injuries).
+ * @param {string} mode 조작부가 속한 패널 모드(events, hth, fixtures, injuries, small_events 등).
  * @param {number} index 현재 페이지(0부터).
  * @param {number} count 전체 페이지 수.
  * @param {(index:number)=>void} select 페이지를 고를 때 부를 함수.
@@ -429,12 +436,13 @@ function lpCycleControls(mode,index,count,select) {
   return stPageControls(index,count,select,paused=>{
     if (paused) _lpPausedPages.add(mode);
     else _lpPausedPages.delete(mode);
-    if (_lpStatCycle.mode===mode) _lpAutoStart();
+    if (_lpIsSmallKey(mode)) window.smallPanelCycle?.restart();
+    else if (_lpStatCycle.mode===mode) _lpAutoStart();
   },_lpPausedPages.has(mode));
 }
 
 /**
- * 이벤트·상대전적의 페이지 상태.
+ * 이벤트·타구장 소식·상대전적의 페이지 상태. small_*은 대시보드 뷰의 같은 패널이다.
  *   index   - 지금 보여 주는 페이지(0이 최신).
  *   reverse - 신규 이벤트 직후 오래된 페이지에서 최신 페이지로 거꾸로 읽는 중인지.
  * _lpRenderPages()가 list, nav, rows, pages, observer를 채운다. 목록 요소가 바뀌면 다시 만든다.
@@ -442,7 +450,10 @@ function lpCycleControls(mode,index,count,select) {
 const _lpPages = {
   events: { index: 0, reverse: false },
   others: { index: 0 },
-  hth: { index: 0 }
+  hth: { index: 0 },
+  small_events: { index: 0, reverse: false },
+  small_others: { index: 0 },
+  small_hth: { index: 0 }
 };
 
 /**
@@ -486,15 +497,16 @@ function _lpMeasurePages(rows, height, gap, uniform = false) {
  * 사용자가 이전/다음 버튼이나 더보기로 페이지를 고른 경우.
  * 거꾸로 읽기와 신규 이벤트 대기를 끝내고, 고른 페이지부터 전환 타이머를 처음부터 다시 잡는다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode _lpPages의 키.
  * @param {number} index 보여 줄 페이지. 범위 밖이면 _lpRenderPages()가 보정한다.
  */
 function _lpSelectPage(mode, index) {
   const state = _lpPages[mode];
   state.index = index;
   state.reverse = false;
-  _lpAuto.pendingNewEventHoldMs = null;
   _lpRenderPages(mode);
+  if (_lpIsSmallKey(mode)) { window.smallPanelCycle?.pageSelected(); return; }
+  _lpAuto.pendingNewEventHoldMs = null;
   _lpAutoStart();
 }
 
@@ -512,12 +524,13 @@ function _lpSelectPage(mode, index) {
  *
  * 참고:
  *   - 숨은 패널(clientHeight 0)은 측정하지 않는다. 패널이 보이면 다시 불린다.
- *   - 이 함수는 타이머를 만들지 않는다. 전환 예약은 _lpSchedulePage()가 맡는다.
+ *   - 이 함수는 타이머를 만들지 않는다. 전환 예약은 _lpSchedulePage()(대시보드 뷰는 small-panel-cycle.js)가 맡는다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode _lpPages의 키.
  */
 function _lpRenderPages(mode) {
   const state = _lpPages[mode];
+  const isHth = _lpBaseMode(mode) === 'hth';
   const list = _lpEventsScrollEl(mode);
   if (!state) return;
   if (!list?.matches('.ev-list')) {
@@ -543,23 +556,23 @@ function _lpRenderPages(mode) {
     nav.children[2].onclick = () => _lpSelectPage(mode,state.index + 1);
     // 글자 크기, 표시 영역과 경기 정보 줄바꿈이 바뀔 때만 다시 나눈다.
     state.observer = new ResizeObserver(() => {
-      if (list.isConnected && list.closest('.lp-stat') && list.clientHeight) _lpRenderPages(mode);
+      if (list.isConnected && list.closest('.lp-stat, .lp-events-s') && list.clientHeight) _lpRenderPages(mode);
     });
     state.observer.observe(list);
     state.rows.forEach(row => state.observer.observe(row));
   }
   const {rows,nav} = state;
   // 상대전적은 아래에서 행 간격을 직접 정한다. 이전 계산값이 다음 측정의 기준이 되지 않게 지운다.
-  if (mode === 'hth') list.style.removeProperty('row-gap');
+  if (isHth) list.style.removeProperty('row-gap');
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   // 행의 화면 좌표와 같은 단위로 간격도 환산해야 OBS 배율을 줄여도 마지막 행이 잘리지 않는다.
   const height = list.getBoundingClientRect().height;
-  const pages = _lpMeasurePages(rows,height,gap * height / list.clientHeight,mode === 'hth');
+  const pages = _lpMeasurePages(rows,height,gap * height / list.clientHeight,isHth);
   state.pages = pages;
   state.index = Math.min(Math.max(0,state.index),Math.max(0,pages.length - 1));
   const visible = new Set(pages[state.index]);
   // 짧은 마지막 페이지는 그대로 두고, 한 줄 미만으로 남는 여백만 행 사이로 나눈다.
-  if (mode === 'hth') {
+  if (isHth) {
     // 페이지마다 남는 여백을 따로 나누면 간격이 매번 달라진다. 가장 긴 경기로 꽉 찬 한 페이지를
     // 기준으로 간격을 한 번만 정하고, 경기 수가 적은 마지막 페이지도 같은 간격으로 위에서부터 놓는다.
     const per = pages[0]?.length || 1;
@@ -626,7 +639,7 @@ function _lpIsEditing() {
  *   stPageIntervalMs()로 그 페이지의 항목 수에 비례해 정한다. 구간 구분 행(하프타임 등)은
  *   읽을 내용이 없으므로 개수에서 뺀다. 직접 고른 패널은 항목이 적어도 설정한 간격만큼은 보여 준다.
  *
- * @param {string} mode events 또는 hth.
+ * @param {string} mode events, others 또는 hth.
  * @param {number} intervalMs 설정한 전환 간격(ms).
  */
 function _lpSchedulePage(mode, intervalMs) {
@@ -649,9 +662,7 @@ function _lpSchedulePage(mode, intervalMs) {
       _lpAutoStart();
       return;
     }
-    // 타구장 소식은 경기마다 최신 페이지만 보여 준다. 패널 전환을 멈췄을 때만 지난 페이지까지 넘긴다.
-    const latestOnly = mode === 'others' && !_lpLoopsInPlace();
-    if (!latestOnly && next >= 0 && next <= last && !(hold && !last)) {
+    if (next >= 0 && next <= last && !(hold && !last)) {
       state.index = next;
       _lpSchedulePage(mode,intervalMs);
       return;
@@ -1224,11 +1235,10 @@ function lpStatCycleNext() {
 /** 경기 전환 시 자동 작업·일시정지·벤치 데이터를 초기화하고 스탯을 우선으로 가용 패널을 표시한다. */
 function lpStatReset() {
   _lpPausedPages.clear();
-  _lpInjuries.index = _lpPages.others.index = _lpPages.events.index = _lpPages.hth.index = 0;
-  // 경기가 바뀌면 이전 경기의 스크롤 위치를 이어 가지 않는다.
-  _lpPages.events.renderedIndex = _lpPages.hth.renderedIndex = null;
+  _lpInjuries.index = 0;
+  // 경기가 바뀌면 이전 경기의 페이지와 스크롤 위치를 이어 가지 않는다.
+  for (const state of Object.values(_lpPages)) Object.assign(state, { index: 0, renderedIndex: null, reverse: false });
   window.evClearBigHeldGlow?.();
-  _lpPages.events.reverse = false;
   _lpNewEventReturn = null;
   _lpAuto.pendingNewEventHoldMs = null;
   _lpStatCycle.fixturesPage = 0;
@@ -1349,6 +1359,7 @@ window.lpStatCycleNext = lpStatCycleNext;
 /** 타구장 소식 목록에서 경기를 골랐을 때 그 경기의 첫 페이지부터 다시 시간을 잰다(other-matches-panel.js). */
 window.lpStatOtherMatchPicked = () => {
   if (_lpStatCycle.mode === 'others') _lpSelectPage('others', 0);
+  if (window._hthState?.mode === 'others') _lpSelectPage(_LP_SMALL_PREFIX + 'others', 0);
 };
 window.lpStatShowTeamFixturesPage = index => {
   _lpAutoClear();

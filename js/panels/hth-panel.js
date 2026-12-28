@@ -26,7 +26,7 @@
 const HTH_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 const HTH_CACHE_STORAGE_KEY = 'obs.hth.cache.v1';
 const _hthCache = new Map();
-// 카메라 뷰와 같이보기에서 기본으로 보여 주고 더보기로 한 번에 늘리는 경기 수. 카메라 뷰는 한 페이지에 3경기다.
+// 기본으로 보여 주고 더보기로 한 번에 늘리는 경기 수. 카메라 뷰는 한 페이지에 3경기다.
 const HTH_DEFAULT_MATCHES = 12;
 const _hthState = {
   mode: 'events',      // 'events' | 'hth' | 'fixtures' | 'others'
@@ -438,7 +438,7 @@ function hthCreateTitleBar(container) {
  * 배치할 수 없을 때 두 줄 가운데 정렬로 바꾼다. 숨겨진 패널은 폭을 측정할 수 없으므로
  * 제외하며, 해당 패널이 표시될 때 hthScheduleMetaWrap()이 다시 측정을 예약한다.
  *
- * 카메라 뷰(.lp-stat)는 글씨가 커서 팀명을 두 줄, 단어 단위 줄바꿈까지만 허용한다. 넘치면 전체 이름을
+ * 카메라 뷰(.lp-stat)와 대시보드 뷰(.lp-events-s)는 글씨가 커서 팀명을 두 줄, 단어 단위 줄바꿈까지만 허용한다. 넘치면 전체 이름을
  * 설정 크기의 80%(최소 13px)까지 줄여 보고, 그래도 넘칠 때만 단축명으로 바꾼다. 메타정보와 기록 줄의 팀 라벨도 한 줄에 맞춘다.
  *
  * 중요한 것은 DOM 쓰기와 읽기의 순서다. 선수나 경기 행마다 글자를 바꾸고 즉시 크기를
@@ -473,7 +473,8 @@ function hthCheckMetaWrap() {
   });
   // 전체 이름을 선호하되 세 줄 이상이면 단축명을 시험한다. 단축명도 세 줄 이상이면
   // 줄 수 제한에 실질적인 이점이 없으므로 전체 이름을 복원한 뒤 글씨 크기로 해결한다.
-  const camera = new Set(labels.filter(label => label.closest('.lp-stat')));
+  const LARGE = '.lp-stat, .lp-events-s';
+  const camera = new Set(labels.filter(label => label.closest(LARGE)));
   // 카메라 뷰는 단어 수보다 줄 수가 많으면 단어 중간에서 끊긴 것이므로 두 줄이어도 넘친 것으로 본다.
   const overflows = label => camera.has(label)
     ? lineCount(label) > Math.min(2, label.textContent.trim().split(/\s+/).length) : lineCount(label) >= 3;
@@ -496,7 +497,7 @@ function hthCheckMetaWrap() {
   const fallback = shortened.filter(label => !camera.has(label) && lineCount(label) >= 3);
   fallback.forEach(label => { label.textContent = label.dataset.longName; });
   // 카메라 뷰의 한 줄짜리 글자(경기 정보, 기록 줄의 팀 라벨)는 넘친 폭만큼 한 번에 줄인다.
-  const bigPanels = panels.filter(panel => panel.closest('.lp-stat'));
+  const bigPanels = panels.filter(panel => panel.closest(LARGE));
   const records = bigPanels.flatMap(panel => [...panel.querySelectorAll('.lp-hth-record b[data-long-name]')]);
   const lines = [...bigPanels.flatMap(panel => [...panel.querySelectorAll('.hth-meta')]), ...records];
   records.forEach(label => { label.textContent = useLong ? label.dataset.longName : label.dataset.shortName; });
@@ -605,8 +606,8 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
       ? container.querySelector('.hth-list')?.scrollTop || 0 : 0;
     container._hthScrollFixtureKey = fixtureKey;
     const titleBar = hthCreateTitleBar(container);
-    // 카메라와 같이보기는 더보기로 펼친 범위를 공유한다. 다른 화면은 이 선택에 관계없이 기존 과거 경기 목록을 유지한다.
-    const matches = container.closest('.lp-stat,#wt-content') ? _hthState.displayMatches : pastMatches;
+    // 더보기로 펼친 범위는 모든 화면이 공유한다.
+    const matches = _hthState.displayMatches;
     if (!matches.length) {
       const empty = document.createElement('div');
       empty.className = 'ev-empty';
@@ -621,7 +622,7 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
     matches.forEach(m => list.appendChild(hthCreateRow(m, fixtureData, panelBackground)));
     if (titleBar) container.replaceChildren(titleBar, list);
     else container.replaceChildren(list);
-    if (container.closest('.lp-stat')) {
+    if (container.closest('.lp-stat, .lp-events-s')) {
       const record = document.createElement('div');
       record.className = 'lp-hth-record';
       hthFillRecord(record,fixtureData);
@@ -638,23 +639,24 @@ function applyHthPanel(hthData, fixtureData, meta = {}) {
         // 더보기는 사용자 조작이다. 펼치기 전 길이로 계산된 캠 큰 패널 자동 스크롤이
         // 늘어난 목록 위치를 덮어쓰지 않도록, 직접 스크롤할 때와 같이 자동 스크롤을 멈춘다.
         window.lpStatCancelPanelScrollByUser?.(container);
-        // 캠 큰 패널은 더보기를 눌러도 보던 페이지에 머문다. 목록이 다시 그려지고 페이지가
+        // 카메라 뷰와 대시보드 뷰 패널은 더보기를 눌러도 보던 페이지에 머문다. 목록이 다시 그려지고 페이지가
         // 다시 나뉘어도, 지금 페이지의 첫 경기가 들어 있는 페이지를 찾아 그대로 보여 준다.
         //  1. 다시 그리기 전에 지금 페이지 첫 행의 순번(anchorIndex)을 기억한다. 행 요소는 새로 만들어지므로
         //     요소 대신 순번을 쓴다. 더보기는 목록 뒤에만 경기를 붙여 앞쪽 순번이 바뀌지 않는다.
         //  2. 다시 그린 뒤 새 행으로 페이지를 바로 나누고(_lpRenderPages), 같은 순번의 행이 든 페이지를 고른다.
         //  3. 페이지 고르기는 사용자 조작과 같게 처리해 전환 타이머도 그 페이지부터 다시 잡는다.
-        const paged = !!container.closest('.lp-stat');
-        const anchor = paged ? (_lpPages.hth.pages?.[_lpPages.hth.index]?.[0] || null) : null;
+        const pageKey = container.closest('.lp-stat') ? 'hth' : container.closest('.lp-events-s') ? 'small_hth' : null;
+        const pageState = pageKey && _lpPages[pageKey];
+        const anchor = pageState?.pages?.[pageState.index]?.[0] || null;
         const anchorIndex = anchor ? [...list.querySelectorAll('.hth-row')].indexOf(anchor) : -1;
         _hthState.extraMatchCount += nextCount;
         hthRerenderCurrent();
         const newRows = container.querySelectorAll('.hth-row');
         const firstOlderRow = newRows[matches.length];
-        if (paged && anchorIndex >= 0 && newRows[anchorIndex]) {
-          _lpRenderPages('hth');
-          const index = _lpPages.hth.pages?.findIndex(page => page.includes(newRows[anchorIndex]));
-          if (index >= 0) _lpSelectPage('hth',index);
+        if (pageKey && anchorIndex >= 0 && newRows[anchorIndex]) {
+          _lpRenderPages(pageKey);
+          const index = pageState.pages?.findIndex(page => page.includes(newRows[anchorIndex]));
+          if (index >= 0) _lpSelectPage(pageKey,index);
         }
         if (firstOlderRow) {
           firstOlderRow.tabIndex = -1;

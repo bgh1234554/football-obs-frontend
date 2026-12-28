@@ -1029,8 +1029,7 @@
         hold = holdQueue.shift() || false;
         if (hold) sectionPage[hold==='events' ? 'events' : 'others']=0;
       }
-      // 타구장 소식은 경기마다 최신 이벤트 페이지만 보여 준다. 패널을 고정했을 때만 지난 페이지까지 넘긴다.
-      else if (inner && mode in sectionPage && (mode!=='others' || paused) && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
+      else if (inner && mode in sectionPage && sectionPage[mode]+1<sectionCount) sectionPage[mode]++;
       else if (inner && mode==='others' && nextOther()) { otherId=nextOther().id; sectionPage.others=0; }
       else if (inner && mode==='fixtures' && !fixturePage) { showPeriod(1); draw(); schedule(); return; }
       else if (inner && isLineup(mode) && v.bottomSplit && !v.bottomPage) v.bottomPage=1;

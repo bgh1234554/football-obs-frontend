@@ -1215,7 +1215,7 @@ window.lpBenchPanelRebalanceInfoSpace = lpBenchPanelRebalanceInfoSpace;
 
 let _benchCycleResizeObs = null;
 const BENCH_CYCLE_OVERFLOW_EPSILON_PX = 2;
-const BC_CYCLE_TITLE_FONT_MAX = 12; // .st-title-bar 기본 font-size와 동일
+const BC_CYCLE_TITLE_FONT_MAX = 14; // --panel-title-size와 동일
 const BC_CYCLE_TITLE_FONT_MIN = 9;
 const BC_CYCLE_TITLE_LONG_MIN = 11; // 전체 이름이 이보다 작아져야 하면 단축명으로 바꾼다
 

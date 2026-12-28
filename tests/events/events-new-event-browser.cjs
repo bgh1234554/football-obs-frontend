@@ -92,18 +92,17 @@ const draftRoot = path.resolve(process.argv[2] || root);
       applyHthPanel(scrollHth, scrollFixture);
     }, baseFixture);
     for (const view of ['main-big', 'main-small']) {
-      // 두 레이아웃의 수동 위치 보존부터 확인한다. 이 구간은 자동 전환을 꺼 두어
-      // 사용자가 읽던 위치를 재렌더가 바꾸는 문제와 자동 이동 자체의 문제를 구분한다.
-      const selector = view === 'main-big' ? '.layout-big .hth-list' : '.lp-events-s .hth-list';
+      // 두 레이아웃은 같은 페이지로 나뉜다. 이 구간은 자동 전환을 꺼 두어 사용자가 읽던 페이지를 재렌더가 바꾸는 문제와 자동 이동 자체의 문제를 구분한다.
+      const panel = view === 'main-big' ? '.layout-big' : '.lp-events-s';
       await page.evaluate(view => {
         setSetting('statCycleAuto', 'off'); activatePage(view); _lpAutoClear();
         if (view === 'main-small') hthSetMode('hth');
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
       }, view);
       await page.clock.runFor(100);
-      if (view==='main-big') {
-        const nav=page.locator('.layout-big [data-hth-panel] .lp-page-nav');
-        assert.match(await page.locator('.layout-big .lp-hth-record').innerText(),/최근 12경기/);
+      {
+        const nav=page.locator(panel+' [data-hth-panel] .lp-page-nav');
+        assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 12경기/);
         await nav.getByLabel('다음 페이지').click();
         const current=await nav.locator('span').innerText();
         assert.match(current,/^2 /);
@@ -112,20 +111,19 @@ const draftRoot = path.resolve(process.argv[2] || root);
         await nav.getByLabel('이전 페이지').click();
         // 폴링으로 다시 그려도 긴 팀 이름은 잘리지 않고 짧은 이름으로 바뀐다.
         await page.evaluate(()=>{
-          const info={...scrollFixture.matchInfo,homeTeamName:'아주 긴 홈팀 정식 전체 이름',homeTeamNameShort:'홈팀'};
+          const info={...scrollFixture.matchInfo,homeTeamName:'아주 길고 길어서 한 줄에 들어가지 않는 홈팀 정식 전체 이름',homeTeamNameShort:'홈팀'};
           applyHthPanel(scrollHth,{...scrollFixture,matchInfo:info});
         });
         await page.clock.runFor(100);
-        assert.equal(await page.locator('.layout-big .lp-hth-record b').innerText(),'홈팀');
+        assert.equal(await page.locator(panel+' .lp-hth-record b').innerText(),'홈팀');
         await page.evaluate(()=>applyHthPanel(scrollHth,scrollFixture));
-        continue;
+        // 더보기를 눌러도 보던 페이지에 머문다.
+        await nav.getByLabel('다음 페이지').click();
+        await nav.locator('.hth-more').click();
+        assert.match(await nav.locator('span').innerText(),/^2 /);
+        assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 24경기/);
+        await page.evaluate(()=>{ _hthState.extraMatchCount=0; _lpPages.hth.index=0; applyHthPanel(scrollHth,scrollFixture); });
       }
-      await page.locator(selector).evaluate(list => { list.scrollTop = 200; });
-      const before = await page.locator(selector).evaluate(list => list.scrollTop);
-      assert(before > 0, `${view}: long HTH overflows: ${JSON.stringify(await page.locator(selector).evaluate(list => ({ mode: _lpStatCycle.mode, height: list.clientHeight, total: list.scrollHeight, rows: list.children.length, display: getComputedStyle(list.parentElement).display, available: lpStatAvailableModes() })))}`);
-      await page.evaluate(() => applyHthPanel(scrollHth, scrollFixture));
-      await page.clock.runFor(50);
-      assert.equal(await page.locator(selector).evaluate(list => list.scrollTop), before, `${view}: HTH rerender retains manual position`);
     }
     await page.evaluate(() => {
       activatePage('main-big'); setSetting('statsAutoSwipeSec', 2.5); setSetting('statCycleAuto', 'on');
@@ -218,6 +216,26 @@ const draftRoot = path.resolve(process.argv[2] || root);
     await page.evaluate(() => scrollFixture.events.push({ side: 'home', teamId: 1, type: 'Goal', detail: 'Normal Goal', elapsed: 89, playerId: 77, playerName: 'New Goal' }));
     await refresh();
     assert.equal(await small(), 'events');
+    // 카메라 뷰와 같이 새 행을 먼저 보여 준 뒤 오래된 페이지부터 최신 페이지까지 읽는다.
+    const smallPage = () => page.evaluate(() => [_lpPages.small_events.index, _lpPages.small_events.pages.length]);
+    const [first, pageCount] = await smallPage();
+    assert(first === 0 && pageCount > 1, String(pageCount));
+    await page.clock.runFor(4000);
+    assert.equal((await smallPage())[0], 0);
+    for (let n = pageCount - 1; n >= 0; n--) {
+      for (let i = 0; i < 20 && (await smallPage())[0] !== n; i++) await page.clock.runFor(500);
+      assert.equal((await smallPage())[0], n);
+      assert.equal(await small(), 'events');
+    }
+    // 페이지만 멈추면 지금 페이지를 보여 준 뒤 다음 패널로 넘어간다.
+    await page.evaluate(() => hthSetMode('events'));
+    await page.locator('.lp-events-s [data-events-panel] .lp-page-nav .st-pause').click();
+    for (let i = 0; i < 10 && await small() === 'events'; i++) {
+      assert.equal((await smallPage())[0], 0);
+      await page.clock.runFor(500);
+    }
+    assert.equal(await small(), 'hth');
+    await page.evaluate(() => { _lpPausedPages.clear(); hthSetMode('events'); });
     // 수정 메뉴가 열려 있거나 순위표를 보는 동안에는 넘기지 않는다.
     await page.evaluate(() => { const menu = document.createElement('div'); menu.className = 'ev-row-menu'; document.body.append(menu); });
     await page.clock.runFor(8000);

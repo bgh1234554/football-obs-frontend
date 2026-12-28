@@ -29,7 +29,7 @@
       box-sizing: border-box;
       /* 전체 높이를 유지하면서 패널 상단 여백 4px까지 포함해 중앙 정렬. */
       padding: 3px 0 7px;
-      border-bottom: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
+      border-bottom: 1px solid transparent; /* 제목 아래에 선이나 음영을 두지 않고 여백으로만 나눈다. 1px은 제목 높이 계산에 포함된다. */
       margin-bottom: 6px;
       z-index: 4;
     }
@@ -41,7 +41,7 @@
       transform: translateY(-50%);
     }
     .ev-title {
-      font-size: 12px;
+      font-size: var(--panel-title-size);
       font-weight: 700;
       letter-spacing: 0.04em;
       color: var(--ui-text, #fff); /* .st-title-bar와 동일 흰색 — lp-stat 사이클 모드 간 제목 색 통일 (2026-08 피드백) */
@@ -971,16 +971,16 @@
 }
 
 /* 페이지 밖의 행도 같은 폭으로 조판해 폰트와 줄바꿈이 바뀌면 높이를 다시 측정한다. */
-.lp-stat .ev-list:has(+ .lp-page-nav) { position:relative; padding-right:0; overflow:hidden; }
-.lp-stat .ev-list > .lp-off-page { position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none; }
+:is(.lp-stat, .lp-events-s) .ev-list:has(+ .lp-page-nav) { position:relative; padding-right:0; overflow:hidden; }
+:is(.lp-stat, .lp-events-s) .ev-list > .lp-off-page { position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none; }
 /* 지금 페이지의 행 하나가 목록보다 높을 때만 스크롤한다(js/panels/stat-cycle.js _lpRenderPages). */
-.lp-stat .ev-list.lp-page-oversized:has(+ .lp-page-nav) { overflow-y:auto; scrollbar-width:thin; }
+:is(.lp-stat, .lp-events-s) .ev-list.lp-page-oversized:has(+ .lp-page-nav) { overflow-y:auto; scrollbar-width:thin; }
 .st-controls.lp-page-nav, .lp-hth-record { display:none; }
-.lp-stat .lp-page-nav, .lp-stat .lp-hth-record:not([hidden]) {
+:is(.lp-stat, .lp-events-s) .lp-page-nav, :is(.lp-stat, .lp-events-s) .lp-hth-record:not([hidden]) {
   display:flex; align-items:center; justify-content:center; gap:6px; flex:none;
   font-size:13px; font-weight:700; font-variant-numeric:tabular-nums;
 }
-.lp-stat .lp-page-nav { padding-top:4px; }
+:is(.lp-stat, .lp-events-s) .lp-page-nav { padding-top:4px; }
 .lp-page-nav button:not(.st-pause,.hth-more) {
   min-width:32px; height:26px; padding:0 8px; color:inherit; cursor:pointer;
   background:rgba(var(--ui-ink-rgb,255,255,255),.07); border:1px solid var(--line);
@@ -992,13 +992,13 @@
 /* 더보기는 페이지 번호와 같은 글자 크기와 버튼 높이로 맞춘다. */
 .lp-page-nav .hth-more { margin:0; height:26px; min-height:0; padding:0 8px; gap:.4em; border-radius:6px; font-size:13px; line-height:1; }
 /* 팀 라벨과 승무패의 폭이 달라도 경기 수는 패널 가운데에 둔다. */
-.lp-stat .lp-hth-record:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); margin-bottom:6px; white-space:nowrap; }
-.lp-stat .lp-hth-record b { justify-self:start; max-width:100%; }
-.lp-stat .lp-hth-record strong { justify-self:end; }
+:is(.lp-stat, .lp-events-s) .lp-hth-record:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); margin-bottom:6px; white-space:nowrap; }
+:is(.lp-stat, .lp-events-s) .lp-hth-record b { justify-self:start; max-width:100%; }
+:is(.lp-stat, .lp-events-s) .lp-hth-record strong { justify-self:end; }
 .lp-hth-record b { overflow:hidden; text-overflow:ellipsis; }
 .lp-hth-record strong { display:flex; gap:3px; }
 .lp-hth-record :is(b,i) { padding:3px 5px; border-radius:5px; font-style:normal; }
-.lp-stat .lp-page-nav[hidden], .lp-stat .lp-inactive-team {display:none}
+:is(.lp-stat, .lp-events-s) .lp-page-nav[hidden], .lp-stat .lp-inactive-team {display:none}
 .lp-stat .ic-team:not(.lp-inactive-team) + .ic-team {border-top-width:1px}
 .lp-stat .lp-inactive-team + .ic-team {border-top:0}
-.lp-stat .ev-list:has(+ .lp-page-nav) > .ev-row:not(.ev-period-marker) {min-height:calc(34px * var(--ev-ui-scale,1))}
+:is(.lp-stat, .lp-events-s) .ev-list:has(+ .lp-page-nav) > .ev-row:not(.ev-period-marker) {min-height:calc(34px * var(--ev-ui-scale,1))}

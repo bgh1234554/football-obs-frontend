@@ -50,6 +50,7 @@
 
       /* ---- 라인업/벤치 패널 타이틀 바 (detail 패널 공통) ---- */
       --panel-title-bar-height: 33px;
+      --panel-title-size: 14px;
       --panel-title-control-size: 22px;
 
       /* ---- 팀 로고 크기/오프셋 (JS로 동적 설정, 기본값은 API 로고 기준) ---- */

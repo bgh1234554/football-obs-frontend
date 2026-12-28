@@ -37,7 +37,8 @@
 .is-cells .wt-match-score span:nth-child(2) {display:none}
 
 /* 카메라 뷰와 대시보드 뷰의 타구장 소식. 점수판에 이미 점수가 보이므로 경기 고르기를 가로 한 줄로 줄이고 나머지는 이벤트에 쓴다. */
-[data-other-matches-panel] {width:100%;height:100%;min-height:0;display:flex;flex-direction:column;gap:4px;padding:4px 8px 6px;box-sizing:border-box;color:var(--ui-text,#f0f0f0);font-family:var(--font-family);overflow:hidden}
+[data-other-matches-panel] {width:100%;height:100%;min-height:0;display:flex;flex-direction:column;gap:6px;padding:4px 8px 6px;box-sizing:border-box;color:var(--ui-text,#f0f0f0);font-family:var(--font-family);overflow:hidden}
+[data-other-matches-panel] .ev-title-bar {margin-bottom:0}
 .om-list {flex:none;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;--wt-time-w:24px}
 .om-list.has-kickoff {--wt-time-w:32px}
 :is(#page-main-big,#page-main-small) .om-list.is-cells button.wt-match-row {grid-template:repeat(2,1fr)/minmax(18px,auto) minmax(0,1fr) auto;gap:0 5px;height:40px;padding:3px 6px 3px 4px;font-size:13px}

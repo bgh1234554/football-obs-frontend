@@ -787,7 +787,7 @@ const root = path.resolve(__dirname, '../..');
       });
       assert.equal(await page.evaluate(category => getSetting(category), category), 19);
     }
-    // 대시보드에서도 상대전적 제목으로 조절하며 커진 목록은 패널 안에서 스크롤한다.
+    // 대시보드에서도 상대전적 제목으로 조절하며 커진 목록은 페이지로 나뉜다.
     await page.evaluate(() => {
       activatePage('main-small');
       hthSetMode('hth');
@@ -798,28 +798,17 @@ const root = path.resolve(__dirname, '../..');
     assert.equal(await popup.getAttribute('data-category'), 'hthNameSize');
     await close();
     for (const view of ['main-small', 'main-big']) {
-      const scroll = await page.evaluate(view => {
+      const pages = await page.evaluate(view => {
         activatePage(view);
         const parent = document.querySelector(view === 'main-small' ? '.lp-events-s' : '.layout-big .lp-stat');
         if (view === 'main-small') hthSetMode('hth');
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
         parent.style.height = '180px'; parent.style.flex = '0 0 180px';
-        const list = parent.querySelector('.hth-list');
-        if (view === 'main-big') {
-          const match = _hthState.hthData.matches[0];
-          applyHthPanel({matches:Array.from({length:8},(_,i)=>({...match,fixtureId:800000+i}))}, _hthState.fixtureData);
-          return {pages:_lpPages.hth.pages.length};
-        }
-        const row = list.firstElementChild;
-        for (let i = 0; i < 8; i++) list.append(row.cloneNode(true));
-        list.scrollTop = list.scrollHeight;
-        return { top: list.scrollTop, height: list.clientHeight, total: list.scrollHeight,
-          overflow: getComputedStyle(list).overflowY,
-          parentHeight: parent.getBoundingClientRect().height };
+        const match = _hthState.hthData.matches[0];
+        applyHthPanel({matches:Array.from({length:8},(_,i)=>({...match,fixtureId:800000+i}))}, _hthState.fixtureData);
+        return _lpPages[view === 'main-small' ? 'small_hth' : 'hth'].pages.length;
       }, view);
-      if (view === 'main-big') { assert(scroll.pages>1); continue; }
-      assert(scroll.top > 0 && scroll.total > scroll.height, JSON.stringify({ view, ...scroll }));
-      assert.equal(scroll.overflow, 'auto');
+      assert(pages > 1, view);
     }
     // 긴 상대전적도 행마다 강제 레이아웃을 만들지 않고 이름/메타정보를 함께 측정한다.
     await page.evaluate(() => {
