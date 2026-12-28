@@ -2334,6 +2334,87 @@ function fitCombinedWingbackSubBadges(labels) {
   }
 }
 
+/** 재측정할 때 이전 간격이나 축소 배율이 누적되지 않도록 기본 좌표를 복원한다. */
+function resetOutScorerRows(rows) {
+  for (const row of rows) {
+    row.style.transform = '';
+    row.style.marginLeft = '';
+  }
+}
+
+/** 피치 밖에서는 이름이 여러 줄이 돼도 다음 선수의 원과 교체 배지를 덮지 않도록 한다. */
+function fitOutScorerRows(rows) {
+  const screenBottom = toDisplayLayoutRect(new DOMRect(0, 0, innerWidth, innerHeight)).bottom;
+  const targets = '.dp-lineup-node, .dp-node-badge, .dp-node-rating, .dp-lineup-name';
+  const rects = root => [...root.querySelectorAll(targets)].map(getDisplayLayoutRect).filter(r => r.height > 0);
+  const columns = new Map();
+  for (const row of rows) {
+    const name = row.querySelector('.dp-lineup-name');
+    if (!canMeasureTextElement(name)) continue;
+    const parent = row.parentElement;
+    if (!columns.has(parent)) columns.set(parent, new Map());
+    const groups = columns.get(parent);
+    const key = row.style.left;
+    if (!groups.has(key)) groups.set(key, { home: [], away: [] });
+    const anchor = getDisplayLayoutRect(row);
+    const parts = rects(row);
+    const top = Math.min(...parts.map(rect => rect.top));
+    const bottom = Math.max(...parts.map(rect => rect.bottom));
+    groups.get(key)[row.dataset.side].push({ row, anchor, top, bottom, height: bottom - top });
+  }
+
+  for (const [parent, groups] of columns) {
+    const bounds = getDisplayLayoutRect(parent);
+    for (const { home, away } of groups.values()) {
+      // 같은 열에서는 먼저 나간 선수가 맨 아래다. 원정 선수는 홈 이름표 아래까지만 올라간다.
+      for (const team of [home, away]) {
+        if (!team.length) continue;
+        const limit = team === away && team[0].row.dataset.half
+          ? Math.max(bounds.top + bounds.height / 2, (home[0]?.bottom ?? bounds.top) + 4)
+          : bounds.top + 4;
+        const clipped = team[0].bottom > screenBottom;
+        if (!clipped && team.every((item, i) => i === 0 || item.bottom < team[i - 1].top)
+          && !(team === away && home.length && team.at(-1).top <= home[0].bottom)) continue;
+
+        // 맨 아래 이름표를 고정한다. 여유가 없으면 간격부터 줄이고 마지막에만 열 전체를 같은 비율로 줄인다.
+        let bottom = clipped ? screenBottom - 4 : team[0].bottom;
+        const available = bottom - limit;
+        const total = team.reduce((sum, item) => sum + item.height, 0);
+        const gaps = team.length - 1;
+        const gap = Math.min(10, Math.max(4, (available - total) / Math.max(1, gaps)));
+        const scale = Math.min(1, (available - gaps * gap) / total);
+        if (scale <= 0) continue;
+        for (const item of team) {
+          const dy = bottom - (item.bottom - item.anchor.top) * scale - item.anchor.top;
+          item.row.style.transform = `translateY(${dy}px) scale(${scale})`;
+          bottom -= item.height * scale + gap;
+        }
+      }
+    }
+  }
+  // 위로 옮긴 긴 이름이 피치 안 선수나 앞 열에 닿으면 해당 열만 바깥쪽으로 띄운다.
+  for (const [parent, groups] of columns) {
+    const obstacles = [...parent.querySelectorAll('.dp-lineup-vertical-pitch')].flatMap(rects);
+    for (const [left, { home, away }] of groups) {
+      const direction = parseFloat(left) < 0 ? -1 : 1;
+      const items = [...home, ...away];
+      const boxes = items.flatMap(item => rects(item.row));
+      let shift = 0;
+      for (const box of boxes) for (const other of obstacles) {
+        if (box.top >= other.bottom || box.bottom <= other.top) continue;
+        const distance = direction > 0 ? other.right - box.left : box.right - other.left;
+        if (distance >= 0) shift = Math.max(shift, distance + 4);
+      }
+      if (shift) {
+        for (const { row } of items) row.style.marginLeft = `${direction * shift}px`;
+      }
+      for (const box of boxes) obstacles.push({
+        top: box.top, bottom: box.bottom, left: box.left + direction * shift, right: box.right + direction * shift,
+      });
+    }
+  }
+}
+
 /**
  * 라인업 토큰 이름 pill 처리 — 네 단계.
  *  0) 고정폭(113px) 캡 없이 한 줄로 폈을 때의 자연 폭을 먼저 시도한다. 주변 라벨/원/배지/팀칩/
@@ -2353,6 +2434,8 @@ function fitCombinedWingbackSubBadges(labels) {
  */
 function fitLineupNamePills(root, wingbackPass = 0) {
   const scope = root || document;
+  const outRows = scope.querySelectorAll('.dp-outscorer-row');
+  resetOutScorerRows(outRows);
   const labels = Array.from(scope.querySelectorAll('.dp-lineup-name'))
     .filter(nameEl => !!(nameEl && nameEl.firstChild));
   const configuredFonts = new Map();
@@ -2485,6 +2568,7 @@ function fitLineupNamePills(root, wingbackPass = 0) {
   if (labels.some(el => getLineupNameWrap(el)?.matches('.is-combined-wingback'))) {
     fitBigLineupNameAgainstPriorityBadges(labels.filter(el => !getLineupNameWrap(el)?.matches('.is-combined-wingback')));
   }
+  if (outRows.length) fitOutScorerRows(outRows);
   stampLineupNameFit(scope);
 }
 
@@ -2533,7 +2617,9 @@ function getLineupNameFitSignature(panel) {
   const pitches = Array.from(panel.querySelectorAll('.dp-lineup-vertical-pitch'), rectKey).join('|');
   // 같이보기의 피치 이름 크기는 패널 크기를 바꾸지 않고도 달라진다. 기준 글씨 크기가 바뀌면 이전 측정 결과를 재사용하지 않는다.
   const base = getComputedStyle(panel).getPropertyValue('--lp-name-base-size');
-  return { first: labels[0] || null, count: labels.length, size: `${rectKey(panel)}|${pitches}|${base}`, font: getLineupNameLoadedFontCount(labels[0]) };
+  // OUT 열은 마지막 이름표가 화면 아래에서 잘리는지도 검사한다.
+  const bottomSpace = panel.querySelector('.dp-outscorer-row') ? (innerHeight - panelRect.bottom).toFixed(3) : '';
+  return { first: labels[0] || null, count: labels.length, size: `${rectKey(panel)}|${pitches}|${base}|${bottomSpace}`, font: getLineupNameLoadedFontCount(labels[0]) };
 }
 
 /**

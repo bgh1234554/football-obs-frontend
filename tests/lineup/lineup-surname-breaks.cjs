@@ -648,6 +648,59 @@ const { isAuditRun } = require('../fsm-themes');
       assert.equal(audit.failures.length, 0, config.label + ': ' + JSON.stringify(audit.failures.slice(0, 12)));
       console.log('PASS: ' + config.label + ' (' + Math.round(audit.width) + 'x' + Math.round(audit.height) + ') combined lineup name clearance, ' + audit.count + ' formation/name cases.');
     }
+    // 교체 OUT 이름을 여러 줄로 표시해도 다음 선수의 원과 교체 시간을 가리지 않아야 한다.
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const outCases = await page.evaluate(() => {
+      activatePage('main-big');
+      for (const [key, value] of Object.entries({
+        splitLineup: 'on', bigLineupPosition: 'left', bigLineupDisplay: 'all',
+        lineupNode: 'photo', lineupShowOutScorers: 'on', subReflect: 'on', lineupShowSubTime: 'on',
+      })) setSetting(key, value);
+      const panel = document.querySelector('.page.active .lp-lineup');
+      const events = [];
+      const make = (side, offset) => {
+        const formation = '3-4-2-1';
+        const startXi = buildManualGridValues(formation).map((grid, i) => ({
+          grid, playerId: offset + i, number: i + 10, name: i === 1 ? '마티아스 델로르주 닙페르' : '티아고 아라우주',
+          photoUrl: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
+        }));
+        const substitutes = startXi.slice(0, 6).map(({ playerId }, i) => {
+          const assistId = playerId + 20;
+          events.push({ side, type: 'Goal', detail: 'Normal Goal', playerId, elapsed: i + 1 },
+            { side, type: 'subst', playerId, assistId, elapsed: 60 + i });
+          return { playerId: assistId, name: '교체 선수', number: 30 + i };
+        });
+        return { formation, startXi, substitutes };
+      };
+      applyLineupPanels({ matchInfo: { fixtureId: 'out-spacing', homeTeamId: 1, awayTeamId: 2 },
+        homeLineup: make('home', 100), awayLineup: make('away', 200), events, playerStats: [] });
+      return [1000, 500, 500, 1000].map(height => {
+        panel.style.cssText = `width:316px;height:${height}px;flex:none;--lp-lineup-x-scale:.85`;
+        fitLineupNamePills(panel);
+        const labels = [...panel.querySelectorAll('.dp-lineup-outscorer .dp-lineup-name')];
+        const targets = [...panel.querySelectorAll('.dp-lineup-node, .dp-node-sub-out, .dp-lineup-name')];
+        const covered = () => labels.filter(el => targets.some(other => other !== el && wrapsOverlap(el, other))).map(el => el.innerText);
+        const overlaps = covered();
+        // 패널 크기가 그대로여도 선수 원의 배율만 바꾸면 간격을 다시 확인해야 한다.
+        for (const scale of [75, 150, 100]) {
+          setSetting('lineupTokenScale', scale);
+          overlaps.push(...covered());
+        }
+        return {
+          badges: panel.querySelectorAll('.dp-lineup-outscorer .dp-node-sub-out').length,
+          positions: labels.map(el => getDisplayLayoutRect(el).top),
+          covered: overlaps,
+        };
+      });
+    });
+    for (const result of outCases) {
+      assert.equal(result.positions.length, 12);
+      assert.equal(result.badges, 12);
+      assert.deepEqual(result.covered, []);
+    }
+    assert.deepEqual(outCases[1], outCases[2]);
+    assert.deepEqual(outCases[0], outCases[3]);
+
     // 실제 모달 스타일을 적용하여 양쪽 스크롤 방향을 시각적으로 검증합니다.
     await page.evaluate(() => {
       const { modal, mount } = evHideCreateModal('교체 선수 수정', 'ev-subst-cluster-modal');

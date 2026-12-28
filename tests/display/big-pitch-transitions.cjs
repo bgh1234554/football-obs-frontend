@@ -247,6 +247,53 @@ async function legacy(browser) {
   await page.close();
   console.log('PASS: legacy height migration and scoped reset');
 }
+async function cameraPanelHeights(browser) {
+  const { page, errors } = await openPage(browser, 1);
+  try {
+    await page.evaluate(() => activatePage('main-big'));
+    await fillLineups(page);
+    const measure = async count => {
+      await page.evaluate(count => {
+        while (boards.length > count) removeBoard(boards.at(-1));
+        while (boards.length < count) addBoard(createBoardRoot());
+        boards.forEach((board, i) => {
+          board.poll.cacheId = String(i + 1);
+          withBoard(board, () => {
+            state.boardScalePinned = { windowed: true, fullscreen: true };
+            state.notes = { home: "12' 마커스 래시포드", away: '' };
+            render();
+          });
+        });
+      }, count);
+      await settle(page);
+      return page.evaluate(() => {
+        const height = name => getDisplayLayoutRect(document.querySelector('.layout-big .' + name)).height;
+        return { col: height('lp-col'), chat: height('lp-chat-big'), stat: height('lp-stat') };
+      });
+    };
+    const initial = await measure(4);
+    await drag(page, 'lp-big-height-resize', 32);
+    const adjusted = await measure(4);
+    near(adjusted.stat, initial.stat - 32, 'drag sets camera stat height');
+    const single = await measure(2);
+    assert(single.col > adjusted.col + 50);
+    await viewport(page, 1, 1080);
+    for (const panel of [single, await measure(2), await measure(4)]) {
+      near(panel.stat, adjusted.stat, 'scoreboard rows and fullscreen preserve stat height');
+      near(panel.chat - adjusted.chat, panel.col - adjusted.col, 'chat absorbs the height change');
+    }
+    await viewport(page, 1, 960);
+    await page.evaluate(() => setSetting('bigPanelLinked', 'off'));
+    const independent = await measure(2);
+    await page.setViewportSize({ width: 1920, height: 600 });
+    assert((await measure(4)).stat < adjusted.stat);
+    await page.setViewportSize({ width: 1920, height: 960 });
+    const restored = await measure(2);
+    near(restored.stat, adjusted.stat, 'temporary limits preserve the stored stat height');
+    near(restored.chat, independent.chat, 'independent chat height is restored');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+}
 async function fullscreenApi(browser) {
   const { page } = await openPage(browser, 1);
   await page.evaluate(() => activatePage('main-big'));
@@ -577,6 +624,7 @@ async function cameraLineupPositions(browser) {
 (async () => {
   const browser = await chromium.launch({ headless: true });
   try {
+    await cameraPanelHeights(browser);
     await cameraLineupPositions(browser);
     await cameraLineupCycle(browser);
     await fullscreenDefaultSize(browser);

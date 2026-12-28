@@ -679,7 +679,7 @@ const BIG_CHAT_H_KEY         = 'obs.bigLayout.chatH.v1';
 const BIG_STAT_H_KEY         = 'obs.bigLayout.statH.v1';
 const BIG_CHAT_W_KEY         = 'obs.bigLayout.chatW.v1';
 const BIG_STAT_W_KEY         = 'obs.bigLayout.statW.v1';
-const BIG_CHAT_FRACTION_KEY  = 'obs.bigLayout.chatFraction.v1'; // 비례 스케일링용 (chatH / usable)
+const BIG_CHAT_FRACTION_KEY  = 'obs.bigLayout.chatFraction.v1'; // 구버전 채팅 높이 비율
 const BIG_LAYOUT_MIGRATED_KEY = 'obs.bigLayout.migrated.v2';    // 1회 마이그레이션 완료 플래그
 const BIG_PANEL_MIN_H        = 60;
 const BIG_PANEL_MIN_W        = 100;
@@ -716,11 +716,6 @@ function _bigLoadFraction(key) {
     const v = Number(raw);
     return Number.isFinite(v) && v > 0 && v < 1 ? v : null;
   } catch { return null; }
-}
-// fraction은 소수점 값이라 _bigSave(Math.round) 경유 불가 — 직접 저장
-/** 채팅 분할 비율을 소수 넷째 자리까지 저장해 창 크기가 바뀌어도 높이 비율을 유지한다. */
-function _bigSaveFraction(f) {
-  try { localStorage.setItem(BIG_CHAT_FRACTION_KEY, f.toFixed(4)); } catch {}
 }
 // 구버전에서 fraction이 Math.round로 "1"로 잘못 저장되던 버그 대응.
 // 첫 로드 시 1회만 실행 — 깨진 값 감지 시 관련 크기 저장값을 지워 현재 기본 배치로 복구.
@@ -800,6 +795,19 @@ function _clearPanelAbsolute(panel) {
   });
 }
 
+/** 구버전에서 채팅 크기만 저장한 경우 한 줄 기준으로 스탯 높이를 한 번만 복원한다. */
+function _bigPreferredStatHeight(panel, usable) {
+  const stored = _bigLoad(BIG_STAT_H_KEY, BIG_PANEL_MIN_H);
+  if (stored != null) return stored;
+  const fraction = _bigLoadFraction(BIG_CHAT_FRACTION_KEY);
+  const chat = _bigLoad(BIG_CHAT_H_KEY, BIG_PANEL_MIN_H);
+  if (fraction == null && chat == null) return stDefaultPanelHeight(panel);
+  const oneRow = usable + (Number(document.getElementById('boardStageWrap')?.dataset.extraRowsHeight) || 0);
+  const height = Math.max(BIG_PANEL_MIN_H, Math.round(fraction == null ? oneRow - chat : oneRow * (1 - fraction)));
+  if (usable >= 2 * BIG_PANEL_MIN_H) _bigSave(BIG_STAT_H_KEY, height);
+  return height;
+}
+
 // ── ON 모드: flex 기반 연동 레이아웃 ──
 /** 캠 큼 채팅·스탯을 flex로 연동 배치하고, 저장된 높이가 없으면 스탯 기본 높이로 공간을 나눈다. */
 function _applyLinkedMode(col) {
@@ -813,19 +821,11 @@ function _applyLinkedMode(col) {
   const colH = getDisplayLayoutRect(col).height;
   const usable = colH - BIG_COL_GAP; // gap을 제외한 실제 패널 배분 가능 높이
   if (colH > 0) {
-    // 2) 저장된 비율 → 저장된 절대 높이 → 스탯 기본 높이 순으로 채팅에 배분할 높이를 결정한다.
-    // fraction은 드래그 onUp에서만 저장 — 자동 초기화 없음 (전체화면 시 잘못된 px 기반 fraction 방지)
-    let chatH;
-    const fraction = _bigLoadFraction(BIG_CHAT_FRACTION_KEY);
-    if (fraction != null) {
-      chatH = Math.round(usable * fraction);
-    } else {
-      chatH = _bigLoadClamped(BIG_CHAT_H_KEY, BIG_PANEL_MIN_H, usable - BIG_PANEL_MIN_H);
-      if (chatH == null) chatH = usable - stDefaultPanelHeight(statPanel);
-    }
-    // 3) 양쪽 최소 높이를 확보하고 남은 공간을 스탯에 배분한다.
-    chatH = Math.max(BIG_PANEL_MIN_H, Math.min(usable - BIG_PANEL_MIN_H, chatH));
-    const statH = usable - chatH;
+    // 점수판 줄 수나 전체화면 전환으로 생긴 높이 차이는 채팅이 흡수한다.
+    // 공간이 모자라도 저장한 높이는 유지해 다음 배치에서 복원한다.
+    const target = _bigPreferredStatHeight(statPanel, usable);
+    const statH = _clampPx(target, BIG_PANEL_MIN_H, usable - BIG_PANEL_MIN_H);
+    const chatH = Math.max(BIG_PANEL_MIN_H, usable - statH);
     col.style.setProperty('--lp-stat-height',statH+'px');
     chatPanel.style.flex = `0 0 ${chatH}px`;
     chatPanel.style.height = `${chatH}px`;
@@ -851,41 +851,25 @@ function _applyIndependentMode(col) {
   chatPanel.style.removeProperty('flex');
   statPanel.style.removeProperty('flex');
 
-  // 2) 저장값이 없을 때 사용할 크기를 계산한다. 스탯 기본 높이를 먼저 확보하고 채팅에 나머지를 준다.
-  const colH   = getDisplayLayoutRect(col).height;
+  // 2) 독립 배치에서도 두 패널이 겹칠 때는 채팅부터 줄이고 저장값은 그대로 둔다.
   const colRect = getDisplayLayoutRect(col);
+  const colH = colRect.height;
   const layout = col.closest('.layout-big');
-  const defaultStatH = Math.max(BIG_PANEL_MIN_H, Math.min(colH - BIG_PANEL_MIN_H, stDefaultPanelHeight(statPanel)));
-  const defaultChatH = Math.max(BIG_PANEL_MIN_H, colH - BIG_COL_GAP - defaultStatH);
+  const target = _bigLoad(BIG_STAT_H_KEY, BIG_PANEL_MIN_H) ?? stDefaultPanelHeight(statPanel);
+  const statH = _clampPx(target, BIG_PANEL_MIN_H, colH - BIG_PANEL_MIN_H);
+  const chatH = _clampPx(_bigLoad(BIG_CHAT_H_KEY, BIG_PANEL_MIN_H) ?? colH - BIG_COL_GAP - statH,
+    BIG_PANEL_MIN_H, colH - statH);
   const defaultW = (() => {
     const stored = _bigLoadClamped(BIG_COL_WIDTH_KEY, BIG_PANEL_MIN_W, _bigStoredColMaxWidth(layout));
     if (stored) return stored;
     return colRect.width > 0 ? colRect.width : 250;
   })();
 
-  // 3) 저장된 패널별 크기를 허용 범위 안에서 복원한다. 채팅 높이부터 정해 스탯의 최대 높이를 제한한다.
+  // 3) 각 패널의 너비를 독립적으로 복원한다.
   const maxPanelW = _bigPanelMaxWidth(layout);
-  const storedChatH = _bigLoadClamped(
-    BIG_CHAT_H_KEY,
-    BIG_PANEL_MIN_H,
-    colH > 0 ? colH - BIG_PANEL_MIN_H : Infinity,
-  );
-  let chatH = storedChatH ?? defaultChatH;
-  const storedStatH = _bigLoadClamped(
-    BIG_STAT_H_KEY,
-    BIG_PANEL_MIN_H,
-    colH > 0 ? colH - chatH : Infinity,
-  );
-  let statH = storedStatH ?? defaultStatH;
-  let chatW = _bigLoadClamped(BIG_CHAT_W_KEY, BIG_PANEL_MIN_W, maxPanelW) ?? defaultW;
-  let statW = _bigLoadClamped(BIG_STAT_W_KEY, BIG_PANEL_MIN_W, maxPanelW) ?? defaultW;
-  // 4) 합산 높이가 컬럼을 넘으면 스탯을 줄이고, 기존 저장값이 있었다면 보정된 높이를 저장한다.
-  if (colH > 0 && chatH + statH > colH) {
-    statH = Math.max(BIG_PANEL_MIN_H, colH - chatH);
-    if (storedStatH != null) _bigSave(BIG_STAT_H_KEY, statH);
-  }
-
-  // 5) 채팅은 오른쪽 위, 스탯은 오른쪽 아래에 고정하고 각자 복원한 크기를 적용한다.
+  const chatW = _bigLoadClamped(BIG_CHAT_W_KEY, BIG_PANEL_MIN_W, maxPanelW) ?? defaultW;
+  const statW = _bigLoadClamped(BIG_STAT_W_KEY, BIG_PANEL_MIN_W, maxPanelW) ?? defaultW;
+  // 4) 채팅은 위쪽, 스탯은 아래쪽에 고정한다.
   const anchorLeft = getSetting('bigLineupPosition') === 'right';
   Object.assign(chatPanel.style, {
     position: 'absolute', top: '0', right: anchorLeft ? '' : '0', bottom: '', left: anchorLeft ? '0' : '',
@@ -896,7 +880,7 @@ function _applyIndependentMode(col) {
     width: `${Math.round(statW)}px`, height: `${Math.round(statH)}px`,
   });
 
-  // 6) 더 넓은 패널에 컬럼 너비를 맞춰 두 패널이 모두 들어가도록 한다.
+  // 5) 더 넓은 패널에 컬럼 너비를 맞춰 두 패널이 모두 들어가도록 한다.
   if (layout) applyBigColWidth(layout, Math.max(chatW, statW));
 }
 
@@ -1086,10 +1070,9 @@ function startBigPanelHeightDrag(event, col, origin) {
     document.removeEventListener('pointercancel', onUp);
     handle.releasePointerCapture?.(event.pointerId);
     document.body.classList.remove('lp-big-h-resizing');
-    // 3) 종료·취소 시 최종 높이를 저장한다. 연동 모드는 화면 크기 변경에 쓸 비율도 저장한다.
+    // 3) 종료·취소 시 최종 높이를 저장한다.
     _bigSave(BIG_CHAT_H_KEY, lastChatH);
     _bigSave(BIG_STAT_H_KEY, lastStatH);
-    if (linked && usable > 0) _bigSaveFraction(lastChatH / usable);
     requestAnimationFrame(() => {
       window.stRerenderActivePanels?.();
       window.lpBenchCycleRebalanceAll?.();
@@ -1182,7 +1165,6 @@ function startBigCornerDrag(event, col, panelSide) {
     }
     _bigSave(BIG_CHAT_H_KEY, lastChatH);
     _bigSave(BIG_STAT_H_KEY, lastStatH);
-    if (linked && usable > 0) _bigSaveFraction(lastChatH / usable);
     requestAnimationFrame(() => {
       window.stRerenderActivePanels?.();
       window.lpBenchCycleRebalanceAll?.();
@@ -1898,24 +1880,7 @@ document.addEventListener('DOMContentLoaded', () => {
   _bigMigrateOnce(); // 구버전 깨진 fraction("1") → 전체 초기화 (1회)
   ensureBigPanelHandles();
   applyStoredBigColWidth();
-  requestAnimationFrame(() => {
-    // fraction 초기화: applyStoredBigPanelHeights 보다 먼저 실행.
-    // 기존 chatH px → fraction으로 변환해 사용자 비율을 보존한다.
-    // 이 시점은 항상 창 모드이므로 colH 기준으로 안전하게 비율 계산 가능.
-    if (_bigLoadFraction(BIG_CHAT_FRACTION_KEY) == null) {
-      document.querySelectorAll('.layout-big .lp-col').forEach(col => {
-        const colH = getDisplayLayoutRect(col).height;
-        if (colH <= 0) return;
-        const usable = colH - BIG_COL_GAP;
-        const chatH = _bigLoad(BIG_CHAT_H_KEY, BIG_PANEL_MIN_H);
-        if (chatH == null) return;
-        const f = chatH / usable;
-        // 0.15~0.85 범위만 신뢰 — 전체화면 때 저장된 큰 px값이 잘못 변환되지 않도록
-        if (f >= 0.15 && f <= 0.85) _bigSaveFraction(f);
-      });
-    }
-    applyStoredBigPanelHeights();
-  });
+  requestAnimationFrame(applyStoredBigPanelHeights);
 
   // 캠 큰 라인업 독립 엣지 리사이즈
   ensureLineupEdgeHandles();

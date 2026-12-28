@@ -783,25 +783,24 @@ function getOutScorerCandidates(lineup, side) {
  * 반드시 .dp-lineup-vertical-pitch(overflow:hidden)가 아니라 그걸 감싸는 overflow 제약 없는
  * 컨테이너(.dp-lineup-pitch / .dp-lineup-pitch.is-split, 폭이 피치와 정확히 같음)의 형제로
  * 삽입해야 피치 경계에서 잘리지 않는다.
- * 세로 방향은 실제 포메이션 한 줄(최대 5명)과 같은 간격으로 배치 — 세로 5명이면 원래
- * 한 줄에 다 들어가는 길이이므로, 그 5칸 간격 그대로 재사용한다.
+ * 기본은 열당 다섯 자리로 배치하고, 이름 맞춤 후 겹치는 열만 선수 단위로 이동한다.
  */
 function buildOutScorerColumnHtml(lineup, effectiveData, side) {
   const candidates = lineup?.previousFixture ? [] : getOutScorerCandidates(lineup, side);
-  if (!candidates.length) return { circles: '', names: '' };
+  if (!candidates.length) return '';
 
   const isHome = side === 'home';
   // combined 모드의 자기 진영 깊이 범위(mapFormationSlotToPitchPosition의 homeTop 8~47%)와
   // 같은 기준 — split 모드에서도 같은 컨테이너 안에서 홈은 위쪽 절반, 원정은 아래쪽 절반을
   // 차지하므로 동일하게 재사용 가능.
   const position = getSetting('bigLineupPosition');
-  const [topMin, topMax] = (position === 'both' || getSetting('bigLineupDisplay') !== 'all') ? [8, 92] : isHome ? [6, 46] : [54, 94];
+  const fullHeight = position === 'both' || getSetting('bigLineupDisplay') !== 'all';
+  const [topMin, topMax] = fullHeight ? [8, 92] : isHome ? [6, 46] : [54, 94];
   const ROWS_PER_COL = 5;
   const COL_LEFT_BASE = 112; // % — 피치 폭 기준 오른쪽 바깥, 가장자리에서 살짝 띄운 첫 열
   const COL_STEP_PCT = 22;   // 다음 열은 더 오른쪽으로
 
-  const circles = [];
-  const names = [];
+  const rows = [];
   candidates.forEach((player, i) => {
     const col = Math.floor(i / ROWS_PER_COL);
     const row = i % ROWS_PER_COL;
@@ -811,11 +810,10 @@ function buildOutScorerColumnHtml(lineup, effectiveData, side) {
     const top = topMax - row * ((topMax - topMin) / (ROWS_PER_COL - 1));
     const outside = COL_LEFT_BASE + col * COL_STEP_PCT;
     const left = position === 'right' || (position === 'both' && !isHome) ? 100 - outside : outside;
-    const pair = buildLineupNodePairHtml(player, effectiveData, side, { left, top }, 'dp-lineup-outscorer');
-    circles.push(pair.circle);
-    names.push(pair.name);
+    const pair = buildLineupNodePairHtml(player, effectiveData, side, { left: 0, top: 0 }, 'dp-lineup-outscorer');
+    rows.push(`<div class="dp-outscorer-row" data-side="${side}"${fullHeight ? '' : ' data-half="true"'} style="left:${left}%;top:${top}%">${pair.circle}${pair.name}</div>`);
   });
-  return { circles: circles.join(''), names: names.join('') };
+  return rows.join('');
 }
 
 // 두 패스 렌더링 — 원/아바타와 이름 라벨을 분리해 HTML 두 덩어리로 반환.
@@ -980,26 +978,23 @@ function buildLineupSplitPitchModeHtml(effectiveData, rawData, options = {}) {
     const out = buildOutScorerColumnHtml(effectiveData?.[`${side}Lineup`], effectiveData, side);
     const lateral = getSetting('bigLineupPosition') !== 'center';
     const content = `${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
-      ${out.circles}${out.names}`;
+      ${out}`;
     return `<div class="dp-lineup-pitch is-split${lateral ? ' is-single-lateral' : ''}">${content}</div>`;
   }
-  // OUT 배지 열은 .dp-lineup-vertical-pitch(overflow:hidden) 내부가 아니라 그걸 감싸는
-  // .dp-lineup-pitch.is-split(클립 없음)의 형제로 둬야 피치 밖(진짜 옆 공간)으로 삐져나온다.
-  const emptyCol = { circles: '', names: '' };
-  const homeOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.homeLineup, effectiveData, 'home') : emptyCol;
-  const awayOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.awayLineup, effectiveData, 'away') : emptyCol;
+  // 피치 경계에서 잘리지 않도록 OUT 열은 각 팀의 세로 피치와 같은 부모에 둔다.
+  const homeOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.homeLineup, effectiveData, 'home') : '';
+  const awayOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.awayLineup, effectiveData, 'away') : '';
   if (getSetting('bigLineupPosition') === 'both') {
     const teamPitch = (side, out) => `<div class="dp-lineup-side-pitch is-${side}">
       ${buildSingleSidePitchHtml(side, effectiveData, rawData, options)}
-      ${out.circles}${out.names}
+      ${out}
     </div>`;
     return `<div class="dp-lineup-pitch is-split">${teamPitch('home', homeOut)}${teamPitch('away', awayOut)}</div>`;
   }
   return `<div class="dp-lineup-pitch is-split">
     ${buildSingleSidePitchHtml('home', effectiveData, rawData, options)}
     ${buildSingleSidePitchHtml('away', effectiveData, rawData, options)}
-    ${homeOut.circles}${awayOut.circles}
-    ${homeOut.names}${awayOut.names}
+    ${homeOut}${awayOut}
   </div>`;
 }
 
@@ -1019,9 +1014,9 @@ function buildLineupPitchModeHtml(effectiveData, rawData, options = {}) {
     'combined',
     options
   );
-  const emptyCol = { circles: '', names: '' };
-  const homeOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.homeLineup, effectiveData, 'home') : emptyCol;
-  const awayOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.awayLineup, effectiveData, 'away') : emptyCol;
+
+  const homeOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.homeLineup, effectiveData, 'home') : '';
+  const awayOut = options.showOutScorers ? buildOutScorerColumnHtml(effectiveData?.awayLineup, effectiveData, 'away') : '';
   return `<div class="dp-lineup-pitch">
     <div class="dp-lineup-vertical-pitch">
       ${buildLineupPitchLeagueWashHtml(effectiveData, rawData)}
@@ -1043,8 +1038,7 @@ function buildLineupPitchModeHtml(effectiveData, rawData, options = {}) {
       ${homeNodes.names}
       ${awayNodes.names}
     </div>
-    ${homeOut.circles}${awayOut.circles}
-    ${homeOut.names}${awayOut.names}
+    ${homeOut}${awayOut}
   </div>`;
 }
 
@@ -1160,7 +1154,7 @@ function renderBenchPanel(effectiveData, rawData) {
     const matchInfo = effectiveData?.matchInfo || {};
     const leagueName = String(matchInfo.leagueName || '').trim();
     const leagueRound = String(matchInfo.leagueRound || '').trim();
-    const leagueText = [leagueName, leagueRound].filter(Boolean).join(' · ');
+    const leagueText = [leagueName, formatRoundKo(leagueRound)].filter(Boolean).join(' · ');
     if (leagueEl) leagueEl.textContent = leagueText || '-';
     if (kickoffEl) kickoffEl.textContent = formatBenchKickoffLocal(matchInfo);
   }
@@ -1426,7 +1420,7 @@ function renderInjuryCyclePanel(effectiveData, rawData) {
 /** lp-stat 교체명단 사이클 패널 HTML 빌드. 선수 없으면 빈 상태 표시. */
 function buildBenchCyclePanelHtml(players, teamName, accentColor, side, lineup, shortName = teamName) {
   const accentStyle = accentColor ? ` style="--dp-team-accent:${dpEscape(accentColor)}"` : '';
-  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span${teamNicknameLabelAttrs(side)} data-long-name="${dpEscape(teamName)}" data-short-name="${dpEscape(shortName)}">${dpEscape(teamName)}</span> <span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
+  const title = `<div class="st-title-bar bc-cycle-title"${accentStyle}${panelFontTitleAttrs('benchInjuryNameSize')}><span data-bench-team="${side}" data-long-name="${dpEscape(teamName)}" data-short-name="${dpEscape(shortName)}">${dpEscape(teamName)}</span> <span class="panel-font-title-text">교체 명단</span></div>${previousLineupBadge(lineup, side, true)}`;
   if (!players || !players.length) {
     return `${title}<div class="st-empty">교체 선수 없음</div>`;
   }
@@ -1625,7 +1619,7 @@ function buildMatchInfoCyclePanel(effectiveData) {
   <div class="mi-sep"></div>
   <div class="mi-section">
     ${miRow('대회', leagueName)}
-    ${leagueRound ? miRow('라운드', leagueRound) : ''}
+    ${leagueRound ? miRow('라운드', formatRoundKo(leagueRound)) : ''}
     <div class="mi-row" data-mi-venue><span class="mi-label">경기장</span><span class="mi-value dp-venue-name">-</span></div>
     ${miRow('킥오프', kickoff)}
   </div>
@@ -2430,7 +2424,16 @@ function lpGetTokenScaleLimit() {
 window.lpUpdateTokenScale = function () {
   const requested = Number(getSetting('lineupTokenScale')) / 100 || 1;
   const scale = Math.min(requested, lpGetTokenScaleLimit());
+  const previous = Number(document.documentElement.style.getPropertyValue('--lp-token-scale')) || 1;
   document.documentElement.style.setProperty('--lp-token-scale', String(scale));
+  // 선수 원의 배율은 이름 맞춤이 끝난 뒤에도 바뀐다. 이때는 OUT 열 간격만 다시 계산한다.
+  if (Math.abs(previous - scale) > 0.0001) {
+    const rows = document.querySelectorAll('.dp-outscorer-row');
+    if (rows.length) {
+      resetOutScorerRows(rows);
+      fitOutScorerRows(rows);
+    }
+  }
 };
 // 재렌더·분할 전환·창 크기 변경 뒤 실제 좌표로 겹침 한도를 다시 계산한다.
 let lpTokenScaleFrame = 0;
