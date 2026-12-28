@@ -107,6 +107,7 @@
 | 파일 | 역할 |
 |---|---|
 | `injury-reason.js` | 부상 사유 한글화 (`INJURY_REASON_KO`) + `isSuspension()` |
+| `round-names.js` | 라운드 이름 한글 매핑 + `formatRoundKo()` |
 | `event-comments.js` | 이벤트 코멘트와 VAR 세부 판정 한글화 (`translateEventComment()`, `translateEventVarDetail()`) |
 | `stats-config.js` | 경기 스탯 라벨 한글 매핑 + 표시 순서 + 자동 스와이프 간격 (사용자 편집용) |
 | `scoreaxis-standings-embed-map.js` | ScoreAxis 리그 순위 위젯 embed 코드 맵 (Iter 14) |
