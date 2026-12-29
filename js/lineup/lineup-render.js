@@ -1107,8 +1107,13 @@ function renderBenchPanel(effectiveData, rawData) {
 
   for (const side of ['home', 'away']) {
     const header = panel.querySelector('[data-bench-side="' + side + '"] .dp-side-header');
-    header?.querySelector('.lp-previous-match')?.remove();
+    const oldBadge = header?.querySelector('.lp-previous-match');
+    const compact = oldBadge?.dataset.compact;
+    oldBadge?.remove();
     header?.querySelector('.dp-side-name')?.insertAdjacentHTML('afterend', previousLineupBadge(effectiveData?.[side + 'Lineup'], side, true));
+    // 폴링으로 다시 그려도 크기를 다시 맞추기 전 한 프레임 동안 커지지 않게 한다.
+    const badge = header?.querySelector('.lp-previous-match');
+    if (badge && compact) badge.dataset.compact = compact;
   }
   const homeLineupExists = !!effectiveData?.homeLineup;
   const awayLineupExists = !!effectiveData?.awayLineup;
@@ -1196,11 +1201,12 @@ function lpBenchPanelRebalanceInfoSpace(panel) {
   info.style.flex = '';
   if (!split.getClientRects().length || split.clientHeight <= 0) return;
 
-  const headerHeight = toDisplayLayoutPixels(split.querySelector('.dp-side-header')?.getBoundingClientRect().height || 0);
-  const homeList = split.querySelector('[data-bench-side="home"] .dp-list');
-  const awayList = split.querySelector('[data-bench-side="away"] .dp-list');
-  const contentHeight = Math.max(homeList?.scrollHeight || 0, awayList?.scrollHeight || 0);
-  const naturalSplitHeight = headerHeight + contentHeight;
+  // 한쪽만 출처 배지가 다음 줄로 내려갈 수 있어 팀마다 헤더와 명단 높이를 더해 비교한다.
+  const naturalSplitHeight = Math.max(...['home', 'away'].map(side => {
+    const column = split.querySelector(`[data-bench-side="${side}"]`);
+    return toDisplayLayoutPixels(column?.querySelector('.dp-side-header')?.getBoundingClientRect().height || 0)
+      + (column?.querySelector('.dp-list')?.scrollHeight || 0);
+  }));
   const leftover = split.clientHeight - naturalSplitHeight;
 
   if (naturalSplitHeight > 0 && leftover > BENCH_INFO_MIN_LEFTOVER_PX) {

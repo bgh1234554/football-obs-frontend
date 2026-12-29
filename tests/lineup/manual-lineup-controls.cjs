@@ -540,6 +540,24 @@ const root = path.resolve(__dirname, '../..');
       return [short, wraps()];
     });
     assert.deepEqual(benchWrap, [false, true]);
+    // 배지가 조금 모자라면 줄여서 팀명 옆에 두고, 줄여도 안 되면 원래 크기로 다음 줄에 둔다.
+    const benchCompact = await benchHeader.evaluate(el => {
+      const name = el.querySelector('.dp-side-name');
+      const badge = el.querySelector('.lp-previous-match');
+      name.textContent = '브라이튼';
+      badge.removeAttribute('data-compact');
+      const full = badge.getBoundingClientRect().width;
+      const measure = shortage => {
+        el.style.width = Math.ceil(name.offsetWidth + badge.offsetWidth + 12 - shortage) + 'px';
+        balanceBenchInjuryPanelHeights();
+        const box = badge.getBoundingClientRect();
+        const result = { wraps: box.top >= name.getBoundingClientRect().bottom, shrunk: box.width < full - 1 };
+        badge.removeAttribute('data-compact');
+        return result;
+      };
+      return [0, 8, 60].map(measure);
+    });
+    assert.deepEqual(benchCompact, [{ wraps: false, shrunk: false }, { wraps: false, shrunk: true }, { wraps: true, shrunk: false }]);
     assert.deepEqual(errors, []);
     console.log('PASS: manual lineup, pitch swaps, stats, current/previous rosters, event links, polling, official lineups and reload.');
   } finally { await browser.close(); }

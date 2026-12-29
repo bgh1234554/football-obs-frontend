@@ -423,19 +423,19 @@
 @property --fsm-pl-away-outer { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .board.fsm-board[data-fsm-theme="pl"] .div-background {
   /* 실제 중계 그래픽처럼 지그재그 바깥 경계는 강조색, 가운데로 갈수록 팀 대표색이 되는 가로 그라데이션.
-     요소 폭(680px) 기준 지그재그 바깥 사선은 36~40%/60~64% 구간이다. 강조색이 꼭짓점(37%/63%)에서야 완성되면
-     바깥 사선 대부분이 중간색으로 보이므로, 사선이 시작되는 40%/60%부터 강조색으로 채워 바깥 사선 전체는 강조색,
-     그 안쪽은 최대한 긴 그라데이션이 되게 한다.
+     지그재그 마스크는 크기가 고정이고 점수판 폭은 팀 이름 길이에 따라 바뀌므로, 색 위치도 가운데에서 px로 잡는다.
+     %로 잡으면 긴 이름에서 그라데이션만 늘어나 지그재그 바깥이 연해진다. 바깥 사선은 가운데에서 약 66~96px이라
+     70px부터 강조색으로 채워 바깥 사선은 강조색, 그 안쪽은 최대한 긴 그라데이션이 되게 한다.
      강조색은 fsm-board.js applyTeamColors(pl)가 정한다. */
   --fsm-pl-home-outer: var(--fsm-pl-home-accent, #ffffff);
   --fsm-pl-home-inner: var(--fsm-home-primary-color, #ffffff);
   --fsm-pl-away-inner: var(--fsm-away-primary-color, #ffffff);
   --fsm-pl-away-outer: var(--fsm-pl-away-accent, #ffffff);
   background-image: linear-gradient(to right,
-    var(--fsm-pl-home-outer) 40%,
+    var(--fsm-pl-home-outer) calc(50% - 70px),
     var(--fsm-pl-home-inner) 50%,
     var(--fsm-pl-away-inner) 50%,
-    var(--fsm-pl-away-outer) 60%);
+    var(--fsm-pl-away-outer) calc(50% + 70px));
   /* 그라데이션은 전환되지 않으므로, 색으로 등록한 변수(@property)를 팀 칸 배경색과 같은 시간으로 바꾼다. */
   transition: --fsm-pl-home-outer var(--fsm-transition-duration) ease-in-out, --fsm-pl-home-inner var(--fsm-transition-duration) ease-in-out,
     --fsm-pl-away-inner var(--fsm-transition-duration) ease-in-out, --fsm-pl-away-outer var(--fsm-transition-duration) ease-in-out;

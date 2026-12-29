@@ -768,4 +768,9 @@ body.lineup-sub-name-highlight .dp-lineup-name.is-sub-out:not(.is-yellow):not(.i
   flex-wrap: wrap;
   row-gap: 4px;
 }
+/* 교체 명단에서 팀명 옆에 조금 모자라면 배지를 두 단계까지 줄여 한 줄을 유지한다(fitBenchSourceBadges). */
+#benchPanel .dp-side-header:has(> .lp-previous-match[data-compact]) { column-gap: 4px; }
+#benchPanel .lp-previous-match[data-compact] { gap: 3px; padding-inline: 5px; font-size: 11px; }
+#benchPanel .lp-previous-match[data-compact="2"] { gap: 2px; padding-inline: 4px; font-size: 10px; }
+#benchPanel .lp-previous-match[data-compact] svg { width: 12px; height: 12px; }
 .bc-cycle-title + .lp-previous-match { align-self: center; margin-block: 3px; }

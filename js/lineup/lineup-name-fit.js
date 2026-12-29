@@ -1348,6 +1348,33 @@ function resetBenchInjuryPanelHeights() {
 }
 
 /**
+ * 교체 명단의 '지난 경기'/'오늘 경기' 배지가 팀명 옆에 들어가지 않으면 두 단계까지 줄여 본다.
+ * 줄여도 안 들어가는 팀은 원래 크기로 다음 줄에 두고, 줄여서 들어가면 양 팀 배지를 같은 크기로 맞춘다.
+ */
+function fitBenchSourceBadges() {
+  const badges = Array.from(document.querySelectorAll('#benchPanel .dp-side-header > .lp-previous-match'));
+  if (!badges.length || !badges[0].getClientRects().length) return;
+  const wraps = badge => {
+    const name = badge.parentElement.querySelector('.dp-side-name');
+    return !!name && badge.offsetTop >= name.offsetTop + name.offsetHeight;
+  };
+  badges.forEach(badge => badge.removeAttribute('data-compact'));
+  const wrapped = badges.filter(wraps);
+  if (!wrapped.length) return;
+  let level = 0, fitted = [];
+  for (const step of [1, 2]) {
+    wrapped.forEach(badge => { badge.dataset.compact = step; });
+    const fits = wrapped.filter(badge => !wraps(badge));
+    if (fits.length > fitted.length) { level = step; fitted = fits; }
+    if (fitted.length === wrapped.length) break;
+  }
+  badges.forEach(badge => {
+    if (level && (fitted.includes(badge) || !wrapped.includes(badge))) badge.dataset.compact = level;
+    else badge.removeAttribute('data-compact');
+  });
+}
+
+/**
  * 벤치/부상 패널 중 한쪽이 모자라고 다른 쪽이 남으면 height를 옮겨 균형을 맞춘다.
  * 이 함수가 두 패널 "사이" 공간을 먼저 정리한 뒤, 마지막에 항상(중간의 어느 return 경로를
  * 타든) #benchPanel "안"의 후보명단/정보 블록 공간을 재분배(lpBenchPanelRebalanceInfoSpace,
@@ -1358,6 +1385,7 @@ function resetBenchInjuryPanelHeights() {
 function balanceBenchInjuryPanelHeights() {
   let manualHeight = false;
   try {
+    fitBenchSourceBadges();
     manualHeight = typeof applySmallBenchHeightOverride === 'function' && applySmallBenchHeightOverride();
     if (!manualHeight) balanceBenchInjuryPanelHeightsImpl();
   } finally {
