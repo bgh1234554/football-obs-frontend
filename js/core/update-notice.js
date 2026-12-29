@@ -7,6 +7,7 @@
  *  2. '다시 보지 않기'를 체크하면 바로 저장하고 다음 버전이 나올 때까지 띄우지 않는다.
  *  3. OBS 브라우저 소스(방송에 그대로 보임), 분리 창, 자동화 브라우저에서는 띄우지 않는다.
  *  4. 저장이 막힌 브라우저에서는 매번 다시 나오게 되므로 띄우지 않는다.
+ *  5. 메뉴 왼쪽 아래의 버튼(#updateNoticeBtn)으로는 위 규칙과 관계없이 언제든 다시 연다.
  *
  * 다음 업데이트 때는 UPDATE_NOTICES 맨 앞에 새 버전을 넣고 맨 뒤의 오래된 버전을 지운다(최근 다섯 버전 유지).
  * 맨 앞의 version이 바뀌면 모두에게 새로 나온다. link는 라운지 글 주소이고, 비워 두면 링크를 표시하지 않는다.
@@ -16,7 +17,7 @@ const UPDATE_NOTICES = [
     version: '4.1',
     link: 'https://game.naver.com/lounge/chzzk/board/detail/8638045',
     items: [
-      ['업데이트 내역 모아 보기', '이 창의 위쪽 탭에서 최근 다섯 버전의 업데이트 내용을 볼 수 있습니다.'],
+      ['업데이트 내역 모아 보기', '이 창의 위쪽 탭에서 최근 다섯 버전의 업데이트 내용을 볼 수 있습니다. 창을 닫은 뒤에도 메뉴 왼쪽 아래의 업데이트 내역 버튼으로 다시 열 수 있습니다.'],
       ['여러 점수판의 추가시간 조작', '선택하지 않은 점수판의 추가시간도 바로 켜고 수정할 수 있습니다.'],
       ['같이보기 미출전 선수', '양 팀 명단이 모두 길면 홈팀부터 차례로 스크롤해 보여 줍니다.'],
       ['같이보기 설정', '설정의 선택 목록이 중계 영상을 가리지 않고 아래쪽 공간에서 열립니다.'],
@@ -153,7 +154,10 @@ const UPDATE_NOTICES = [
     select(0);
   }
 
-  /** 안내 창을 만들어 띄운다. X, 닫기 버튼, 바깥 클릭, Esc로 닫는다. */
+  /**
+   * 안내 창을 만들어 띄운다. X, 닫기 버튼, 바깥 클릭, Esc로 닫는다.
+   * @param {object} [record] 접속할 때 띄우는 안내의 표시 기록. 메뉴에서 열면 없고 '다시 보지 않기'도 표시하지 않는다.
+   */
   function open(record) {
     const dialog = document.createElement('dialog');
     dialog.id = 'updateNotice';
@@ -162,20 +166,26 @@ const UPDATE_NOTICES = [
     dialog.innerHTML = `<header><h2 id="updateNoticeTitle"></h2><button type="button" class="sp-close-btn" data-notice-close aria-label="닫기"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m5 5 6 6M11 5l-6 6" /></svg></button></header>
       <div class="update-notice-tabs" role="tablist" aria-label="업데이트 버전"></div>
       <div id="updateNoticeBody" class="update-notice-body" role="tabpanel" tabindex="0"></div>
-      <footer><label><input type="checkbox"> 다시 보지 않기</label><button type="button" class="update-notice-ok" data-notice-close autofocus>닫기</button></footer>`;
+      <footer>${record ? '<label><input type="checkbox"> 다시 보지 않기</label>' : ''}<button type="button" class="update-notice-ok" data-notice-close autofocus>닫기</button></footer>`;
     setupTabs(dialog);
     // 닫는 방법과 관계없이 선택이 남도록 체크할 때 바로 저장한다.
-    dialog.querySelector('input').addEventListener('change', event => save({ ...record, done: event.target.checked }));
+    dialog.querySelector('input')?.addEventListener('change', event => save({ ...record, done: event.target.checked }));
     // 창 안쪽에서 누르기 시작해 바깥에서 놓은 경우에는 닫지 않는다.
     let pressedOutside = false;
     dialog.addEventListener('pointerdown', event => { pressedOutside = event.target === dialog; });
     dialog.addEventListener('click', event => {
       if (event.target.closest('[data-notice-close]') || (event.target === dialog && pressedOutside)) dialog.close();
     });
-    dialog.addEventListener('close', () => dialog.remove());
+    dialog.addEventListener('close', () => {
+      dialog.remove();
+      openBtn?.blur(); // 닫힌 메뉴의 버튼에 초점이 남으면 Space가 시계 대신 이 버튼을 누른다.
+    });
     document.body.append(dialog);
     dialog.showModal();
   }
+
+  const openBtn = document.getElementById('updateNoticeBtn');
+  openBtn?.addEventListener('click', () => { closeSidebar(); open(); });
 
   if (window.obsstudio || window.__POPOUT_MODE__ || navigator.webdriver || typeof HTMLDialogElement === 'undefined') return;
   const record = takeRecord();

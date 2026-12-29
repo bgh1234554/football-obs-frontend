@@ -167,6 +167,11 @@ body.sidebar-open .sidebar-nav {
 .action-btn-recent { font-style: normal; }
 .sidebar-action-btn:hover { background: rgba(var(--ui-ink-rgb, 255, 255, 255),.07); }
 
+/* 업데이트 내역 버튼: 메뉴 왼쪽 아래. 같이보기의 가로 메뉴에서도 버튼 묶음 왼쪽의 아래에 둔다. */
+.sidebar-notice-btn { flex: none; align-self: flex-start; margin: 0 0 10px 10px; }
+.sidebar-notice-btn:hover { transform: none; }
+body.watch-active:not(.wt-menu-top) .sidebar-notice-btn { order: -1; align-self: flex-end; margin: 0 0 8px 8px; }
+
 /* 날짜·시각·결과를 분리해 좁은 메뉴에서도 줄이 어색하게 끊기지 않게 한다. */
 .fixture-poll-card { align-self: stretch; margin-top: 7px; padding-top: 10px; border-top: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.08); text-align: left; }
 .fixture-last-polled { display: block; margin-top: 6px; color: var(--ui-text, #e2e8f0); font-variant-numeric: tabular-nums; }

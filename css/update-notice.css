@@ -31,7 +31,7 @@
 .update-notice a { color: var(--control-accent-text, #93c5fd); font-weight: 700; }
 .update-notice label { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 13px; cursor: pointer; }
 .update-notice input { width: 16px; height: 16px; margin: 0; cursor: pointer; }
-.update-notice-ok { padding: 8px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700; cursor: pointer; }
+.update-notice-ok { margin-left: auto; padding: 8px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700; cursor: pointer; }
 .update-notice-ok:hover { background: #1d4ed8; }
 .update-notice :is(a, input, .update-notice-ok):focus-visible { outline: 2px solid var(--control-accent, #93c5fd); outline-offset: 2px; }
 .update-notice :is(.update-notice-tabs button, .update-notice-body):focus-visible { outline: 2px solid var(--control-accent, #93c5fd); outline-offset: -2px; }

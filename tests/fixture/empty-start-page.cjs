@@ -106,7 +106,18 @@ const { openPage, serveApp, settle } = require('../helpers');
     await updated.locator('#updateNotice input').check();
     await updated.locator('.update-notice-ok').click();
     await updated.waitForFunction(() => !document.getElementById('updateNotice'));
-    assert.equal(await shown(await visit(context)), 0, '다시 보지 않기');
+    const dismissed = await visit(context);
+    assert.equal(await shown(dismissed), 0, '다시 보지 않기');
+    // 다시 보지 않기를 골라도 메뉴의 버튼으로 다시 열 수 있고, 닫은 뒤 단축키를 가로채지 않는다.
+    await dismissed.locator('#tabsBar').click();
+    await dismissed.locator('#updateNoticeBtn').click();
+    assert.equal(await dismissed.locator('#updateNotice[open] li').count() > 0, true);
+    assert.equal(await dismissed.locator('#updateNotice input').count(), 0);
+    await dismissed.keyboard.press('Escape');
+    await dismissed.waitForFunction(() => !document.getElementById('updateNotice'));
+    const before = await dismissed.evaluate(() => state.running);
+    await dismissed.keyboard.press('Space');
+    assert.deepEqual(await dismissed.evaluate(() => [state.running, !!document.getElementById('updateNotice')]), [!before, false]);
     console.log('PASS update notice, empty startup, cleared fixture, reload, invalid cache, explicit page, manual mode');
   } finally {
     await browser.close();
