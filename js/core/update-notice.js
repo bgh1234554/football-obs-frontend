@@ -1,32 +1,83 @@
 /**
  * [업데이트 안내 창]
- * 업데이트 후 처음 접속하면 화면 가운데에 새 기능 요약을 띄운다.
+ * 업데이트 후 처음 접속하면 화면 가운데에 새 기능 요약을 띄운다. 위쪽 탭에서 이전 버전의 요약도 볼 수 있다.
  *
  * 표시 규칙:
  *  1. 처음 본 날부터 7일 동안 접속할 때마다 나온다. 같은 탭에서 새로고침하면 다시 나오지 않는다.
- *  2. '다시 보지 않기'를 체크하면 바로 저장하고 이 버전의 안내는 더 띄우지 않는다.
+ *  2. '다시 보지 않기'를 체크하면 바로 저장하고 다음 버전이 나올 때까지 띄우지 않는다.
  *  3. OBS 브라우저 소스(방송에 그대로 보임), 분리 창, 자동화 브라우저에서는 띄우지 않는다.
  *  4. 저장이 막힌 브라우저에서는 매번 다시 나오게 되므로 띄우지 않는다.
  *
- * 다음 업데이트 때는 UPDATE_NOTICE만 고친다. version이 바뀌면 모두에게 새로 나온다.
+ * 다음 업데이트 때는 UPDATE_NOTICES 맨 앞에 새 버전을 넣고 맨 뒤의 오래된 버전을 지운다(최근 다섯 버전 유지).
+ * 맨 앞의 version이 바뀌면 모두에게 새로 나온다. link는 라운지 글 주소이고, 비워 두면 링크를 표시하지 않는다.
  */
-const UPDATE_NOTICE = {
-  version: 'beta-4.0',
-  title: '베타 4.0 업데이트',
-  items: [
-    ['점수판 여러 개 띄우기', '동시에 열리는 경기의 점수판을 최대 4개까지 한 화면에 띄울 수 있습니다. 일정 확인 탭에서 경기를 고르고 \'경기 불러오기\' 버튼에 마우스를 잠시 올린 뒤 \'새 점수판\'을 누르세요.'],
-    ['타구장 소식 패널', '점수판을 두 개 이상 불러오면 다른 경기의 점수와 이벤트를 볼 수 있습니다.'],
-    ['같이보기 개선', '여러 경기의 점수를 함께 표시하고, 같이보기 화면을 유지한 채 다음 경기를 불러올 수 있습니다.'],
-    ['패널 자동 전환 개선', '대시보드 뷰의 왼쪽 위 패널도 자동으로 전환됩니다. 한 패널만 계속 보려면 패널 오른쪽 위의 일시정지 버튼을 누르세요.'],
-    ['시간 자동 표시', '시계 대신 경기 데이터의 시간을 22\', HT, FT처럼 표시할 수 있습니다. 시계를 더블클릭하면 켤 수 있습니다.'],
-    ['사용 안내(About) 검색', 'About 탭 전체에서 원하는 내용을 검색할 수 있습니다.']
-  ],
-  link: 'https://game.naver.com/lounge/chzzk/board/detail/8636506'
-};
+const UPDATE_NOTICES = [
+  {
+    version: '4.1',
+    link: '',
+    items: [
+      ['업데이트 내역 모아 보기', '이 창의 위쪽 탭에서 최근 다섯 버전의 업데이트 내용을 볼 수 있습니다.'],
+      ['여러 점수판의 추가시간 조작', '선택하지 않은 점수판의 추가시간도 바로 켜고 수정할 수 있습니다.'],
+      ['같이보기 미출전 선수', '양 팀 명단이 모두 길면 홈팀부터 차례로 스크롤해 보여 줍니다.'],
+      ['같이보기 설정', '설정의 선택 목록이 중계 영상을 가리지 않고 아래쪽 공간에서 열립니다.'],
+      ['대시보드 뷰 상대전적', '창 높이가 낮아도 한 번에 세 경기씩 볼 수 있도록 여백을 줄였습니다.'],
+      ['오류 수정', '점수판이 두 줄일 때 이벤트 알림이 작아지던 문제, 점수판 메뉴의 글자를 끌면 점수판이 함께 끌리던 문제, 새 점수판에 시간 자동 표시가 켜져 있던 문제, 같이보기 명단에서 한글 이름의 윗부분이 잘리던 문제를 수정했습니다.']
+    ]
+  },
+  {
+    version: '4.0',
+    link: 'https://game.naver.com/lounge/chzzk/board/detail/8636506',
+    items: [
+      ['점수판 여러 개 띄우기', '동시에 열리는 경기의 점수판을 최대 4개까지 한 화면에 띄울 수 있습니다. 일정 확인 탭에서 경기를 고르고 \'경기 불러오기\' 버튼에 마우스를 잠시 올린 뒤 \'새 점수판\'을 누르세요.'],
+      ['타구장 소식 패널', '점수판을 두 개 이상 불러오면 다른 경기의 점수와 이벤트를 볼 수 있습니다.'],
+      ['같이보기 개선', '여러 경기의 점수를 함께 표시하고, 같이보기 화면을 유지한 채 다음 경기를 불러올 수 있습니다.'],
+      ['패널 자동 전환 개선', '대시보드 뷰의 왼쪽 위 패널도 자동으로 전환됩니다. 한 패널만 계속 보려면 패널 오른쪽 위의 일시정지 버튼을 누르세요.'],
+      ['시간 자동 표시', '시계 대신 경기 데이터의 시간을 22\', HT, FT처럼 표시할 수 있습니다. 시계를 더블클릭하면 켤 수 있습니다.'],
+      ['사용 안내(About) 검색', 'About 탭 전체에서 원하는 내용을 검색할 수 있습니다.']
+    ]
+  },
+  {
+    version: '3.0',
+    link: 'https://game.naver.com/lounge/chzzk/board/detail/8620058',
+    items: [
+      ['같이보기 뷰', '중계 영상을 함께 보며 방송할 때 쓰는 화면입니다. 중계 영상 자리, 선발 라인업, 경기 패널, 캠과 채팅 자리를 한 화면에 배치합니다. 사이드바의 \'같이보기\' 버튼이나 0 키로 열 수 있습니다.'],
+      ['점수판 교체 장수 표시', '점수판 팀 이름 바깥쪽에 사용한 교체 장수를 점으로 표시합니다. 점수판의 팀 이름을 클릭하면 켜고 끌 수 있습니다.'],
+      ['점수판 테마', 'EFL 트로피 점수판을 추가하고, 프리미어리그 점수판의 무늬를 실제 중계 그래픽처럼 변경했습니다.'],
+      ['VAR 퇴장 취소 표시', 'VAR로 퇴장이 취소되면 전용 아이콘과 라벨로 표시합니다.'],
+      ['이벤트 구간별 점수', '이벤트 패널의 하프타임, 풀타임 옆에 그 시점의 점수를 함께 표시합니다.']
+    ]
+  },
+  {
+    version: '2.7',
+    link: 'https://game.naver.com/lounge/chzzk/board/detail/8599774',
+    items: [
+      ['지난 경기 명단 표시', '공식 라인업 발표 전에도 각 팀의 최근 경기 선발 및 교체 명단을 볼 수 있습니다. 공식 명단이 발표되면 자동으로 전환됩니다.'],
+      ['오늘 경기 라인업 직접 작성', '공식 라인업이 제공되지 않으면 \'지난 경기\' 라벨을 클릭해 오늘 경기 라인업을 직접 작성할 수 있습니다.'],
+      ['라인업 및 전술판 명단 편집', '선발과 벤치 선수를 드래그해 맞바꾸고, 벤치 선수를 추가하거나 삭제할 수 있습니다.'],
+      ['이벤트 선수 이름 이니셜 제거', '이벤트 패널 제목을 클릭한 뒤 이름 풀네임 표기를 끄고 이니셜 제거를 켜면 J. Mateta가 Mateta로 표시됩니다.'],
+      ['점수판 개선', 'MLS 점수판의 합계 점수를 지원하고, 승부차기의 성공, 실패, 미시도 상태를 구분하기 쉽게 바꿨습니다.'],
+      ['About 페이지 개편', '세로형 메뉴에서 원하는 항목으로 바로 이동할 수 있습니다.']
+    ]
+  },
+  {
+    version: '2.6',
+    link: 'https://game.naver.com/lounge/chzzk/board/detail/8584951',
+    items: [
+      ['카메라 뷰 라인업 위치 변경', '설정에서 라인업을 왼쪽, 오른쪽, 가운데, 양쪽 중 원하는 위치에 둘 수 있습니다. 점수판 위치도 바꿀 수 있습니다.'],
+      ['한 팀 라인업 표시', '한 팀의 라인업만 크게 표시하고, 홈과 원정을 버튼이나 자동 전환으로 바꿀 수 있습니다.'],
+      ['포메이션 설정 미니 피치', '미니 피치에서 등번호를 끌어다 놓거나 두 선수를 차례로 클릭해 자리를 바꿀 수 있습니다.'],
+      ['팀 로고 변경', '이미지 주소를 입력해 팀 로고를 바꿀 수 있습니다. 국가대표팀은 국기와 협회 로고 중에서 고를 수 있습니다.'],
+      ['크로마키 기준색 설정', '초록색 이외의 색도 크로마키 기준색으로 설정할 수 있습니다.'],
+      ['점수판 개선', '수페르코파 이탈리아나 점수판을 추가하고, 점수판을 확대했을 때 글자가 더 선명하게 보이도록 개선했습니다.'],
+      ['일정 새로고침과 단축키', '일정 확인 탭에서 경기 목록만 새로고침할 수 있습니다. Shift + \\ 키로 점수판 둘러보기를 시작할 수 있습니다.']
+    ]
+  }
+];
 
 (function () {
   const STORAGE_KEY = 'obs.updateNotice.v1'; // {version, firstSeen, done}
   const SESSION_KEY = 'obs.updateNotice.shown';
+  const LATEST = 'beta-' + UPDATE_NOTICES[0].version;
   const SHOW_MS = 7 * 24 * 60 * 60 * 1000;
 
   /** 기록을 저장한다. 저장하지 못하면 false. */
@@ -37,16 +88,67 @@ const UPDATE_NOTICE = {
   /** 이번 접속에서 안내를 띄울 기록을 돌려준다. 띄우지 않으면 null. */
   function takeRecord() {
     try {
-      if (sessionStorage.getItem(SESSION_KEY) === UPDATE_NOTICE.version) return null;
+      if (sessionStorage.getItem(SESSION_KEY) === LATEST) return null;
       let record = null;
       try { record = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch { /* 손상된 기록은 새로 만든다. */ }
-      if (record?.version !== UPDATE_NOTICE.version || !Number.isFinite(record.firstSeen)) {
-        record = { version: UPDATE_NOTICE.version, firstSeen: Date.now(), done: false };
+      if (record?.version !== LATEST || !Number.isFinite(record.firstSeen)) {
+        record = { version: LATEST, firstSeen: Date.now(), done: false };
       }
       if (record.done || Date.now() - record.firstSeen >= SHOW_MS || !save(record)) return null;
-      sessionStorage.setItem(SESSION_KEY, UPDATE_NOTICE.version);
+      sessionStorage.setItem(SESSION_KEY, LATEST);
       return record;
     } catch { return null; }
+  }
+
+  /** 한 버전의 요약 목록과 라운지 글 링크를 만든다. */
+  function buildContent({ items, link }) {
+    const list = document.createElement('ul');
+    list.append(...items.map(([title, text]) => {
+      const item = document.createElement('li');
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      item.append(strong, text);
+      return item;
+    }));
+    if (!link) return [list];
+    const anchor = document.createElement('a');
+    Object.assign(anchor, { href: link, target: '_blank', rel: 'noopener noreferrer', textContent: '전체 업데이트 내역 보기' });
+    return [list, anchor];
+  }
+
+  /** 버전 탭을 만들고 최신 버전을 연다. 탭에 초점이 있으면 좌우 방향키와 Home/End로도 바꾼다. */
+  function setupTabs(dialog) {
+    const body = dialog.querySelector('.update-notice-body');
+    const tabs = UPDATE_NOTICES.map(({ version }, index) => {
+      const tab = document.createElement('button');
+      Object.assign(tab, { type: 'button', id: `updateNoticeTab${index}`, textContent: version });
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-controls', body.id);
+      tab.addEventListener('click', () => select(index));
+      return tab;
+    });
+    function select(index) {
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+      dialog.querySelector('h2').textContent = `베타 ${UPDATE_NOTICES[index].version} 업데이트`;
+      body.setAttribute('aria-labelledby', tabs[index].id);
+      body.replaceChildren(...buildContent(UPDATE_NOTICES[index]));
+      body.scrollTop = 0;
+    }
+    const tablist = dialog.querySelector('[role="tablist"]');
+    tablist.append(...tabs);
+    tablist.addEventListener('keydown', event => {
+      const now = tabs.indexOf(event.target);
+      const next = { ArrowLeft: now - 1, ArrowRight: now + 1, Home: 0, End: tabs.length - 1 }[event.key];
+      if (now < 0 || next === undefined) return;
+      event.preventDefault();
+      const index = (next + tabs.length) % tabs.length;
+      select(index);
+      tabs[index].focus();
+    });
+    select(0);
   }
 
   /** 안내 창을 만들어 띄운다. X, 닫기 버튼, 바깥 클릭, Esc로 닫는다. */
@@ -56,17 +158,10 @@ const UPDATE_NOTICE = {
     dialog.className = 'update-notice';
     dialog.setAttribute('aria-labelledby', 'updateNoticeTitle');
     dialog.innerHTML = `<header><h2 id="updateNoticeTitle"></h2><button type="button" class="sp-close-btn" data-notice-close aria-label="닫기"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m5 5 6 6M11 5l-6 6" /></svg></button></header>
-      <div class="update-notice-body"><ul></ul><a target="_blank" rel="noopener noreferrer">전체 업데이트 내역 보기</a></div>
+      <div class="update-notice-tabs" role="tablist" aria-label="업데이트 버전"></div>
+      <div id="updateNoticeBody" class="update-notice-body" role="tabpanel" tabindex="0"></div>
       <footer><label><input type="checkbox"> 다시 보지 않기</label><button type="button" class="update-notice-ok" data-notice-close autofocus>닫기</button></footer>`;
-    dialog.querySelector('h2').textContent = UPDATE_NOTICE.title;
-    dialog.querySelector('a').href = UPDATE_NOTICE.link;
-    dialog.querySelector('ul').append(...UPDATE_NOTICE.items.map(([title, text]) => {
-      const item = document.createElement('li');
-      const strong = document.createElement('strong');
-      strong.textContent = title;
-      item.append(strong, text);
-      return item;
-    }));
+    setupTabs(dialog);
     // 닫는 방법과 관계없이 선택이 남도록 체크할 때 바로 저장한다.
     dialog.querySelector('input').addEventListener('change', event => save({ ...record, done: event.target.checked }));
     // 창 안쪽에서 누르기 시작해 바깥에서 놓은 경우에는 닫지 않는다.

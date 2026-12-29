@@ -3,7 +3,9 @@
   /* 최상위 레이어라 body의 화면 배율을 받지 않는다. 실제 창 크기를 기준으로 잡는다. */
   width: min(520px, calc(100% - 32px));
   max-width: none;
-  max-height: calc(100% - 32px);
+  /* 버전 탭을 바꿔도 창 크기가 변하지 않도록 높이를 고정한다. 넘치는 내용은 본문에서 스크롤한다. */
+  height: min(620px, calc(100% - 32px));
+  max-height: none;
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -16,10 +18,13 @@
 .update-notice[open] { display: flex; flex-direction: column; }
 .update-notice::backdrop { background: #0009; }
 .update-notice :is(header, footer) { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex: 0 0 auto; padding: 14px 20px; }
-.update-notice header { border-bottom: 1px solid var(--line); }
 .update-notice footer { border-top: 1px solid var(--line); }
 .update-notice h2 { margin: 0; font-size: 18px; font-weight: 800; }
-.update-notice-body { min-height: 0; overflow: auto; padding: 18px 20px; font-size: 13px; line-height: 1.6; }
+.update-notice-tabs { display: flex; flex: 0 0 auto; gap: 4px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+.update-notice-tabs button { padding: 8px 12px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: inherit; font: 700 13px var(--font-family); opacity: .7; cursor: pointer; }
+.update-notice-tabs button:hover { opacity: 1; }
+.update-notice-tabs button[aria-selected="true"] { border-bottom-color: var(--control-accent, #93c5fd); color: var(--control-accent-text, #93c5fd); opacity: 1; }
+.update-notice-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; font-size: 13px; line-height: 1.6; }
 .update-notice ul { display: grid; gap: 14px; margin: 0 0 18px; padding: 0; list-style: none; }
 .update-notice li { word-break: keep-all; overflow-wrap: anywhere; }
 .update-notice li strong { display: block; font-size: 14px; }
@@ -29,3 +34,4 @@
 .update-notice-ok { padding: 8px 20px; border: 0; border-radius: 8px; background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 700; cursor: pointer; }
 .update-notice-ok:hover { background: #1d4ed8; }
 .update-notice :is(a, input, .update-notice-ok):focus-visible { outline: 2px solid var(--control-accent, #93c5fd); outline-offset: 2px; }
+.update-notice :is(.update-notice-tabs button, .update-notice-body):focus-visible { outline: 2px solid var(--control-accent, #93c5fd); outline-offset: -2px; }
