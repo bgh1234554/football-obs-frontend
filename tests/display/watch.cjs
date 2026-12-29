@@ -92,24 +92,32 @@ const assert = require('node:assert/strict');
     assert(Math.abs(gear.x+gear.width/2-done.x-done.width/2)<1);
     assert(Math.abs(gear.y+gear.height/2-done.y-done.height/2)<1);
     assert.equal(await p.locator('.wt-head [data-watch-group="0"]').count(),0);
-    // 하단이 낮아 목록을 스크롤해도 영상 영역을 가리지 않고 양 끝 값을 고를 수 있다.
+    // 암묵적인 기준 요소를 찾지 못해도 목록은 버튼 바로 옆에 열리고 영상 영역을 가리지 않는다.
     await click('.wt-head [data-watch-group="2"]');
     const countSelect = p.locator('#wt-drawer select[data-watch-key=watchEventCount]');
-    for (const [width, height, move, value] of [[1920,1080,'End','12'],[1280,640,'Home','3']]) {
+    const noAnchor = await p.addStyleTag({content:'#wt-drawer select::picker(select) {position-anchor:--missing}'});
+    let keepOpen = false;
+    for (const [width, height, move, value] of [[1915,1075],[1280,720,'Home','3'],[1280,640,'End','12']]) {
       await p.setViewportSize({width,height});
       await settle(p);
-      await countSelect.click();
+      // 첫 번째 목록은 닫지 않고 창 크기를 바꿔 열린 목록도 입력칸을 따라가는지 확인한다.
+      if (!keepOpen) await countSelect.click();
       await settle(p);
       assert(await countSelect.evaluate(el => {
         const picker = getComputedStyle(el,'::picker(select)');
         const top = parseFloat(picker.top);
+        const gap = el.selectedOptions[0].getBoundingClientRect().left - el.getBoundingClientRect().right;
         return el.matches(':open') && top >= document.querySelector('#wt-video').getBoundingClientRect().bottom - 1
+          && gap >= 0 && gap < el.getBoundingClientRect().width
           && top + parseFloat(picker.height) <= innerHeight + 1;
-      }), '선택 목록은 하단 패널 안에서 열린다.');
+      }), '선택 목록은 하단 패널 안에서 입력칸 오른쪽에 열린다.');
+      keepOpen = !move;
+      if (keepOpen) continue;
       await key(move);
       await key('Enter');
       assert.equal(await get('watchEventCount'),value);
     }
+    await noAnchor.evaluate(el => el.remove());
     await set('watchEventCount','5');
     await p.setViewportSize({width:1920,height:1080});
     await settle(p);
@@ -585,7 +593,8 @@ const assert = require('node:assert/strict');
     await set('watchSeconds',2.5);
     await p.evaluate(()=>{
       const data=window._eventsLastData;
-      for(let i=0;i<9;i++) data.events.push({...data.events[0],elapsed:50+i,_hideSig:'goal-'+i});
+      for(let i=0;i<9;i++) data.events.push({...data.events[0],elapsed:50+i,_hideSig:'goal-'+i,
+        assistId:102,assistName:'도미니크 소보슬러이 테스트'});
       applyEventsPanel(data);
     });
     await settle(p);
@@ -676,6 +685,22 @@ const assert = require('node:assert/strict');
       assert.equal(grid.columns,limit===12?3:limit>=6?2:1);
       assert(grid.fits);
       assert.equal((await minutes()).length,Math.min(11,limit));
+      if (grid.columns>1) {
+        const rows=await p.locator('#wt-content .ev-row').evaluateAll(nodes=>nodes.map(node=>{
+          const {left,top}=node.getBoundingClientRect();
+          return {left,top};
+        }));
+        for (let i=1;i<rows.length;i++) {
+          const prev=rows[i-1], next=rows[i];
+          if (i%(limit/grid.columns)===0) assert(next.left>prev.left && next.top===rows[0].top);
+          else assert(next.left===prev.left && next.top>prev.top);
+        }
+        assert(await p.locator('#wt-content .ev-text-assist').evaluateAll(lines=>lines.length>0 && lines.every(line=>{
+          const tag=line.querySelector('.wt-player');
+          return tag && tag.scrollWidth<=tag.clientWidth+1 && line.scrollWidth<=line.clientWidth+1
+            && tag.getBoundingClientRect().right<=line.getBoundingClientRect().right+1;
+        })), '여러 열에서도 도움 선수의 등번호와 이름이 잘리지 않는다.');
+      }
     }
     await set('watchEventCount','5');
     assert.deepEqual(before.map(t=>parseInt(t,10)),[58,57,56,55,54]);
@@ -1162,6 +1187,38 @@ const assert = require('node:assert/strict');
     await click('.wt-other-card [data-board="2"]');
     await settle(p);
     assert.deepEqual(await others(),{selected:1,scores:['1','2','3'],viewing:'2',events:1,clipped:0,overlap:false},'타구장 소식의 목록은 볼 이벤트만 바꾸고, 오른쪽 점수 목록은 그대로 남는다');
+    // 풀네임을 고정한 긴 팀 이름: 왼쪽 칸은 로고 자리를 그대로 두고 아래로 두 줄까지, 경기 목록은 단축명으로 표시한다.
+    const logoTops=()=>p.locator('.wt-other-card .wt-other-logo').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));
+    const shortNameTops=await logoTops();
+    const originalNames=await p.evaluate(()=>{
+      const {state,poll}=boards[1],info=poll.data.matchInfo,saved={home:state.homeName,away:state.awayName,info};
+      const names={homeTeamName:'맨체스터 유나이티드',homeTeamNameShort:'맨유',awayTeamName:'브라이튼 앤 호브 알비온',awayTeamNameShort:'브라이튼'};
+      poll.data={...poll.data,matchInfo:{...info,...names}};
+      state.homeName=names.homeTeamName; state.awayName=names.awayTeamName; state.boardLongNames={teamName:true};
+      watchOtherUpdated(boards[1],false);
+      return saved;
+    });
+    await settle(p);
+    assert.deepEqual(await logoTops(),shortNameTops);
+    const longNames=await p.evaluate(()=>{
+      const text=node=>{const range=document.createRange();range.selectNodeContents(node);return range.getBoundingClientRect();};
+      const [home,away]=[...document.querySelectorAll('.wt-other-card .wt-other-name')].map(text);
+      const score=text(document.querySelector('.wt-other-score')),list=document.querySelector('.wt-other-list').getBoundingClientRect();
+      return {
+        lines:[...document.querySelectorAll('.wt-other-card .wt-other-name')].map(node=>Math.round(text(node).height/parseFloat(getComputedStyle(node).lineHeight))),
+        apart:home.right<=score.left+1 && score.right<=away.left+1 && Math.max(home.bottom,away.bottom)<=list.top+1,
+        rows:[...document.querySelectorAll('#wt-bottom .wt-match-row[data-board="2"]')].map(row=>[...row.querySelectorAll('.wt-match-name')].map(name=>name.textContent))
+      };
+    });
+    assert.deepEqual(longNames,{lines:[2,2],apart:true,rows:[['맨유','브라이튼'],['맨유','브라이튼']]});
+    assert.equal((await others()).clipped,0);
+    await p.evaluate(({home,away,info})=>{
+      const {state,poll}=boards[1];
+      poll.data={...poll.data,matchInfo:info};
+      state.homeName=home; state.awayName=away; state.boardLongNames=null;
+      watchOtherUpdated(boards[1],false);
+    },originalNames);
+    await settle(p);
     // 타구장 소식에서 숨긴 이벤트는 그 경기에만 적용된다.
     await p.locator('#wt-content .ev-row').filter({hasText:'득점자'}).click();
     await p.locator('.ev-row-menu button',{hasText:'숨기기'}).click();

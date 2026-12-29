@@ -31,8 +31,12 @@
       const info = isFixture(board) ? board.poll.data.matchInfo : null;
       const status = info ? window.describeBoardStatus(board) : {text:'',live:false};
       const pk = info && state.pkScore?.home != null && state.pkScore?.away != null ? state.pkScore : null;
+      const home = scoreboardTeamLabel('home',1), away = scoreboardTeamLabel('away',1);
+      // 점수판에 풀네임을 고정해도 좁은 경기 목록에서는 단축명을 쓸 수 있다. 직접 입력한 이름과 닉네임은 유지한다.
+      const shortName = (side,name) => name === info?.[`${side}TeamName`] ? info[`${side}TeamNameShort`] : '';
       return {
-        id:board.id, fixture:isFixture(board), home:scoreboardTeamLabel('home',1), away:scoreboardTeamLabel('away',1),
+        id:board.id, fixture:isFixture(board), home, away,
+        homeShort:shortName('home',home), awayShort:shortName('away',away),
         homeLogo:state.homeLogo || '', awayLogo:state.awayLogo || '',
         score:info?.status === 'NS' ? 'vs' : state.homeScore+':'+state.awayScore,
         time:status.text, live:status.live, pk:pk ? '승부차기 '+pk.home+':'+pk.away : ''
@@ -60,21 +64,38 @@
     row.append(make('span','wt-match-number',info.id),make('span','wt-match-name is-home',info.home),
       score,make('span','wt-match-name',info.away),
       make('span','wt-match-time'+(info.live ? ' is-live' : ''),info.time));
+    for (const name of row.querySelectorAll('.wt-match-name')) {
+      const short = name.classList.contains('is-home') ? info.homeShort : info.awayShort;
+      if (short && short.length < name.textContent.length) {
+        name.dataset.fullName = name.textContent;
+        name.dataset.shortName = short;
+      }
+    }
     if (pick) row.onclick = () => pick(info.id);
     return row;
   }
 
   const overflows = names => names.some(name => name.scrollWidth > name.clientWidth);
-  function shrink(names) {
+  function shrink(names, minimum) {
     let size = parseFloat(getComputedStyle(names[0]).fontSize);
-    while (overflows(names) && size > MIN_NAME_PX) {
-      size -= .5;
+    while (overflows(names) && size > minimum) {
+      size = Math.max(minimum,size-.5);
       for (const name of names) name.style.fontSize = size+'px';
     }
   }
   /** 팀 이름을 말줄임 없이 넣는다. 자간을 좁히고, 두 이름이 폭을 나눠 쓰는 배치로 바꾼 뒤 글자를 줄인다. 앞 단계일수록 점수가 줄끼리 맞는다. */
   function fitRow(row) {
     const names = [...row.querySelectorAll('.wt-match-name')];
+    const alternatives = names.filter(name => name.dataset.shortName && row.closest('#wt-bottom'));
+    for (const name of alternatives) name.textContent = name.dataset.fullName;
+    fitRowNames(row,names,alternatives.length ? 12 : MIN_NAME_PX);
+    // 같이보기의 한 줄짜리 목록에서 12px로도 넘칠 때만 단축명으로 바꿔 기본 크기부터 다시 맞춘다.
+    if (alternatives.length && overflows(names)) {
+      for (const name of alternatives) name.textContent = name.dataset.shortName;
+      fitRowNames(row,names,MIN_NAME_PX);
+    }
+  }
+  function fitRowNames(row,names,minimum) {
     row.classList.remove('is-tight','is-free');
     for (const name of names) name.style.removeProperty('font-size');
     if (!names[0].clientWidth || !overflows(names)) return;
@@ -82,7 +103,7 @@
     if (!overflows(names)) return;
     // 두 팀을 위아래로 놓은 칸은 이름이 이미 남는 폭을 다 쓴다.
     if (!row.closest('.is-cells')) row.classList.add('is-free');
-    shrink(names);
+    shrink(names,minimum);
   }
 
   function createTeam(name, logo) {

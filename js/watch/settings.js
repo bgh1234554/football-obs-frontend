@@ -103,6 +103,12 @@
     }
     return rows;
   }
+  // 브라우저가 선택 목록의 기준 요소를 찾지 못하면 anchor(right)가 화면 왼쪽 끝으로 풀린다.
+  // 입력칸의 화면 좌표에서 최상위 레이어에도 적용되는 루트 zoom만 제외한다.
+  function positionPicker(select) {
+    const zoom = Number(document.documentElement.style.zoom) || 1;
+    select.style.setProperty('--wt-picker-left', select.getBoundingClientRect().right / zoom + 'px');
+  }
   // compact가 참이면 영상 아래에 들어가는 버튼과 슬라이더를 만든다. 전체 설정에서는 같은 키를 기존 스위치와 초기화 버튼에 연결한다.
   function field(key, compact) {
     if (compact && key==='watchAuto') {
@@ -174,6 +180,12 @@
       el = document.createElement('select');
       el.className='sp-select';
       for (const [value,text] of Object.entries(choices)) el.add(new Option(text,value));
+      // 화면 배율만 바뀌면 패널의 논리 폭은 그대로여서 배치 이벤트가 오지 않을 수 있다.
+      if (compact) {
+        el.addEventListener('pointerdown', () => positionPicker(el));
+        el.addEventListener('keydown', () => positionPicker(el));
+        el.addEventListener('focus', () => positionPicker(el));
+      }
     } else {
       el = document.createElement('input');
       // 입력 종류:
@@ -539,6 +551,11 @@
   view.settings = show;
   document.addEventListener('page:activated', sync);
   page.addEventListener('watch:layout', () => { arrange(); sync(); });
+  window.addEventListener('resize', () => {
+    // 목록을 열면 선택 항목으로 포커스가 옮겨갈 수 있어 입력칸을 직접 찾는다.
+    const select = drawer.querySelector('select');
+    if (select?.getClientRects().length) positionPicker(select);
+  });
   document.addEventListener('settings:change', sync);
   document.addEventListener('settings:change',e=>{
     if (e.detail.category==='watchShare') arrange();

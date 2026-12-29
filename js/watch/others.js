@@ -28,6 +28,18 @@
     return true;
   }
 
+  // 팀명은 단어 경계에서 두 줄까지 표시한다. 한 단어가 칸보다 길면 단어 안에서도 나눈다.
+  function fitCardNames() {
+    const names = [...card.querySelectorAll('.wt-other-name')];
+    for (const name of names) name.style.removeProperty('font-size');
+    let pending = names;
+    for (let size = 15; size >= 11; size--) {
+      pending = pending.filter(name => name.scrollHeight > 2 * parseFloat(getComputedStyle(name).lineHeight) + 1);
+      if (!pending.length) break;
+      for (const name of pending) name.style.fontSize = size+'px';
+    }
+  }
+
   /** '타구장 소식'의 왼쪽 칸. @param {object|null} viewing 이벤트를 보고 있는 점수판 */
   function syncCard(infos, viewing) {
     card.hidden = !viewing;
@@ -36,7 +48,7 @@
     if (!rebuild(card,JSON.stringify([size,viewing.id,infos]),() => createSummary(infos,viewing.id,v.showOther))) return;
     card.classList.toggle('has-list',infos.length > 1);
     card.querySelectorAll('.wt-match-row').forEach(fitRow);
-    v.fitTeamLabels(card.querySelectorAll('.wt-other-name'));
+    fitCardNames();
   }
 
   const select = id => {
@@ -87,6 +99,9 @@
   }
 
   // 글꼴이 늦게 들어오면 이름 폭이 달라지므로 다시 맞춘다.
-  document.fonts?.addEventListener('loadingdone',() => bottom.querySelectorAll('.wt-match-row').forEach(fitRow));
+  document.fonts?.addEventListener('loadingdone',() => {
+    bottom.querySelectorAll('.wt-match-row').forEach(fitRow);
+    if (!card.hidden) fitCardNames();
+  });
   v.others = {list,isFixture,playing,eventData,sync};
 })(WatchView);

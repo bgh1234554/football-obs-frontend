@@ -671,7 +671,9 @@
     const height = content.clientHeight - 8;
     const lines = Math.max(1,Math.min(limit/columns,Math.floor((height+gap)/(Math.max(12,15*v.box.scale)*line+gap))));
     const per = lines*columns;
-    const font = Math.min(getSetting('watchEventsFont')*v.box.scale,((height+gap)/lines-gap)/line,width/(narrow?26:36));
+    // 타구장 소식은 점수 카드가 차지하는 폭만큼 두 열의 글씨가 작아지므로 폭 제한을 완화하고 긴 이름만 따로 맞춘다.
+    const widthLimit = width / (narrow ? 26 : board && columns === 2 ? 32 : 36);
+    const font = Math.min(getSetting('watchEventsFont')*v.box.scale,((height+gap)/lines-gap)/line,widthLimit);
     content.style.fontSize = font+'px';
     content.classList.toggle('wt-event-stack',narrow);
     content.classList.toggle('wt-multi-events',columns>1);
@@ -738,6 +740,20 @@
       if (tag.scrollWidth > tag.clientWidth) delete tag.dataset.role;
     }
     evRefitPanelRows(content,font);
+    if (columns > 1) fitEventLines();
+  }
+
+  // 공통 이벤트 피팅은 줄 높이만 검사한다. 같이보기 여러 열에서는 도움이나 교체 문구 뒤에
+  // 이름표가 통째로 가려질 수 있어 넘치는 줄만 따로 맞추고 다른 줄의 글자 크기는 유지한다.
+  function fitEventLines() {
+    const lines = content.querySelectorAll('.ev-text-line, .ev-text:not(.ev-text-stack)');
+    const wide = [];
+    for (const line of lines) {
+      if (!line.clientWidth || line.scrollWidth <= line.clientWidth) continue;
+      const size = parseFloat(getComputedStyle(line).fontSize);
+      wide.push({line, size:Math.max(EVENTS_PANEL_FONT_MIN, size*(line.clientWidth-2)/line.scrollWidth)});
+    }
+    for (const {line,size} of wide) line.style.fontSize = size+'px';
   }
   // 경기 변경으로 선택한 패널이 사라지면 순환 대상부터 찾는다. 순환할 항목이 없더라도 수동으로 볼 수 있는 데이터가 있으면 표시한다.
   /**
