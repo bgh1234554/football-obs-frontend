@@ -88,7 +88,7 @@
     boardScaleDefaults: { ...BOARD_SCALE_DEFAULTS },
     // 점수판이 여러 개일 때 배율을 슬라이더로 직접 정했는지. 아니면 한 줄에 들어가도록 자동으로 줄인다(render.js fitBoards).
     boardScalePinned: { windowed: false, fullscreen: false },
-    // 점수판이 여러 개일 때 사용자가 점수판 메뉴에서 풀네임을 직접 켰는지. 켠 이름은 자리가 모자라도 줄이지 않는다(render.js isBoardNameShortened).
+    // 점수판이 여러 개일 때 점수판 메뉴에서 이 점수판의 풀네임을 직접 켰거나(true) 껐는지('short'). false면 자동이다(render.js setBoardLongName).
     boardLongNames: { teamName: false, scorer: false },
     boardScaleDefault85Migrated: true,
     boardPosition: 'center',
@@ -148,7 +148,7 @@
   // 값이 어긋나지 않는다. 팀 컬러(homeBg 등)와 점수/시계/테마, 득점자 박스 표시(noteEnabled)는 점수판별 값이다.
   const SHARED_BOARD_STATE_KEYS = Object.freeze([
     'logoAlign', 'radiusMode',
-    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardScalePinned', 'boardLongNames', 'boardPosition',
+    'boardScale', 'boardScaleFullscreen', 'boardScaleDefaults', 'boardScaleDefault85Migrated', 'boardScalePinned', 'boardPosition',
     'fontFamily', 'rcSize', 'teamColorsByFixture',
     'noteFontSize', 'noteStrokeWidth', 'noteBorderWidth', 'noteMinHeight',
   ]);
@@ -259,6 +259,9 @@
     for (const key of ['homeBg', 'homeText', 'awayBg', 'awayText']) {
       if (/^#[0-9a-f]{6}$/i.test(state.colors?.[key])) colors[key] = state.colors[key];
     }
+    // 색을 바꿀 때의 API 색. 이후 응답의 API 색이 이 값과 달라지면 fixture.js가 새 색으로 바꾼다.
+    const api = state.teamColorsByFixture[id]?.api || window.currentFixtureApiColors?.(id);
+    if (api) colors.api = api;
     state.teamColorsByFixture[id] = colors;
   }
 
@@ -377,7 +380,6 @@
     state.boardScaleFullscreen = previousFullscreen === previousScaleDefaults.fullscreen ? BOARD_SCALE_DEFAULTS.fullscreen : previousFullscreen;
     state.boardScaleDefaults = { ...BOARD_SCALE_DEFAULTS };
     state.boardScalePinned = { windowed: saved?.boardScalePinned?.windowed === true, fullscreen: saved?.boardScalePinned?.fullscreen === true };
-    state.boardLongNames = { teamName: saved?.boardLongNames?.teamName === true, scorer: saved?.boardLongNames?.scorer === true };
     const migrateScaleDefaults = saved && JSON.stringify(saved.boardScaleDefaults) !== JSON.stringify(BOARD_SCALE_DEFAULTS);
     state.fontFamily = sanitizeFontFamily(state.fontFamily) || DEFAULT_FONT_FAMILY;
     state.noteFontSize = clampNum(state.noteFontSize, 10, 60, 18);
@@ -435,6 +437,8 @@
     }
     delete state.homeLogoManualOverride;
     delete state.awayLogoManualOverride;
+    const savedName = key => [true, 'short'].includes(saved?.boardLongNames?.[key]) && saved.boardLongNames[key];
+    state.boardLongNames = { teamName: savedName('teamName'), scorer: savedName('scorer') };
     state.teamColorOverride = !!state.teamColorOverride;
     state.teamColorOverrideFixtureId = String(state.teamColorOverrideFixtureId || '').trim() || null;
     // 기존에 마지막 경기 한 개만 저장했던 사용자 설정도 경기별 저장소로 이어 받는다.

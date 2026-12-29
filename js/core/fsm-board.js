@@ -2923,7 +2923,13 @@ function adjustScoreboardWidth(doc = document) {
       panel.addEventListener('click', event => {
         const action = event.target.closest('[data-agg-action]')?.dataset.aggAction;
         if (!action) return;
-        if (action === 'toggle') { state.aggEnabled = !state.aggEnabled; commit(); return; }
+        if (action === 'toggle') {
+          const on = !state.aggEnabled;
+          toggleTargets().filter(item => FSM_AGGREGATE_THEMES.includes(item.theme.current))
+            .forEach(item => withBoard(item, () => { state.aggEnabled = on; render(); }));
+          persist();
+          return;
+        }
         const side = action.startsWith('home') ? 'home' : 'away';
         const key = side === 'home' ? 'aggHomeBase' : 'aggAwayBase';
         setBase(side, (Number(state[key]) || 0) + (action.endsWith('Plus') ? 1 : -1));
@@ -2978,6 +2984,7 @@ function adjustScoreboardWidth(doc = document) {
     panel.style.setProperty('--fsm-pso-ink', 'var(--board-menu-surface)');
     const toggle = panel.querySelector('.agg-quick-toggle');
     toggle.setAttribute('aria-pressed', String(!!state.aggEnabled));
+    toggle.title = boards.length > 1 ? SHIFT_ALL_BOARDS_HINT : '';
     toggle.textContent = state.aggEnabled ? '합계 점수 표시 중' : '합계 점수 표시 안 함';
     panel.querySelectorAll('[data-agg-input]').forEach(input => {
       // 입력 중인 칸은 사용자가 친 값을 덮어쓰지 않는다.

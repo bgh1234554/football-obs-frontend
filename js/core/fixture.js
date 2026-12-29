@@ -728,6 +728,51 @@
     return false;
   }
 
+  /** 응답의 팀별 API 색을 비교용 문자열로 만든다. 색이 없으면 빈 문자열이다. */
+  function fixtureApiColorKey(matchInfo, side) {
+    const keys = fixtureTeamColorKeys(side);
+    const colors = [matchInfo?.[keys.primary], matchInfo?.[keys.number]].map(value => fixtureNormalizeApiColor(value) || '');
+    return colors.some(Boolean) ? colors.join('|') : '';
+  }
+
+  // 별도 창의 응답은 메인 창보다 오래됐을 수 있어 기준으로 쓰지 않는다. 기준이 없으면 메인 창의 다음 응답이 기준이 된다.
+  window.currentFixtureApiColors = fixtureId => {
+    const matchInfo = window.__POPOUT_MODE__ ? null : _lastFixtureData?.matchInfo;
+    if (!matchInfo || String(matchInfo.fixtureId ?? '') !== fixtureId) return null;
+    return { home: fixtureApiColorKey(matchInfo, 'home'), away: fixtureApiColorKey(matchInfo, 'away') };
+  };
+
+  /**
+   * 사용자가 색을 바꾼 뒤 API 색이 달라진 팀만 새 API 색으로 바꾼다. 두 팀 모두 달라지면 사용자 색 기록을 지운다.
+   * API 색이 그대로이거나 비어 있으면 사용자 색을 유지한다.
+   */
+  function applyChangedApiTeamColors(matchInfo, fixtureId) {
+    const saved = state.teamColorsByFixture?.[fixtureId];
+    if (window.__POPOUT_MODE__ || !saved) return;
+    const base = saved.api || {};
+    const next = { ...base };
+    const changed = ['home', 'away'].filter(side => {
+      const key = fixtureApiColorKey(matchInfo, side);
+      if (base[side] === undefined) { next[side] = key; return false; }
+      if (!key || key === base[side]) return false;
+      next[side] = key;
+      return true;
+    });
+    saved.api = next;
+    if (!changed.length) return;
+    if (changed.length === 2) {
+      delete state.teamColorsByFixture[fixtureId];
+      state.teamColorOverride = false;
+      state.teamColorOverrideFixtureId = null;
+      return;
+    }
+    const side = changed[0];
+    const keys = fixtureTeamColorKeys(side);
+    applyFixtureTeamColorsFromApi(side, matchInfo[keys.primary], matchInfo[keys.number]);
+    if (side === 'away') swapFixtureAwayColorsIfPrimaryConflicts(state.colors.homeBg, matchInfo.awayPrimaryColor);
+    saveFixtureTeamColors();
+  }
+
   function fixtureDataForColorReset() {
     if (_lastFixtureData?.matchInfo) return _lastFixtureData;
     try { return normalizeMissingValues(JSON.parse(sessionStorage.getItem('cached_fixture_data') || 'null')); }
@@ -1683,6 +1728,7 @@
    * FixtureResponseDto → state 매핑.
    *
    * 1) teamColorOverride 가드 — 같은 fixture에서 사용자가 컬러 직접 수정한 적 있으면 API 컬러 보존.
+   *    그 뒤 API 컬러가 달라진 팀은 새 컬러로 바꾼다(applyChangedApiTeamColors).
    *    다른 fixture로 바뀌면 override 해제.
    * 2) 팀 이름 — 'teamName' 토글에 따라 long/short 선택.
    * 3) 점수 — homeScore/awayScore 그대로 반영 (정규+연장 합산값).
@@ -1715,6 +1761,7 @@
       if (restored) {
         state.teamColorOverride = true;
         state.teamColorOverrideFixtureId = fixtureId;
+        applyChangedApiTeamColors(m, fixtureId);
       }
     }
     const preserveTeamColors = !!state.teamColorOverride
@@ -1929,9 +1976,9 @@
     return trimmed;
   }
 
-  let shortScorerNames = false;   // boardNoteText가 짧은 이름으로 다시 만드는 동안만 true
+  let scorerNameOptions;   // boardNoteText가 설정과 다른 길이의 이름으로 다시 만드는 동안만 쓰는 pickName 옵션
   function getEventPlayerDisplayName(event, fallback = '') {
-    const rawName = (typeof pickName === 'function') ? pickName(event, 'scorer', { forceShort: shortScorerNames }) : (event?.playerName || '');
+    const rawName = (typeof pickName === 'function') ? pickName(event, 'scorer', scorerNameOptions) : (event?.playerName || '');
     return normalizeScorerDisplayName(rawName, fallback);
   }
 
@@ -2020,6 +2067,7 @@
 
   /**
    * 지금 다루는 점수판의 득점자 칸에 보일 글. 점수판이 여러 개라 자리가 모자라면(render.js boardNameLevel) 선수 이름을 짧게 쓴다.
+   * 점수판 메뉴에서 이 점수판의 풀네임을 직접 켜거나 껐으면 그 선택을 따른다.
    * state.notes는 그대로 두며, 직접 고친 글은 경기 응답으로 만든 글과 다르므로 줄이지 않는다.
    * @param {'home'|'away'} side
    * @param {number} [level] 이름을 줄이는 단계. 2부터 득점자 이름을 줄인다
@@ -2027,9 +2075,10 @@
    */
   function boardNoteText(side, level = boardNameLevel) {
     const text = state.notes?.[side] ?? '', events = _lastFixtureData?.events;
-    if (level < 2 || state.boardLongNames?.scorer || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
-    shortScorerNames = true;
-    try { return buildScorers(events, side); } finally { shortScorerNames = false; }
+    const choice = boards.length > 1 && state.boardLongNames?.scorer;
+    if ((level < 2 && !choice) || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
+    scorerNameOptions = choice === true ? { forceLong: true } : { forceShort: true };
+    try { return buildScorers(events, side); } finally { scorerNameOptions = undefined; }
   }
 
   // 설정 예시도 운영 화면과 같은 득점 시간·이벤트 표기 규칙을 사용한다.

@@ -24,7 +24,7 @@
   const CLOCK_AUTO_LIVE = new Set(['1H', '2H', 'ET', 'ET1', 'ET2', 'LIVE']);
   const CLOCK_AUTO_HELP = ['경기 데이터의 시간을 22\'처럼 분 단위로 보여 줍니다. 실제보다 조금 늦을 수 있습니다.',
     'HT 하프타임, FT 종료, BT 연장 휴식, PEN 승부차기', 'INT·SUSP 중단, PST 연기, CANC·ABD 취소, AWD·WO 몰수승',
-    '시계를 직접 시작하거나 맞추면 꺼집니다.'];
+    '시계를 직접 시작하거나 맞추면 꺼집니다.', SHIFT_ALL_BOARDS_HINT];
 
   /** 자동으로 적을 글. 꺼져 있거나 수동 모드, 경기 없음, 경기 시작 전이면 null이라 평소 시계를 보여 준다. */
   function clockAutoText() {
@@ -74,7 +74,9 @@
       const on = input.checked;
       // 켜면 입력 중이던 시간은 쓰지 않으므로 편집기를 닫는다.
       if (on && row.closest('.clock-editor')) closeClockSession?.();
-      setClockAuto(on);
+      // 수동 모드에서는 이 스위치를 쓰지 않으므로 함께 바꾸지 않는다.
+      const board = currentBoard();
+      toggleTargets(board).filter(item => item === board || !item.state.manualMode).forEach(item => withBoard(item, () => setClockAuto(on)));
     });
     return row;
   }

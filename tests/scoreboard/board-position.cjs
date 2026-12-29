@@ -302,7 +302,7 @@ const root = path.resolve(__dirname, '../..');
           if(!rows.includes(1))assert(Math.abs(r.margins[0]-r.margins[1])<=2,`한 줄이면 양 끝 여백이 같다 ${label}`);
         }
         // 자동으로 줄인 이름은 메뉴 토글이 OFF로 보이고, 켜면 풀네임을 지키며 초기화하면 다시 줄인다.
-        const longNames=async()=>{await settle();return page.evaluate(()=>[isBoardNameShortened('teamName'),isBoardNameShortened('scorer'),
+        const longNames=async()=>{await settle();return page.evaluate(()=>[!isBoardNameLong('teamName'),!isBoardNameLong('scorer'),
           boardPartIn(boards[0].root,'homeName').textContent.trim(),boardPartIn(boards[0].root,'homeNote').querySelector('.note-line').getAttribute('aria-label').slice(4)]);};
         await named(longTeam,longScorer,'득점자');
         assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
@@ -312,14 +312,37 @@ const root = path.resolve(__dirname, '../..');
         assert.deepEqual(await longNames(),[false,false,longTeam,longScorer]);
         await page.evaluate(()=>resetBoardScale());
         assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
-        // 메뉴 스위치로 켜도 자리가 모자라 줄어든 이름이 풀네임으로 고정된다.
-        assert.deepEqual(await page.evaluate(()=>{
-          setSetting('teamName','short');
-          const row=createBoardNameRow('teamName');document.body.append(row);
-          row.querySelector('input').click();row.remove();
-          return [getSetting('teamName'),!!state.boardLongNames?.teamName];
-        }),['long',true]);
-        await page.evaluate(()=>resetBoardScale());
+        // 메뉴 스위치는 공통 설정을 바꾸지 않고 메뉴를 연 점수판의 이름만 바꾸며, 저장 후에도 점수판별로 남는다.
+        for(const setting of ['long','short']){
+          const own=await page.evaluate(async setting=>{
+            for(const category of ['teamName','scorer'])setSetting(category,setting);
+            const toggle=(index,category)=>withBoard(boards[index],()=>{const row=createBoardNameRow(category);document.body.append(row);row.querySelector('input').click();row.remove();});
+            const settle=async()=>{for(let i=0;i<6;i++)await new Promise(requestAnimationFrame);};
+            const shown=()=>boards.map(({root})=>[boardPartIn(root,'homeName').textContent.trim(),boardPartIn(root,'homeNote').querySelector('.note-line').getAttribute('aria-label').slice(4)]);
+            await settle();
+            toggle(1,'teamName');toggle(1,'scorer');await settle();
+            const on=shown(),saved=JSON.parse(localStorage.getItem(BOARDS_KEY)).boards.map(board=>board.state?.boardLongNames?.teamName??null);
+            toggle(1,'teamName');toggle(1,'scorer');await settle();
+            return {on,off:shown()[1],saved,settings:[getSetting('teamName'),getSetting('scorer')]};
+          },setting);
+          assert.deepEqual(own,{on:[['짧은','득점자'],[longTeam,longScorer],['짧은','득점자']],off:['짧은','득점자'],saved:[null,true,false],settings:[setting,setting]});
+          await page.evaluate(()=>resetBoardScale());
+        }
+        await page.evaluate(()=>{for(const category of ['teamName','scorer'])setSetting(category,'long');});
+        // Shift+클릭이면 점수판별 ON/OFF가 모든 점수판에 적용되고, 그냥 클릭하면 그 점수판만 바뀐다.
+        const flags=()=>page.evaluate(()=>boards.map(({state})=>[state.boardLongNames.teamName,state.noteEnabled,state.clockAuto]));
+        await page.evaluate(()=>{
+          const box=document.createElement('div');box.id='shiftRows';box.style.cssText='position:fixed;left:0;bottom:0;z-index:999999;background:#fff';
+          box.append(createBoardNameRow('teamName'),createNoteVisibleRow(),createClockAutoToggle());document.body.append(box);
+        });
+        const rowSwitch=index=>page.locator('#shiftRows .sp-switch').nth(index);
+        for(const index of [0,1,2])await rowSwitch(index).click({modifiers:['Shift']});
+        assert.deepEqual(await flags(),Array(3).fill([true,false,true]));
+        await rowSwitch(0).click();await rowSwitch(2).click();
+        assert.deepEqual(await flags(),[['short',false,false],[true,false,true],[true,false,true]]);
+        await rowSwitch(2).click();await rowSwitch(2).click({modifiers:['Shift']});
+        await page.evaluate(()=>{document.getElementById('shiftRows').remove();boardEditing.undo();resetBoardScale();});
+        assert.deepEqual(await flags(),Array(3).fill([false,true,false]));
         assert.deepEqual(await longNames(),[true,true,'짧은','득점자']);
         // 득점자 이름이 조금씩 길어지면 글자를 먼저 작게 하고, 그다음 짧은 이름, 두 줄 순서로 넘어간다.
         const steps=[];

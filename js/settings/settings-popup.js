@@ -2684,7 +2684,7 @@ function shouldKeepLineupInitial(shortName, bases = lineupInitialCollisionBaseNa
  *    단, 양 팀 선발+교체 전체에서 이니셜을 제거했을 때 동명이인이 생기면 식별을 위해 이니셜을 유지.
  *    long 모드에선 hideInitial 무시(풀네임 형식이 깨짐).
  */
-function pickName(player, category, { preserveSurnameBreaks = false, forceShort = false } = {}) {
+function pickName(player, category, { preserveSurnameBreaks = false, forceShort = false, forceLong = false } = {}) {
   if (!player) return '';
   // 포메이션 pill만 원본 경계를 받아 피팅 단계에서 사용한다.
   const display = preserveSurnameBreaks ? formatLatinPlayerName : formatPlayerDisplayName;
@@ -2709,7 +2709,7 @@ function pickName(player, category, { preserveSurnameBreaks = false, forceShort 
   const displayShortName = shouldHideInitial && !shouldKeepLineupInitial(shortName)
     ? stripLeadingLineupInitial(shortName) || shortName
     : shortName;
-  if (!forceShort && isLongName(category) && longName) return display(longName);
+  if (!forceShort && (forceLong || isLongName(category)) && longName) return display(longName);
   // 이니셜 포함 shortname도 다른 선수와 동일하면 풀네임으로
   if (longName && (category === 'lineup' || category === 'roster')) {
     const normDisplay = normalizePlayerShortName(displayShortName);
@@ -3074,8 +3074,8 @@ function syncSwitchUi(category) {
   const { off, on } = getSwitchSides(category);
   // 일반 설정과 테마 탭에 있는 같은 옵션을 함께 동기화한다.
   document.querySelectorAll(`input[data-settings-cat="${category}"]`).forEach(input => {
-    // 점수판 메뉴의 풀네임 토글은 자리가 모자라 짧은 이름을 쓰는 동안 저장된 설정이 아니라 지금 표시(OFF)를 보여 준다.
-    const shown = input.dataset.boardName && window.isBoardNameShortened?.(category) ? off : value;
+    // 점수판 메뉴의 풀네임 토글은 저장된 설정이 아니라 메뉴를 연 점수판의 지금 표시를 보여 준다.
+    const shown = input.dataset.boardName ? (window.isBoardNameLong(category, input.nameBoard) ? on : off) : value;
     input.checked = shown === on;
     syncSettingExample(input);
 

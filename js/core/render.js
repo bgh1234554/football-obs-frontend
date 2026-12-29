@@ -111,17 +111,21 @@
   }
 
   /**
-   * 점수판 메뉴의 풀네임 스위치. 설정 창과 같은 값을 바꾸고, 켜면 자리가 모자라도 풀네임을 유지한다.
+   * 점수판 메뉴의 풀네임 스위치. 점수판이 하나면 설정 창과 같은 값을 바꾸고, 여러 개면 메뉴를 연 점수판의 이름만 바꾼다.
    * @param {'teamName'|'scorer'} category
    */
   function createBoardNameRow(category) {
     const row = createQuickSettingRow(category, true);
     const input = row.querySelector('input');
     input.dataset.boardName = category;
-    // 설정을 저장하면 스위치가 지금 표시(짧은 이름)에 맞춰 바로 꺼지므로, 사용자가 고른 값을 먼저 기억한다.
-    let on = input.checked;
-    input.addEventListener('change', () => { on = input.checked; }, true);
-    input.addEventListener('change', () => setBoardLongName(category, on));
+    const board = input.nameBoard = currentBoard();
+    input.checked = isBoardNameLong(category, board);
+    input.addEventListener('change', event => {
+      if (boards.length < 2) return;
+      event.stopImmediatePropagation(); // 모든 점수판에 적용되는 설정은 바꾸지 않는다
+      setBoardLongName(category, input.checked || 'short', toggleTargets(board));
+    }, true);
+    if (boards.length > 1) row.title = `이 점수판에만 적용됩니다. ${SHIFT_ALL_BOARDS_HINT}`;
     // 메뉴를 만든 뒤 화면에 붙어야 같은 설정의 스위치를 함께 맞출 수 있다.
     queueMicrotask(() => syncSwitchUi(category));
     return row;
@@ -140,12 +144,14 @@
     input.addEventListener('change', () => {
       closeNoteMenu();
       closeNoteEditor({ save: true });
-      const board = currentBoard();
-      const show = visible => { withBoard(board, () => { state.noteEnabled = visible; render(); }); persist(); };
+      const targets = toggleTargets().filter(board => board.state.noteEnabled);
+      const show = visible => { targets.forEach(board => withBoard(board, () => { state.noteEnabled = visible; render(); })); persist(); };
       show(false);
-      window.boardEditing?.offerUndo(`${boards.length > 1 ? `${board.id}번 점수판의 ` : ''}득점자 박스를 숨겼습니다. 테마 탭의 득점자 표시에서 다시 켤 수 있습니다.`,
-        () => show(true), () => boards.includes(board) && !board.state.noteEnabled);
+      const owner = boards.length < 2 ? '' : targets.length > 1 ? '모든 점수판의 ' : `${targets[0]?.id}번 점수판의 `;
+      window.boardEditing?.offerUndo(`${owner}득점자 박스를 숨겼습니다. 테마 탭의 득점자 표시에서 다시 켤 수 있습니다.`,
+        () => show(true), () => targets.some(board => boards.includes(board) && !board.state.noteEnabled));
     });
+    if (boards.length > 1) row.title = SHIFT_ALL_BOARDS_HINT;
     return row;
   }
 
@@ -1328,21 +1334,29 @@
   let boardFit = null;               // 지금 적용한 배치 { pct, level, minPx, rows }
   // 이름을 줄이는 단계. 0 설정대로(점수판 하나), 1 팀 이름을 짧게, 2 득점자 이름도 짧게. 화면 표시만 바꾸고 state는 그대로 둔다.
   var boardNameLevel = 0;
-  /** 설정은 풀네임인데 점수판이 여러 개라 지금 짧은 이름으로 보이는지. @param {'teamName'|'scorer'} category */
-  function isBoardNameShortened(category) {
-    return boards.length > 1 && boardNameLevel >= (category === 'scorer' ? 2 : 1)
-      && getSetting(category) === 'long' && !state.boardLongNames?.[category];
-  }
-  window.isBoardNameShortened = isBoardNameShortened;
-  /** 점수판 메뉴에서 풀네임을 켜면 자동으로 줄이지 않게 하고, 끄면 다시 자동에 맡긴다. 필요한 폭이 달라지므로 배치를 새로 정한다. */
-  function setBoardLongName(category, on) {
-    if (boards.length < 2 || !!state.boardLongNames?.[category] === on) return;
-    state.boardLongNames = { ...state.boardLongNames, [category]: on };
+  /** 점수판이 지금 풀네임으로 보이는지. @param {'teamName'|'scorer'} category */
+  window.isBoardNameLong = (category, board = currentBoard()) => {
+    const long = getSetting(category) === 'long', choice = board.state.boardLongNames?.[category];
+    if (boards.length < 2) return long;
+    return choice ? choice === true : category === 'scorer' && boardNameLevel < 2 && long;
+  };
+  /**
+   * 점수판별 이름 표시를 정한다. 필요한 폭이 달라지므로 배치를 새로 정한다.
+   * @param {'teamName'|'scorer'} category
+   * @param {true|'short'|false} choice 자리가 모자라도 풀네임, 항상 짧은 이름, 자동
+   * @param {object[]} [targets] 바꿀 점수판
+   */
+  function setBoardLongName(category, choice, targets = [currentBoard()]) {
+    const changed = targets.filter(board => (board.state.boardLongNames?.[category] || false) !== choice);
+    if (boards.length < 2 || !changed.length) return;
+    changed.forEach(({ state }) => { state.boardLongNames = { ...state.boardLongNames, [category]: choice }; });
     boardFit = null;
     forEachStagedBoard(() => { window.fsmBoardRender?.(); autoLayoutNotes(); });
     initBoardScale();
     persist();
     syncSwitchUi(category);
+    window.syncBoardList?.();
+    window.syncOtherMatches?.();
   }
   let boardScaleFitKey = '';
   let boardScaleFitQueued = false;
@@ -1382,7 +1396,7 @@
     while (pct > min && !fits(plan, pct)) pct = Math.max(min, pct - 1);
     const next = { pct, level: plan.level, minPx: plan.minPx, rows: plan.rows.length };
     const current = boardFit;
-    const key = JSON.stringify([min, max, boardStageWrap.clientWidth, state.noteFontSize, state.boardLongNames,
+    const key = JSON.stringify([min, max, boardStageWrap.clientWidth, state.noteFontSize, boards.map(board => board.state.boardLongNames),
       [...(document.fonts || [])].filter(face => face.status === 'loaded').length,
       staged.map(board => [boardWidthAt(board, 0), boardWidthAt(board, 1), board.noteNeedText, board.state.noteEnabled, board.state.manualMode])]);
     const sameContent = key === boardScaleFitKey && !!current;
@@ -1427,8 +1441,7 @@
   }
   /** 배율 초기화. 기본 배율로 돌리고, 점수판이 여러 개면 직접 켠 풀네임도 풀어 한 줄에 들어가는 가장 큰 배율로 맞춘다. */
   window.resetBoardScale = () => {
-    setBoardLongName('teamName', false);
-    setBoardLongName('scorer', false);
+    ['teamName', 'scorer'].forEach(category => setBoardLongName(category, false, boards));
     setBoardScaleValue(getBoardScaleDefault());
     state.boardScalePinned = { ...state.boardScalePinned, [isBoardFullscreen() ? 'fullscreen' : 'windowed']: false };
     fittedBoardScale = null;

@@ -31,6 +31,25 @@ const { openPage } = require('../helpers');
   assert.equal((await colors()).homeBg,'#224466');assert.equal((await colors()).awayBg,'#aa5533');
   await page.reload();await load(a);
   assert.equal((await colors()).homeBg,'#224466');
+  // 직접 바꾼 색은 API 색이 그대로이거나 비면 유지하고, API 색이 달라진 팀만 새 색으로 바뀐다.
+  await page.evaluate(colors=>commitThemeColors(colors),custom);
+  fixture.matchInfo.awayPrimaryColor=null; fixture.matchInfo.awayNumberColor=null;
+  await load(a); assert.deepEqual(await colors(),custom);
+  fixture.matchInfo.awayPrimaryColor='#ddcc22'; fixture.matchInfo.awayNumberColor='#111111';
+  await load(b); await page.reload(); await load(a);
+  assert.deepEqual(await colors(),{...custom,awayBg:'#ddcc22',awayText:'#111111'});
+  await page.evaluate(()=>commitThemeColors({awayBg:'#654321'}));
+  await load(a); assert.equal((await colors()).awayBg,'#654321');
+  fixture.matchInfo.homePrimaryColor='#118844'; fixture.matchInfo.awayPrimaryColor='#5533aa'; fixture.matchInfo.awayNumberColor='#ffffff';
+  await load(a);
+  assert.deepEqual(await colors(),{homeBg:'#118844',homeText:'#ffffff',awayBg:'#5533aa',awayText:'#ffffff'});
+  // 색이 없던 경기도 직접 바꾼 뒤 API 색이 처음 들어오면 그 색을 쓴다.
+  const late=String(Number(a)+3), api={...fixture.matchInfo};
+  Object.assign(fixture.matchInfo,{homePrimaryColor:null,homeNumberColor:null,awayPrimaryColor:null,awayNumberColor:null});
+  await load(late); await page.evaluate(colors=>commitThemeColors(colors),custom);
+  await load(late); assert.deepEqual(await colors(),custom);
+  Object.assign(fixture.matchInfo,api); await load(late);
+  assert.equal((await colors()).homeBg,'#118844');
   // 둘 다 빨강(브렌트포드/포레스트, Delta E 약 22)이면 원정 대표색/등번호 색을 뒤집는다.
   fixture.matchInfo.homePrimaryColor='#e30613'; fixture.matchInfo.homeNumberColor='#ffffff';
   fixture.matchInfo.awayPrimaryColor='#c8102e'; fixture.matchInfo.awayNumberColor='#ffffff';
@@ -53,6 +72,6 @@ const { openPage } = require('../helpers');
   assert.deepEqual(await page.evaluate(()=>[plZigzagAccentColor('#000000','#ffffff'),plZigzagAccentColor('#ffffff','#000000')]),['#ffffff','#000000']);
   // 어둡게 섞으면 팀 칸에 묻히는 남색은 흰 등번호 색을 쓰고, 어둡게 해도 보이는 와인색은 대표색을 쓴다.
   assert.deepEqual(await page.evaluate(()=>['#101e37','#480024'].map(bg=>plZigzagAccentColor(bg,'#ffffff')==='#ffffff')),[true,false]);
-  console.log('PASS fixture-scoped team colors: polling, A/B/A, reload, one-side and full reset, similar-color swap, readable pl names');
+  console.log('PASS fixture-scoped team colors: polling, A/B/A, reload, one-side and full reset, changed API colors, similar-color swap, readable pl names');
  } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

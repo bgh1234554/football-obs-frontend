@@ -234,6 +234,19 @@
     return undefined;
   }
 
+  // 스위치의 change 이벤트에는 Shift 정보가 없어 바로 앞의 클릭에서 읽어 둔다.
+  let shiftClicked = false;
+  document.addEventListener('click', event => { shiftClicked = event.shiftKey; }, true);
+  // Shift+클릭으로 글자가 선택되면 브라우저가 스위치를 누르지 않은 것으로 처리하므로 선택을 막는다.
+  document.addEventListener('mousedown', event => {
+    if (event.shiftKey && event.target.closest?.('.sp-switch, .agg-quick-toggle')) event.preventDefault();
+  }, true);
+  const SHIFT_ALL_BOARDS_HINT = 'Shift를 누른 채 클릭하면 모든 점수판에 적용됩니다.';
+  /** 점수판별 ON/OFF를 클릭했을 때 바꿀 점수판. Shift를 누르고 클릭했으면 모든 점수판이다. */
+  function toggleTargets(board = currentBoard()){
+    return shiftClicked ? [...boards] : [board];
+  }
+
   /**
    * 점수판을 하나 더 등록하고 boards:change로 알린다. 화면 요소(root)는 createBoardRoot로 만든다.
    * state는 새로 만들고 공통 설정은 boardSettings를 같이 쓴다. 번호는 비어 있는 가장 작은 수다.
