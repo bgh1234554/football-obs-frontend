@@ -87,7 +87,8 @@ const draftRoot = path.resolve(process.argv[2] || root);
       window.scrollHth = { matches: Array.from({ length: 35 }, (_, i) => ({
         fixtureId: i + 1, date: '2020-01-01T12:00:00Z', homeTeamId: fixture.matchInfo.homeTeamId,
         awayTeamId: fixture.matchInfo.awayTeamId, homeTeamName: '홈 팀', awayTeamName: '원정 팀',
-        homeScore: 1, awayScore: 0, leagueName: '테스트 대회', venueName: '경기장'
+        homeScore: 1, awayScore: 0, leagueName: '테스트 대회',
+        venueName: i === 0 ? '경기장 이름이 길어서 날짜와 함께 두 줄에 걸쳐 표시되는 테스트 경기장 이름' : '경기장'
       })) };
       applyHthPanel(scrollHth, scrollFixture);
     }, baseFixture);
@@ -96,13 +97,23 @@ const draftRoot = path.resolve(process.argv[2] || root);
       const panel = view === 'main-big' ? '.layout-big' : '.lp-events-s';
       await page.evaluate(view => {
         setSetting('statCycleAuto', 'off'); activatePage(view); _lpAutoClear();
-        if (view === 'main-small') hthSetMode('hth');
+        if (view === 'main-small') {
+          // 창모드에서 스탯 패널과 높이를 나눠 쓰고 경기장 이름 한 건이 두 줄이 되는 상황을 재현한다.
+          smallStatsHeightRatio = 1 - 385 / getSmallStatsHeightMetrics().available;
+          applySmallStatsHeight();
+          hthSetMode('hth');
+        }
         else { _lpStatCycle.mode = 'hth'; lpStatUpdateVisibility(); }
       }, view);
       await page.clock.runFor(100);
       {
         const nav=page.locator(panel+' [data-hth-panel] .lp-page-nav');
         assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 12경기/);
+        if (view === 'main-small') {
+          assert.equal(await nav.locator('span').innerText(), '1 / 4');
+          assert.equal(await page.locator(panel+' .hth-row:visible').count(), 3);
+          assert(await page.locator(panel+' .hth-list').evaluate(list => list.scrollHeight <= list.clientHeight));
+        }
         await nav.getByLabel('다음 페이지').click();
         const current=await nav.locator('span').innerText();
         assert.match(current,/^2 /);
@@ -123,6 +134,7 @@ const draftRoot = path.resolve(process.argv[2] || root);
         assert.match(await nav.locator('span').innerText(),/^2 /);
         assert.match(await page.locator(panel+' .lp-hth-record').innerText(),/최근 24경기/);
         await page.evaluate(()=>{ _hthState.extraMatchCount=0; _lpPages.hth.index=0; applyHthPanel(scrollHth,scrollFixture); });
+        if (view === 'main-small') await page.evaluate(() => resetSmallStatsHeight());
       }
     }
     await page.evaluate(() => {

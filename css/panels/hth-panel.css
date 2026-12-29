@@ -323,3 +323,16 @@
 :is(.lp-stat, .lp-events-s) .hth-meta-row { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
 :is(.lp-stat, .lp-events-s) .hth-meta-row .hth-meta { flex: none; margin: 0; text-align: center; font-size: calc(14px * var(--hth-ui-scale, 1)); color: rgba(var(--ui-ink-rgb, 255, 255, 255), .85); word-break: keep-all; overflow-wrap: anywhere; }
 :is(.lp-stat, .lp-events-s) .lp-hth-record:not([hidden]) { font-size: 15px; }
+
+/* 대시보드 창이 낮으면 경기장 이름이 두 줄인 경기까지 세 경기씩 들어가도록 여백을 줄인다.
+   글씨를 키워 내용이 더 높아지면 실제 행 높이로 페이지를 다시 나눈다. */
+.lp-events-s .hth-list { container: hth-list / size; }
+@container hth-list (max-height: 308px) {
+  .hth-row { flex-shrink: 0; min-height: 30cqh; }
+  .lp-events-s .hth-content { justify-content: center; padding-block: 1px; gap: 2px; }
+  .lp-events-s .hth-meta-row .hth-meta { line-height: 1.15; }
+}
+@container hth-list (max-height: 264px) {
+  .lp-events-s .hth-content { padding-block: 0; gap: 1px; }
+  .lp-events-s .hth-row .hth-logo-box { height: calc(28px * var(--hth-ui-scale, 1)); }
+}

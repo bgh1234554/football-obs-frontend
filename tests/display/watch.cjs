@@ -92,6 +92,27 @@ const assert = require('node:assert/strict');
     assert(Math.abs(gear.x+gear.width/2-done.x-done.width/2)<1);
     assert(Math.abs(gear.y+gear.height/2-done.y-done.height/2)<1);
     assert.equal(await p.locator('.wt-head [data-watch-group="0"]').count(),0);
+    // 하단이 낮아 목록을 스크롤해도 영상 영역을 가리지 않고 양 끝 값을 고를 수 있다.
+    await click('.wt-head [data-watch-group="2"]');
+    const countSelect = p.locator('#wt-drawer select[data-watch-key=watchEventCount]');
+    for (const [width, height, move, value] of [[1920,1080,'End','12'],[1280,640,'Home','3']]) {
+      await p.setViewportSize({width,height});
+      await settle(p);
+      await countSelect.click();
+      await settle(p);
+      assert(await countSelect.evaluate(el => {
+        const picker = getComputedStyle(el,'::picker(select)');
+        const top = parseFloat(picker.top);
+        return el.matches(':open') && top >= document.querySelector('#wt-video').getBoundingClientRect().bottom - 1
+          && top + parseFloat(picker.height) <= innerHeight + 1;
+      }), '선택 목록은 하단 패널 안에서 열린다.');
+      await key(move);
+      await key('Enter');
+      assert.equal(await get('watchEventCount'),value);
+    }
+    await set('watchEventCount','5');
+    await p.setViewportSize({width:1920,height:1080});
+    await settle(p);
     await click('.wt-head [data-watch-group="6"]');
     await click('#wt-drawer [data-watch-key=teamName] [data-choice=short]');
     assert.equal(await get('teamName'),'short');
@@ -158,6 +179,18 @@ const assert = require('node:assert/strict');
       return tight && plain ? Math.abs(offset(tight)-offset(plain))*parseFloat(getComputedStyle(tight).fontSize) : null;
     });
     assert(baseline!==null && baseline<.3,String(baseline));
+    // 축소된 한글의 윗부분이 줄 상자 밖으로 나와도 선수 행 안에서 온전히 보여야 한다.
+    assert(await p.locator('#wt-right .wt-list .dp-item-name.wt-name-tight').first().evaluate(label => {
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const bounds = text.getBoundingClientRect();
+      for (let el = label; el; el = el.parentElement) {
+        const box = el.getBoundingClientRect();
+        if (getComputedStyle(el).overflowY !== 'visible' && (bounds.top < box.top || bounds.bottom > box.bottom)) return false;
+        if (el.matches('.dp-item')) break;
+      }
+      return true;
+    }));
     await p.evaluate(() => { clearManualEntryFields(54321, {coachName:true}); applyLineupPanels(window.watchCoachData); });
     await settle(p);
     const formationButton = p.locator('#wt-right [data-formation-edit]').first();
@@ -992,7 +1025,8 @@ const assert = require('node:assert/strict');
     for (const height of [949,1020,1080,949]) {
       await p.setViewportSize({width:1920,height});
       await settle(p);
-      assert(await p.locator('#pmSznProfile').evaluate(el=>el.scrollHeight<=el.clientHeight),String(height));
+      // 소수점 높이의 반올림이 글꼴마다 달라 1px까지는 넘침으로 보지 않는다.
+      assert(await p.locator('#pmSznProfile').evaluate(el=>el.scrollHeight<=el.clientHeight+1),String(height));
       photos.push((await box('#pmSznProfile .pm-avatar-lg')).height);
     }
     assert(photos[2]>photos[0] && photos[0]===photos[3]);
@@ -1297,6 +1331,37 @@ const assert = require('node:assert/strict');
     await click('#tabsBar');
     assert(await sliding(),'햄버거 버튼으로 열 때는 슬라이드 전환을 유지한다');
     assert.deepEqual(errors,[]);
+    // 양 팀 명단이 모두 넘치면 홈팀, 중간 대기, 원정팀 순으로 진행하고 15초 안에 다음 패널로 넘어간다.
+    const lists = await openPage(browser,{platform:'Win32',dpr:1,viewport:{width:1920,height:1080}});
+    await lists.keyboard.press('0');
+    await lists.evaluate(() => setSetting('watchAuto','off'));
+    await lists.clock.install();
+    await lists.evaluate(() => {
+      const players = base => Array.from({length:12},(_,i)=>({name:'선수 '+i,playerId:base+i,reason:'Injury'}));
+      const data = {matchInfo:{fixtureId:12345,homeTeamName:'서울',awayTeamName:'부산',homeTeamId:1,awayTeamId:2},
+        homeInjuries:players(100),awayInjuries:players(200),events:[],teamStats:[]};
+      applyLineupPanels(data);
+      applyEventsPanel(data);
+      window.watchFixtureUpdated(false);
+    });
+    await lists.clock.runFor(200);
+    await lists.locator('#wt-choose').press('ArrowDown');
+    await lists.click('.wt-options [data-panel="injuries"]');
+    await lists.clock.runFor(200);
+    await lists.clock.pauseAt(await lists.evaluate(()=>new Date(Date.now()+1000)));
+    await lists.evaluate(()=>setSetting('watchAuto','on'));
+    const positions = async ms => {
+      await lists.clock.runFor(ms);
+      return lists.locator('#wt-content .ic-list').evaluateAll(nodes=>nodes.map(el=>
+        el.scrollTop===0 ? 'start' : el.scrollTop>=el.scrollHeight-el.clientHeight-1 ? 'end' : 'moving'));
+    };
+    assert.deepEqual(await positions(4000),['moving','start']);
+    assert.deepEqual(await positions(3000),['end','start']);
+    assert.deepEqual(await positions(3000),['end','moving']);
+    assert.deepEqual(await positions(4000),['end','end']);
+    await lists.clock.runFor(1000);
+    assert.notEqual(await lists.locator('#wt-content').getAttribute('data-mode'),'injuries');
+    await lists.close();
     console.log('PASS: watch view');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

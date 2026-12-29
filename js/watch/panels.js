@@ -979,6 +979,7 @@
    * 처리 순서:
    *  1. 맨 위 대기: max(1.5초, 간격의 10%) 동안 첫 행을 보여 준다.
    *  2. 이동: 간격의 65% 동안 경과 비율로 scrollTop(가로 목록은 scrollLeft)을 옮긴다.
+   *     미출전 명단 양쪽이 넘치면 홈팀부터 이동하고 0.5초 뒤 원정팀을 시작한다. 대기까지 15초 안에 마친다.
    *  3. 맨 아래 대기: max(2초, 간격의 25%) 동안 마지막 행을 보여 준 뒤 다음으로 넘어간다.
    *     비율은 카메라 뷰(stat-cycle.js의 LP_PANEL_SCROLL_*_RATIO)와 같고, 간격이 짧아도
    *     양 끝을 읽을 시간이 남도록 대기에 최솟값을 둔다.
@@ -994,16 +995,34 @@
     const lists = [...content.querySelectorAll(SCROLL_LISTS)];
     if (!lists.some(el => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)) return 0;
     const base = interval();
-    const startHold = Math.max(1500, base*.1), duration = base*.65, endHold = Math.max(2000, base*.25);
+    const [home,away] = lists.filter(el => el.matches('.ic-list')).map(el => el.scrollHeight-el.clientHeight);
+    const sequential = home > 1 && away > 1;
+    const pause = sequential ? 500 : 0;
+    // 두 팀을 차례로 보여 줄 때는 양 끝 대기를 기본 간격 수준으로 제한해 이동 시간을 확보한다.
+    const holdBase = sequential ? Math.min(base,10000) : base;
+    const startHold = Math.max(1500,holdBase*.1), endHold = Math.max(2000,holdBase*.25);
+    // 긴 쪽의 기존 속도로 두 목록을 읽되 15초를 넘으면 양쪽을 같은 비율로 가속한다.
+    const travel = sequential
+      ? Math.min(base*.65*(home+away)/Math.max(home,away), 15000-startHold-pause-endHold)
+      : base*.65;
+    const homeTime = sequential ? travel*home/(home+away) : 0;
+    const duration = travel + pause;
     const start = performance.now();
     function step(now) {
       // 패널 전환만 고정(paused)하고 페이지 넘김은 켜 둔 경우에도 schedule()이 이 시간 뒤 다음 페이지로 넘기므로
       // 스크롤도 같은 조건(paging)으로 계속한다. 같이보기 비활성·편집 중이면 paging()도 false다.
       if (!paging()) return;
-      const progress = Math.min(1,Math.max(0,(now-start-startHold)/duration));
+      const elapsed = now-start-startHold;
+      const progress = v.clamp(elapsed/duration,0,1);
       for (const el of content.querySelectorAll(SCROLL_LISTS)) {
-        if (el.scrollWidth > el.clientWidth) el.scrollLeft = progress*(el.scrollWidth-el.clientWidth);
-        if (el.scrollHeight > el.clientHeight) el.scrollTop = progress*(el.scrollHeight-el.clientHeight);
+        let fraction = progress;
+        if (sequential && el.matches('.ic-list')) {
+          fraction = el.parentElement.dataset.injurySide === 'home'
+            ? v.clamp(elapsed/homeTime,0,1)
+            : v.clamp((elapsed-homeTime-pause)/(travel-homeTime),0,1);
+        }
+        if (el.scrollWidth > el.clientWidth) el.scrollLeft = fraction*(el.scrollWidth-el.clientWidth);
+        if (el.scrollHeight > el.clientHeight) el.scrollTop = fraction*(el.scrollHeight-el.clientHeight);
       }
       if (progress<1) scrollFrame=requestAnimationFrame(step);
     }
