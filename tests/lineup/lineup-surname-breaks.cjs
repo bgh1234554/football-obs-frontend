@@ -415,7 +415,8 @@ const { isAuditRun } = require('../fsm-themes');
     const neighborCases = await page.evaluate(() => {
       const panel = document.querySelector('.page.active [data-dp-role="lineup"]');
       const savedStyle = panel.getAttribute('style');
-      panel.style.cssText += ';width:410px;height:700px;flex:none';
+      // Ubuntu 글꼴이 없는 CI에서도 줄바꿈으로 기본 크기를 확보할 수 있는 폭이어야 한다.
+      panel.style.cssText += ';width:420px;height:717px;flex:none';
       const outcomes = [];
       for (const reverse of [false, true]) for (const blocked of [false, true]) {
         const names = ['조셉 마르티네스', '앙주요안 보니', '마누엘 아칸지', '페데리코 디마르코', '카를루스 아우구스투', '피오트르 지엘린스키', '피오 에스포시토', '제드 스펜스', '페테르 수치치', '헨리크 므히타랸', '마르쿠스 튀람'];
@@ -459,8 +460,8 @@ const { isAuditRun } = require('../fsm-themes');
           panel.style.height = '1100px';
           fitLineupNamePills(panel);
           widened = snapshot();
-          panel.style.width = '410px';
-          panel.style.height = '700px';
+          panel.style.width = '420px';
+          panel.style.height = '717px';
         }
         if (blocked) optimize(labels, fonts); else fitLineupNamePills(panel);
         outcomes.push({ reverse, blocked, first, widened, repeated: snapshot() });
@@ -491,7 +492,7 @@ const { isAuditRun } = require('../fsm-themes');
       const pitch = host.querySelector('.dp-lineup-vertical-pitch');
       const cases = [];
       try {
-        for (const neighborName of ['앙주요안 보니', '루카 모드리치']) for (const gap of [92, 86]) for (const mirrored of [false, true]) for (const reverseDom of [false, true]) for (const number of [true, false]) for (const obstacle of ['none', 'badge', 'circle', 'label', 'boundary']) {
+        for (const neighborName of ['앙주요안 보니', '루카 모드리치']) for (const gap of [94, 88]) for (const mirrored of [false, true]) for (const reverseDom of [false, true]) for (const number of [true, false]) for (const obstacle of ['none', 'badge', 'circle', 'label', 'boundary']) {
           pitch.innerHTML = '';
           pitch.style.height = obstacle === 'boundary' ? '150px' : '500px';
           const make = (text, x, font, width) => {
@@ -538,8 +539,8 @@ const { isAuditRun } = require('../fsm-themes');
         assert(result.fonts[0] + result.fonts[1] >= 22, label);
         assert(result.width <= result.contentWidth + 0.5, 'wrapped background must fit its text: ' + label);
       }
-      if (result.gap === 92 && result.number && !result.blocked) assert.deepEqual(result.fonts, [12, 12], label);
-      if (result.neighborName === '앙주요안 보니' && result.gap === 86 && result.number && !result.blocked) assert.deepEqual(result.fonts, [11, 11], label);
+      if (result.gap === 94 && result.number && !result.blocked) assert.deepEqual(result.fonts, [12, 12], label);
+      if (result.neighborName === '앙주요안 보니' && result.gap === 88 && result.number && !result.blocked) assert.deepEqual(result.fonts, [11, 11], label);
       if (result.blocked) assert(result.unchanged, label);
     }
     console.log('PASS: 160 paired name cases cover compact backgrounds, balanced fonts, mirrored/DOM order, numbers, badges, circles, labels and boundaries.');

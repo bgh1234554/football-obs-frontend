@@ -71,6 +71,23 @@ const { openPage, serveApp, settle } = require('../helpers');
     await first.keyboard.press('Digit3');
     assert.deepEqual(await first.evaluate(() => [state.running, document.querySelector('.page.active').id]),
       [running, 'page-schedule'], '안내 창이 열린 동안 단축키 차단');
+    // 최신 버전부터 열리고, 클릭과 방향키로 최근 다섯 버전을 오간다.
+    const noticeTabs = first.locator('#updateNotice [role=tab]');
+    const versions = await noticeTabs.allTextContents();
+    assert.equal(versions.length, 5, '최근 다섯 버전');
+    const openVersion = async () => {
+      const selected = await first.locator('#updateNotice [aria-selected=true]').allTextContents();
+      assert.equal(await first.locator('#updateNotice h2').innerText(), `베타 ${selected} 업데이트`);
+      assert(await first.locator('#updateNotice li').count() > 0);
+      return selected.join();
+    };
+    assert.equal(await openVersion(), versions[0], '최신 버전이 기본');
+    await noticeTabs.nth(2).click();
+    assert.equal(await openVersion(), versions[2]);
+    await first.keyboard.press('ArrowLeft');
+    assert.equal(await openVersion(), versions[1]);
+    await first.keyboard.press('End');
+    assert.equal(await openVersion(), versions[4]);
     await first.keyboard.press('Escape');
     await first.waitForFunction(() => !document.getElementById('updateNotice'));
     await visit(context, { reload: first });

@@ -181,9 +181,16 @@ const assert = require('node:assert/strict');
     assert(baseline!==null && baseline<.3,String(baseline));
     // 축소된 한글의 윗부분이 줄 상자 밖으로 나와도 선수 행 안에서 온전히 보여야 한다.
     assert(await p.locator('#wt-right .wt-list .dp-item-name.wt-name-tight').first().evaluate(label => {
-      const text = document.createRange();
-      text.selectNodeContents(label);
-      const bounds = text.getBoundingClientRect();
+      // Range 상자는 글꼴마다 다른 위아래 여백까지 포함하므로 기준선에서 실제 글자 획의 위아래 끝을 잰다.
+      const mark = document.createElement('span');
+      mark.style.cssText = 'display:inline-block;width:0;height:0';
+      label.prepend(mark);
+      const baseline = mark.getBoundingClientRect().bottom;
+      mark.remove();
+      const context = document.createElement('canvas').getContext('2d');
+      context.font = getComputedStyle(label).font;
+      const ink = context.measureText(label.textContent);
+      const bounds = { top: baseline - ink.actualBoundingBoxAscent, bottom: baseline + ink.actualBoundingBoxDescent };
       for (let el = label; el; el = el.parentElement) {
         const box = el.getBoundingClientRect();
         if (getComputedStyle(el).overflowY !== 'visible' && (bounds.top < box.top || bounds.bottom > box.bottom)) return false;

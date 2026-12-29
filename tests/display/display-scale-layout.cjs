@@ -264,7 +264,8 @@ async function testResolutionPersistence(page) {
     }
   }
   // 실제 더블클릭으로 모든 너비 덮어쓰기를 해제하고, 새로고침 후에도 이전 값이 복원되지 않아야 합니다.
-  await page.locator('.layout-big .lp-big-col-left-handle').dblclick();
+  // 손잡이 한가운데는 글꼴에 따라 스탯 패널 모서리 손잡이(.lp-big-corner-tl)와 겹칠 수 있어 위쪽을 누른다.
+  await page.locator('.layout-big .lp-big-col-left-handle').dblclick({ position: { x: 3, y: 40 } });
   await frames(page);
   const reset = await read();
   assert.equal(reset.saved, null, 'double-click clears saved column width');
