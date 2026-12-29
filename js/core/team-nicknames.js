@@ -90,6 +90,7 @@ function scoreboardTeamDisplayName(side) {
  */
 function scoreboardTeamLabel(side, level = boardNameLevel) {
   const name = scoreboardTeamDisplayName(side), info = currentBoard().poll.data?.matchInfo;
+  if (getTeamNickname(scoreboardTeamIdentity(side))) return name; // API 이름과 같은 닉네임도 바꾸지 않는다
   const shortName = info?.[`${side}TeamNameShort`], longName = info?.[`${side}TeamName`];
   if (!level || !name || (name !== shortName && name !== longName)) return name;
   return (state.boardLongNames?.teamName === true ? longName : shortName) || name;

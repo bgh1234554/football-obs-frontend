@@ -48,6 +48,19 @@ const { openPage, settle } = require('../helpers');
       await page.locator('#teamNickSave').click();
       await settle(page);
     };
+    // 닉네임이 API 단축명이나 풀네임과 같아도 점수판이 여러 개일 때 다른 길이로 바꾸지 않는다.
+    assert.deepEqual(await page.evaluate(() => {
+      const info = currentBoard().poll.data.matchInfo, identity = scoreboardTeamIdentity('home'), before = state.boardLongNames;
+      const original = [info.homeTeamName, info.homeTeamNameShort];
+      Object.assign(info, { homeTeamName: '긴 이름', homeTeamNameShort: '짧은' });
+      const shown = [['짧은', true], ['긴 이름', false]].map(([nickname, long]) => {
+        setTeamNickname(identity, nickname); state.boardLongNames = { teamName: long };
+        return scoreboardTeamLabel('home', 1);
+      });
+      setTeamNickname(identity, ''); state.boardLongNames = before;
+      [info.homeTeamName, info.homeTeamNameShort] = original;
+      return shown;
+    }), ['짧은', '긴 이름']);
     await edit('#homeName', '홈 별명');
     let names = await displayed();
     assert.equal(names.home, '홈 별명');

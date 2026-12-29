@@ -751,7 +751,7 @@
     for (const line of lines) {
       if (!line.clientWidth || line.scrollWidth <= line.clientWidth) continue;
       const size = parseFloat(getComputedStyle(line).fontSize);
-      wide.push({line, size:Math.max(EVENTS_PANEL_FONT_MIN, size*(line.clientWidth-2)/line.scrollWidth)});
+      wide.push({line, size:Math.min(size, Math.max(EVENTS_PANEL_FONT_MIN, size*(line.clientWidth-2)/line.scrollWidth))}); // 작은 창에서는 이미 최소보다 작을 수 있다
     }
     for (const {line,size} of wide) line.style.fontSize = size+'px';
   }
