@@ -583,6 +583,18 @@ async function verifyBoardEditing(page,requests){
  const row=(index,name)=>page.locator('.board-row').nth(index).locator(name);
  await page.locator('#tabsBar').click();await row(1,'.board-row-main').click();await frame();
  assert.deepEqual([(await read()).selected,await page.locator('#selected-fixture-id').textContent(),await page.locator('.board-row.is-selected').count()],[2,'990002',1]);
+ // 긴 풀네임은 말줄임 없이 다 보이고, 삭제 버튼이 나타나도 이름이 밀리거나 점수를 가리지 않는다.
+ const teamNames=await page.evaluate(()=>{const {state}=boards[1],saved=[state.homeName,state.awayName];[state.homeName,state.awayName]=['맨체스터 유나이티드','브라이튼 앤 호브 알비온'];syncBoardList();return saved;});
+ await frame();
+ const nameRow=()=>page.evaluate(()=>{
+  const row=document.querySelectorAll('.board-row')[1],rect=node=>node.getBoundingClientRect().toJSON(),teams=[...row.querySelectorAll('.board-row-team')];
+  const remove=rect(row.querySelector('.board-row-remove')),text=[...teams,...row.querySelectorAll('.board-row-score span')].map(node=>{const range=document.createRange();range.selectNodeContents(node);return rect(range);}).filter(box=>box.width);
+  return {names:teams.map(node=>node.textContent),clipped:teams.some(node=>node.scrollWidth>node.clientWidth),boxes:teams.map(rect),
+   covered:text.some(box=>box.right>remove.left+3&&box.left<remove.right&&box.bottom>remove.top&&box.top<remove.bottom-6)};});
+ await page.mouse.move(900,500);const idleRow=await nameRow();await row(1,'.board-row-main').hover();
+ assert.deepEqual([idleRow.names,idleRow.clipped,idleRow.covered],[['맨체스터 유나이티드','브라이튼 앤 호브 알비온'],false,false]);
+ assert.deepEqual(await nameRow(),idleRow);
+ await page.evaluate(names=>{[boards[1].state.homeName,boards[1].state.awayName]=names;syncBoardList();},teamNames);
  // 경기 ID 복사는 어느 줄에서든 되고 선택을 바꾸지 않는다.
  await page.evaluate(()=>{window.copied=[];navigator.clipboard.writeText=async text=>{copied.push(text);};});
  await row(0,'.fixture-id-copy').click();await row(1,'.fixture-copy-btn').click();

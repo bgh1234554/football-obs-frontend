@@ -262,10 +262,15 @@ body.watch-active:not(.wt-menu-top) .fixture-copy-btn { display: none; }
 }
 
 /* 사이드바 내 수동 모드 토글 */
+/* 다른 메뉴 버튼과 같은 높이와 모양으로 맨 아래에 두고, 스위치는 오른쪽에 놓는다. */
 .sidebar-body .manual-toggle-wrap {
-  padding: 10px 16px;
-  font-size: 14px;
+  margin: 0;
+  padding: 9px 16px;
+  border: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.12);
+  border-radius: 10px;
 }
+.sidebar-body .manual-toggle-wrap .toggle-switch { order: 1; }
+.sidebar-body .manual-toggle-wrap > label:last-child { flex: 1; }
 
 /* Details 패널 경기ID 버튼 */
 .panel-fixture-btn {

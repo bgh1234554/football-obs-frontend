@@ -8,6 +8,7 @@
 .wt-other-logo img {width:100%;height:100%;object-fit:contain}
 /* 한 줄 높이만 배치에 반영해 긴 이름의 둘째 줄은 로고와 점수를 밀지 않고 아래로 이어진다. */
 .wt-other-name {width:100%;height:19.2px;font-size:16px;font-weight:700;line-height:1.2;word-break:keep-all;overflow-wrap:anywhere;text-wrap:balance}
+.wt-other-name.is-whole {overflow-wrap:normal}
 .wt-other-score {font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .wt-other-score small {display:block;margin-top:8px;font-size:14px;font-weight:700;white-space:nowrap;opacity:.85}
 :is(.wt-other-score small,.wt-match-time).is-live {color:#22c55e;opacity:1}

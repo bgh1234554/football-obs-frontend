@@ -106,7 +106,7 @@
     shrink(names,minimum);
   }
 
-  function createTeam(name, logo) {
+  function createTeam(name, short, logo) {
     const team = make('div','wt-other-team');
     const box = make('span','wt-other-logo');
     if (logo) {
@@ -115,7 +115,10 @@
       box.append(img);
       LogoTrim.render(img,logo);
     }
-    team.append(box,make('span','wt-other-name',name));
+    const label = make('span','wt-other-name',name);
+    label.dataset.fullName = name;
+    if (short && short.length < name.length) label.dataset.shortName = short;
+    team.append(box,label);
     return team;
   }
 
@@ -128,7 +131,7 @@
     const match = make('div','wt-other-match');
     const middle = make('div','wt-other-score',current.score);
     middle.append(make('small',current.live ? 'is-live' : '',[current.time,current.pk].filter(Boolean).join(' · ')));
-    match.append(createTeam(current.home,current.homeLogo),middle,createTeam(current.away,current.awayLogo));
+    match.append(createTeam(current.home,current.homeShort,current.homeLogo),middle,createTeam(current.away,current.awayShort,current.awayLogo));
     if (infos.length < 2) return [match];
     const rows = make('div','wt-other-list');
     rows.classList.toggle('has-kickoff',hasKickoff(infos));

@@ -1288,6 +1288,8 @@ body.wt-schedule-stack #page-schedule .widgetGrid > .panel:not(.wt-schedule-curr
 #page-watch.wt-low .wt-other-card {gap:4px;margin:3px 3px 3px 5px;padding:4px}
 #page-watch.wt-low .wt-other-logo,#page-watch.wt-low .wt-other-card.has-list .wt-other-match {display:none}
 #page-watch.wt-low .wt-other-score {font-size:24px}
+/* 맞출 로고가 없으므로 여러 줄 이름도 칸 가운데에 둔다. */
+#page-watch.wt-low .wt-other-name {height:auto}
 #page-watch.wt-low .wt-other-score small {margin-top:4px;font-size:12px}
 #page-watch.wt-low .wt-other-list {gap:2px}
 #page-watch.wt-low .wt-other-list button.wt-match-row {height:22px;font-size:13px}

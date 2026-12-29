@@ -107,7 +107,15 @@ body.is-swapping-board, body.is-swapping-board * { cursor: grabbing !important; 
 .is-selected > .board-row-main .board-row-number, .board-pick.is-selected .board-row-number { background: #4f8cff; color: #fff; }
 .board-row-title { display: flex; align-items: center; gap: 5px; min-width: 0; font-size: 13px; font-weight: 700; line-height: 18px; }
 .board-row-team { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-row-score { flex: none; font-variant-numeric: tabular-nums; }
+.board-row-score { flex: none; white-space: pre; font-variant-numeric: tabular-nums; }
+/* 이름이 한 줄에 다 들어가지 않으면 팀을 위아래로 놓고 점수를 오른쪽에 맞춘다(board-list.js fitTeamNames). */
+.board-row-title.is-stacked { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; align-items: start; }
+.is-stacked > .board-row-team { grid-area: 1 / 1; overflow: visible; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.is-stacked > .board-row-team:last-child { grid-row: 2; }
+.is-stacked > .board-row-score { display: contents; }
+.board-row-title.is-stacked > .board-row-score > span { grid-area: 1 / 2; }
+.board-row-title.is-stacked > .board-row-score > span:nth-child(2) { display: none; }
+.board-row-title.is-stacked > .board-row-score > span:last-child { grid-row: 2; }
 /* 줄 어디를 눌러도 선택되도록 선택 버튼의 클릭 영역을 줄 전체로 넓히고, 복사/삭제/조회 상태만 그 위에 올린다. */
 .board-row-main::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .board-row :is(.fixture-id-copy, .board-row-remove), .board-row > .fixture-inline { z-index: 1; }
@@ -132,6 +140,7 @@ body:is(:not(.watch-active), .wt-menu-top) .board-row.is-selected .board-row-sub
 .sidebar-body .board-row > .fixture-inline { padding: 6px 7px 7px 8px; border: 0; border-top: 1px solid rgba(var(--ui-ink-rgb, 255, 255, 255),.14); border-radius: 0; background: none; }
 /* 목록이 늘어난 만큼 메뉴 버튼을 조금 낮춰 스크롤 없이 한 화면에 담는다. */
 body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sidebar-tab.tab, .sidebar-action-btn) { padding-block: 8px !important; }
+body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) .manual-toggle-wrap { padding-block: 5px; }
 .board-row-remove {
   position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; padding: 0; border: 1px solid #ffffff40; border-radius: 6px;
   background: #1e293b; color: #fff; font: 700 13px/1 sans-serif; cursor: pointer; opacity: 0;
@@ -139,6 +148,9 @@ body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sideba
 .board-row:hover .board-row-remove, .board-row-remove:focus-visible { opacity: 1; }
 .board-row:is(:hover, :has(.board-row-remove:focus-visible)) .board-row-title { padding-right: 24px; }
 .board-row-remove:hover { background: #dc2626; }
+/* 위아래로 놓은 줄은 오른쪽 끝에 점수가 있어, 이름을 밀지 않고 X를 카드 모서리에 걸친다. */
+.board-row .board-row-title.is-stacked { padding-right: 0 !important; }
+.board-row-main:has(> .is-stacked) ~ .board-row-remove { top: -10px; right: -10px; }
 @media (hover: none) { .board-row.is-selected .board-row-remove { opacity: 1; } .board-row.is-selected .board-row-title { padding-right: 26px; } }
 .board-row-main:focus-visible, .board-pick:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
@@ -159,6 +171,9 @@ body:not(.watch-active) .sidebar-body:has(.board-list:not([hidden])) :is(.sideba
 .board-pick-preview > * { position: absolute !important; top: 0 !important; left: 0 !important; width: max-content !important; transform-origin: 0 0 !important; }
 .board-pick-preview, .board-pick-preview * { animation: none !important; transition: none !important; }
 .board-pick-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 같이보기 하단의 한 줄짜리 카드가 아니면 긴 이름을 두 줄로 적는다. */
+body:not(.watch-active) .board-pick { height: auto; min-height: 92px; }
+body:not(.watch-active) .board-pick-name { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 
 /* 같이보기의 하단 메뉴는 가로로 넓고 낮아 점수판을 한 줄로 나란히 둔다. 왼쪽 위 버튼으로 연 메뉴(body.wt-menu-top)는 다른 화면과 같다.
    점수판이 하나면 목록 없이 경기 ID 줄 오른쪽에 추가 버튼만 둔다. 경기 ID 줄도 없으면 버튼 앞에 '점수판 1/4'를 적는다. */

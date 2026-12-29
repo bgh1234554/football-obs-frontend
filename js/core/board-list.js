@@ -20,6 +20,7 @@
 
   const PREVIEW_W = 226;   // 미리보기 그림이 들어갈 크기(px)
   const PREVIEW_H = 44;
+  const REMOVE_SPACE = 24; // 줄에 마우스를 올렸을 때 X가 차지하는 폭(px)
   // API 상태값 중 숫자 대신 글로 적는 것. 나머지는 경과 시간을 적는다.
   const STATUS_TEXT = { HT: 'HT', FT: 'FT', BT: '휴식', PSO: '승부차기', INT: '중단', SUSP: '중단', PST: '연기', CANC: '취소', ABD: '취소' };
   const LIVE_STATUS = new Set(['1H', '2H', 'ET1', 'ET2', 'PSO']);
@@ -40,9 +41,9 @@
 
   window.describeBoardStatus = describeStatus; // 같이보기의 다른 경기 점수 목록(js/watch/others.js)도 같은 말을 쓴다
 
-  /** 같이보기는 메뉴 칸이 좁아 단축명을 쓴다. */
+  /** 같이보기는 메뉴 칸이 좁아 단축명을 쓴다. 점수판 메뉴에서 풀네임을 켜거나 껐으면 점수판과 같은 이름을 쓴다. */
   function teamNames() {
-    const name = document.body.classList.contains('watch-active') ? side => scoreboardTeamLabel(side, 1) : scoreboardTeamDisplayName;
+    const name = document.body.classList.contains('watch-active') || state.boardLongNames?.teamName ? side => scoreboardTeamLabel(side, 1) : scoreboardTeamDisplayName;
     return { home: name('home'), away: name('away') };
   }
 
@@ -76,7 +77,12 @@
     main.setAttribute('aria-current', String(info.selected));
     const title = make('span', 'board-row-title');
     if (info.slot) title.append(make('span', 'board-row-team', '빈 점수판'));
-    else title.append(make('span', 'board-row-team', info.home), make('b', 'board-row-score', info.score), make('span', 'board-row-team', info.away));
+    else {
+      // 팀을 위아래로 놓을 때 점수도 팀별로 나눠 놓을 수 있게 조각으로 넣는다.
+      const score = make('b', 'board-row-score');
+      score.append(...info.score.split(/( : )/).map(part => make('span', '', part)));
+      title.append(make('span', 'board-row-team', info.home), score, make('span', 'board-row-team', info.away));
+    }
     main.append(make('span', 'board-row-number', info.id), title);
     row.append(main);
     if (!info.slot) {
@@ -107,6 +113,22 @@
     remove.addEventListener('click', () => editing.remove([board]));
     row.append(remove);
     return row;
+  }
+
+  /**
+   * 두 팀 이름이 한 줄에 다 들어가지 않는 줄은 말줄임 대신 팀을 위아래로 놓는다. X가 나타날 때 비켜 주는 폭까지 있어야 한 줄로 둔다.
+   * 같이보기의 하단 메뉴는 줄 높이가 낮아 한 줄을 유지한다.
+   */
+  function fitTeamNames() {
+    const single = document.body.matches('.watch-active:not(.wt-menu-top)');
+    const titles = [...list.querySelectorAll('.board-row:not(.is-slot) .board-row-title')];
+    titles.forEach(title => title.classList.remove('is-stacked'));
+    if (single || !list.clientWidth) return;
+    const long = titles.filter(title => {
+      const width = [...title.children].reduce((sum, part) => sum + part.scrollWidth, 0) + 10; // 사이 간격 5px 두 개
+      return width > title.parentElement.clientWidth - 41 - REMOVE_SPACE; // 41: 번호 18, 간격 7, 좌우 여백 16
+    });
+    long.forEach(title => title.classList.add('is-stacked'));
   }
 
   // ── 경기 ID 입력 창 ───────────────────────────────────────────────────
@@ -211,6 +233,7 @@
       const rows = boards.map((board, index) => createRow(board, infos[index]));
       list.parentElement.append(pollStrip); // 조회 상태 줄은 다시 만들지 않으므로 지워질 줄에서 먼저 빼낸다.
       list.replaceChildren(...rows);
+      fitTeamNames();
       placePollStrip(true);
       window.syncForceRefreshButtons?.();
       restoreFocus(rows);
@@ -224,6 +247,14 @@
   // 글이 같은 두 점수판이 자리를 바꿔도 줄이 가리키는 점수판은 달라지므로 항상 다시 만든다.
   document.addEventListener('boards:change', () => { listKey = pickerKey = ''; sync(); });
   document.addEventListener('page:activated', sync);
+  // 메뉴를 처음 표시하거나 폭이 바뀌면, 또는 글꼴이 늦게 들어오면 이름이 들어가는지 다시 잰다.
+  let fittedWidth = 0;
+  new ResizeObserver(() => {
+    if (list.clientWidth === fittedWidth) return;
+    fittedWidth = list.clientWidth;
+    fitTeamNames();
+  }).observe(list);
+  document.fonts?.addEventListener('loadingdone', fitTeamNames);
   window.syncBoardList = sync;
   sync();
 })();

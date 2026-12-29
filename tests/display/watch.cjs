@@ -1206,12 +1206,22 @@ const assert = require('node:assert/strict');
       const score=text(document.querySelector('.wt-other-score')),list=document.querySelector('.wt-other-list').getBoundingClientRect();
       return {
         lines:[...document.querySelectorAll('.wt-other-card .wt-other-name')].map(node=>Math.round(text(node).height/parseFloat(getComputedStyle(node).lineHeight))),
+        split:[...document.querySelectorAll('.wt-other-card .wt-other-name')].some(node=>[...node.textContent.matchAll(/\S+/g)].some(({0:word,index})=>{const range=document.createRange();range.setStart(node.firstChild,index);range.setEnd(node.firstChild,index+word.length);return range.getClientRects().length>1;})),
         apart:home.right<=score.left+1 && score.right<=away.left+1 && Math.max(home.bottom,away.bottom)<=list.top+1,
         rows:[...document.querySelectorAll('#wt-bottom .wt-match-row[data-board="2"]')].map(row=>[...row.querySelectorAll('.wt-match-name')].map(name=>name.textContent))
       };
     });
-    assert.deepEqual(longNames,{lines:[2,2],apart:true,rows:[['맨유','브라이튼'],['맨유','브라이튼']]});
+    assert.deepEqual(longNames,{lines:[2,2],split:false,apart:true,rows:[['맨유','브라이튼'],['맨유','브라이튼']]});
     assert.equal((await others()).clipped,0);
+    // 글자를 줄여도 두 줄에 들어가지 않는 이름은 단축명으로 바꾼다.
+    await p.evaluate(()=>{
+      const {state,poll}=boards[1],name='크릴리야 소베토프 사마라';
+      poll.data={...poll.data,matchInfo:{...poll.data.matchInfo,homeTeamName:name,homeTeamNameShort:'크릴리야'}};
+      state.homeName=name;
+      watchOtherUpdated(boards[1],false);
+    });
+    await settle(p);
+    assert.equal(await p.locator('.wt-other-card .wt-other-name').first().textContent(),'크릴리야');
     await p.evaluate(({home,away,info})=>{
       const {state,poll}=boards[1];
       poll.data={...poll.data,matchInfo:info};

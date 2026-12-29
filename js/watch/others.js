@@ -28,16 +28,27 @@
     return true;
   }
 
-  // 팀명은 단어 경계에서 두 줄까지 표시한다. 한 단어가 칸보다 길면 단어 안에서도 나눈다.
+  // 팀명은 세 줄까지, 바로 아래에 경기 목록이 있으면 두 줄까지 표시한다.
+  // 한두 글자만 다음 줄로 떨어지지 않도록 단어를 나누기 전에 11px까지 줄여 보고, 그래도 안 되면 단축명을 같은 방식으로 맞춘다.
+  // 둘 다 안 될 때만 단어 안에서 나누고, 아래 목록을 덮지 않도록 글자를 더 줄인다.
   function fitCardNames() {
-    const names = [...card.querySelectorAll('.wt-other-name')];
-    for (const name of names) name.style.removeProperty('font-size');
-    let pending = names;
-    for (let size = 15; size >= 11; size--) {
-      pending = pending.filter(name => name.scrollHeight > 2 * parseFloat(getComputedStyle(name).lineHeight) + 1);
-      if (!pending.length) break;
-      for (const name of pending) name.style.fontSize = size+'px';
+    const lines = card.classList.contains('has-list') ? 2 : 3;
+    for (const name of card.querySelectorAll('.wt-other-name')) {
+      const {fullName,shortName} = name.dataset;
+      name.classList.add('is-whole');
+      if ([fullName,shortName].some(text => text && shrinkToLines(name,text,lines,11))) continue;
+      name.classList.remove('is-whole');
+      if (!shrinkToLines(name,fullName,lines,shortName ? 12 : 9) && shortName) shrinkToLines(name,shortName,lines,9);
     }
+  }
+  /** @returns {boolean} 정한 줄 수와 칸 폭 안에 들어갔는지 */
+  function shrinkToLines(name, text, lines, minimum) {
+    name.textContent = text;
+    name.style.removeProperty('font-size');
+    const fits = () => name.scrollWidth <= name.clientWidth
+      && name.scrollHeight <= lines * parseFloat(getComputedStyle(name).lineHeight) + 1;
+    for (let size = 15; !fits() && size >= minimum; size--) name.style.fontSize = size+'px';
+    return fits();
   }
 
   /** '타구장 소식'의 왼쪽 칸. @param {object|null} viewing 이벤트를 보고 있는 점수판 */
