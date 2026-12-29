@@ -12,7 +12,16 @@ async function checkAggregateScoreJoins(browser) {
    for (const theme of themes) {
     await page.evaluate(theme=>{state.fsmTheme=theme;state.aggEnabled=true;state.aggHomeBase=3;state.aggAwayBase=2;state.homeScore=4;state.awayScore=1;state.homeName='코모';state.awayName='맨체스터 유나이티드';state.noteEnabled=true;state.notes={home:'2′, 57′ 니코 파스\n76′ 하코보 라몬',away:'90+1′ 조슈아 지르크지'};applyTheme(theme,null);render();fsmBoardRender();},theme);
     await page.waitForFunction(()=>!pendingThemeLink);
-    if (!await page.evaluate(()=>document.getElementById('board').dataset.fsmAggregate==='true')) continue;
+    // CSS 교체 다음 프레임에 합계 칸이 갱신된다. 이전 테마의 표시 상태로 검사 대상을 고르지 않는다.
+    await settle(page);
+    const aggregate = await page.evaluate(theme => ({
+     current: _currentTheme,
+     supported: FSM_AGGREGATE_THEMES.includes(theme),
+     shown: document.getElementById('board').dataset.fsmAggregate === 'true'
+    }), theme);
+    assert.equal(aggregate.current, theme);
+    assert.equal(aggregate.shown, aggregate.supported, theme + ' aggregate visibility');
+    if (!aggregate.supported) continue;
     for (const scale of [50,85,125]) {
      await page.evaluate(scale=>{state.boardScale=scale;render();fsmBoardRender();},scale);await settle(page);
      const g=await page.evaluate(()=>{

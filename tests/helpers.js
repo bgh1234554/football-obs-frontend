@@ -67,18 +67,21 @@ async function measurePage(page, name) {
  * 고정 시간 대기 대신 쓴다. 전환이 늦게 시작될 수 있어 두 프레임을 먼저 넘긴다.
  * @param {import('playwright').Page} page
  * @param {string} [selector] 기다릴 범위. 기본은 첫 점수판.
+ * @param {object} [options] 전환 대기 방식이다.
+ * @param {boolean} [options.finish] 도착 상태만 검사할 때 실행 중인 전환을 끝으로 이동한다.
  */
-const waitForAnimations = (page, selector = '.fsm-board') => page.evaluate(async selector => {
+const waitForAnimations = (page, selector = '.fsm-board', { finish = false } = {}) => page.evaluate(async ({ selector, finish }) => {
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   for (let round = 0; round < 5; round++) {
     const scope = document.querySelector(selector);
     const running = (scope ? scope.getAnimations({ subtree: true }) : document.getAnimations())
       .filter(animation => animation.playState === 'running' && Number.isFinite(animation.effect?.getComputedTiming().endTime));
     if (!running.length) return;
+    if (finish) running.forEach(animation => animation.finish());
     await Promise.allSettled(running.map(animation => animation.finished));
     await new Promise(resolve => requestAnimationFrame(resolve));
   }
-}, selector);
+}, { selector, finish });
 
 /**
  * 페이지 안의 타이머로 ms만큼 기다린다. page.waitForTimeout 대신 쓴다.

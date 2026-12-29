@@ -546,16 +546,20 @@ const root = path.resolve(__dirname, '../..');
       const badge = el.querySelector('.lp-previous-match');
       name.textContent = '브라이튼';
       badge.removeAttribute('data-compact');
+      // 자식의 offsetWidth를 따로 반올림하면 글꼴에 따라 한 줄에 필요한 폭보다 작아진다.
+      // 간격과 패딩까지 포함한 헤더 전체를 재고, 여유 있는 경우에는 반올림 오차를 피한다.
+      el.style.width = 'max-content';
+      const naturalWidth = el.offsetWidth;
       const full = badge.getBoundingClientRect().width;
       const measure = shortage => {
-        el.style.width = Math.ceil(name.offsetWidth + badge.offsetWidth + 12 - shortage) + 'px';
+        el.style.width = (naturalWidth - shortage) + 'px';
         balanceBenchInjuryPanelHeights();
         const box = badge.getBoundingClientRect();
         const result = { wraps: box.top >= name.getBoundingClientRect().bottom, shrunk: box.width < full - 1 };
         badge.removeAttribute('data-compact');
         return result;
       };
-      return [0, 8, 60].map(measure);
+      return [-2, 8, 60].map(measure);
     });
     assert.deepEqual(benchCompact, [{ wraps: false, shrunk: false }, { wraps: false, shrunk: true }, { wraps: true, shrunk: false }]);
     assert.deepEqual(errors, []);

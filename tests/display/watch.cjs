@@ -1293,6 +1293,8 @@ const assert = require('node:assert/strict');
     await settle(p);
     assert.deepEqual(await p.evaluate(()=>[SETTINGS_DEFAULTS.watchShow_others,_lpAutoCycleModes().includes('others')]),['on',true]);
     const chooseOthers=async()=>{
+      // 직전 클릭이 취소한 메뉴 타이머는 버튼을 벗어났다가 다시 들어와야 시작한다.
+      await p.mouse.move(0,0);
       await p.locator('.layout-big .lp-stat-cycle-btn:visible').first().hover();
       await p.locator('.lp-stat-mode-choices').getByRole('button',{name:'타구장 소식'}).click();
       await settle(p);

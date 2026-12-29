@@ -1,8 +1,7 @@
 const { fsmTestThemes } = require('../fsm-themes');
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const { chromium } = require('playwright');
-const { openPage, settle } = require('../helpers');
+const { openPage, settle, waitForAnimations } = require('../helpers');
 
 (async () => {
   const browser = await chromium.launch();
@@ -128,6 +127,8 @@ const { openPage, settle } = require('../helpers');
     await page.keyboard.press('Escape');
     console.log('PASS fixture logo format availability and settings synchronization');
     if (process.argv.includes('--controls-only')) return;
+    const allThemes = fsmTestThemes();
+    const logoThemes = allThemes.filter(theme => theme !== 'unl'); // 네이션스리그는 로고 대신 장식을 표시한다.
     await page.evaluate(() => { state.manualMode = false; state.homeLogoUpload = state.awayLogoUpload = ''; });
     await page.evaluate(() => {
       // 공유 테마 변수명이나 calc() 표현식을 추측하지 않고 실제 CSS의 가로·세로 한계를 잰다.
@@ -182,7 +183,7 @@ const { openPage, settle } = require('../helpers');
       });
     }
     console.log('PASS default/UNL/CNL transition sequences restore both logos without an extra render');
-    for (const theme of fsmTestThemes().filter(t => t !== 'unl')) { // 네이션스리그는 로고 이미지를 숨기는 디자인
+    for (const theme of logoThemes) {
       await page.evaluate(() => applyTheme('unl', null));
       await page.waitForFunction(() => !pendingThemeLink);
       await settle(page);
@@ -253,13 +254,13 @@ const { openPage, settle } = require('../helpers');
     // 유색·어두운·투명 배경 테마에서만 깐다. 같은 로고라도 패널 등 옵션 없이 그린 요소는 계속 채운다.
     const fillCounts = { filled: 0, plain: 0 };
     let lightTheme = null;
-    for (const theme of fsmTestThemes().filter(t => t !== 'unl')) {
+    for (const theme of logoThemes) {
       await page.evaluate(theme => applyTheme(theme, null), theme);
       await page.waitForFunction(() => !pendingThemeLink);
       await settle(page);
       await page.evaluate(() => { render(); fsmBoardRender(); });
       // 배경색 전환이 끝난 뒤의 실제 색으로 기대값을 정한다(판정 자체는 전환 도착값을 미리 읽는다).
-      await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {}))));
+      await waitForAnimations(page, '.fsm-board', { finish: true });
       await settle(page);
       const results = await page.evaluate(() => ['homeLogo', 'awayLogo'].map(id => {
         const img = document.getElementById(id);
@@ -312,7 +313,7 @@ const { openPage, settle } = require('../helpers');
         state.homeLogo = logo; state.awayLogo = logo; render();
       }, [width, height]);
       await page.waitForFunction(ratio => Math.abs(parseFloat(document.getElementById('homeLogo').style.getPropertyValue('--logo-fit-aspect')) - ratio) < .001, width / height);
-      for (const theme of fsmTestThemes().filter(t => t !== 'unl')) { // 네이션스리그는 로고 이미지를 숨기는 디자인
+      for (const theme of logoThemes) {
         await page.evaluate(theme => applyTheme(theme, null), theme);
         await page.waitForFunction(() => !pendingThemeLink);
         await page.evaluate(() => { render(); fsmBoardRender(); });
@@ -439,7 +440,6 @@ const { openPage, settle } = require('../helpers');
         centerX: rect.x + rect.width / 2 - box.x - box.width / 2,
         centerY: rect.y + rect.height / 2 - box.y - box.height / 2 };
     }));
-    const allThemes = fsmTestThemes();
     // 테마별 정상 상태를 먼저 안정화해 저장한다. 전환 행렬에서는 도착 테마의 기준과
     // 비교하므로 서로 다른 점수판이 의도적으로 쓰는 크기나 회전은 오류로 취급하지 않는다.
     const references = new Map();
