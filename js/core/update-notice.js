@@ -10,11 +10,13 @@
  *  5. 메뉴 왼쪽 아래의 버튼(#updateNoticeBtn)으로는 위 규칙과 관계없이 언제든 다시 연다.
  *
  * 다음 업데이트 때는 UPDATE_NOTICES 맨 앞에 새 버전을 넣고 맨 뒤의 오래된 버전을 지운다(최근 다섯 버전 유지).
- * 맨 앞의 version이 바뀌면 모두에게 새로 나온다. link는 라운지 글 주소이고, 비워 두면 링크를 표시하지 않는다.
+ * 맨 앞의 version이나 revision이 바뀌면 모두에게 새로 나온다. 같은 버전에 새 기능을 추가해 다시 알릴 때만 revision을 올리고,
+ * 오타나 표현만 고칠 때는 그대로 둔다. revision은 화면에 표시하지 않으며 새 버전에서는 뺀다. link는 라운지 글 주소이고, 비워 두면 링크를 표시하지 않는다.
  */
 const UPDATE_NOTICES = [
   {
     version: '4.1',
+    revision: 2,
     link: 'https://game.naver.com/lounge/chzzk/board/detail/8638045',
     items: [
       ['업데이트 내역 모아 보기', '이 창의 위쪽 탭에서 최근 다섯 버전의 업데이트 내용을 볼 수 있습니다. 창을 닫은 뒤에도 메뉴 왼쪽 아래의 업데이트 내역 버튼으로 다시 열 수 있습니다.'],
@@ -83,7 +85,8 @@ const UPDATE_NOTICES = [
 (function () {
   const STORAGE_KEY = 'obs.updateNotice.v1'; // {version, firstSeen, done}
   const SESSION_KEY = 'obs.updateNotice.shown';
-  const LATEST = 'beta-' + UPDATE_NOTICES[0].version;
+  const { version, revision } = UPDATE_NOTICES[0];
+  const LATEST = 'beta-' + version + (revision ? '-r' + revision : '');
   const SHOW_MS = 7 * 24 * 60 * 60 * 1000;
 
   /** 기록을 저장한다. 저장하지 못하면 false. */
