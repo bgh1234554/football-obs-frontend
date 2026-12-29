@@ -14,7 +14,7 @@
 const UPDATE_NOTICES = [
   {
     version: '4.1',
-    link: '',
+    link: 'https://game.naver.com/lounge/chzzk/board/detail/8638045',
     items: [
       ['업데이트 내역 모아 보기', '이 창의 위쪽 탭에서 최근 다섯 버전의 업데이트 내용을 볼 수 있습니다.'],
       ['여러 점수판의 추가시간 조작', '선택하지 않은 점수판의 추가시간도 바로 켜고 수정할 수 있습니다.'],
