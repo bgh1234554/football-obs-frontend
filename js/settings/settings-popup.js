@@ -1703,7 +1703,7 @@ function offerPanelUndo(category, { label, cycle }) {
     ? [`이제 패널을 전환할 때 ‘${label}’ 패널을 건너뜁니다. 제목 메뉴나 설정에서 다시 켤 수 있습니다.`,
        `• 패널 전환 버튼에 마우스 올리기 → ${label} → 제목 메뉴 → 패널 순환에 포함`,
        `• ${path}`].join('\n')
-    : `${label} 패널을 숨겼습니다.\n${path}에서 다시 켤 수 있습니다.`;
+    : `${label.replace(/ 패널$/, '')} 패널을 숨겼습니다.\n${path}에서 다시 켤 수 있습니다.`;
   window.boardEditing.offerUndo(message, () => setSetting(category, on), () => getSetting(category) === off, category);
 }
 /** 빠른 메뉴에서도 설정창과 같은 토글·저장·동기화를 사용한다. */
@@ -1880,6 +1880,8 @@ function openPanelFontPopup(title, clickPoint = null) {
     const key = mode ? _STAT_CYCLE_AUTO_SETTING_KEY[mode] : isFan ? 'fanReaction' : 'bigLineupVisible';
     const label = mode ? _STAT_CYCLE_LABELS[mode] : isFan ? '팬 반응' : '라인업';
     if (key) popup.append(createQuickSettingRow(key, true, { label, cycle: !!mode }));
+    // 순환에서 한 종류만 빼는 스위치와 별개로, 경기 패널 자체를 숨긴다.
+    if (mode) popup.append(createQuickSettingRow('bigInfoVisible', true, { label: '경기 패널', cycle: false }));
   }
   (document.fullscreenElement || document.body).append(popup);
   panelFontPopup = popup;

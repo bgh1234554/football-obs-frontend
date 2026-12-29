@@ -458,7 +458,15 @@ const root = path.resolve(__dirname, '../..');
       assert(await popup.isVisible(), mode);
       const category = await page.evaluate(mode => _STAT_CYCLE_AUTO_SETTING_KEY[mode], mode);
       assert.equal(await popup.getByRole('checkbox', {name:'패널 순환에 포함'}).getAttribute('data-settings-cat'), category);
-      await close();
+      if (mode !== 'match_info') { await close(); continue; }
+      // 경기 패널 자체도 라인업처럼 숨기고, 안내에서 Ctrl+Z로 되돌린다.
+      await popup.getByRole('checkbox', { name: '경기 패널 표시' }).locator('..').click();
+      assert.equal(await popup.count(), 0);
+      assert.equal(await page.evaluate(() => getSetting('bigInfoVisible')), 'off');
+      assert.match(await page.locator('.board-toast.is-visible').textContent(), /경기 패널을 숨겼습니다[\s\S]*카메라 뷰 패널 표시 → 경기 패널에서/);
+      await page.keyboard.press('Control+z');
+      assert.equal(await page.evaluate(() => getSetting('bigInfoVisible')), 'on');
+      assert(await page.locator('.layout-big .lp-stat').isVisible());
     }
     await page.evaluate(() => document.documentElement.requestFullscreen());
     await settle(page);
