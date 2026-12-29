@@ -114,6 +114,17 @@ const draftRoot = path.resolve(process.argv[2] || root);
           assert.equal(await page.locator(panel+' .hth-row:visible').count(), 3);
           assert(await page.locator(panel+' .hth-list').evaluate(list => list.scrollHeight <= list.clientHeight));
         }
+        if (view === 'main-big') {
+          // 경기장과 도시 이름이 긴 경기가 섞여도 한 줄로 맞춰 기본 크기에서 세 경기씩 보여 준다.
+          await page.evaluate(() => applyHthPanel({ matches: scrollHth.matches.map((match, i) => ({ ...match,
+            season: 2025, leagueName: '잉글랜드 프리미어 리그', leagueRound: 'Regular Season - 5',
+            venueName: '아메리칸 익스프레스 스타디움', venueCity: i % 2 ? 'Falmer, East Sussex' : 'Brighton' })) }, scrollFixture));
+          await page.clock.runFor(100);
+          assert.equal(await page.locator(panel+' .hth-row:not(.lp-off-page)').count(), 3);
+          assert(await page.locator(panel+' .hth-row:not(.lp-off-page) .hth-meta').evaluateAll(lines => lines.every(line => line.scrollWidth <= line.clientWidth + 1)));
+          await page.evaluate(() => applyHthPanel(scrollHth, scrollFixture));
+          await page.clock.runFor(100);
+        }
         await nav.getByLabel('다음 페이지').click();
         const current=await nav.locator('span').innerText();
         assert.match(current,/^2 /);

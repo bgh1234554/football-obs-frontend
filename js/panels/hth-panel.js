@@ -393,6 +393,12 @@ function hthCreateRow(match, fixtureData, panelBackground) {
   metaRight.className = 'hth-meta hth-meta-right';
   const venue = [match.venueName, match.venueCity].filter(Boolean).join(', ');
   metaRight.textContent = [venue, hthFormatDate(match.date)].filter(Boolean).join(' · ');
+  metaRight.title = metaRight.textContent;
+  // 한 줄에 안 들어가면 hthCheckMetaWrap()이 뒤쪽 문구로 바꾼다. "Falmer, East Sussex" -> "Falmer" -> 도시 생략.
+  if (match.venueName && match.venueCity) {
+    metaRight._hthTexts = [...new Set([venue, `${match.venueName}, ${match.venueCity.split(',')[0]}`, match.venueName]
+      .map(place => [place, hthFormatDate(match.date)].filter(Boolean).join(' · ')))];
+  }
   const details=document.createElement('span');
   details.className='wt-match-details';
   for (const text of [metaLeft.textContent,venue,hthFormatDate(match.date)]) {
@@ -501,6 +507,7 @@ function hthCheckMetaWrap() {
   const records = bigPanels.flatMap(panel => [...panel.querySelectorAll('.lp-hth-record b[data-long-name]')]);
   const lines = [...bigPanels.flatMap(panel => [...panel.querySelectorAll('.hth-meta')]), ...records];
   records.forEach(label => { label.textContent = useLong ? label.dataset.longName : label.dataset.shortName; });
+  lines.forEach(line => { if (line._hthTexts) line.textContent = line._hthTexts[0]; });
   lines.forEach(line => { line.style.fontSize = ''; line.style.whiteSpace = 'nowrap'; });
   const wide = label => label.scrollWidth > label.clientWidth + 1;
   // 라벨의 안쪽 여백은 글씨를 줄여도 그대로라 글자가 쓰는 폭끼리만 비교한다.
@@ -510,11 +517,16 @@ function hthCheckMetaWrap() {
   };
   const shortRecords = records.filter(label => wide(label) && widthRatio(label) < .8);
   shortRecords.forEach(label => { label.textContent = label.dataset.shortName; });
+  // 경기장 줄이 80%보다 더 줄어야 하면 글씨를 더 줄이는 대신 도시를 짧게 하거나 뺀다.
+  for (const step of [1, 2]) {
+    const long = lines.filter(line => line._hthTexts?.[step] && wide(line) && widthRatio(line) < .8);
+    long.forEach(line => { line.textContent = line._hthTexts[step]; });
+  }
   const narrowed = lines.filter(wide).map(line => ({ line,
     size: parseFloat(getComputedStyle(line).fontSize), ratio: widthRatio(line) }));
-  // 85%보다 더 줄여야 하는 경기 정보는 글씨를 유지하고 두 줄로 넘긴다.
+  // 한 경기만 두 줄이 되어도 모든 페이지의 경기 수가 줄므로 75%까지는 한 줄로 줄이고, 그래도 넘치면 두 줄로 넘긴다.
   narrowed.forEach(({ line, size, ratio }) => {
-    if (ratio < .85 && line.matches('.hth-meta')) line.style.whiteSpace = '';
+    if (ratio < .75 && line.matches('.hth-meta')) line.style.whiteSpace = '';
     else line.style.fontSize = `${Math.floor(size * Math.max(.75, ratio) * 10) / 10}px`;
   });
   // 단축명도 넘치면 12px까지 줄인다.

@@ -456,6 +456,9 @@ const _lpPages = {
   small_hth: { index: 0 }
 };
 
+// 상대전적 경기 하나의 안쪽에 더 넣는 여백의 상한(px).
+const LP_HTH_ROW_EXTRA_MAX_PX = 28;
+
 /**
  * 행 목록을 목록 높이에 맞춰 페이지로 나눈다.
  *
@@ -518,7 +521,7 @@ function _lpSelectPage(mode, index) {
  *     ResizeObserver를 걸어 글자 크기·패널 크기·줄바꿈이 바뀔 때 다시 나눈다.
  *  2. _lpMeasurePages()로 페이지를 나누고 index를 범위 안으로 보정한다.
  *  3. 행 간격을 정한다.
- *     - 상대전적: 꽉 찬 페이지 기준 간격 하나를 모든 페이지에 쓰고 위에서부터 놓는다.
+ *     - 상대전적: 꽉 찬 페이지 기준으로 경기 안쪽 여백과 간격을 한 번 정해 모든 페이지에 쓰고 위에서부터 놓는다.
  *     - 이벤트: 남는 공간이 적으면 이벤트 행 사이에 나눠 넣는다. 구간 구분선 앞뒤는 원래 간격을 유지한다.
  *  4. 다른 페이지의 행은 lp-off-page로 숨기고 버튼 사용 가능 여부와 번호를 맞춘다.
  *
@@ -563,7 +566,7 @@ function _lpRenderPages(mode) {
   }
   const {rows,nav} = state;
   // 상대전적은 아래에서 행 간격을 직접 정한다. 이전 계산값이 다음 측정의 기준이 되지 않게 지운다.
-  if (isHth) list.style.removeProperty('row-gap');
+  if (isHth) for (const name of ['row-gap', '--hth-row-extra']) list.style.removeProperty(name);
   const gap = parseFloat(getComputedStyle(list).rowGap) || 0;
   // 행의 화면 좌표와 같은 단위로 간격도 환산해야 OBS 배율을 줄여도 마지막 행이 잘리지 않는다.
   const height = list.getBoundingClientRect().height;
@@ -578,7 +581,11 @@ function _lpRenderPages(mode) {
     const per = pages[0]?.length || 1;
     const tallest = Math.max(0,...rows.map(row => row.getBoundingClientRect().height));
     const fill = pages.length > 1 && per > 1 ? (height - per*tallest)/(per-1) * list.clientHeight/height : gap;
-    list.style.rowGap = Math.max(gap,Math.floor(fill))+'px';
+    // 남는 여백은 경기 안쪽(위아래, 점수와 경기 정보 사이)에 먼저 나누고, 너무 벌어지지 않게 넘는 몫만 경기 사이에 둔다.
+    const spare = Math.max(0, fill-gap)*(per-1);
+    const extra = Math.min(LP_HTH_ROW_EXTRA_MAX_PX, Math.floor(spare/per));
+    list.style.setProperty('--hth-row-extra', extra+'px');
+    list.style.rowGap = gap+Math.max(0,Math.floor((spare-extra*per)/(per-1 || 1)))+'px';
     list.style.justifyContent = 'flex-start';
   } else {
     const used = [...visible].reduce((sum,row)=>sum+row.getBoundingClientRect().height,0);
