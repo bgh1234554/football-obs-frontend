@@ -1398,6 +1398,17 @@
         <div class="manual-toggle-wrap" style="margin:0;flex-shrink:0;"><label class="toggle-switch" for="manualModeToggle"><input type="checkbox" id="manualModeToggle" onchange="toggleManualMode()" /><span class="toggle-track"></span></label><label for="manualModeToggle">수동 모드</label></div>
       </div>
 
+      <!-- ─── 표시 테스트 (버튼은 board-test.js가 만든다) ─── -->
+      <details id="boardTestCard" class="theme-card board-test-card">
+        <summary class="section-title">표시 테스트 <small>점수, 득점자 박스, 이벤트 알림을 경기 없이 확인</small></summary>
+        <div class="board-test-bar">
+          <div class="board-test-sides" role="group" aria-label="테스트할 팀"><button type="button" data-board-test-side="home" aria-pressed="true">홈</button><button type="button" data-board-test-side="away" aria-pressed="false">원정</button></div>
+          <button type="button" id="boardTestStop" disabled>테스트 끝내기 (원래대로)</button>
+          <span id="boardTestStatus" role="status"></span>
+        </div>
+        <div id="boardTestGroups" class="board-test-groups"></div>
+      </details>
+
       <!-- ─── 수동 모드 ─── -->
       <div id="manual-section" class="theme-card">
         <div class="section-title">수동 모드 입력</div>
@@ -1855,6 +1866,7 @@
 <script src="js/core/board-list.js"></script>
 <script src="js/core/board-swap.js"></script>
 <script src="js/core/board-schedule.js"></script>
+<script src="js/theme/board-test.js"></script>
 <script src="js/core/support-buttons.js"></script>
 <script src="js/core/about-blocks.js"></script>
 <script src="js/core/about-search.js"></script>

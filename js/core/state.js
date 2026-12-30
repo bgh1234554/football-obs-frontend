@@ -294,7 +294,8 @@
     if (saveList) announceBoardList();
     const dropped = new Map(); // 점수판 -> 이번 저장에서 뺄 로고 필드
     const snapshot = board => {
-      const snap = { ...board.state };
+      // 테마 탭의 표시 테스트 중에는 테스트 값 대신 원래 값을 저장한다(board-test.js).
+      const snap = { ...board.state, ...(typeof window !== 'undefined' ? window.boardTest?.savedValues(board) : null) };
       (dropped.get(board) || []).forEach(key => { snap[key] = ''; });
       return snap;
     };

@@ -9,6 +9,8 @@
  *  3. 새 행을 발생 순서대로 보관하고, 이후 렌더에서 대기 중인 행을 최신 행으로 교체한다.
  *  4. showNext가 하나씩 글자 맞춤과 위치 계산을 마친 후 표시·퇴장 타이머를 진행한다.
  *  5. 경기 변경/설정 끄기 때 표시와 대기열을 정리한다. 크기 견본은 별도 레이어로 관리한다.
+ *  6. 테마 탭의 표시 테스트(board-test.js)는 evSpotlightTest로 같은 대기열에 행을 넣는다. 테스트 행은 알림이
+ *     꺼져 있거나 카메라/대시보드 뷰가 아니어도 표시한다.
  *
  * 폴링으로 같은 경기에 새 이벤트가 들어오거나 실제 경기 구간이 끝나면,
  * 이벤트 패널에 새로 생긴 행(.ev-row)을 복제해 점수판 아래 또는 화면 가운데 하단에 잠깐 띄운다.
@@ -47,10 +49,10 @@
     return memories.get(board);
   };
   const boardOf = board => board || currentBoard();
-  // 대기열 항목: { row, board, label }. 점수판 하나가 다른 경기로 바뀌면 그 점수판 항목만 지운다.
+  // 대기열 항목: { row, board, label, test, position }. 점수판 하나가 다른 경기로 바뀌면 그 점수판 항목만 지운다.
   let queue = [];
   let showing = false;
-  let showingBoard = null; // 보이는 중인 알림의 점수판
+  let showingItem = null;  // 보이는 중인 알림의 대기열 항목
   let showFrame = null;
   let host = null;
   let hideTimer = null;    // 표시 시간(SHOW_MS)이 끝나면 사라지기 시작
@@ -74,6 +76,7 @@
     hideTimer = fadeTimer = null;
     if (host) { host.classList.remove('is-visible'); host.hidden = true; host.replaceChildren(); }
     showing = false;
+    showingItem = null;
   }
 
   function reset() {
@@ -84,7 +87,7 @@
   /** 한 점수판의 대기 중인 알림만 치운다. 그 점수판 알림이 보이는 중이면 같이 치운다. */
   function resetBoard(board) {
     queue = queue.filter(item => item.board !== board);
-    if (showingBoard === board) clearDisplay();
+    if (showingItem?.board === board) clearDisplay();
   }
 
   const watching = () => document.body.classList.contains('watch-active');
@@ -92,6 +95,12 @@
     ? (document.body.classList.contains('watch-board') ? getSetting('watchAlert') : 'off')
     : (typeof getSetting === 'function' ? getSetting('eventSpotlight') : 'off');
   const enabled = () => ['board', 'bottom'].includes(mode());
+
+  /** 알림 한 건을 띄울 위치. 테스트는 고른 위치를 쓰고, 고르지 않았는데 알림이 꺼져 있으면 점수판 아래에 띄운다. */
+  const positionOf = item => item?.position || (enabled() ? mode() : item?.test ? 'board' : 'off');
+  /** 알림 한 건을 배치할 기준 화면. 표시할 수 없으면 null이다. */
+  const layoutFor = item => item?.test ? activeLayout() || { layout: null, column: null, width: cameraColumnWidth() }
+    : enabled() ? activeLayout() : null;
 
   /** 지금 보이는 메인 페이지와 그 페이지의 이벤트 패널 칼럼(기본 너비 기준)을 찾는다. */
   function activeLayout() {
@@ -145,16 +154,20 @@
   }
 
   /** 기본 너비·배율·아랫변 위치를 현재 레이아웃에 맞춘다. */
-  function place(target, element = host) {
+  function place(target, element = host, position = element === previewHost ? mode() : positionOf(showingItem)) {
     // 실제 알림과 크기 견본이 공유하는 배치 계산이다. body 화면 배율과 알림 배율을
     // 분리해 처리하며, 모드마다 기준 변을 정해 확대해도 점수판/패널의 기준선에서 멀어지지 않게 한다.
     const host = element;
     const { layout, column } = target;
     // 패널 영역: 그 페이지의 패널(.lp)들이 차지하는 세로 범위(캠 작음은 이벤트 칼럼이 위쪽 절반뿐이라 전체 패널 기준으로 잰다).
-    const panels = [...layout.querySelectorAll('.lp')].filter(node => node.offsetHeight).map(layoutRect);
-    const columnRect = layoutRect(column);
+    // 테마 탭처럼 패널이 없는 화면의 테스트는 화면 아래 끝을 패널 하단선으로 본다.
+    const viewport = typeof toDisplayLayoutPoint === 'function'
+      ? toDisplayLayoutPoint(window.innerWidth, window.innerHeight)
+      : { x: window.innerWidth, y: window.innerHeight };
+    const panels = layout ? [...layout.querySelectorAll('.lp')].filter(node => node.offsetHeight).map(layoutRect) : [];
+    const columnRect = column ? layoutRect(column) : { width: target.width, top: 0, bottom: viewport.y - 24 };
     if (watching()) {
-      const upper = mode() === 'board';
+      const upper = position === 'board';
       const scale = SPOTLIGHT_BASE_SCALE * getSetting('watchAlertScale')/100;
       host.classList.toggle('is-board', upper);
       host.style.width = Math.min(columnRect.width*.32,columnRect.width*.94/scale)+'px';
@@ -164,15 +177,12 @@
       host.style.setProperty('--ev-spotlight-scale',String(scale));
       return;
     }
-    const viewport = typeof toDisplayLayoutPoint === 'function'
-      ? toDisplayLayoutPoint(window.innerWidth, window.innerHeight)
-      : { x: window.innerWidth, y: window.innerHeight };
     const panelBottom = Math.max(...panels.map(rect => rect.bottom), columnRect.bottom);
     // 설정 100%는 이벤트 패널 칼럼 너비의 1.25배(SPOTLIGHT_BASE_SCALE). 칼럼 너비 그대로는 화면에서 너무 작았다.
     const scale = SPOTLIGHT_BASE_SCALE * Math.max(100, Math.min(250, Number(getSetting('eventSpotlightScale')) || SETTINGS_DEFAULTS.eventSpotlightScale)) / 100;
     host.style.width = `${columnRect.width}px`;
-    host.classList.toggle('is-board', mode() === 'board');
-    if (mode() === 'board') {
+    host.classList.toggle('is-board', position === 'board');
+    if (position === 'board') {
       // 위: 윗변을 패널 윗선(그 페이지 .lp들의 맨 위)에 맞춰 양옆 패널과 한 줄로 잇고 아래로 커진다.
       // 점수판 배율을 키워 점수판이 패널 윗선보다 내려오면 점수판(시계 포함) 밑으로 물러나 점수판을 가리지 않는다.
       // body에 붙은 고정 레이어라 점수판 영역 높이 계산(캠 작음 패널 배치)에는 들어가지 않는다.
@@ -206,8 +216,8 @@
   function showNext() {
     if (!queue.length) return;
     if (!enabled() || !activeLayout()) {
-      queue.length = 0;
-      return;
+      queue = queue.filter(item => item.test);
+      if (!queue.length) return;
     }
     if (document.hidden) {
       if (queue.length > MISSED_FILL_COUNT) {
@@ -231,11 +241,12 @@
 
   function displayNext() {
     if (!queue.length) return;
-    const target = enabled() ? activeLayout() : null;
-    if (!target) { queue.length = 0; return; }
+    const item = queue.shift();
+    const target = layoutFor(item);
+    if (!target) { showNext(); return; }
     showing = true;
-    const { row: source, board, label } = queue.shift();
-    showingBoard = board;
+    const { row: source, board, label } = item;
+    showingItem = item;
     const row = source.cloneNode(true);
     row.classList.remove('ev-row-new', 'ev-row-glow-held', 'is-editable', 'has-hide-btn');
     row.removeAttribute('style');
@@ -260,7 +271,7 @@
       host.replaceChildren(list);
     }
     host.hidden = false;
-    host.style.width = `${layoutRect(target.column).width}px`;
+    host.style.width = `${target.column ? layoutRect(target.column).width : target.width}px`;
     // 패널과 같은 글자 맞춤을 복제 행에도 적용한 뒤(행 높이 확정) 위치를 잡는다. 아직 투명 상태라 보이지 않는다.
     window.evRefitPanelRows?.(host, SPOTLIGHT_FONT_SIZE);
     place(target);
@@ -277,7 +288,7 @@
         host.hidden = true;
         host.replaceChildren();
         showing = false;
-        showingBoard = null;
+        showingItem = null;
         showNext();
       }, FADE_MS);
     }, SHOW_MS);
@@ -297,6 +308,26 @@
     showNext();
   }
 
+  /**
+   * 표시 테스트용 행을 실제 알림과 같은 대기열에 넣는다. 이미 본 이벤트 기록은 바꾸지 않는다.
+   * @param {HTMLElement[]} rows 발생 순서대로 놓은 이벤트 행
+   * @param {object} board 테스트하는 점수판
+   * @param {'board'|'bottom'} [position] 띄울 위치. 없으면 지금 설정을 따른다
+   */
+  window.evSpotlightTest = (rows, board, position) => {
+    window.evSpotlightStopPreview();
+    rows.forEach(row => queue.push({ row, board, position, test: true }));
+    showNext();
+  };
+
+  /** 대기 중이거나 보이는 테스트 알림만 치운다. 기다리던 실제 알림은 이어서 보여 준다. */
+  window.evSpotlightStopTest = () => {
+    queue = queue.filter(item => !item.test);
+    if (!showingItem?.test) return;
+    clearDisplay();
+    showNext();
+  };
+
   /** 크기 견본은 실제 이벤트 대기열·중복 감지와 분리해 표시한다. */
   window.evSpotlightStopPreview = () => {
     clearTimeout(previewTimer);
@@ -304,6 +335,18 @@
     previewHost?.remove();
     previewHost = null;
   };
+
+  /** 카메라 화면이 보이지 않을 때 설정에서 고른 카메라 뷰의 이벤트 칼럼 너비를 잰다. 잴 수 없으면 0이다. */
+  function cameraColumnWidth() {
+    const page = document.getElementById(getSetting('mainPage') === 'small' ? 'page-main-small' : 'page-main-big');
+    const column = page?.querySelector(page.id === 'page-main-big' ? '.lp-stat' : '.lp-events-s');
+    if (!page || !column) return 0;
+    const style = page.style.cssText;
+    try {
+      Object.assign(page.style, { display: 'block', visibility: 'hidden', position: 'fixed', inset: '0', pointerEvents: 'none' });
+      return layoutRect(column).width;
+    } finally { page.style.cssText = style; }
+  }
 
   /**
    * 크기 견본을 현재 카메라 칼럼의 폭으로 배치한다. 일정이나 설정 페이지에서는 선택한
@@ -315,15 +358,8 @@
     const target = activeLayout();
     if (target) { place(target, previewHost); return; }
     // 일정/설정 전용 창에서도 선택한 카메라 뷰의 실제 칼럼 너비를 측정한다.
-    const page = document.getElementById(getSetting('mainPage') === 'small' ? 'page-main-small' : 'page-main-big');
-    const column = page?.querySelector(page.id === 'page-main-big' ? '.lp-stat' : '.lp-events-s');
-    if (!page || !column) return;
-    const style = page.style.cssText;
-    let width;
-    try {
-      Object.assign(page.style, { display: 'block', visibility: 'hidden', position: 'fixed', inset: '0', pointerEvents: 'none' });
-      width = layoutRect(column).width;
-    } finally { page.style.cssText = style; }
+    const width = cameraColumnWidth();
+    if (!width) return;
     previewHost.classList.remove('is-board');
     previewHost.style.width = `${width}px`;
     previewHost.style.top = '';
@@ -516,7 +552,7 @@
   // 알림이 떠 있는 동안 팀컬러를 바꿔도 바로 따라간다. 글자만 있는 탭(다른 경기로 바뀐 점수판)은 색을 넣지 않는다.
   document.addEventListener('theme:colors-changed', () => {
     const heading = host?.querySelector('.ev-spotlight-board');
-    if (heading?.children.length && boards.includes(showingBoard)) colorBoardHeading(heading, showingBoard);
+    if (heading?.children.length && boards.includes(showingItem?.board)) colorBoardHeading(heading, showingItem.board);
   });
 
   /** 점수판이 여럿일 때 알림에 붙일 "홈 vs 원정". 팀 이름은 그 점수판에 표시된 이름(닉네임 포함)이다. */
@@ -536,15 +572,15 @@
     const category = event.detail?.category;
     if (category === 'eventSpotlightScale' || category === 'eventSpotlight') placePreview();
     if (category === 'eventSpotlight' && !enabled()) reset();
-    if ((category === 'eventSpotlightScale' || category === 'eventSpotlight') && enabled() && host && !host.hidden) {
-      const target = activeLayout();
+    if ((category === 'eventSpotlightScale' || category === 'eventSpotlight') && showingItem) {
+      const target = layoutFor(showingItem);
       if (target) place(target);
     }
   });
   window.addEventListener('resize', () => {
     placePreview();
-    if (!host || host.hidden) return;
-    const target = activeLayout();
+    if (!showingItem) return;
+    const target = layoutFor(showingItem);
     if (target) place(target);
   });
   let lastWatch = watching();

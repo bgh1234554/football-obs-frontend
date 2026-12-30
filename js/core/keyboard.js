@@ -143,7 +143,11 @@ window.addEventListener('keydown',event=>{
   const action=shortcutActions.find(action=>shortcutBinding(action)===key)
     || (/Numpad[0-9]$/.test(key) ? shortcutActions.find(action=>shortcutBinding(action)===key.replace(/Numpad([0-9])$/, 'Digit$1')) : null)
     || (noteKey!==key ? shortcutActions.find(action=>['noteSizePlus','noteSizeMinus'].includes(action[0]) && shortcutBinding(action)===noteKey) : null);
-  if(action){event.preventDefault();action[4]();}
+  if(!action)return;
+  event.preventDefault();
+  // 표시 테스트 값 위에 실제 점수·시계 조작이 쌓이지 않게 먼저 되돌린다(board-test.js).
+  if(['타이머','점수 · 승부차기'].includes(action[1]))window.boardTest?.stop();
+  action[4]();
 });
 
 /**
