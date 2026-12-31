@@ -1,6 +1,7 @@
 import {loadBoard,fitBoard,boardLogo} from './board.js';
 import {boards,categories,clubs,leagues,teamInfo} from './catalog.js';
 import {createOverview} from './overview.js';
+import {exportWebp,frameCount} from './export.js';
 
 const $=id=>document.getElementById(id);
 const frame=$('boardFrame');
@@ -93,7 +94,7 @@ function browse(){
 }
 const overview=createOverview($('rows'),{
   autoplay:!reduceMotion.matches,
-  open:team=>{openTeam(team,group);$('back').focus({preventScroll:true})},
+  open:(team,scene)=>{openTeam(team,group,scene);$('back').focus({preventScroll:true})},
   changed:running=>$('playAll').textContent=running?'일시정지':'재생'
 });
 // 아래로 내린 상태에서 다른 묶음이나 팀을 고르면 새 화면의 처음으로 올린다.
@@ -105,13 +106,18 @@ function openGroup(item){
   group=item;club=null;expanded.add(item.key);
   saveUrl(true);show();showTop();
 }
-function openTeam(team,item){
-  group=item;club=team;variant=0;expanded.add(item.key);
+function openTeam(team,item,scene=0){
+  group=item;club=team;variant=scene;expanded.add(item.key);
   competition=item.league||team.league;
   saveUrl(true);show();showTop();
 }
 function show(){
   $('overview').hidden=!!club;$('detail').hidden=!club;
+  stopExport();
+  // 저장 창은 하나를 두고 보고 있는 화면으로 옮긴다. 팀이 바뀌면 고른 시안을 처음 상태로 되돌린다.
+  const [section,before]=club?[$('detail'),$('player')]:[$('overview'),$('rows')];
+  if($('export').parentElement!==section){section.insertBefore($('export'),before);showExport(false)}
+  if(club!==save.club)save.club=club,save.scenes=null;
   browse();
   if(club){overview.hide();refresh();return}
   // 상세 화면에서 준비 중이던 요청은 무효로 하고 재생을 멈춘다.
@@ -122,6 +128,7 @@ function show(){
   $('groupCount').textContent=group.teams.length+'팀';
   pressed($('homeAll'),!away);pressed($('awayAll'),away);
   overview.show(group,away);
+  if(!$('export').hidden)exportOptions();
 }
 function seek(value){
   position=Math.min(ms,Math.max(0,value));
@@ -155,9 +162,9 @@ function play(){
 function choices(id,entries,selected,change){
   const box=$(id),focus=box.contains(document.activeElement);
   box.replaceChildren();
-  for(const [value,label] of entries){
+  for(const [value,label,disabled=false] of entries){
     const item=button(label,()=>{if(value!==selected)change(value)});
-    pressed(item,value===selected);box.append(item);
+    pressed(item,value===selected);item.disabled=disabled;box.append(item);
     if(focus&&value===selected)item.focus({preventScroll:true});
   }
 }
@@ -173,13 +180,13 @@ function matchColors(id){
 }
 let useMatch=false;
 function refresh(){
-  const team=teamInfo(club.id),other=teamInfo(club.opponent);
+  const team=teamInfo(club.id),other=teamInfo(club.opponent,club.opponentColors);
   const colors=matchColors(club.id);
   if(!colors)useMatch=false;
   if(useMatch)Object.assign(team,colors);
   const [key,title,motif,story,sources]=club.scenes[variant];
   $('crest').src=team.logo;
-  $('club').textContent=club.name;
+  $('club').textContent=team.name;
   $('league').textContent=group.continent?group.name:club.continent?'국가대표':leagues[club.league].name;
   $('back').textContent='← '+group.name+' 전체 보기';
   $('title').textContent=title;
@@ -194,6 +201,7 @@ function refresh(){
     return link;
   }));
   $('variants').hidden=club.scenes.length===1;
+  if(!$('export').hidden)exportOptions();
   choices('variants',club.scenes.map((s,i)=>[i,'시안 '+String.fromCharCode(65+i)]),variant,v=>{variant=v;refresh()});
   choices('competitions',boards(club).map(id=>[id,leagues[id].name]),competition,v=>{competition=v;refresh()});
   $('colors').hidden=!colors;
@@ -239,6 +247,89 @@ $('restartAll').onclick=()=>overview.restart();
 for(const side of ['home','away'])$(side+'All').onclick=()=>{
   if(away===(side==='away'))return;
   away=side==='away';saveUrl();show();
+};
+// 보고 있는 묶음을 움직이는 WebP로 저장한다. 화면을 옮기면 만들던 작업을 취소한다.
+const save={perFile:0,all:false,width:960,fps:30,quality:.85,club:null,scenes:null};
+const letter=(team,scene)=>String.fromCharCode(65+team.scenes.findIndex(s=>s[0]===scene));
+let exporting;
+function stopExport(){exporting?.abort();exporting=null;$('exportRun').textContent='만들기';$('exportState').textContent=''}
+// 팀 화면에서 시안을 따로 고르지 않았으면 보고 있는 시안을 저장한다.
+const chosen=()=>save.scenes||new Set([club.scenes[variant][0]]);
+function exportItems(){
+  if(club){
+    const colors=useMatch&&matchColors(club.id)||undefined;
+    return club.scenes.filter(([scene])=>chosen().has(scene)).map(([scene])=>({club,scene,league:competition,colors}));
+  }
+  return group.teams.flatMap(team=>(save.all?team.scenes:[team.scenes[overview.picked(team)]])
+    .map(([scene])=>({club:team,scene,league:group.league||team.league})));
+}
+// 모든 시안을 저장해 잰 한 장면 한 프레임의 평균 용량과, 화질에 따른 비율이다. 시안에 따라 30% 정도 차이가 난다.
+const frameBytes={640:5400,960:7700,1280:8300},qualityRate={.6:.69,.85:1,.95:1.49};
+const megabytes=bytes=>(bytes/2**20).toFixed(1)+'MB';
+const splitSize=count=>save.perFile<count?save.perFile:0;
+function exportOptions(){
+  const count=exportItems().length;
+  // 지금 개수로 나눌 수 없는 방식은 숨기지 않고 비활성화해 버튼 자리를 유지한다.
+  const sizes=club?[0,1]:[0,10,5,1],perFile=splitSize(count);
+  const pick=key=>value=>{stopExport();save[key]=value;exportOptions()};
+  choices('exportSplit',sizes.map(n=>[n,!n?'한 파일':n===1?'하나씩':n+'개씩',n>=count]),perFile,pick('perFile'));
+  $('exportSplit').parentElement.hidden=!!club&&club.scenes.length<2;
+  $('exportScenes').classList.toggle('multi',!!club);
+  $('exportScenes').parentElement.hidden=(club?[club]:group.teams).every(team=>team.scenes.length<2);
+  if(club){
+    // 시안은 여러 개를 함께 고를 수 있다. 마지막 하나는 끌 수 없다.
+    const picked=chosen(),box=$('exportScenes'),focus=[...box.children].indexOf(document.activeElement);
+    box.replaceChildren(...club.scenes.map(([scene,title])=>{
+      const item=button(letter(club,scene)+' · '+title,()=>{
+        const next=new Set(chosen());
+        if(next.has(scene)){if(next.size>1)next.delete(scene)}else next.add(scene);
+        stopExport();save.scenes=next;exportOptions();
+      });
+      pressed(item,picked.has(scene));return item;
+    }));
+    if(focus>=0)box.children[focus].focus({preventScroll:true});
+  }else choices('exportScenes',[[false,'지금 고른 시안'],[true,'모든 시안']],save.all,pick('all'));
+  choices('exportSize',[[640,'작게'],[960,'보통'],[1280,'크게']],save.width,pick('width'));
+  choices('exportQuality',[[.6,'낮음'],[.85,'보통'],[.95,'높음']],save.quality,pick('quality'));
+  choices('exportFps',[[20,'20'],[30,'30'],[60,'60']],save.fps,pick('fps'));
+  const files=Math.ceil(count/(perFile||count));
+  $('exportCount').textContent='애니메이션 '+count+'개 · 파일 '+files+'개 · '+(files>1?'하나에 ':'')+'약 '+megabytes((perFile||count)*frameCount(save.fps)*frameBytes[save.width]*qualityRate[save.quality]);
+}
+function showExport(open){
+  $('export').hidden=!open;
+  for(const id of ['exportOpen','exportTeam'])$(id).setAttribute('aria-expanded',open);
+  if(open)exportOptions();else stopExport();
+}
+$('exportOpen').onclick=$('exportTeam').onclick=()=>showExport($('export').hidden);
+$('exportRun').onclick=async()=>{
+  if(exporting)return stopExport();
+  const job=exporting=new AbortController(),items=exportItems(),perFile=splitSize(items.length)||items.length;
+  const files=Math.ceil(items.length/perFile),title=(club?leagues[competition].name:group.name)+'_'+(away?'원정':'홈')+(club?'_'+teamInfo(club.id).name:''),single=club;
+  overview.pause();pause();
+  let total=0;
+  $('exportRun').textContent='취소';$('exportState').textContent='준비 중…';
+  try{
+    await exportWebp({items,away,perFile,width:save.width,fps:save.fps,quality:save.quality,signal:job.signal,
+      progress:(value,name)=>{if(exporting===job)$('exportState').textContent=Math.floor(value*100)+'% · '+name},
+      save(blob,list,index){
+        const link=document.createElement('a'),[first]=list;
+        const letters=first.club.scenes.length>1?'_'+list.map(item=>letter(item.club,item.scene)).join(''):'';
+        const part=single?letters:files===1?'':perFile===1?'_'+first.club.name+letters:'_'+(index+1);
+        link.download=(title+part).replaceAll(' ','')+'.webp';
+        link.href=URL.createObjectURL(blob);
+        link.click();
+        total+=blob.size;
+        setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      }});
+    if(exporting!==job)return;
+    stopExport();
+    $('exportState').textContent='저장했습니다. '+(files>1?'모두 ':'')+megabytes(total);
+  }catch(error){
+    if(exporting!==job)return;
+    console.error(error);
+    stopExport();
+    $('exportState').textContent=error.message;
+  }
 };
 addEventListener('popstate',()=>{readUrl();expanded.add(group.key);show()});
 $('play').onclick=()=>playing?pause():play();

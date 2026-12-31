@@ -1,4 +1,5 @@
 import * as scenes from './scenes.js';
+import * as england from './scenes-england.js';
 const part=(board,k)=>board.querySelector('[data-fsm-part="'+k+'"]');
 function decorateBand(board,fill,theme,ink,dir,track){
   const art=document.createElement('div');
@@ -192,6 +193,7 @@ window.clearGoal = () => {
 window.prepareGoal = (team,theme,key,swap,ms) => {
   const board=document.getElementById('board');
   scenes.prepareMotifs(team.id,team.image);
-  active=mount(board,team,theme,scenes[key],swap,ms);
+  england.prepareMotifs(team.id,team.image);
+  active=mount(board,team,theme,england[key]||scenes[key],swap,ms);
   return time=>render(active,time,ms,swap);
 };

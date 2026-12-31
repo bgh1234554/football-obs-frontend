@@ -41,24 +41,57 @@ function word(ink,y=28,scale=1,label='GOAL'){
     ctx.fillText(label,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,label==='GOAL'?210:162);
   });
 }
-// 원본 로고는 그대로 두고 시안에서 쓰는 모양만 투명한 캔버스에 한 번 분리한다.
-const motifs={};
-function prepareMotifs(id,logo){
-  function isolate(img,box,alpha,color){
-    const layer=document.createElement('canvas');
-    const [x,y,w,h]=box;
-    layer.width=400;layer.height=Math.round(400*h*img.naturalHeight/(w*img.naturalWidth));
-    const g=layer.getContext('2d');
-    g.drawImage(img,x*img.naturalWidth/400,y*img.naturalHeight/400,w*img.naturalWidth/400,h*img.naturalHeight/400,0,0,layer.width,layer.height);
-    const pixels=g.getImageData(0,0,layer.width,layer.height),data=pixels.data;
-    for(let i=0;i<data.length;i+=4){
-      const u=x+w*(i/4%400)/400,v=y+h*Math.floor(i/1600)/layer.height;
-      data[i+3]*=alpha(data[i],data[i+1],data[i+2],u,v);
-    }
-    g.putImageData(pixels,0,0);
-    g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,layer.width,layer.height);
-    return layer;
+// 글자를 하나씩 움직이는 장면은 word와 같은 서체와 간격으로 글자마다 중심을 구한다.
+function letters(label='GOAL'){
+  ctx.font=openFont;ctx.letterSpacing='0px';
+  const m=ctx.measureText(label),height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+  const gap=height*.13,widths=[...label].map(c=>ctx.measureText(c).width);
+  const total=widths.reduce((a,b)=>a+b)+gap*(label.length-1);
+  let x=-total/2;
+  const items=[...label].map((c,i)=>{const w=widths[i],item={c,w,x:x+w/2};x+=w+gap;return item});
+  return Object.assign(items,{height,total,base:(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2});
+}
+// 글자를 전구나 점으로 만드는 장면은 획 안에 들어가는 점의 위치를 쓴다. 같은 서체에서는 한 번만 구한다.
+const dotCache=new Map();
+function dots(label,step){
+  const key=openFont+label+step;
+  if(!dotCache.has(key)){
+    const scale=4,layer=document.createElement('canvas');
+    layer.width=300*scale;layer.height=56*scale;
+    const g=layer.getContext('2d'),set=letters(label);
+    g.scale(scale,scale);g.font=openFont;g.textAlign='center';
+    for(const {c,x} of set)g.fillText(c,150+x,28+set.base);
+    const {data}=g.getImageData(0,0,layer.width,layer.height),points=[];
+    for(let y=step/2;y<56;y+=step)for(let x=step/2;x<300;x+=step)
+      if(data[(Math.round(y*scale)*layer.width+Math.round(x*scale))*4+3]>120)points.push([x-150,y-28]);
+    dotCache.set(key,points);
   }
+  return dotCache.get(key);
+}
+function glyph(set,i,ink,x=set[i].x,y=28,sx=1,sy=1){
+  group(220+x,y,sx,sy,()=>{
+    ctx.font=openFont;ctx.letterSpacing='0px';ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.fillStyle=ink;ctx.fillText(set[i].c,0,set.base);
+  });
+}
+// 원본 로고는 그대로 두고 시안에서 쓰는 모양만 투명한 캔버스에 한 번 분리한다. color가 없으면 원래 색을 남긴다.
+const motifs={};
+function isolate(img,box,alpha,color){
+  const layer=document.createElement('canvas');
+  const [x,y,w,h]=box;
+  layer.width=400;layer.height=Math.round(400*h*img.naturalHeight/(w*img.naturalWidth));
+  const g=layer.getContext('2d');
+  g.drawImage(img,x*img.naturalWidth/400,y*img.naturalHeight/400,w*img.naturalWidth/400,h*img.naturalHeight/400,0,0,layer.width,layer.height);
+  const pixels=g.getImageData(0,0,layer.width,layer.height),data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+    const u=x+w*(i/4%400)/400,v=y+h*Math.floor(i/1600)/layer.height;
+    data[i+3]*=alpha(data[i],data[i+1],data[i+2],u,v);
+  }
+  g.putImageData(pixels,0,0);
+  if(color){g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,layer.width,layer.height)}
+  return layer;
+}
+function prepareMotifs(id,logo){
   if(id===42)motifs.gun=isolate(logo,[56,154,325,139],(r,g,b,x,y)=>{
     if(y>285||x>310&&y>212||x>345&&(y<171||y>199)||x<124&&y>219&&y<271-(x-55)*.5)return 0;
     const dx=x-199,dy=(y-223)*1.175,dist=Math.hypot(dx,dy);
@@ -145,6 +178,8 @@ function cannon(t,dir){
   }
 }
 // 장면은 폭 440을 기준으로 그린다. 팀 이름이 길어 자리가 더 넓으면 중앙에서 양쪽 끝까지의 거리를 늘려 배경을 채운다.
+// 화면에 보이는 자리의 절반이다. 끝에 붙이는 소품은 이 값을 기준으로 놓는다.
+const span=()=>ctx.canvas.width/ctx.canvas.height*28;
 const halfWidth=()=>Math.max(220,ctx.canvas.width/ctx.canvas.height*28);
 // 수면을 스친 날개가 물결을 밀어내고 그 뒤의 수면 아래에서 글자가 올라온다.
 function seagull(t,dir){
@@ -593,6 +628,8 @@ function werderDiamond(t){
   });
 }
 
+// 구단 장면 모듈이 함께 쓰는 도구다. ctx는 장면을 그릴 때마다 바뀌는 값을 그대로 따라간다.
+export {ctx,pi,tau,ramp,ease,noise,group,rect,disc,path,stroke,word,letters,glyph,dots,motifs,isolate,span,halfWidth,chantSpring};
 export {prepareMotifs,cannon,seagull,terrace,pylons,cardStand,waveScarf,tiger,weserFerry,werderDiamond};
 
 export {useTeamFont};

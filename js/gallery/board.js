@@ -17,8 +17,8 @@ async function boardSource() {
     const links = [...template.content.querySelectorAll('link[rel="stylesheet"][href^="css/core/"]')];
     return [template.content, await Promise.all(links.map(link => read(link.getAttribute('href'))))];
   });
-  const [[root,styles],boardStyle,preview,animation,scenes,...scripts] = await Promise.all([page,
-    read('css/gallery-board.css'),read('js/gallery/preview.js'),read('js/gallery/animation.js'),read('js/gallery/scenes.js'),
+  const [[root,styles],boardStyle,preview,animation,scenes,england,...scripts] = await Promise.all([page,
+    read('css/gallery-board.css'),read('js/gallery/preview.js'),read('js/gallery/animation.js'),read('js/gallery/scenes.js'),read('js/gallery/scenes-england.js'),
     ...names.map(name => read('js/'+name+'.js'))]);
   const stage = root.querySelector('#boardStageWrap');
   stage.querySelector('#board').setAttribute('inert','');
@@ -28,7 +28,10 @@ async function boardSource() {
   // blob에서는 상대 경로를 찾을 수 없으므로 Worker와 장면 모듈의 주소를 직접 넣는다.
   const classic = scripts.map((text,i) => scriptUrl(names[i]==='core/logo-trim'
     ? text.replace('document.currentScript.src',JSON.stringify(new URL('js/core/',location.href).href)) : text,'js/'+names[i]+'.js'));
-  const motion = scriptUrl(animation.replace("'./scenes.js'",JSON.stringify(scriptUrl(scenes,'js/gallery/scenes.js'))),'js/gallery/animation.js');
+  const link = (text,file,url) => text.replace("'./"+file+"'",JSON.stringify(url));
+  const base = scriptUrl(scenes,'js/gallery/scenes.js');
+  const clubs = scriptUrl(link(england,'scenes.js',base),'js/gallery/scenes-england.js');
+  const motion = scriptUrl(link(link(animation,'scenes.js',base),'scenes-england.js',clubs),'js/gallery/animation.js');
   return {
     keepLogos: scripts[names.indexOf('data/logo-fill-exceptions')],
     html: '<!doctype html><html lang="ko"><head><meta charset="utf-8">'+

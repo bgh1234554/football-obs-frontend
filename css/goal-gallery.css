@@ -38,6 +38,8 @@ nav button[data-group="39"] img{padding:0}
 nav small{margin-left:auto;color:#a8b7cd;font-size:12px}
 nav button[aria-expanded]::after{content:'';width:6px;height:6px;border:solid #98a8bc;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-4px 5px 0 3px}
 nav button[aria-expanded]:disabled::after{content:none}
+nav button[aria-expanded]:disabled{gap:7px;letter-spacing:-.02em}
+nav button[aria-expanded]:disabled small{font-size:11px}
 nav button[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
 nav button[data-team]{padding:8px 12px 8px 24px;font-weight:500}
 nav button[data-team][aria-pressed=true]::after{content:'';width:6px;height:6px;border-radius:50%;background:#82bfff;margin-left:auto}
@@ -48,17 +50,21 @@ nav p,footer{color:#92a2ba;font-size:13px}
 .team img{width:54px;height:54px;object-fit:contain}
 .team h2{font-size:24px;letter-spacing:-.6px}
 .team span,dt,.settings b,#time{color:#a5b4ca;font-size:13px}
-#variants,.overview-tools{margin-left:auto}
+.detail-tools,.overview-tools{margin-left:auto}
 .overview-tools .divider{margin:0 6px}
 #groupLogo{border-radius:9px;background:#f0f4fb;padding:5px}
 #back{padding:4px 10px 4px 0;margin-bottom:8px;color:#a5b4ca;font-size:13px}
 #back:hover{background:none;color:inherit}
 #rows{display:grid;gap:12px}
 .row{background:var(--panel-ui);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.row>button{width:100%;padding:10px 16px;justify-content:flex-start;border-radius:0;font-weight:700}
-.row>button img{width:26px;height:26px;object-fit:contain}
-.row>button span{color:#a5b4ca;font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
-.row>button small{margin-left:auto;color:#8abdfb;font-size:13px;font-weight:400}
+.row .head{display:flex;align-items:center;gap:6px;padding-right:10px}
+.head>button:first-child{flex:1;min-width:0;padding:10px 16px;justify-content:flex-start;border-radius:0;font-weight:700}
+.head>button:first-child:hover{background:none}
+.head img{width:26px;height:26px;object-fit:contain}
+.head span{color:#a5b4ca;font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.head .buttons{flex-wrap:nowrap}
+.head .buttons button{padding:3px 0;width:32px}
+.head .more{color:#8abdfb;font-size:13px;padding:5px 8px}
 .row .stage{height:112px;cursor:pointer}
 .stage p{margin:0;text-align:center}
 .stage p button{border-color:var(--line);margin-left:8px;display:inline-flex}
@@ -79,6 +85,18 @@ iframe{border:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-
 .settings{margin:19px 0 24px;gap:15px 28px;flex-wrap:wrap}
 .settings b{font-weight:500}
 #colors{margin-left:auto}
+/* 항목마다 한 줄을 쓰고 고를 수 없는 버튼도 자리를 지켜, 무엇을 눌러도 다른 버튼이 움직이지 않는다. */
+#export{display:grid;gap:10px;margin:0 0 19px;padding:16px;background:var(--panel-ui);border:1px solid var(--line);border-radius:14px}
+#export>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:14px;align-items:center}
+#export>div:last-of-type{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+#export .buttons{gap:6px}
+#export b,#export p{margin:0;color:#a5b4ca;font-size:13px;font-weight:500}
+#exportState:not(:empty)+#exportCount{display:none}
+#exportScenes.multi button::before{content:'';width:14px;height:14px;border:1.5px solid #8fa1ba;border-radius:4px}
+#exportScenes.multi button[aria-pressed=true]::before{border-color:var(--control-accent);background:var(--control-accent);box-shadow:inset 0 0 0 2.5px #101a2b}
+#exportRun{color:var(--control-accent-text);border-color:#60a5fa85}
+#playAll{min-width:84px}
+#share{min-width:108px}
 article{padding:21px 24px}
 h3{font-size:18px}
 dl{display:grid;grid-template-columns:78px 1fr;row-gap:9px;margin:14px 0;color:#d4dfef}
@@ -106,7 +124,10 @@ footer{grid-column:2}
   nav section+section{margin-top:4px;padding-top:8px}
   .stage{height:165px}
   .row .stage{height:76px}
-  .overview-tools{margin-left:0}
+  .detail-tools,.overview-tools{margin-left:0;flex-wrap:wrap}
+  .head .more{display:none}
+  .head>button:first-child{padding:10px 8px 10px 12px;white-space:normal;text-align:left}
+  .head span{display:none}
   footer{margin-top:17px}
   .transport{padding:9px;gap:4px}
   #time{font-size:11px}
@@ -114,6 +135,9 @@ footer{grid-column:2}
   .team h2{font-size:19px}
   .team img{width:42px;height:42px}
   .settings{gap:10px 14px}
+  #export{padding:13px}
+  #export>div{grid-template-columns:74px minmax(0,1fr);gap:10px}
+  #export div>p{min-height:42px;display:flex;align-items:center}
   .buttons button{padding:6px 9px}
   article{padding:15px}
   dl{grid-template-columns:63px 1fr}

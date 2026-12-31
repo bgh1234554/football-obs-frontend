@@ -1,17 +1,20 @@
 // 로고는 실제 점수판과 같은 로고 CDN에서 읽는다. 장면이 픽셀을 읽으므로 CORS를 허용하는 주소만 쓴다.
 const cdn='https://bgh1234554.github.io/football-obs-logo-cdn/';
+// 로고 CDN에 없는 대회는 경기 화면처럼 API 로고를 쓴다.
+const media='https://media-handle-obsoverlay.b-cdn.net/football/leagues/';
 // 키는 경기 데이터의 리그·팀 ID다. 시즌 참가 대회와 장면을 분리해 같은 장면을 재사용한다.
 export const leagues = {
   39: {name:'프리미어리그',logo:cdn+'leagues/PremierLeague.png'},
   78: {name:'분데스리가',logo:cdn+'leagues/Bundesliga.svg'},
   292: {name:'K리그 1',logo:cdn+'leagues/KLeague1.svg'},
-  2: {name:'UEFA 챔피언스리그',type:'cup'},
-  848: {name:'UEFA 컨퍼런스리그',type:'cup'},
-  1: {name:'FIFA 월드컵',type:'national'},
-  8: {name:'FIFA 여자 월드컵',type:'national'},
-  7: {name:'AFC 아시안컵',type:'national'},
-  22: {name:'CONCACAF 골드컵',type:'national'},
-  6: {name:'아프리카 네이션스컵',type:'national'}
+  2: {name:'UEFA 챔피언스리그',logo:media+'2.png',type:'cup'},
+  3: {name:'UEFA 유로파리그',logo:media+'3.png',type:'cup'},
+  848: {name:'UEFA 컨퍼런스리그',logo:media+'848.png',type:'cup'},
+  1: {name:'FIFA 월드컵',logo:media+'1.png',type:'national'},
+  8: {name:'FIFA 여자 월드컵',logo:media+'8.png',type:'national'},
+  7: {name:'AFC 아시안컵',logo:media+'7.png',type:'national'},
+  22: {name:'CONCACAF 골드컵',logo:media+'22.png',type:'national'},
+  6: {name:'아프리카 네이션스컵',logo:media+'6.png',type:'national'}
 };
 // 대표팀은 continent에 대륙을 적고, league에 먼저 보여 줄 대회를, cups에 나머지 참가 대회를 적는다.
 // 남녀 대표팀은 한 항목을 함께 쓴다. 여자 대표팀은 cups에 8(여자 월드컵)만 더하면 같은 장면이 나온다.
@@ -23,14 +26,31 @@ const teams = {
   165: ['보루시아 도르트문트',cdn+'clubs/Germany/BorussiaDortmund.png','#ffe600','#000000'],
   162: ['베르더 브레멘',cdn+'clubs/Germany/WerderBremen.png','#1d9053','#ffffff'],
   47: ['토트넘 홋스퍼',cdn+'clubs/England/TottenhamHotspur.png','#ffffff','#0b1c56'],
-  52: ['크리스탈 팰리스',cdn+'clubs/England/CrystalPalace.png','#ffffff','#1b458f'], // 브라이튼과 같은 파란색이라 배경과 글자색을 바꾼다.
+  52: ['크리스탈 팰리스',cdn+'clubs/England/CrystalPalace.png','#1b458f','#ffffff'],
+  66: ['아스톤 빌라',cdn+'clubs/England/AstonVilla.png','#480024','#ffffff'],
+  35: ['본머스',cdn+'clubs/England/Bournemouth.png','#d2151b','#ffffff'],
+  55: ['브렌트포드',cdn+'clubs/England/Brentford.png','#e30613','#ffffff'],
+  49: ['첼시',cdn+'clubs/England/Chelsea.png','#034694','#ffffff'],
+  1346: ['코번트리 시티',cdn+'clubs/England/CoventryCity.png','#69b3e7','#ffffff'],
+  45: ['에버튼',cdn+'clubs/England/Everton.png','#274488','#ffffff'],
+  36: ['풀럼',cdn+'clubs/England/Fulham.png','#000000','#ffffff'],
+  64: ['헐 시티',cdn+'clubs/England/HullCity.png','#f28900','#000000'],
+  57: ['입스위치 타운',cdn+'clubs/England/IpswichTown.png','#0032a5','#ffffff'],
+  63: ['리즈 유나이티드',cdn+'clubs/England/LeedsUnited.png','#ffffff','#0060a9'],
+  40: ['리버풀','https://indvel.github.io/utils/fsm/logos/EPL/Liverpool_FC_New.svg','#c8102e','#ffffff'],
+  50: ['맨체스터 시티',cdn+'clubs/England/ManchesterCity.png','#a4cdee','#00285e'],
+  33: ['맨체스터 유나이티드',cdn+'clubs/England/ManchesterUnited.png','#da020e','#ffe500'],
+  34: ['뉴캐슬 유나이티드',cdn+'clubs/England/NewcastleUnited.svg','#000000','#ffffff'],
+  65: ['노팅엄 포레스트',cdn+'clubs/England/NottinghamForest.png','#c8102e','#ffffff'],
+  746: ['선덜랜드',cdn+'clubs/England/Sunderland.png','#eb172b','#ffffff'],
   174: ['샬케 04',cdn+'clubs/Germany/Schalke04.png','#004a9a','#ffffff'],
   175: ['함부르크',cdn+'clubs/Germany/HamburgerSV.png','#ffffff','#0054a6'],
   2767: ['울산 HD','https://indvel.github.io/utils/fsm/logos/KLeague/Ulsan_HD_FC.svg','#013f8a','#ffffff'],
   2764: ['포항 스틸러스',cdn+'clubs/SouthKorea/PohangSteelers.png','#ad0713','#ffffff']
 };
-export function teamInfo(id) {
-  const [name,logo,bg,ink]=teams[id];
+// 두 팀 색이 비슷한 경기에서는 colors로 상대의 배경과 글자색을 바꾼다.
+export function teamInfo(id,colors) {
+  const [name,logo,bg,ink]=Object.assign([...teams[id]],colors&&{2:colors[0],3:colors[1]});
   return {id,name,logo,bg,ink,baseColor:bg};
 }
 // 소재를 확인할 수 있는 원문을 등록하고, 장면별로 해당하는 자료만 연결한다.
@@ -43,6 +63,38 @@ const refs={
   choreo: {publisher:'BVB',title:'Danke für imposante Choreo · 서포터들의 대형 응원 연출',url:'https://www.bvb.de/de/de/aktuelles/news/news.html/2025/9/2/BVB-Danke-fuer-imposante-Choreo.html'},
   ferry: {publisher:'SV Werder Bremen',title:'Anreise mit dem Schiff · 베저슈타디온 선박 이용 안내',url:'https://www.werder.de/stadionerlebnis/weserstadion/verkehrskonzept'},
   diamond: {publisher:'SV Werder Bremen',title:'Corporate Design · 마름모와 W의 의미',url:'https://brand.werder.de/'},
+  avLights: {publisher:'Aston Villa',title:'빌라 파크의 125가지 순간 · AV 조명탑',url:'https://avfc.co.uk/news/2022/april/16/125-memorable-villa-park-moments'},
+  avLamps: {publisher:'When Saturday Comes',title:'Lights out · 사라진 축구장 조명탑',url:'https://www.wsc.co.uk/the-archive/lights-out/'},
+  villa: {publisher:'Aston Villa',title:'구단 연혁',url:'https://www.avfc.co.uk/history/timeline/'},
+  cherries: {publisher:'Dean Court Days',title:'디키 다우셋의 헤딩과 체리 별명 (PDF)',url:'https://www.pitchpublishing.co.uk/sites/default/files/associated_downloads/Dean%20Court%20Days%20sample.pdf#page=10'},
+  bees: {publisher:'Design Week',title:'Brentford FC · 벌을 앞세운 새 엠블럼',url:'https://www.designweek.co.uk/issues/7-13-november-2016/brentford-fc-new-simpler-bolder-bee-crest/'},
+  skyBlue: {publisher:'Historic Coventry',title:'스카이 블루 스페셜 · 팬 원정 열차 (PDF)',url:'https://www.historiccoventry.co.uk/skybluebirth/birth-of-sky-blues.pdf#page=16'},
+  palace: {publisher:'Crystal Palace',title:'구단의 역사와 수정궁',url:'https://www.cpfc.co.uk/information/crystal-palace-history/'},
+  toffeeLady: {publisher:'Everton',title:'1950년대 토피 레이디의 회고',url:'https://www.evertonfc.com/news/2025/october/23/my-everton--149--life-as-a-1950s-toffee-lady/'},
+  toffeeReturn: {publisher:'Premier League',title:'새 홈구장에 돌아온 토피 레이디',url:'https://www.premierleague.com/en/news/4475963/toffee-lady-returns-to-matchdays-at-hill-dickinson-stadium'},
+  cottage: {publisher:'Fulham',title:'Craven Cottage · 홈구장의 역사',url:'https://www.fulhamfc.com/club/history/craven-cottage'},
+  hullTiger: {publisher:'ITV News',title:'헐 시티의 새 호랑이 엠블럼 공개',url:'https://www.itv.com/news/calendar/2019-02-05/hull-city-reveal-new-club-crest-after-consultation-with-fans'},
+  mauled: {publisher:'JOE',title:'허공을 할퀴는 헐 시티 팬들의 응원 동작',url:'https://www.joe.co.uk/sport/hull-city-worst-chant-english-football-leeds-united-213893'},
+  mauledSong: {publisher:'Hull City Southern Supporters',title:'응원가 ‘Mauled by the Tigers’의 노랫말과 동작을 만든 팬들',url:'https://www.hcss.org.uk/hull-city-fans-chants-support-terrace-songs/'},
+  tractorSticker: {publisher:'Ipswich Town',title:'The Tractor Boys 스티커',url:'https://shop.itfc.co.uk/products/the-tractor-boys-car-sticker'},
+  tractorBoys: {publisher:'Foot The Ball',title:'트랙터 보이스라는 별명',url:'https://www.foottheball.com/explainer/tractor-boys-in-the-pl/'},
+  peacocks: {publisher:'Groundhopper Guides',title:'리즈의 별명 피콕스와 요크셔 장미',url:'https://groundhopperguides.com/club/leeds-united/'},
+  shankly: {publisher:'Liverpool FC',title:'구단 문장과 문구 안내 (PDF)',url:'https://assets.liverpoolfc.com/uploads/LFCBrandGuidelines_May2016.pdf#page=12'},
+  bananas: {publisher:'Manchester City',title:'관중석의 바나나 풍선',url:'https://www.mancity.com/features/citybananas/'},
+  blueMoon: {publisher:'Manchester City',title:'시티 DNA · 응원가 블루문',url:'https://www.mancity.com/news/mens/city-dna-blue-moon-63723411'},
+  threeRivers: {publisher:'Manchester City',title:'새 배지의 배와 세 강',url:'https://www.mancity.com/news/club-news/club-news/2016/june/mcfc-new-badge-is-here'},
+  gateLions: {publisher:'Fulham SW6',title:'스탬퍼드 브리지 정문을 지킬 푸른 사자',url:'https://www.fulhamsw6.com/page/fulhamsw6/info/conchelsea032.htm'},
+  gateLionsPlan: {publisher:'World Soccer Talk',title:'첼시의 사자 조형물 설치 계획',url:'https://worldsoccertalk.com/news/chelsea-plan-bizarre-statues-in-stamford-bridge-renovation-20230908-WST-454786.html'},
+  liquidator: {publisher:'GOAL',title:'첼시의 입장곡 리퀴데이터',url:'https://www.goal.com/en/news/chelsea-walk-on-music-what-is-the-song-they-walk-out-to/1w1x6ush4aqc91qn85412ubwqi'},
+  liquidatorClap: {publisher:'Far Out',title:'축구장을 사로잡은 1969년 자메이카 연주곡',url:'https://faroutmagazine.co.uk/liquidator-ska-instrumental-history-in-english-football/'},
+  redDevils: {publisher:'Football.co.uk',title:'맨체스터 유나이티드 배지 이야기',url:'https://www.football.co.uk/news/the-story-behind-manchester-uniteds-badge/750362/'},
+  toonArmy: {publisher:'Lower Block',title:'뉴캐슬을 툰 아미라고 부르는 이유',url:'https://lowerblock.com/articles/toon-army-why-are-newcastle-called-toon-army/'},
+  tyneBridge: {publisher:'Northumbria University',title:'도시의 상징이 된 타인 브리지',url:'https://newsroom.northumbria.ac.uk/pressreleases/expert-comment-newcastles-iconic-tyne-bridge-how-it-became-a-symbol-of-the-citys-changing-fortunes-2753642'},
+  magpies: {publisher:'Premier Skills English',title:'뉴캐슬 유나이티드 소개 (PDF)',url:'https://premierskillsenglish.britishcouncil.org/sites/default/files/learning/585/downloads/featuredclub-newcastleunited.pdf#page=2'},
+  blackCats: {publisher:'The Guardian',title:'선덜랜드의 별명이 된 검은 고양이',url:'https://www.theguardian.com/football/2000/feb/22/newsstory.sport4'},
+  roker: {publisher:'When Saturday Comes',title:'선덜랜드의 상징과 별명 (PDF)',url:'https://www.wsc.co.uk/wp-content/uploads/2020/03/Who_are_ya__Sunderland.pdf#page=2'},
+  cockerel: {publisher:'Tottenham Hotspur',title:'공 위의 수탉을 담은 새 배지',url:'https://www.tottenhamhotspur.com/news/1028435/club-unveils-new-badge'},
+  plBadges: {publisher:'Premier League',title:'프리미어리그 20개 구단의 배지 해설',url:'https://www.premierleague.com/en/news/4726407/all-20-premier-league-clubs-badges-explained/'},
   tiger: {publisher:'울산 HD',title:'울산현대, ‘강인+용맹한 호랑이’ 신규 엠블럼 공개',url:'https://www.uhdfc.com/board/board_view.php?buid=news_g&no_seq=55613'},
 };
 export const clubs=[
@@ -52,11 +104,151 @@ export const clubs=[
       '측면을 향한 포신이 정면으로 돌아옵니다. 발사와 함께 금빛 충격파가 퍼지며 GOAL이 찍힙니다.',
       [refs.badge, refs.woolwich]]
   ]},
-  {id:51,name:'브라이튼',league:39,opponent:52,cups:[848],scenes:[
+  {id:66,name:'아스톤 빌라',league:39,opponent:1346,cups:[2],scenes:[
+    ['floodlights','A와 V 모양의 조명탑',
+      '1970년대 빌라 파크의 조명탑은 전구가 구단 머리글자인 A와 V 모양으로 달려 있었습니다. 고속도로를 지나는 운전자들도 볼 수 있었습니다.',
+      '조명탑에 AV가 켜집니다. 전구들이 밤하늘로 튀어 올랐다가 다시 모이며 GOAL을 밝힙니다.',
+      [refs.avLights, refs.avLamps]],
+    ['villa','사자와 별',
+      '엠블럼의 사자와 별을 가져왔습니다. 사자가 앞발로 별을 쳐 올리는 동작은 이 시안을 위해 구상했습니다.',
+      '떨어진 별이 하늘색 선을 튕기면 누워 있던 GOAL이 한 번에 일어섭니다.',
+      [refs.villa, refs.plBadges]]
+  ]},
+  {id:35,name:'본머스',league:39,opponent:51,cups:[3],scenes:[
+    ['cherries','헤딩과 체리',
+      '배지 속 옆얼굴은 공격수 디키 다우셋을 떠올리게 합니다. 구단의 별명 ‘체리스’는 화면 양끝의 열매로 넣었습니다.',
+      '옆얼굴이 배지에서 튀어나와 공을 머리로 받아 치면 줄무늬가 출렁입니다. 앞으로 튀어나온 공이 O에 꽂히고 나머지 글자가 터져 나옵니다.',
+      [refs.cherries, refs.plBadges]]
+  ]},
+  {id:55,name:'브렌트포드',league:39,opponent:36,scenes:[
+    ['beehive','벌집 뒤집기',
+      '구단의 별명은 ‘비스’입니다. 엠블럼의 벌을 그대로 가져와 육각 벌집 위에 앉혔습니다.',
+      '벌이 밟은 칸부터 벌집이 차례로 뒤집히고, 흰 면에 나뉘어 있던 획이 GOAL로 맞춰집니다.',
+      [refs.bees, refs.plBadges]]
+  ]},
+  {id:51,name:'브라이튼',league:39,opponent:52,opponentColors:['#ffffff','#1b458f'],cups:[848],scenes:[
     ['seagull','갈매기의 비행',
       '크리스털 팰리스 팬들이 ‘이글스’를 외치자 브라이튼 팬들은 ‘시걸스’로 응수했습니다. 그 구호 속 갈매기를 부두 위에 띄웠습니다.',
       '부두 위를 날던 갈매기가 수면을 스치면 물결을 따라 GOAL이 떠오릅니다.',
       [refs.seagulls]]
+  ]},
+  {id:49,name:'첼시',league:39,opponent:36,scenes:[
+    ['gateLions','정문의 사자',
+      '첼시는 2023년 스탬퍼드 브리지의 두 정문에 사자 조형물을 세우는 계획을 냈습니다. 납작한 알루미늄 판 일곱 장을 이어 엠블럼의 사자를 만드는 디자인이었습니다.',
+      '흩어진 판 일곱 장이 맞물려 사자가 됩니다. 판은 다시 갈라져 GOAL을 맞추고, 양쪽 정문에는 사자가 한 마리씩 섭니다.',
+      [refs.gateLions, refs.gateLionsPlan]],
+    ['liquidator','박수 네 번',
+      '첼시가 경기장에 들어설 때 트는 연주곡은 ‘리퀴데이터’입니다. 팬들은 박자에 맞춰 손뼉을 네 번 치고 ‘첼시!’를 외칩니다. 1969년에 나온 곡이라 레코드판으로 그렸습니다.',
+      '손뼉을 칠 때마다 G, O, A, L이 하나씩 튀어나옵니다. 레코드판은 O가 되고, 마지막 함성에 사자 깃발이 올라옵니다.',
+      [refs.liquidator, refs.liquidatorClap]],
+    ['lionStaff','사자의 지팡이',
+      '엠블럼의 사자는 앞발로 지팡이를 쥐고 있습니다. 지팡이로 간판을 돌리는 동작은 유래와 관계없이 이 시안을 위해 만든 연출입니다.',
+      '지팡이 끝이 간판 홈에 걸립니다. 앞발이 반 바퀴 돌리면 뒷면의 GOAL이 정면을 향합니다.',
+      [refs.plBadges]]
+  ]},
+  {id:1346,name:'코번트리 시티',league:39,opponent:66,scenes:[
+    ['awayTrain','스카이 블루 스페셜',
+      '코번트리에는 원정 팬을 태우던 열차 ‘스카이 블루 스페셜’이 있었습니다. 차창과 승차권, 하늘색 머플러를 한 장면에 담았습니다.',
+      '검표기가 승차권에 구멍을 뚫어 O를 만들면 양옆의 머플러가 펴지며 나머지 글자가 나타납니다.',
+      [refs.skyBlue]]
+  ]},
+  {id:52,name:'크리스탈 팰리스',league:39,opponent:51,opponentColors:['#ffffff','#0054a5'],cups:[3],scenes:[
+    ['glassRoof','발톱과 유리 지붕',
+      '구단 이름은 1851년 만국박람회의 수정궁에서 왔습니다. 엠블럼에 함께 있는 독수리와 유리 건물을 맞닿게 했습니다.',
+      '발톱이 접힌 유리 지붕을 들어 올립니다. 네 면이 펴지면 어긋나 있던 반사상이 GOAL로 맞습니다.',
+      [refs.palace, refs.plBadges]]
+  ]},
+  {id:45,name:'에버튼',league:39,opponent:40,scenes:[
+    ['toffee','토피 사탕',
+      '에버튼 홈 경기에는 관중석에 토피 사탕을 던져 주는 ‘토피 레이디’가 있습니다. 별명 ‘토피스’와도 이어지는 소재입니다.',
+      '관중이 받은 토피의 양쪽 매듭을 당기면 구겨진 은박이 펴지며 GOAL이 드러납니다.',
+      [refs.toffeeLady, refs.toffeeReturn]]
+  ]},
+  {id:36,name:'풀럼',league:39,opponent:49,scenes:[
+    ['cottage','크레이븐 코티지',
+      '홈구장 모퉁이에는 구장의 이름이 된 집 ‘코티지’가 있습니다. 박공지붕과 창 네 칸만 남겼습니다.',
+      '창에 차례로 불이 켜지고 창문이 올라가면 유리에 나뉘어 있던 글자가 GOAL로 맞습니다.',
+      [refs.cottage]]
+  ]},
+  {id:64,name:'헐 시티',league:39,opponent:63,scenes:[
+    ['maul','호랑이의 습격',
+      '응원가 ‘Mauled by the Tigers’는 상대가 호랑이에게 할퀴이고 있다는 내용입니다. 팬들도 노래에 맞춰 허공을 할큅니다. 노랫말대로 호랑이가 덮치는 장면을 그렸습니다.',
+      '호랑이가 화면을 X자로 두 번 할큅니다. 찢긴 자국이 벌어지면 GOAL이 드러납니다.',
+      [refs.mauled, refs.mauledSong]],
+    ['roar','호랑이의 포효',
+      '구단의 별명은 ‘타이거스’입니다. 엠블럼의 호랑이 옆얼굴과 호박색 바탕의 검은 줄무늬를 썼습니다.',
+      '포효가 검은 줄을 도미노처럼 쓰러뜨리면 가려져 있던 GOAL이 남습니다.',
+      [refs.hullTiger, refs.plBadges]]
+  ]},
+  {id:57,name:'입스위치 타운',league:39,opponent:47,scenes:[
+    ['tractor','트랙터의 바퀴 자국',
+      '입스위치 팬과 선수단은 ‘트랙터 보이스’로 불립니다. 작은 앞바퀴와 큰 뒷바퀴로 트랙터를 알아볼 수 있게 했습니다.',
+      '큰 뒷바퀴가 지나간 순서대로 흰 타이어 자국 속에 GOAL이 찍힙니다.',
+      [refs.tractorSticker, refs.tractorBoys]]
+  ]},
+  {id:63,name:'리즈 유나이티드',league:39,opponent:33,scenes:[
+    ['peacock','장미와 공작',
+      '리즈의 옛 별명 ‘피콕스’와 엠블럼의 요크셔 흰 장미를 묶었습니다.',
+      '장미 뒤에서 파랑과 노랑 깃이 펼쳐지고, 접혀 있던 띠가 펴지며 GOAL이 섭니다.',
+      [refs.peacocks, refs.plBadges]]
+  ]},
+  {id:40,name:'리버풀',league:39,opponent:45,cups:[2],scenes:[
+    ['shankly','샹클리 게이트와 콥',
+      '안필드의 샹클리 게이트 위에는 ‘You’ll Never Walk Alone’이 걸려 있습니다. 문 뒤에는 콥 관중석을 두었습니다.',
+      '철문이 양쪽으로 열리면 콥이 아래부터 일어서며 GOAL을 밀어 올립니다.',
+      [refs.shankly, refs.plBadges]]
+  ]},
+  {id:50,name:'맨체스터 시티',league:39,opponent:33,cups:[2],scenes:[
+    ['blueMoon','세 강과 블루문',
+      '‘블루문’은 1980년대부터 시티 팬들이 불러 온 응원가입니다. 제목의 푸른 달을 엠블럼의 범선, 세 강, 팬들의 바나나 풍선과 한 장면에 담았습니다.',
+      '범선이 푸른 달 앞을 지나갑니다. 달은 고리만 남아 O가 되고, 나머지 글자는 강물에 비친 달빛에서 떠오릅니다. 범선을 따라온 바나나 풍선이 옆에서 출렁입니다.',
+      [refs.blueMoon, refs.threeRivers, refs.bananas]],
+    ['bananas','바나나 풍선',
+      '1980년대 후반 시티 팬들은 관중석에 커다란 바나나 풍선을 들고 왔습니다. 그 풍선을 옆 사람에게 넘기는 장면입니다.',
+      '풍선이 머리 위를 지날 때마다 팬들이 흰 카드를 들어 GOAL을 맞춥니다.',
+      [refs.bananas]],
+    ['threeRivers','세 강과 범선',
+      '엠블럼의 배와 세 줄은 맨체스터의 항구와 강을 나타냅니다. 세 줄을 물결로 바꿔 돛대에 감았습니다.',
+      '물결이 돛대를 감고 오르다 바람이 불면 흰 돛이 펴지며 GOAL이 읽힙니다.',
+      [refs.threeRivers]]
+  ]},
+  {id:33,name:'맨체스터 유나이티드',league:39,opponent:50,cups:[2],scenes:[
+    ['inferno','붉은 악마의 불길',
+      '엠블럼의 붉은 악마와 삼지창을 그대로 가져왔습니다. 악마가 창을 던지고 불을 일으키는 동작은 이 시안을 위해 구상했습니다.',
+      '날아온 삼지창이 돌며 불의 고리를 만듭니다. 고리가 O가 되면 불길이 옆 글자로 번지고, 창은 GOAL 옆에 박힙니다.',
+      [refs.redDevils, refs.plBadges]],
+    ['trident','삼지창과 리본',
+      '별명 ‘붉은 악마’가 엠블럼에서 들고 있는 삼지창과 구단명을 감싼 리본을 가져왔습니다.',
+      '삼지창이 리본 고리를 튕기면 양쪽 말림이 풀리며 금빛 GOAL이 펼쳐집니다.',
+      [refs.redDevils, refs.plBadges]]
+  ]},
+  {id:34,name:'뉴캐슬 유나이티드',league:39,opponent:746,scenes:[
+    ['toonArmy','툰 아미의 까치들',
+      '‘툰(Toon)’은 뉴캐슬 사람들이 ‘타운(town)’을 부르는 발음에서 왔다고 전해지고, 팬들은 ‘툰 아미’라고 불립니다. 별명 ‘맥파이스’의 까치를 흑백 목도리를 두른 응원단으로 바꾸고, 도시를 상징하는 타인 브리지에 모았습니다. 까치가 글자를 바꾸는 동작은 이 시안을 위해 구상했습니다.',
+      '까치 응원단이 다리에 내려앉아 구르면 TOON이 함께 뜁니다. T, O, N이 다리 아래로 빠진 자리에 까치 세 마리가 G, A, L을 물어다 놓고, 두 단어에 모두 있는 O는 자리를 지킵니다.',
+      [refs.toonArmy, refs.magpies, refs.tyneBridge]],
+    ['magpies','까치와 줄무늬',
+      '뉴캐슬의 별명은 ‘맥파이스’입니다. 까치와 유니폼의 흑백 세로 줄무늬를 한 화면에 놓았습니다.',
+      '까치가 밟고 있던 흰 줄에서 날아오르면 네 줄이 차례로 튀어 오르며 GOAL을 올립니다.',
+      [refs.magpies]]
+  ]},
+  {id:65,name:'노팅엄 포레스트',league:39,opponent:66,scenes:[
+    ['reflection','나무와 강에 비친 글자',
+      '엠블럼의 나무와 그 아래 물결을 가져왔습니다. 강물에 비친 모습은 이 시안을 위해 더했습니다.',
+      '물에 거꾸로 비친 글자가 수평선을 축으로 뒤집혀 강 위에 GOAL로 섭니다.',
+      [refs.plBadges]]
+  ]},
+  {id:746,name:'선덜랜드',league:39,opponent:34,cups:[3],scenes:[
+    ['blackCat','등대 앞의 검은 고양이',
+      '선덜랜드 팬들은 2000년 투표로 ‘블랙 캐츠’를 별명으로 골랐습니다. 바닷가의 등대와 함께 그렸습니다.',
+      '등대 불빛 속으로 고양이가 뛰어들면 빛이 벌어지며 줄무늬 위에 GOAL 그림자가 남습니다.',
+      [refs.blackCats, refs.roker]]
+  ]},
+  {id:47,name:'토트넘 홋스퍼',league:39,opponent:42,scenes:[
+    ['cockerel','공을 멈춘 수탉',
+      '구단 엠블럼은 공 위에 선 수탉입니다. 그 자세가 만들어지는 순간을 골 장면으로 옮겼습니다.',
+      '수탉이 굴러온 가죽 공을 발로 멈추면 공이 O가 되어 GOAL이 완성됩니다.',
+      [refs.cockerel, refs.plBadges]]
   ]},
   {id:165,name:'보루시아 도르트문트',league:78,opponent:174,cups:[2],scenes:[
     ['terrace','노란 벽과 머플러',
