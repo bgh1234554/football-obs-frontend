@@ -1,0 +1,120 @@
+:root{color-scheme:dark}
+/* 점수판 화면의 패널과 같은 스크롤바를 페이지 전체, 사이드바, 메뉴에 쓴다. */
+html{scrollbar-color:rgba(var(--ui-ink-rgb,255,255,255),.25) transparent}
+*{scrollbar-width:thin}
+*{box-sizing:border-box}
+body{margin:0;background:#090f1a;color:var(--text);font:14px/1.55 var(--font-family);word-break:keep-all}
+button,input,a{font:inherit;color:inherit}
+button,a,.buttons,.team,.transport,.search,header .wrap,.settings,.settings>div{display:flex;align-items:center;gap:9px}
+button,a{cursor:pointer;text-decoration:none}
+button{padding:7px 12px;justify-content:center;background:transparent;border:1px solid transparent;border-radius:8px;white-space:nowrap}
+button:hover{background:#ffffff0d}
+button[aria-pressed=true]{color:var(--control-accent-text);background:#60a5fa21;border-color:#60a5fa59}
+button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--control-accent);outline-offset:2px}
+.wrap{width:min(1230px,94%);margin:auto}
+header{background:var(--panel-ui);border-bottom:1px solid var(--line)}
+header .wrap{min-height:68px;gap:18px}
+header a{font-size:15px;font-weight:700}
+header img{width:27px}
+.divider{height:19px;border-left:1px solid #ffffff38}
+h1,h2,h3,dl,dd{margin:0}
+h1,aside h2{font-size:16px}
+#share{margin-left:auto;font-size:13px;border-color:var(--line)}
+main.wrap{display:grid;grid-template-columns:246px minmax(0,1fr);gap:32px;margin:32px auto 48px;align-items:start}
+aside,.player,article{background:var(--panel-ui);border:1px solid var(--line);border-radius:14px}
+aside{padding:18px 12px;position:sticky;top:20px;max-height:calc(100vh - 40px);overflow:auto}
+main section{scroll-margin-top:24px}
+aside h2{margin:0 7px 15px}
+.search{background:#070d18;border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:#a3b2c7;margin:0 3px 14px}
+.search input{background:none;border:0;width:100%;min-width:0;color:white;font-size:13px;outline:none}
+.search:focus-within{border-color:var(--control-accent)}
+nav button{justify-content:flex-start;width:100%;padding:11px 8px;font-weight:700}
+nav img{width:26px;height:26px;object-fit:contain}
+nav button[aria-expanded] img{border-radius:6px;background:#f0f4fb;padding:3px}
+nav button[data-group="39"] img{padding:0}
+nav small{margin-left:auto;color:#a8b7cd;font-size:12px}
+nav button[aria-expanded]::after{content:'';width:6px;height:6px;border:solid #98a8bc;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-4px 5px 0 3px}
+nav button[aria-expanded]:disabled::after{content:none}
+nav button[aria-expanded=true]::after{transform:rotate(225deg);margin-top:4px}
+nav button[data-team]{padding:8px 12px 8px 24px;font-weight:500}
+nav button[data-team][aria-pressed=true]::after{content:'';width:6px;height:6px;border-radius:50%;background:#82bfff;margin-left:auto}
+nav h3{margin:0 8px 4px;color:#92a2ba;font-size:12px;font-weight:500}
+nav section+section{border-top:1px solid #ffffff12;margin-top:10px;padding-top:14px}
+nav p,footer{color:#92a2ba;font-size:13px}
+.team{min-height:60px;margin:0 0 19px;gap:14px}
+.team img{width:54px;height:54px;object-fit:contain}
+.team h2{font-size:24px;letter-spacing:-.6px}
+.team span,dt,.settings b,#time{color:#a5b4ca;font-size:13px}
+#variants,.overview-tools{margin-left:auto}
+.overview-tools .divider{margin:0 6px}
+#groupLogo{border-radius:9px;background:#f0f4fb;padding:5px}
+#back{padding:4px 10px 4px 0;margin-bottom:8px;color:#a5b4ca;font-size:13px}
+#back:hover{background:none;color:inherit}
+#rows{display:grid;gap:12px}
+.row{background:var(--panel-ui);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row>button{width:100%;padding:10px 16px;justify-content:flex-start;border-radius:0;font-weight:700}
+.row>button img{width:26px;height:26px;object-fit:contain}
+.row>button span{color:#a5b4ca;font-size:13px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.row>button small{margin-left:auto;color:#8abdfb;font-size:13px;font-weight:400}
+.row .stage{height:112px;cursor:pointer}
+.stage p{margin:0;text-align:center}
+.stage p button{border-color:var(--line);margin-left:8px;display:inline-flex}
+.buttons{gap:4px;flex-wrap:wrap}
+.buttons button{border-color:var(--line);font-size:13px;padding:7px 12px}
+.buttons button[aria-pressed=true]{border-color:#60a5fa85}
+.player{overflow:hidden}
+.stage{background:linear-gradient(#070d1840,#070d1833),url('../resources/backgrounds/dark/charcoal-graphic.webp') center/cover;height:clamp(210px,23vw,315px);position:relative;display:grid;place-content:center;overflow:hidden}
+iframe{border:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--fit,1));pointer-events:none}
+#status,#retry{position:relative;text-align:center}
+#retry{background:var(--bg-ui);margin-top:10px}
+.transport{padding:12px 18px;gap:10px;border-top:1px solid var(--line)}
+.transport button{width:34px;height:34px;padding:0}
+#play{background:var(--control-accent);color:#071629;border-radius:50%}
+#play svg{fill:currentColor;stroke-width:1}
+#seek{flex:1;min-width:30px;cursor:pointer;accent-color:var(--control-accent);height:5px}
+#time{font-variant-numeric:tabular-nums;white-space:nowrap}
+.settings{margin:19px 0 24px;gap:15px 28px;flex-wrap:wrap}
+.settings b{font-weight:500}
+#colors{margin-left:auto}
+article{padding:21px 24px}
+h3{font-size:18px}
+dl{display:grid;grid-template-columns:78px 1fr;row-gap:9px;margin:14px 0;color:#d4dfef}
+dt{line-height:1.7}
+#sources{display:grid;gap:5px;min-width:0}
+#sources a{display:block;width:fit-content;color:#8abdfb;font-size:13px;overflow-wrap:anywhere}
+#sources a:hover{text-decoration:underline}
+footer{grid-column:2}
+@media(max-width:1000px){
+  main.wrap{grid-template-columns:204px minmax(0,1fr);gap:18px}
+  #colors{margin-left:0}
+  .team{flex-wrap:wrap}
+}
+@media(max-width:760px){
+  main.wrap{display:block;margin-top:14px}
+  header a{font-size:0;gap:0}
+  header .wrap{gap:10px;min-height:55px}
+  h1{font-size:15px}
+  aside{margin-bottom:20px;padding:10px;position:static;max-height:none}
+  aside h2,.divider{display:none}
+  .search{margin:0 0 6px}
+  nav{max-height:225px;overflow:auto}
+  nav button{padding:6px 8px}
+  nav button[data-team]{padding:6px 18px}
+  nav section+section{margin-top:4px;padding-top:8px}
+  .stage{height:165px}
+  .row .stage{height:76px}
+  .overview-tools{margin-left:0}
+  footer{margin-top:17px}
+  .transport{padding:9px;gap:4px}
+  #time{font-size:11px}
+  .team{gap:8px;margin-bottom:12px}
+  .team h2{font-size:19px}
+  .team img{width:42px;height:42px}
+  .settings{gap:10px 14px}
+  .buttons button{padding:6px 9px}
+  article{padding:15px}
+  dl{grid-template-columns:63px 1fr}
+}

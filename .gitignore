@@ -16,3 +16,4 @@ package.json
 /tests/node_modules/
 /tests/**/*.png
 AGENTS.md
+resources/gallery

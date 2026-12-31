@@ -2870,6 +2870,8 @@ function adjustScoreboardWidth(doc = document) {
   // 합계 점수 메뉴의 점수판 기준 위치(점수 영역 가운데 아래). syncAggQuickControls가 열 때마다 갱신한다.
   let aggPlace = { anchor: null };
   function syncAggQuickControls(board) {
+    // 갤러리처럼 읽기 전용인 점수판에는 점수 편집 메뉴를 만들지 않는다.
+    if (board?.inert) return;
     // 메뉴는 하나를 같이 쓰므로 선택된 점수판만 연결한다. 다른 점수판을 그릴 때 열린 메뉴의 값과 위치를 바꾸지 않는다.
     if (currentBoard() !== selectedBoard()) return;
     const main = board.querySelector('.scoreboard-main');
