@@ -129,6 +129,31 @@ async function animate(frames,width,height){
   new DataView(head.buffer).setUint32(4,4+body.reduce((sum,item)=>sum+item.length,0),true);
   return new Blob([head,...body],{type:'image/webp'});
 }
+const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^n>>>1:n>>>1;return n});
+// 여러 파일을 ZIP 하나로 묶는다. WebP는 이미 압축된 그림이라 다시 압축하지 않고 담기만 한다.
+export async function zip(files){
+  const body=[],index=[],now=new Date();
+  const time=now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1,date=now.getFullYear()-1980<<9|now.getMonth()+1<<5|now.getDate();
+  let at=0,listed=0;
+  for(const {name,blob} of files){
+    const title=new TextEncoder().encode(name);
+    let crc=-1;
+    for(const byte of new Uint8Array(await blob.arrayBuffer()))crc=crcTable[(crc^byte)&255]^crc>>>8;
+    // 두 머리말이 함께 쓰는 항목이다. 0x800은 파일 이름이 UTF-8이라는 표시다.
+    const common=new DataView(new ArrayBuffer(26));
+    [20,0x800,0,time,date].forEach((value,i)=>common.setUint16(i*2,value,true));
+    [~crc,blob.size,blob.size].forEach((value,i)=>common.setUint32(10+i*4,value,true));
+    common.setUint16(22,title.length,true);
+    body.push(new Uint8Array([80,75,3,4]),common,title,blob);
+    const tail=new DataView(new ArrayBuffer(14));tail.setUint32(10,at,true);
+    index.push(new Uint8Array([80,75,1,2,20,0]),common,tail,title);
+    at+=30+title.length+blob.size;listed+=46+title.length;
+  }
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);
+  end.setUint32(12,listed,true);end.setUint32(16,at,true);
+  return new Blob([...body,...index,end],{type:'application/zip'});
+}
 // 점수판과 시계를 모두 담는 영역이다.
 function boardBox(doc){
   const boxes=[...doc.querySelectorAll('#board,#board *')].map(node=>node.getBoundingClientRect()).filter(box=>box.width&&box.height);

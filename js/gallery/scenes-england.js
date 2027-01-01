@@ -755,8 +755,10 @@ function fist(x,y,s,sleeve,skin='#f0b98c'){
   });
 }
 // 관중이 받아 올린 토피의 양쪽 매듭을 당기면 구겨진 은박이 펴지며 글자가 드러난다.
-export function toffee(t,dir){
-  const S=span(),set=letters(),blue='#274488';
+export function toffee(t,dir,{bg,ink}){
+  const S=span(),set=letters(),blue='#00009e';
+  // 팬의 소매는 팀색이다. 바탕과 같은 색이라 등번호색을 조금 섞어 띄운다.
+  const sleeve=mixColor(bg,ink,.32);
   const toss=ramp(t,.08,.25),pull=ease(t,.33,.49),snap=.05*sin(pi*ramp(t,.49,.56));
   const full=min(set.total/2+14,S-64),w=mix(25,full,pull)*(1+snap),h=mix(16,21.5,pull);
   const x=220-dir*(S*.8)*(1-toss),y=mix(70,28,toss)-46*toss*(1-toss)+3*pulse(t,.25,.27,.28,.32);
@@ -765,7 +767,7 @@ export function toffee(t,dir){
   for(let i=-6;i<=6;i++){
     const near=Math.exp(-(((220+i*30-x)/34)**2));
     group(220+i*30,75-24*crowd-7*near*crowd,1,1,()=>{
-      round(i%2?'#0f2a66':'#fff',-6,5,12,34,3);round(['#f0b98c','#8a5637','#d99a6c'][(i+6)%3],-6,-7,12,14,5);
+      round(i%2?sleeve:ink,-6,5,12,34,3);round(['#f0b98c','#8a5637','#d99a6c'][(i+6)%3],-6,-7,12,14,5);
       for(const f of [-1,0,1])stroke(['#f0b98c','#8a5637','#d99a6c'][(i+6)%3],3.4,f*3.6,-5,f*4.8,-12);
     });
   }
@@ -798,7 +800,7 @@ export function toffee(t,dir){
     });
   });
   const grab=ease(t,.24,.33)*(1-ease(t,.52,.64));
-  for(const s of [-1,1])fist(220+s*(w+27+90*(1-grab)),28,s,'#16306f');
+  for(const s of [-1,1])fist(220+s*(w+27+90*(1-grab)),28,s,sleeve);
 }
 // 파빌리온의 중앙 박공과 철제 발코니를 먼저 보여 주고 창 네 칸에 차례로 불을 켠다.
 export function cottage(t,dir,{bg,ink,bright}){

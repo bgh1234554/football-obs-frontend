@@ -1,7 +1,7 @@
 import {loadBoard,fitBoard,boardLogo} from './board.js';
 import {boards,categories,clubs,commonClub,defaultScene,leagues,setDefaultScene,teamInfo} from './catalog.js';
 import {createOverview} from './overview.js';
-import {exportWebp,frameCount} from './export.js';
+import {exportWebp,frameCount,zip} from './export.js';
 
 const $=id=>document.getElementById(id);
 const frame=$('boardFrame');
@@ -407,7 +407,7 @@ function exportOptions(){
   choices('exportQuality',[[.6,'낮음'],[.85,'보통'],[.95,'높음']],save.quality,pick('quality'));
   choices('exportFps',[[20,'20'],[30,'30'],[60,'60']],save.fps,pick('fps'));
   const files=Math.ceil(count/(perFile||count));
-  $('exportCount').textContent='애니메이션 '+count+'개 · 파일 '+files+'개 · '+(files>1?'하나에 ':'')+'약 '+megabytes((perFile||count)*frameCount(save.fps)*frameBytes[save.width]*qualityRate[save.quality]);
+  $('exportCount').textContent='애니메이션 '+count+'개 · 파일 '+files+'개'+(files>1?'(ZIP으로 묶음)':'')+' · '+(files>1?'하나에 ':'')+'약 '+megabytes((perFile||count)*frameCount(save.fps)*frameBytes[save.width]*qualityRate[save.quality]);
 }
 function showExport(open){
   $('export').hidden=!open;
@@ -418,26 +418,32 @@ $('exportOpen').onclick=$('exportTeam').onclick=()=>showExport($('export').hidde
 $('exportRun').onclick=async()=>{
   if(exporting)return stopExport();
   const job=exporting=new AbortController(),items=exportItems(),perFile=splitSize(items.length)||items.length;
-  const files=Math.ceil(items.length/perFile),title=(club?leagues[competition].name:group.name)+'_'+(away?'원정':'홈')+(club?'_'+teamInfo(club.id).name:''),single=club;
+  const files=Math.ceil(items.length/perFile),single=club;
+  // 파일 이름만 보고 어떤 설정으로 만들었는지 알 수 있게 한다.
+  const title=(club?leagues[competition].name:group.name)+'_'+(away?'원정':'홈')+(club?'_'+teamInfo(club.id).name:save.all?'_모든시안':'');
+  const options='_'+save.width+'px_'+{.6:'저화질',.85:'보통화질',.95:'고화질'}[save.quality]+'_'+save.fps+'fps';
+  const named=(text,type)=>(text+type).replace(/[\s\\/:*?"<>|]/g,'');
+  const made=[];
   overview.pause();pause();
-  let total=0;
   $('exportRun').textContent='취소';$('exportState').textContent='준비 중…';
   try{
     await exportWebp({items,away,perFile,width:save.width,fps:save.fps,quality:save.quality,signal:job.signal,
       progress:(value,name)=>{if(exporting===job)$('exportState').textContent=Math.floor(value*100)+'% · '+name},
       save(blob,list,index){
-        const link=document.createElement('a'),[first]=list;
+        const [first]=list;
         const letters=first.club.scenes.length>1?'_'+list.map(item=>letter(item.club,item.scene)).join(''):'';
-        const part=single?letters:files===1?'':perFile===1?'_'+first.club.name+letters:'_'+(index+1);
-        link.download=(title+part).replaceAll(' ','')+'.webp';
-        link.href=URL.createObjectURL(blob);
-        link.click();
-        total+=blob.size;
-        setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+        const part=single?letters:files===1?'':perFile===1?'_'+first.club.name+letters:'_'+(index+1)+'of'+files;
+        made.push({name:named(title+part+options,'.webp'),blob});
       }});
     if(exporting!==job)return;
+    // 파일이 여럿이면 내려받기 창이 여러 번 뜨지 않게 ZIP 하나로 준다.
+    const result=files>1?{name:named(title+options+'_'+(perFile===1?'하나씩':perFile+'개씩'),'.zip'),blob:await zip(made)}:made[0];
+    if(exporting!==job)return;
+    const link=document.createElement('a');
+    link.download=result.name;link.href=URL.createObjectURL(result.blob);link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
     stopExport();
-    $('exportState').textContent='저장했습니다. '+(files>1?'모두 ':'')+megabytes(total);
+    $('exportState').textContent='저장했습니다. '+(files>1?'파일 '+files+'개를 ZIP 하나로 묶었습니다. ':'')+megabytes(result.blob.size);
   }catch(error){
     if(exporting!==job)return;
     console.error(error);

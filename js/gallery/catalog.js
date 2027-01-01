@@ -34,7 +34,7 @@ const teams = {
   55: ['브렌트포드',cdn+'clubs/England/Brentford.png','#e30613','#ffffff'],
   49: ['첼시',cdn+'clubs/England/Chelsea.png','#034694','#ffffff'],
   1346: ['코번트리 시티',cdn+'clubs/England/CoventryCity.png','#69b3e7','#ffffff'],
-  45: ['에버튼',cdn+'clubs/England/Everton.png','#274488','#ffffff'],
+  45: ['에버튼',cdn+'clubs/England/Everton.png','#00009e','#ffffff'],
   36: ['풀럼',cdn+'clubs/England/Fulham.png','#000000','#ffffff'],
   64: ['헐 시티',cdn+'clubs/England/HullCity.png','#f28900','#000000'],
   57: ['입스위치 타운',cdn+'clubs/England/IpswichTown.png','#0032a5','#ffffff'],
