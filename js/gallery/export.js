@@ -170,7 +170,7 @@ async function videoEncoder(width,height,fps,quality){
         colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}});
       encoder.encode(frame,{keyFrame:count%(fps*2)===0,...(config.bitrateMode?{avc:{quantizer}}:{})});
       frame.close();count++;
-      while(encoder.encodeQueueSize>8&&!failure)await new Promise(done=>setTimeout(done,2));
+      while(encoder.encodeQueueSize>8&&!failure)await new Promise(done=>encoder.addEventListener('dequeue',done,{once:true}));
     },
     async finish(){
       await encoder.flush();
@@ -230,6 +230,26 @@ export async function zip(files){
   end.setUint32(12,listed,true);end.setUint32(16,at,true);
   return new Blob([...body,...index,end],{type:'application/zip'});
 }
+// 창을 최소화하거나 다른 창으로 가리면 브라우저가 화면 갱신을 멈춰 requestAnimationFrame과 이미지 decode()가 끝나지 않는다.
+// 숨은 창에서도 느려지지 않는 Worker의 타이머를 함께 걸어 먼저 온 쪽으로 진행한다. 저장용 점수판에만 쓴다.
+function keepRunning(win){
+  const url=URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data),40)'],{type:'text/javascript'}));
+  const clock=new Worker(url),waiting=new Map(),native=win.requestAnimationFrame.bind(win);
+  let last=0;
+  const run=id=>{const callback=waiting.get(id);waiting.delete(id);callback?.(win.performance.now())};
+  clock.onmessage=event=>run(event.data);
+  win.requestAnimationFrame=callback=>{const id=++last;waiting.set(id,callback);native(()=>run(id));clock.postMessage(id);return id};
+  win.cancelAnimationFrame=id=>waiting.delete(id);
+  // 캔버스에 그릴 때 어차피 풀리므로 다 불러왔는지만 기다린다.
+  win.HTMLImageElement.prototype.decode=function(){
+    return new Promise((resolve,reject)=>{
+      const check=()=>this.naturalWidth?resolve():reject(new Error('로고를 읽지 못했습니다.'));
+      if(this.complete)return check();
+      this.addEventListener('load',check,{once:true});this.addEventListener('error',check,{once:true});
+    });
+  };
+  return ()=>{clock.terminate();URL.revokeObjectURL(url)};
+}
 // 점수판과 시계를 모두 담는 영역이다.
 function boardBox(doc){
   const boxes=[...doc.querySelectorAll('#board,#board *')].map(node=>node.getBoundingClientRect()).filter(box=>box.width&&box.height);
@@ -244,8 +264,10 @@ export async function exportFiles({items,away,perFile,type,width,fps,quality,sig
   frame.setAttribute('aria-hidden','true');
   frame.style.cssText='position:fixed;left:-9999px;top:0;transform:none';
   document.body.append(frame);
+  let stop;
   try{
     const setup=await loadBoard(frame);
+    stop=keepRunning(frame.contentWindow);
     for(let from=0;from<items.length;from+=perFile){
       const group=items.slice(from,from+perFile),rows=[];
       for(const [i,{club,scene,league,colors}] of group.entries()){
@@ -294,5 +316,5 @@ export async function exportFiles({items,away,perFile,type,width,fps,quality,sig
         save(video?await video.finish():await animate(frames,canvas.width,canvas.height),group,from/perFile);
       }finally{video?.close()}
     }
-  }finally{frame.remove()}
+  }finally{stop?.();frame.remove()}
 }
