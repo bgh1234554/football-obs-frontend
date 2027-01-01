@@ -1,7 +1,7 @@
 import {loadBoard,fitBoard,boardLogo} from './board.js';
 import {boards,categories,clubs,commonClub,defaultScene,leagues,setDefaultScene,teamInfo} from './catalog.js';
 import {createOverview} from './overview.js';
-import {exportWebp,frameCount,zip} from './export.js';
+import {exportFiles,frameCount,zip} from './export.js';
 
 const $=id=>document.getElementById(id);
 const frame=$('boardFrame');
@@ -362,8 +362,8 @@ for(const side of ['home','away'])$(side+'All').onclick=()=>{
   if(away===(side==='away'))return;
   away=side==='away';saveUrl();show();
 };
-// 보고 있는 묶음을 움직이는 WebP로 저장한다. 화면을 옮기면 만들던 작업을 취소한다.
-const save={perFile:0,all:false,width:960,fps:30,quality:.85,club:null,scenes:null};
+// 보고 있는 묶음을 움직이는 WebP나 MP4로 저장한다. 화면을 옮기면 만들던 작업을 취소한다.
+const save={type:'webp',perFile:0,all:false,width:960,fps:30,quality:.85,club:null,scenes:null};
 const letter=(team,scene)=>String.fromCharCode(65+team.scenes.findIndex(s=>s[0]===scene));
 let exporting;
 function stopExport(){exporting?.abort();exporting=null;$('exportRun').textContent='만들기';$('exportState').textContent=''}
@@ -378,15 +378,20 @@ function exportItems(){
     .map(([scene])=>({club:team,scene,league:group.league||team.league})));
 }
 // 모든 시안을 저장해 잰 한 장면 한 프레임의 평균 용량과, 화질에 따른 비율이다. 시안에 따라 30% 정도 차이가 난다.
-const frameBytes={640:5400,960:7700,1280:8300},qualityRate={.6:.69,.85:1,.95:1.49};
+// MP4는 네 시안으로 쟀고, 앞 프레임과 달라진 부분만 담아 프레임이 촘촘할수록 한 프레임이 작다.
+const sizes={
+  webp:{frame:{640:5400,960:7700,1280:8300},quality:{.6:.69,.85:1,.95:1.49},fps:{20:1,30:1,60:1}},
+  mp4:{frame:{640:1100,960:1590,1280:2060},quality:{.6:.63,.85:1,.95:2.15},fps:{20:1.15,30:1,60:.8}}
+};
+const fileSize=count=>{const rate=sizes[save.type];return count*frameCount(save.fps)*rate.frame[save.width]*rate.quality[save.quality]*rate.fps[save.fps]};
 const megabytes=bytes=>(bytes/2**20).toFixed(1)+'MB';
 const splitSize=count=>save.perFile<count?save.perFile:0;
 function exportOptions(){
   const count=exportItems().length;
   // 지금 개수로 나눌 수 없는 방식은 숨기지 않고 비활성화해 버튼 자리를 유지한다.
-  const sizes=club?[0,1]:[0,10,5,1],perFile=splitSize(count);
+  const splits=club?[0,1]:[0,10,5,1],perFile=splitSize(count);
   const pick=key=>value=>{stopExport();save[key]=value;exportOptions()};
-  choices('exportSplit',sizes.map(n=>[n,!n?'한 파일':n===1?'하나씩':n+'개씩',n>=count]),perFile,pick('perFile'));
+  choices('exportSplit',splits.map(n=>[n,!n?'한 파일':n===1?'하나씩':n+'개씩',n>=count]),perFile,pick('perFile'));
   $('exportSplit').parentElement.hidden=!!club&&club.scenes.length<2;
   $('exportScenes').classList.toggle('multi',!!club);
   $('exportScenes').parentElement.hidden=(club?[club]:group.teams).every(team=>team.scenes.length<2);
@@ -403,11 +408,14 @@ function exportOptions(){
     }));
     if(focus>=0)box.children[focus].focus({preventScroll:true});
   }else choices('exportScenes',[[false,'지금 고른 시안'],[true,'모든 시안']],save.all,pick('all'));
+  choices('exportType',[['webp','WebP · 움짤'],['mp4','MP4 · 영상']],save.type,pick('type'));
+  $('exportNote').textContent=save.type==='mp4'?'용량이 작고 대부분의 기기와 편집 프로그램에서 열립니다. 올리는 곳에 따라 재생 버튼을 눌러야 할 수 있습니다.'
+    :'움짤처럼 저절로 반복됩니다. 크롬이나 엣지로 열어야 움직이며, Windows 사진 앱에서는 첫 장면만 보일 수 있습니다.';
   choices('exportSize',[[640,'작게'],[960,'보통'],[1280,'크게']],save.width,pick('width'));
   choices('exportQuality',[[.6,'낮음'],[.85,'보통'],[.95,'높음']],save.quality,pick('quality'));
   choices('exportFps',[[20,'20'],[30,'30'],[60,'60']],save.fps,pick('fps'));
   const files=Math.ceil(count/(perFile||count));
-  $('exportCount').textContent='애니메이션 '+count+'개 · 파일 '+files+'개'+(files>1?'(ZIP으로 묶음)':'')+' · '+(files>1?'하나에 ':'')+'약 '+megabytes((perFile||count)*frameCount(save.fps)*frameBytes[save.width]*qualityRate[save.quality]);
+  $('exportCount').textContent='애니메이션 '+count+'개 · 파일 '+files+'개'+(files>1?'(ZIP으로 묶음)':'')+' · '+(files>1?'하나에 ':'')+'약 '+megabytes(fileSize(perFile||count));
 }
 function showExport(open){
   $('export').hidden=!open;
@@ -427,13 +435,13 @@ $('exportRun').onclick=async()=>{
   overview.pause();pause();
   $('exportRun').textContent='취소';$('exportState').textContent='준비 중…';
   try{
-    await exportWebp({items,away,perFile,width:save.width,fps:save.fps,quality:save.quality,signal:job.signal,
+    await exportFiles({items,away,perFile,type:save.type,width:save.width,fps:save.fps,quality:save.quality,signal:job.signal,
       progress:(value,name)=>{if(exporting===job)$('exportState').textContent=Math.floor(value*100)+'% · '+name},
       save(blob,list,index){
         const [first]=list;
         const letters=first.club.scenes.length>1?'_'+list.map(item=>letter(item.club,item.scene)).join(''):'';
         const part=single?letters:files===1?'':perFile===1?'_'+first.club.name+letters:'_'+(index+1)+'of'+files;
-        made.push({name:named(title+part+options,'.webp'),blob});
+        made.push({name:named(title+part+options,'.'+save.type),blob});
       }});
     if(exporting!==job)return;
     // 파일이 여럿이면 내려받기 창이 여러 번 뜨지 않게 ZIP 하나로 준다.

@@ -33,16 +33,17 @@
         <span class="divider"></span>
         <button id="homeAll">홈</button><button id="awayAll">원정</button>
         <span class="divider"></span>
-        <button id="exportOpen" aria-expanded="false" aria-controls="export">WebP 저장</button>
+        <button id="exportOpen" aria-expanded="false" aria-controls="export">파일로 저장</button>
       </div></div>
     <div id="export" hidden>
+      <div><b>형식</b><div class="buttons" id="exportType" role="group" aria-label="파일 형식"></div></div>
       <div><b>시안</b><div class="buttons" id="exportScenes" role="group" aria-label="저장할 시안"></div></div>
       <div><b>크기</b><div class="buttons" id="exportSize" role="group" aria-label="크기"></div></div>
       <div><b>화질</b><div class="buttons" id="exportQuality" role="group" aria-label="화질"></div></div>
       <div><b>프레임</b><div class="buttons" id="exportFps" role="group" aria-label="초당 프레임"></div></div>
       <div><b>파일 나누기</b><div class="buttons" id="exportSplit" role="group" aria-label="파일 나누기"></div></div>
       <div><button id="exportRun">만들기</button><p><span id="exportState" role="status"></span><span id="exportCount"></span></p></div>
-      <p>저장한 파일은 크롬이나 엣지로 열어야 움직입니다. Windows 사진 앱에서는 첫 장면만 보일 수 있습니다.</p>
+      <p id="exportNote"></p>
     </div>
     <div id="rows"></div>
     <p id="commonNote">전용 애니메이션이 없는 팀에는 공통 애니메이션이 나옵니다.<button id="commonOpen">공통 애니메이션 보기</button></p>
@@ -51,7 +52,7 @@
     <button id="back"></button>
     <div class="team"><img id="crest" alt=""><div><h2 id="club"></h2><span id="league"></span></div>
       <div class="buttons detail-tools"><button id="setDefault"></button><div class="buttons" id="variants" role="group" aria-label="시안"></div>
-        <button id="exportTeam" aria-expanded="false" aria-controls="export">WebP 저장</button></div></div>
+        <button id="exportTeam" aria-expanded="false" aria-controls="export">파일로 저장</button></div></div>
     <div class="player" id="player">
       <div class="stage">
         <iframe id="boardFrame" title="점수판과 골 애니메이션" tabindex="-1" width="1400" height="210"></iframe>

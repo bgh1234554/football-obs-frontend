@@ -1,7 +1,7 @@
 import {loadBoard,boardLogo} from './board.js';
 import {teamInfo} from './catalog.js';
 
-// 모아 보기의 점수판을 움직이는 WebP로 저장한다. 서버 없이 브라우저가 프레임을 그리고 파일로 묶는다.
+// 모아 보기의 점수판을 움직이는 WebP나 MP4 영상으로 저장한다. 서버 없이 브라우저가 프레임을 그리고 파일로 묶는다.
 const ms=3500, rest=1400, margin=16, batch=12;
 // 첫 장면부터 마지막 장면까지 초당 fps번 찍는다. 끝까지 맞아떨어지도록 간격은 1ms 단위로 나눈다.
 const moments=fps=>{const last=Math.round(ms*fps/1000);return Array.from({length:last+1},(_,i)=>Math.round(i*ms/last))};
@@ -129,8 +129,84 @@ async function animate(frames,width,height){
   new DataView(head.buffer).setUint32(4,4+body.reduce((sum,item)=>sum+item.length,0),true);
   return new Blob([head,...body],{type:'image/webp'});
 }
+// 캔버스를 그대로 압축하면 밝기 범위가 넓게 저장돼 흰색이 회색으로 보이는 재생기가 있다. 모든 재생기가 읽는 일반 영상 색(BT.709)으로 바꾼다.
+function videoPixels(pen,width,height){
+  const rgb=pen.getImageData(0,0,width,height).data,out=new Uint8Array(width*height*1.5);
+  let u=width*height,v=u*1.25;
+  for(let y=0;y<height;y+=2)for(let x=0;x<width;x+=2){
+    let r=0,g=0,b=0;
+    for(let i=0;i<4;i++){
+      const at=(y+(i>>1))*width+x+(i&1),R=rgb[at*4],G=rgb[at*4+1],B=rgb[at*4+2];
+      out[at]=16.5+.18259*R+.61423*G+.06201*B;r+=R;g+=G;b+=B;
+    }
+    out[u++]=128.5+(-.10064*r-.33857*g+.43922*b)/4;out[v++]=128.5+(.43922*r-.39894*g-.04027*b)/4;
+  }
+  return out;
+}
+// 영상은 앞 프레임과 달라진 부분만 담아 WebP보다 훨씬 작다. 크롬과 엣지에 들어 있는 H.264 압축기를 쓴다.
+async function videoEncoder(width,height,fps,quality){
+  const blocks=Math.ceil(width/16)*Math.ceil(height/16);
+  // 재생 기기가 넓도록 크기에 맞는 가장 낮은 레벨을 쓴다.
+  const level=blocks<=8192&&blocks*fps<=245760?'28':blocks<=8704&&blocks*fps<=522240?'2a':blocks*fps<=983040?'33':'34';
+  const base={codec:'avc1.6400'+level,width,height,framerate:fps,avc:{format:'avc'}};
+  // 화질을 고정하지 못하는 장치에서는 초당 용량을 정해 압축한다.
+  const options=[{...base,bitrateMode:'quantizer'},{...base,bitrate:Math.round(width*height*fps*.12*quality)}];
+  let config;
+  for(const option of options)if(!config&&typeof VideoEncoder==='function'&&(await VideoEncoder.isConfigSupported(option).catch(()=>null))?.supported)config=option;
+  if(!config)throw new Error(height>2160?'MP4로 만들기에는 너무 깁니다. 파일을 나눠 주세요.':'이 브라우저는 MP4 저장을 지원하지 않습니다. 크롬이나 엣지에서 열거나 WebP로 저장해 주세요.');
+  const samples=[],quantizer={.6:28,.85:23,.95:18}[quality];
+  let setup,failure;
+  const encoder=new VideoEncoder({output(chunk,meta){
+    const data=new Uint8Array(chunk.byteLength);chunk.copyTo(data);
+    samples.push({data,key:chunk.type==='key',time:chunk.timestamp});
+    setup??=meta?.decoderConfig;
+  },error(error){failure=error}});
+  encoder.configure(config);
+  let count=0;
+  return {
+    async add(pixels){
+      if(failure)throw failure;
+      const frame=new VideoFrame(pixels,{format:'I420',codedWidth:width,codedHeight:height,timestamp:Math.round(count*1e6/fps),
+        colorSpace:{primaries:'bt709',transfer:'bt709',matrix:'bt709',fullRange:false}});
+      encoder.encode(frame,{keyFrame:count%(fps*2)===0,...(config.bitrateMode?{avc:{quantizer}}:{})});
+      frame.close();count++;
+      while(encoder.encodeQueueSize>8&&!failure)await new Promise(done=>setTimeout(done,2));
+    },
+    async finish(){
+      await encoder.flush();
+      if(failure)throw failure;
+      return mp4(samples,setup,width,height,fps);
+    },
+    close(){if(encoder.state!=='closed')encoder.close()}
+  };
+}
+// 압축된 영상을 MP4 파일로 묶는다. 형식은 ISO 기본 미디어 파일 규격을 따른다.
+function mp4(samples,setup,width,height,fps){
+  const u16=value=>[value>>8&255,value&255],u32=value=>[value>>>24,value>>>16&255,value>>>8&255,value&255],zeros=n=>Array(n).fill(0);
+  const text=value=>[...value].map(c=>c.charCodeAt(0));
+  const box=(name,...parts)=>{const body=parts.flat();return [...u32(body.length+8),...text(name),...body]};
+  const length=samples.length,matrix=[...u32(65536),...zeros(12),...u32(65536),...zeros(12),...u32(0x40000000)];
+  const color=setup.colorSpace||{},code=(table,value)=>table[value]??2;
+  const colr=box('colr',text('nclx'),u16(code({bt709:1,bt470bg:5,smpte170m:6},color.primaries)),
+    u16(code({bt709:1,smpte170m:6,'iec61966-2-1':13},color.transfer)),u16(code({rgb:0,bt709:1,bt470bg:5,smpte170m:6},color.matrix)),[color.fullRange?128:0]);
+  const avc1=box('avc1',zeros(6),u16(1),zeros(16),u16(width),u16(height),u32(0x480000),u32(0x480000),u32(0),u16(1),zeros(32),u16(24),u16(65535),
+    box('avcC',[...new Uint8Array(setup.description.buffer??setup.description,setup.description.byteOffset??0,setup.description.byteLength)]),colr);
+  const keys=samples.flatMap((sample,i)=>sample.key?[i+1]:[]);
+  const moov=at=>box('moov',
+    box('mvhd',zeros(12),u32(fps),u32(length),u32(65536),u16(256),zeros(10),matrix,zeros(24),u32(2)),
+    box('trak',box('tkhd',u32(3),zeros(8),u32(1),zeros(4),u32(length),zeros(16),matrix,u32(width*65536),u32(height*65536)),
+      box('mdia',box('mdhd',zeros(12),u32(fps),u32(length),u16(0x55c4),u16(0)),box('hdlr',zeros(8),text('vide'),zeros(13)),
+        box('minf',box('vmhd',u32(1),zeros(8)),box('dinf',box('dref',zeros(4),u32(1),box('url ',u32(1)))),
+          box('stbl',box('stsd',zeros(4),u32(1),avc1),box('stts',zeros(4),u32(1),u32(length),u32(1)),
+            box('stss',zeros(4),u32(keys.length),keys.flatMap(u32)),box('stsc',zeros(4),u32(1),u32(1),u32(length),u32(1)),
+            box('stsz',zeros(8),u32(length),samples.flatMap(sample=>u32(sample.data.length))),box('stco',zeros(4),u32(1),u32(at)))))));
+  const head=box('ftyp',text('isom'),u32(512),text('isomiso2avc1mp41')),size=samples.reduce((sum,sample)=>sum+sample.data.length,0);
+  // 목록을 앞에 두면 다 받기 전에도 재생할 수 있다. 영상 데이터의 위치는 목록의 길이로 정해진다.
+  const index=moov(head.length+moov(0).length+8);
+  return new Blob([new Uint8Array([...head,...index,...u32(size+8),...text('mdat')]),...samples.map(sample=>sample.data)],{type:'video/mp4'});
+}
 const crcTable=Uint32Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88320^n>>>1:n>>>1;return n});
-// 여러 파일을 ZIP 하나로 묶는다. WebP는 이미 압축된 그림이라 다시 압축하지 않고 담기만 한다.
+// 여러 파일을 ZIP 하나로 묶는다. WebP와 MP4는 이미 압축돼 있어 다시 압축하지 않고 담기만 한다.
 export async function zip(files){
   const body=[],index=[],now=new Date();
   const time=now.getHours()<<11|now.getMinutes()<<5|now.getSeconds()>>1,date=now.getFullYear()-1980<<9|now.getMonth()+1<<5|now.getDate();
@@ -162,7 +238,7 @@ function boardBox(doc){
     y:Math.max(0,Math.min(...boxes.map(box=>box.top))),bottom:Math.min(doc.defaultView.innerHeight,Math.max(...boxes.map(box=>box.bottom)))};
 }
 // items는 {club,scene,league,colors} 목록이다. colors가 있으면 득점 팀을 경기 색으로 그린다. perFile개씩 나눠 한 파일이 끝날 때마다 save로 넘긴다.
-export async function exportWebp({items,away,perFile,width,fps,quality,signal,progress,save}){
+export async function exportFiles({items,away,perFile,type,width,fps,quality,signal,progress,save}){
   const times=moments(fps),frame=document.createElement('iframe');
   Object.assign(frame,{width:1400,height:210,tabIndex:-1});
   frame.setAttribute('aria-hidden','true');
@@ -198,17 +274,25 @@ export async function exportWebp({items,away,perFile,width,fps,quality,signal,pr
         }
         rows.push({shots,height:canvas.height});
       }
-      const canvas=document.createElement('canvas'),pen=canvas.getContext('2d',{alpha:false});
+      const canvas=document.createElement('canvas'),pen=canvas.getContext('2d',{alpha:false,willReadFrequently:type==='mp4'});
       canvas.width=width;canvas.height=rows.reduce((sum,row)=>sum+row.height,0);
-      const frames=[];
-      for(const k of times.keys()){
-        signal.throwIfAborted();
-        const images=await Promise.all(rows.map(row=>createImageBitmap(row.shots[k])));
-        let y=0;
-        images.forEach((image,i)=>{pen.drawImage(image,0,y);y+=rows[i].height;image.close()});
-        frames.push({blob:await encode(canvas,quality),duration:k===times.length-1?rest:times[k+1]-times[k]});
-      }
-      save(await animate(frames,canvas.width,canvas.height),group,from/perFile);
+      if(type==='mp4')canvas.height+=canvas.height%2; // H.264는 짝수 크기만 받는다.
+      pen.fillStyle='#0d131e';pen.fillRect(0,0,canvas.width,canvas.height);
+      const frames=[],video=type==='mp4'?await videoEncoder(canvas.width,canvas.height,fps,quality):null;
+      try{
+        for(const k of times.keys()){
+          signal.throwIfAborted();
+          const images=await Promise.all(rows.map(row=>createImageBitmap(row.shots[k])));
+          let y=0;
+          images.forEach((image,i)=>{pen.drawImage(image,0,y);y+=rows[i].height;image.close()});
+          if(video){
+            // 끝 장면은 같은 프레임을 이어 담아 멈춰 둔다.
+            const pixels=videoPixels(pen,canvas.width,canvas.height);
+          for(let i=k===times.length-1?Math.round(rest*fps/1000):1;i>0;i--)await video.add(pixels);
+          }else frames.push({blob:await encode(canvas,quality),duration:k===times.length-1?rest:times[k+1]-times[k]});
+        }
+        save(video?await video.finish():await animate(frames,canvas.width,canvas.height),group,from/perFile);
+      }finally{video?.close()}
     }
   }finally{frame.remove()}
 }
