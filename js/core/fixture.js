@@ -628,14 +628,17 @@
     };
 
     if (_flashSnapshot) {
-      // 변경된 항목만 깜빡임. 점수는 숫자, 득점자는 변경된 쪽 텍스트 박스만 반응.
-      if (_flashSnapshot.homeScore !== next.homeScore && typeof window.flashScore === 'function') window.flashScore('home');
-      if (_flashSnapshot.awayScore !== next.awayScore && typeof window.flashScore === 'function') window.flashScore('away');
+      // 변경된 항목만 반응. 점수가 늘면 골 애니메이션(goal-player.js)이 맡고, 재생할 수 없거나 줄었으면 숫자를 깜빡인다.
+      for (const side of ['home', 'away']) {
+        const before = _flashSnapshot[`${side}Score`], after = next[`${side}Score`];
+        if (before !== after && !window.goalPlayer?.scored(side, before, after)) window.flashScore?.(side);
+      }
       if (_flashSnapshot.homeNote  !== next.homeNote  && typeof window.flashNote  === 'function') window.flashNote('home');
       if (_flashSnapshot.awayNote  !== next.awayNote  && typeof window.flashNote  === 'function') window.flashNote('away');
     }
 
     _flashSnapshot = next;
+    window.goalPlayer?.prepare();
   }
 
   /**
@@ -1206,6 +1209,7 @@
       return;
     }
 
+    window.goalPlayer?.stop(currentBoard());
     state.teamNicknameTeams = null;
     state.homeName = 'HOME';
     state.awayName = 'AWAY';
@@ -1429,6 +1433,7 @@
       state.extraManualOverride = false;
       // 다른 경기로 전환 — 깜빡임 비교용 스냅샷도 초기화 (이전 경기와 비교하면 의미 없음)
       _flashSnapshot = null;
+      window.goalPlayer?.stop(board);
       // HTH 패널 초기화 (Iter 7)
       if (isSelected) resetPanelModes(data);
     }

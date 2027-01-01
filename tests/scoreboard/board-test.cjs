@@ -57,7 +57,8 @@ const KEYS = ['homeScore', 'awayScore', 'notes', 'redHome', 'redAway', 'subsUsed
       }
 
       // 2. 알림이 꺼져 있고 카메라 뷰가 아니어도 테스트 알림은 보이고, 골은 점수와 득점자에 쌓인다.
-      await page.evaluate(() => setSetting('eventSpotlight', 'off'));
+      // 골 애니메이션이 끝난 뒤 알림을 띄우는 순서는 goal-player.cjs가 검사하므로 여기서는 끈다.
+      await page.evaluate(() => { setSetting('eventSpotlight', 'off'); setSetting('goalScene', 'off'); });
       const score = await page.evaluate(() => state.homeScore);
       for (let i = 0; i < 2; i++) await page.locator('[data-board-test="goal"]').click();
       await advance(200);

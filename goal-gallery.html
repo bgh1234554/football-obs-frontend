@@ -11,6 +11,7 @@
   <link rel="modulepreload" href="js/gallery/catalog.js">
   <link rel="modulepreload" href="js/gallery/overview.js">
   <link rel="preconnect" href="https://bgh1234554.github.io" crossorigin>
+  <script src="js/theme/color-editor.js"></script>
   <script type="module" src="js/gallery/gallery.js"></script>
 </head>
 <body>
@@ -44,11 +45,12 @@
       <p>저장한 파일은 크롬이나 엣지로 열어야 움직입니다. Windows 사진 앱에서는 첫 장면만 보일 수 있습니다.</p>
     </div>
     <div id="rows"></div>
+    <p id="commonNote">전용 애니메이션이 없는 팀에는 공통 애니메이션이 나옵니다.<button id="commonOpen">공통 애니메이션 보기</button></p>
   </section>
   <section id="detail" aria-label="애니메이션 미리보기" hidden>
     <button id="back"></button>
     <div class="team"><img id="crest" alt=""><div><h2 id="club"></h2><span id="league"></span></div>
-      <div class="buttons detail-tools"><div class="buttons" id="variants" role="group" aria-label="시안"></div>
+      <div class="buttons detail-tools"><button id="setDefault"></button><div class="buttons" id="variants" role="group" aria-label="시안"></div>
         <button id="exportTeam" aria-expanded="false" aria-controls="export">WebP 저장</button></div></div>
     <div class="player" id="player">
       <div class="stage">
@@ -68,7 +70,17 @@
     <div class="settings">
       <div><b>점수판</b><div class="buttons" id="competitions"></div></div>
       <div><b>득점 팀</b><div class="buttons" id="side"><button id="home">홈</button><button id="away">원정</button></div></div>
-      <div id="colors"><b>팀 색상</b><div class="buttons" id="palette"></div></div>
+      <div id="kit"><button id="editKit" popovertarget="picker"><i></i><i></i>팀컬러 수정</button></div>
+      <div id="colors"><div class="buttons" id="palette"></div></div>
+    </div>
+    <div id="picker" popover role="dialog" aria-labelledby="kitTitle">
+      <strong id="kitTitle"></strong>
+      <div id="kitRows"></div>
+      <div class="buttons">
+        <button popovertarget="picker" popovertargetaction="hide">닫기</button>
+        <button id="swapKit">색상 맞바꾸기</button>
+        <button id="resetKit">초기화</button>
+      </div>
     </div>
     <article>
       <h3 id="title"></h3>

@@ -52,6 +52,7 @@
     clearTimeout(ended.idle);
     ended.timers.forEach(clearTimeout);
     window.evSpotlightStopTest?.();
+    window.goalPlayer?.stop(ended.board);
     runForBoard(ended.board, () => {
       ended.touched.forEach(({ original, applied }, key) => {
         if (JSON.stringify(state[key]) === applied) state[key] = JSON.parse(original);
@@ -193,6 +194,7 @@
       goalAssist: ['골 + 어시스트', side => add(goal(side, 'Normal Goal', { assistName: 'K. 더브라위너' }))],
       goalPenalty: ['PK 골', side => add(goal(side, 'Penalty'))],
       goalOwn: ['자책골', side => add(goal(side, 'Own Goal'))],
+      goalCommon: ['공통 골 애니메이션', side => window.goalPlayer.preview(side)],
       goalMissed: ['PK 실축', side => add(goal(side, 'Missed Penalty'))],
       goalTwo: ['두 골 동시에', side => {
         const first = goal(side);
@@ -279,6 +281,7 @@
     clearTimeout(session.idle);
     session.idle = setTimeout(stop, IDLE_MS);
     window.evSpotlightStopTest();
+    window.goalPlayer?.stop(board); // 이어서 누르면 기다리지 않고 바로 새 장면을 보여 준다
     message = [boards.length > 1 ? `${board.id}번 점수판` : '', `${label} 테스트 중.`, notice?.() || '',
       session.wasPolling ? '끝낼 때까지 이 경기의 자동 갱신을 멈춥니다.' : ''].filter(Boolean).join(' ');
     action(side);

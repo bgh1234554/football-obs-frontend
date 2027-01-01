@@ -221,6 +221,7 @@ function syncScoreboardStateFromStorage(newValue) {
     if (!saved) return;
     const isSelected = currentBoard() === selectedBoard();
     let changed = false;
+    const wasManual = state.manualMode;
     const previousFsmTheme = state.fsmTheme;
     const previousClockAuto = state.clockAuto;
     const previousLeagueId = state.leagueId;
@@ -270,8 +271,11 @@ function syncScoreboardStateFromStorage(newValue) {
     // 있으면 이 값들(이름/전후반/점수/로고)은 API 폴링이 대신 채우므로, 팝업이 부팅
     // 시점에 들고 있던 오래된 스냅샷으로 덮어쓰면 안 된다.
     if (state.manualMode) {
+      const scores = { home: state.homeScore, away: state.awayScore };
       applyIfPresent(['homeName', 'awayName', 'teamNicknameTeams', 'half', 'homeScore', 'awayScore', 'redHome', 'redAway',
         'homeLogoManual', 'awayLogoManual', 'homeLogo', 'awayLogo']);
+      // 별도 창에서 올린 점수도 방송 화면에서 골 애니메이션을 재생한다. 수동 모드로 막 바꾼 때는 이전 경기 점수라 뺀다.
+      if (wasManual) for (const side of ['home', 'away']) window.goalPlayer?.scored(side, scores[side], state[`${side}Score`], { manual: true });
       if (saved.notes) {
         ['home', 'away'].forEach(side => {
           if (typeof saved.notes[side] === 'string' && saved.notes[side] !== state.notes[side]) {

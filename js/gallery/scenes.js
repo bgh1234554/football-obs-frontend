@@ -1,3 +1,4 @@
+import {mixColor,rimFor,deepen} from './scene-colors.js';
 // 중앙의 440 x 56 영역에서 모든 장면을 같은 진행률로 그린다. 정지하거나 뒤로 돌려도 같은 장면을 재현한다.
 let ctx;
 const pi = Math.PI, tau = pi*2, {sin,cos} = Math;
@@ -28,9 +29,11 @@ function useTeamFont(label,height,unit){
   // 영문은 높이가 같아도 획이 적어 한글 팀명보다 작아 보인다. 실제 글자 높이를 재서 맞춘 뒤 조금 키운다.
   metrics.font=font(100);
   const tall=text=>{const m=metrics.measureText(text);return m.actualBoundingBoxAscent+m.actualBoundingBoxDescent};
-  openFont=font(parseFloat(css.fontSize)*unit*tall('골')/tall('GOAL')*1.14);
+  // 점수판이 막 나타나는 중이면 팀명 크기가 0에 가깝게 읽힌다. 글자 폭으로 반복 횟수를 정하는 장면이 멈추지 않게 아래를 막는다.
+  openFont=font(Math.max(16,parseFloat(css.fontSize)*unit*tall('골')/tall('GOAL')*1.14));
+  return [goalFont,openFont];
 }
-function word(ink,y=28,scale=1,label='GOAL'){
+function word(ink,y=28,scale=1,label='GOAL',outline=null){
   group(220,y,scale,scale,()=>{
     ctx.font=label==='GOAL'?openFont:goalFont;
     ctx.letterSpacing='.09em';
@@ -38,7 +41,12 @@ function word(ink,y=28,scale=1,label='GOAL'){
     ctx.textBaseline='alphabetic';
     ctx.fillStyle=ink;
     const m=ctx.measureText(label);
-    ctx.fillText(label,0,(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,label==='GOAL'?210:162);
+    const base=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,limit=label==='GOAL'?210:162;
+    if(outline){
+      ctx.strokeStyle=outline;ctx.lineWidth=1.4;ctx.lineJoin='round';
+      ctx.strokeText(label,0,base,limit);
+    }
+    ctx.fillText(label,0,base,limit);
   });
 }
 // 글자를 하나씩 움직이는 장면은 word와 같은 서체와 간격으로 글자마다 중심을 구한다.
@@ -91,6 +99,19 @@ function isolate(img,box,alpha,color){
   if(color){g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,layer.width,layer.height)}
   return layer;
 }
+// 분리한 문양의 바깥에 일정한 두께의 윤곽을 두른다. 문양을 그리기 직전에 같은 자리와 크기로 부른다.
+const shadows=new WeakMap();
+function rim(layer,color,width,x,y,w,h){
+  if(!layer||!color)return;
+  const made=shadows.get(layer)||new Map();shadows.set(layer,made);
+  if(!made.has(color)){
+    const shape=document.createElement('canvas');shape.width=layer.width;shape.height=layer.height;
+    const g=shape.getContext('2d');g.drawImage(layer,0,0);
+    g.globalCompositeOperation='source-in';g.fillStyle=color;g.fillRect(0,0,shape.width,shape.height);
+    made.set(color,shape);
+  }
+  for(let i=0;i<12;i++)ctx.drawImage(made.get(color),x+width*cos(i*pi/6),y+width*sin(i*pi/6),w,h);
+}
 function prepareMotifs(id,logo){
   if(id===42)motifs.gun=isolate(logo,[56,154,325,139],(r,g,b,x,y)=>{
     if(y>285||x>310&&y>212||x>345&&(y<171||y>199)||x<124&&y>219&&y<271-(x-55)*.5)return 0;
@@ -112,7 +133,7 @@ function prepareMotifs(id,logo){
     Math.abs(x-200)+Math.abs(y-200)>170?ramp(r,30,255):0,'#fff');
   if(id===2767)motifs.tiger=isolate(logo,[76,151,248,194],(r,g,b,x,y)=>y>316&&Math.abs(x-200)>78?0:ramp(r,20,240),'#fff');
 }
-function cannon(t,dir){
+function cannon(t,dir,{ink,outline,bright}){
   const fire=.38;
   const flash=ease(t,fire,.41),wave=1-(1-ramp(t,fire,.61))**3;
   for(const sign of [-1,1]) group(220,28,sign,1,()=>{
@@ -121,7 +142,7 @@ function cannon(t,dir){
       const x=wave*252-16*i;
       if(x<=0)continue;
       ctx.beginPath();ctx.arc(0,0,x,-pi/2,pi/2);
-      ctx.lineWidth=i?2:5;ctx.strokeStyle=i?'#ffcf78':'#fff';ctx.stroke();
+      ctx.lineWidth=i?2:5;ctx.strokeStyle=i?'#ffcf78':ink;ctx.stroke();
     }
   });
   // 측면 문양의 바퀴 축을 회전 중심으로 삼아 포신은 짧아지고 양쪽 바퀴는 벌어지게 한다.
@@ -130,6 +151,7 @@ function cannon(t,dir){
   const ivory='#fff5da',red='#ef0107';
   group(220,29,dir*z,z,()=>{
     ctx.globalAlpha*=1-ease(t,.39,.48);
+    if(bright){ctx.shadowColor='#74111c';ctx.shadowBlur=4;ctx.shadowOffsetY=1}
     if(motifs.gun&&!rotation){
       ctx.drawImage(motifs.gun,-52,-26,104,52);
       return;
@@ -173,7 +195,7 @@ function cannon(t,dir){
     }
     const pop=ease(t,.39,.5);
     ctx.save();ctx.beginPath();ctx.rect(220-125*pop,0,250*pop,56);ctx.clip();
-    word('#fff',28,1.15-.15*pop);ctx.restore();
+    word(ink,28,1.15-.15*pop,'GOAL',outline);ctx.restore();
     if(t<.46)disc('#fff2bb',220,28,19*(1-ease(t,.39,.46)));
   }
 }
@@ -182,8 +204,10 @@ function cannon(t,dir){
 const span=()=>ctx.canvas.width/ctx.canvas.height*28;
 const halfWidth=()=>Math.max(220,ctx.canvas.width/ctx.canvas.height*28);
 // 수면을 스친 날개가 물결을 밀어내고 그 뒤의 수면 아래에서 글자가 올라온다.
-function seagull(t,dir){
-  const half=halfWidth();
+function seagull(t,dir,{bg,ink,bright,outline}){
+  const waves=bg==='#0054a5'?['#bcf8ff','#0575c9','#003e93']:
+    [mixColor(bg,ink,.65),mixColor(bg,ink,.22),mixColor(bg,'#000000',.28)];
+  const half=halfWidth(),edge=rimFor(bg,'#ffffff','#0054a5');
   group(220-dir*half,0,dir,1,()=>{
     ctx.globalAlpha*=.65*(1-ease(t,.37,.56));
     rect('#033e79',0,33,121,2);
@@ -194,23 +218,26 @@ function seagull(t,dir){
     path('#fff3cf','M86 11L94 13 86 15Z');
   });
   const lift=ease(t,.34,.57);
-  word('#fff',64-38*lift-3*sin(pi*lift));
+  word(ink,64-38*lift-3*sin(pi*lift),1,'GOAL',outline);
   for(let k=0;k<3;k++){
     const y=39+5*k+7*lift;
     ctx.beginPath();ctx.moveTo(220-half,60);
     for(let i=220-half;i<=225+half;i+=3)ctx.lineTo(i,y+2.2*sin(i*.063+dir*t*17+k*2)+1.3*sin(i*.11-t*12));
-    ctx.lineTo(225+half,60);ctx.fillStyle=['#bcf8ff','#0575c9','#003e93'][k];ctx.fill();
+    ctx.lineTo(225+half,60);ctx.fillStyle=waves[k];ctx.fill();
   }
   const p=ramp(t,.06,.69),x=220+dir*(p*(100+2*half)-half-44);
   const y=17+17*Math.exp(-((p-.435)**2)/.027)+6*sin(p*5);
   for(let i=0;i<27;i++){
     const u=ramp(t,.29+noise(i)*.09,.56+noise(i)*.12);
-    if(u>0&&u<1)disc('#ceffff',220+dir*((noise(i+7)-.5)*(64+u*302)),45-4*u*(1-u)*(6+noise(i+2)*33),1.8*(1-u)+.25);
+    if(u>0&&u<1)disc(edge?waves[0]:'#ceffff',220+dir*((noise(i+7)-.5)*(64+u*302)),45-4*u*(1-u)*(6+noise(i+2)*33),1.8*(1-u)+.25);
   }
   group(x,y,dir,1,()=>{
     ctx.rotate(.28*cos(p*pi*2.3-1.3));
     if(motifs.bird){
       ctx.rotate(.14*sin(t*23));
+      // 흰 새가 밝은 하늘에 묻히면 구단의 파랑으로 윤곽을 두른다.
+      rim(motifs.bird,edge,1.3,-45,-12,90,23);
+      if(bright&&!edge){ctx.shadowColor='#07396d';ctx.shadowBlur=5;ctx.shadowOffsetY=2}
       ctx.drawImage(motifs.bird,-45,-12,90,23);
       return;
     }
@@ -372,18 +399,19 @@ function chantSpring(t,start,period){
   return 1-Math.exp(-phase*.86)*(Math.cos(phase)+.86*sin(phase));
 }
 // T와 R이 먼저 자리를 열고, 추가 모음은 그 사이에서 기존 서체의 비율 그대로 커진다.
-function scarfChant(t,spread){
-  const enter=ease(t,.316,.414);
+const chantSpread=t=>chantSpring(t,.431,.165)-chantSpring(t,.628,.225);
+function scarfChant(t,spread,goal=null){
+  const enter=goal?ease(t,.305,.375):ease(t,.316,.414);
   if(!enter)return;
   group(0,0,enter,enter,()=>{
-    ctx.font=goalFont;ctx.textAlign='center';ctx.textBaseline='alphabetic';
-    ctx.fillStyle='#ffe115';
-    const m=ctx.measureText('TOR'),height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
+    ctx.font=goal?openFont:goalFont;ctx.textAlign='center';ctx.textBaseline='alphabetic';
+    ctx.fillStyle=goal?.ink??'#ffe115';
+    const m=ctx.measureText(goal?'GOAL':'TOR'),height=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;
     const baseline=(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2;
     const width=c=>ctx.measureText(c).width;
-    const size=Math.min(29/height,143/(width('T')+3*width('O')+width('R')));
+    const size=goal?Math.min(1,(span()*2-12)/(goal.set.total+2*width('O')+12)):Math.min(29/height,143/(width('T')+3*width('O')+width('R')));
     const radius=width('O')*size/2;
-    const gap=3;
+    const gap=goal?goal.set.height*.13*size:3;
     const open=Math.max(0,Math.min(1,spread));
     const echo=open*(.94+.06*open);
     // 짧게 힘을 모은 뒤 중심에서 바깥으로 높낮이가 한 번만 전달된다.
@@ -395,12 +423,20 @@ function scarfChant(t,spread){
         ctx.fillText(c,0,baseline);
       });
     }
+    // GOAL은 오른쪽의 A와 L을 한 덩어리로 움직여 단어 전체의 중심을 지킨다.
+    if(goal)ctx.translate(goal.set[1].x*size,0);
     letter('O',0,breath);
     for(const s of [-1,1]){
       const c=s<0?'T':'R';
       const end=radius+width(c)*size/2+gap+(radius*2+gap)*spread;
       if(open>.32)letter('O',s*(radius+gap/2)*(1+open),echo,ease(open,.32,.77));
-      letter(c,s*end,1+.05*pulse(.485));
+      const kick=1+.05*pulse(.485);
+      if(goal){
+        for(const i of s<0?[0]:[2,3]){
+          const item=goal.set[i];
+          letter(item.c,(item.x-goal.set[1].x)*size+s*(radius*2+gap)*spread,kick);
+        }
+      }else letter(c,s*end,kick);
     }
   });
 }
@@ -430,7 +466,7 @@ function terrace(t,dir){
     });
   });
   const pull=ease(t,.23,.465);
-  const spread=chantSpring(t,.431,.165)-chantSpring(t,.628,.225);
+  const spread=chantSpread(t);
   const h=13+106*pull+9*spread;
   group(220,77-51*ease(t,.19,.43)+sin(t*28)*(1-pull)*7,1,1,()=>{
     for(const s of [-1,1])group(0,0,s,1,()=>{
@@ -628,18 +664,80 @@ function werderDiamond(t){
   });
 }
 
+// 글자 뒤에 까는 옅은 무늬의 색이다. 대비가 빠듯하면 글자색 쪽이 아니라 반대쪽으로 벌려 글자가 더 흐려지지 않게 한다.
+export const grain=(bg,ink)=>teamColorContrastRatio(bg,ink)>=4?ink:
+  teamColorContrastRatio(ink,'#ffffff')<teamColorContrastRatio(ink,'#000000')?'#000000':'#ffffff';
+// 전용 장면이 없는 팀이 쓰는 공통 장면이다. 공이 중앙선을 눌러 센터서클을 열고, 그 원이 GOAL의 O가 된다.
+// 도르트문트 A와 같은 반동으로 GOAL 양쪽이 열렸다가 닫힌다.
+// 배경과 글자색은 그 경기의 팀 색을 그대로 쓴다.
+function centerCircle(t,dir,{bg,ink}){
+  const S=span(),half=halfWidth(),R=19,set=letters(),O=set[1];
+  const roll=1-(1-ramp(t,.1,.235))**2,open=ease(t,.215,.295),settle=ease(t,.295,.365);
+  // 잔디 깎은 결은 바탕과 거의 같은 밝기로만 둔다.
+  ctx.globalAlpha*=.07;
+  const turf=grain(bg,ink);
+  for(let x=220-half;x<220+half;x+=56)rect(turf,x,0,28,56);
+  ctx.globalAlpha/=.07;
+  const center=settle*O.x;
+  // 선은 원이 되면서 위아래 끝만 남고, 원이 O로 옮겨 가면 바깥으로 빠진다.
+  const line=(1-settle)*ease(t,.1,.14);
+  if(line){
+    ctx.save();ctx.globalAlpha*=line;
+    stroke(ink,2.4,220,-settle*30,220,28-R*Math.min(1,open*3)-settle*30);
+    stroke(ink,2.4,220,28+R*Math.min(1,open*3)+settle*30,220,56+settle*30);
+    ctx.restore();
+  }
+  const size=1-settle*(1-set.height/2/R),ring=1-ease(t,.335,.375);
+  if(ring){
+    ctx.save();ctx.globalAlpha*=ring*ease(t,.1,.14);
+    ctx.lineWidth=2.4+settle*(set.height*.2-2.4);ctx.strokeStyle=ink;
+    ctx.beginPath();
+    // 공이 밀고 온 쪽의 반대편이 먼저 휘었다가 양쪽이 같은 원이 된다.
+    const push=ease(t,.215,.25),back=ease(t,.245,.295);
+    const r=Math.max(.01,R*size-settle*set.height*.1);
+    for(const side of [-1,1]){
+      const bend=side===dir?push:back;
+      ctx.moveTo(220+center,28-r);
+      ctx.ellipse(220+center,28,Math.max(.01,r*bend*(size*O.w/set.height*settle/size+1-settle)),r,0,-pi/2,pi/2,side<0);
+    }
+    ctx.stroke();ctx.restore();
+  }
+  // 공은 득점한 팀 쪽에서 굴러와 가운데에 멈추고 O 안에서 사라진다.
+  const ball=9*(1-ease(t,.315,.375));
+  if(ball>.1){
+    const x=-dir*(S+14)*(1-roll);
+    group(220+x+center,28,ball,ball,()=>{
+      disc(bg,0,0,1.24);disc(ink,0,0,1.12);disc('#fff',0,0,.98);
+      ctx.beginPath();ctx.arc(0,0,.98,0,tau);ctx.clip();
+      ctx.rotate(x/9);
+      ctx.fillStyle='#14181f';ctx.beginPath();
+      for(let i=0;i<5;i++)ctx.lineTo(.4*sin(i*tau/5),-.4*cos(i*tau/5));
+      ctx.fill();
+      for(let i=0;i<5;i++){
+        const a=i*tau/5,u=sin(a),v=-cos(a);
+        stroke('#14181f',.13,.4*u,.4*v,.72*u,.72*v);
+        ctx.beginPath();ctx.arc(1.02*u,1.02*v,.34,0,tau);ctx.fill();
+      }
+    });
+  }
+  group(220,28,1,1,()=>scarfChant(t,chantSpread(t),{set,ink}));
+}
+
 // 구단 장면 모듈이 함께 쓰는 도구다. ctx는 장면을 그릴 때마다 바뀌는 값을 그대로 따라간다.
+export {mixColor,rimFor,deepen,rim};
 export {ctx,pi,tau,ramp,ease,noise,group,rect,disc,path,stroke,word,letters,glyph,dots,motifs,isolate,span,halfWidth,chantSpring};
-export {prepareMotifs,cannon,seagull,terrace,pylons,cardStand,waveScarf,tiger,weserFerry,werderDiamond};
+export {prepareMotifs,centerCircle,cannon,seagull,terrace,pylons,cardStand,waveScarf,tiger,weserFerry,werderDiamond};
 
 export {useTeamFont};
 export function drawScene(view,time,ms,swap){
   const {canvas}=view;
+  // 점수판 여러 개가 동시에 재생할 수 있어 그릴 때마다 그 점수판의 서체로 되돌린다.
+  [goalFont,openFont]=view.fonts;
   ctx=view.ink;ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
   if(time<450||time>=ms)return;
   const unit=canvas.height/56;
   ctx.setTransform(unit,0,0,unit,canvas.width/2-220*unit,0);
   ctx.globalAlpha=ease(time,450,570);
-  view.scene(.1+.74*ramp(time,450,ms-380),swap?-1:1);
+  view.scene(.1+.74*ramp(time,450,ms-380),swap?-1:1,view.colors);
   ctx.globalAlpha=1;
 }

@@ -231,6 +231,8 @@
       return;
     }
     if (showing || showFrame !== null) return;
+    // 골 애니메이션이 나오는 점수판의 알림은 장면이 끝난 직후에 보여 준다.
+    if (window.goalPlayer?.busy(queue[0].board)) return;
     // 표시할 프레임까지 행을 큐에 남겨 탭 전환 직전에 받은 이벤트도 복귀 후 표시한다.
     showFrame = requestAnimationFrame(() => {
       showFrame = null;
@@ -605,4 +607,5 @@
     if (document.hidden) clearDisplay();
     showNext();
   });
+  document.addEventListener('goal:end', showNext);
 })();

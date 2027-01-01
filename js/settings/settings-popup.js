@@ -173,6 +173,7 @@ const SETTINGS_DEFAULTS = {
   lineupNode: 'photo',
   lineupHideInitial: 'off',
   lineupShowFormationButton: 'on',
+  goalScene: 'on', // 골이 들어가면 점수판 위에 골 애니메이션 재생(js/core/goal-player.js)
   boardFlashSound: 'off',
   eventSpotlightSound: 'off',
   notificationSoundVolume: 100,
@@ -706,7 +707,7 @@ const NOTE_COLOR_VARS = { noteOwnGoalColor: '--note-own-goal', notePenaltyMissCo
 // on/off 토글 카테고리 — isValidSetting과 getSwitchSides 양쪽이 같은 목록을 참조해야
 // 새 토글 추가 시 한쪽만 갱신하고 잊는 사고를 막는다.
 const ON_OFF_TOGGLE_CATEGORIES = new Set([
-  'boardFlashSound', 'eventSpotlightSound',
+  'goalScene', 'boardFlashSound', 'eventSpotlightSound',
   'subReflect', 'autoLinkPlayerIdByName', 'fanReaction', 'lineupHideInitial', 'eventHideInitial', 'lineupShowFormationButton',
   'bigLineupVisible', 'bigInfoVisible', 'bigLineupAuto',
   'splitLineup', 'lineupShowGoals', 'lineupShowCards', 'lineupShowRating',
@@ -2894,6 +2895,7 @@ function renderSettingsLiveExample(container, category) {
     if (source) {
       const board = source.cloneNode(true);
       board.classList.remove('fsm-starting');
+      board.querySelectorAll('.gt').forEach(node => node.remove());
       content = `<div class="preview-board-stage">${board.outerHTML}</div>`;
     }
   } else content = '<div class="note away"></div>';

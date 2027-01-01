@@ -315,14 +315,16 @@
     const kind = animationKind(event);
     if (!kind || !enabled(kind) || !event.target.getClientRects().length) return;
     const animation = event.target.getAnimations().find(item => item.animationName === event.animationName);
-    const duration = Number(animation?.effect?.getTiming().duration) / 1000;
+    alert(kind, Number(animation?.effect?.getTiming().duration) / 1000, event.target);
+  });
+  function alert(kind, duration, target) {
     // OBS 브라우저 소스는 사용자 입력 없이도 재생할 수 있으므로, 준비되지 않았으면 바로 준비한 뒤 재생한다.
     if (window.obsstudio && context?.state !== 'running') {
-      void unlock().then(audio => { if (audio) play(kind, duration, event.target); });
+      void unlock().then(audio => { if (audio) play(kind, duration, target); });
       return;
     }
-    play(kind, duration, event.target);
-  });
+    play(kind, duration, target);
+  }
   document.addEventListener('animationcancel', event => {
     // 동시에 묶인 화면 대상 중 하나만 사라진 경우에는 나머지 대상의 소리를 유지한다.
     // 해당 채널에 속한 모든 애니메이션 대상이 사라졌을 때만 전체 재생을 정지한다.
@@ -381,6 +383,8 @@
   }
   window.notificationSounds = {
     preview,
+    /** 숫자를 깜빡이는 대신 골 애니메이션을 재생할 때도 점수판 알림음 설정을 따른다. 길이는 board-flash와 같다. */
+    score: target => { if (enabled('board')) alert('board', 2.5, target); },
     unlock: async () => !!await unlock(),
     ready: async () => !!await unlock() && await prepareSamples(getSetting('notificationSoundSet')),
     stop: kind => kind ? stop(kind) : ['board', 'event'].forEach(stop)

@@ -20,6 +20,8 @@ export const leagues = {
 // 남녀 대표팀은 한 항목을 함께 쓴다. 여자 대표팀은 cups에 8(여자 월드컵)만 더하면 같은 장면이 나온다.
 const continents = {europe:'유럽',asia:'아시아',africa:'아프리카',northAmerica:'북중미',southAmerica:'남미',oceania:'오세아니아'};
 // 점수판에는 풀네임을 쓴다. 상대는 같은 리그의 더비·라이벌 팀으로 고르고, 점수판이 너무 길면 이름이 짧은 라이벌을 쓴다.
+// 공통 장면의 가상 팀이 쓰는 무늬 없는 방패다.
+const plainCrest=color=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="240"><path d="M14 14H186V126Q186 190 100 228Q14 190 14 126Z" fill="'+color+'" stroke="#c9d1da" stroke-width="10"/></svg>');
 const teams = {
   42: ['아스날',cdn+'clubs/England/Arsenal.png','#ef0107','#ffffff'],
   51: ['브라이튼 앤 호브 알비온',cdn+'clubs/England/BrightonAndHoveAlbion.png','#0054a5','#ffffff'],
@@ -46,12 +48,16 @@ const teams = {
   174: ['샬케 04',cdn+'clubs/Germany/Schalke04.png','#004a9a','#ffffff'],
   175: ['함부르크',cdn+'clubs/Germany/HamburgerSV.png','#ffffff','#0054a6'],
   2767: ['울산 HD','https://indvel.github.io/utils/fsm/logos/KLeague/Ulsan_HD_FC.svg','#013f8a','#ffffff'],
-  2764: ['포항 스틸러스',cdn+'clubs/SouthKorea/PohangSteelers.png','#ad0713','#ffffff']
+  2764: ['포항 스틸러스',cdn+'clubs/SouthKorea/PohangSteelers.png','#ad0713','#ffffff'],
+  17: ['대한민국',cdn+'nt/KFA.svg','#e6002d','#ffffff'],
+  12: ['일본',cdn+'nt/JapanFA.png','#212b57','#ffffff'],
+  [-1]: ['득점 팀',plainCrest('#1f4fa3'),'#1f4fa3','#ffffff'],
+  [-2]: ['상대 팀',plainCrest('#59636f'),'#59636f','#ffffff']
 };
-// 두 팀 색이 비슷한 경기에서는 colors로 상대의 배경과 글자색을 바꾼다.
+// 두 팀 색이 비슷한 경기에서는 colors로 상대의 배경과 글자색을 바꾼다. base로 시작하는 값은 장면을 그릴 때 쓴 구단 기본색이다.
 export function teamInfo(id,colors) {
   const [name,logo,bg,ink]=Object.assign([...teams[id]],colors&&{2:colors[0],3:colors[1]});
-  return {id,name,logo,bg,ink,baseColor:bg};
+  return {id,name,logo,bg,ink,baseColor:teams[id][2],baseInk:teams[id][3]};
 }
 // 소재를 확인할 수 있는 원문을 등록하고, 장면별로 해당하는 자료만 연결한다.
 const refs={
@@ -66,12 +72,18 @@ const refs={
   avLights: {publisher:'Aston Villa',title:'빌라 파크의 125가지 순간 · AV 조명탑',url:'https://avfc.co.uk/news/2022/april/16/125-memorable-villa-park-moments'},
   avLamps: {publisher:'When Saturday Comes',title:'Lights out · 사라진 축구장 조명탑',url:'https://www.wsc.co.uk/the-archive/lights-out/'},
   villa: {publisher:'Aston Villa',title:'구단 연혁',url:'https://www.avfc.co.uk/history/timeline/'},
+  villan: {publisher:'Aston Villa',title:'돌아온 빌란, 만화 캐릭터의 역사',url:'https://www.avfc.co.uk/news/2024/november/27/the-return-of-the-villan/'},
+  villanTifo: {publisher:'Aston Villa',title:'빌라 빌란의 대형 걸개들',url:'https://www.avfc.co.uk/news/2026/october/13/news-The-Villa-Villan-s-next-chapter-set-to-unfold/'},
+  villanCards: {publisher:'Premier League',title:'카드를 든 빌라 빌란과 ‘클로버 에이스’',url:'https://www.premierleague.com/en/news/4607177/villa-villan-returns'},
   cherries: {publisher:'Dean Court Days',title:'디키 다우셋의 헤딩과 체리 별명 (PDF)',url:'https://www.pitchpublishing.co.uk/sites/default/files/associated_downloads/Dean%20Court%20Days%20sample.pdf#page=10'},
   bees: {publisher:'Design Week',title:'Brentford FC · 벌을 앞세운 새 엠블럼',url:'https://www.designweek.co.uk/issues/7-13-november-2016/brentford-fc-new-simpler-bolder-bee-crest/'},
   skyBlue: {publisher:'Historic Coventry',title:'스카이 블루 스페셜 · 팬 원정 열차 (PDF)',url:'https://www.historiccoventry.co.uk/skybluebirth/birth-of-sky-blues.pdf#page=16'},
+  sydenham: {publisher:'Historic England',title:'시드넘 수정궁의 급수탑과 정원 · 필립 헨리 델라모트 사진',url:'https://historicengland.org.uk/images-books/photos/item/DP004605'},
   palace: {publisher:'Crystal Palace',title:'구단의 역사와 수정궁',url:'https://www.cpfc.co.uk/information/crystal-palace-history/'},
   toffeeLady: {publisher:'Everton',title:'1950년대 토피 레이디의 회고',url:'https://www.evertonfc.com/news/2025/october/23/my-everton--149--life-as-a-1950s-toffee-lady/'},
   toffeeReturn: {publisher:'Premier League',title:'새 홈구장에 돌아온 토피 레이디',url:'https://www.premierleague.com/en/news/4475963/toffee-lady-returns-to-matchdays-at-hill-dickinson-stadium'},
+  pavilion: {publisher:'Historic England',title:'경기장에서 본 파빌리온의 박공과 발코니 난간 · 사진 14.7',url:'https://historicengland.org.uk/images-books/publications/played-in-london-directory-sporting-assets-london/directoryofhistoricsportingassetsinlondon/#page=61'},
+  balcony: {publisher:'NBC Sports',title:'코너에 있는 코티지의 지붕과 철제 난간 사진',url:'https://www.nbcsports.com/soccer/news/fulham-ever-wonder-why-there-is-an-actual-cottage-at-craven-cottage'},
   cottage: {publisher:'Fulham',title:'Craven Cottage · 홈구장의 역사',url:'https://www.fulhamfc.com/club/history/craven-cottage'},
   hullTiger: {publisher:'ITV News',title:'헐 시티의 새 호랑이 엠블럼 공개',url:'https://www.itv.com/news/calendar/2019-02-05/hull-city-reveal-new-club-crest-after-consultation-with-fans'},
   mauled: {publisher:'JOE',title:'허공을 할퀴는 헐 시티 팬들의 응원 동작',url:'https://www.joe.co.uk/sport/hull-city-worst-chant-english-football-leeds-united-213893'},
@@ -105,6 +117,10 @@ export const clubs=[
       [refs.badge, refs.woolwich]]
   ]},
   {id:66,name:'아스톤 빌라',league:39,opponent:1346,cups:[2],scenes:[
+    ['villanAce','빌란의 클로버 에이스',
+      '별명 ‘빌란스’는 구단 이름 빌라에서 나왔지만 악당(villain)과 소리가 비슷합니다. 1905년 무렵부터 고깔모자와 망토, 콧수염을 갖춘 악당 만화 캐릭터 ‘빌라 빌란’이 그려졌습니다. 2026년 3월 빌라 파크에는 이 캐릭터가 클로버 에이스를 든 대형 걸개가 걸렸습니다. 카드를 던지는 동작은 이 시안을 위해 구상했습니다.',
+      '빌란이 모자챙을 들고 노려보다가 카드 네 장을 뒤집어 깝니다. 마지막에 날린 클로버 에이스가 스쳐 지나가면 카드가 차례로 뒤집히며 GOAL이 나옵니다.',
+      [refs.villan, refs.villanCards, refs.villanTifo]],
     ['floodlights','A와 V 모양의 조명탑',
       '1970년대 빌라 파크의 조명탑은 전구가 구단 머리글자인 A와 V 모양으로 달려 있었습니다. 고속도로를 지나는 운전자들도 볼 수 있었습니다.',
       '조명탑에 AV가 켜집니다. 전구들이 밤하늘로 튀어 올랐다가 다시 모이며 GOAL을 밝힙니다.',
@@ -148,15 +164,18 @@ export const clubs=[
   ]},
   {id:1346,name:'코번트리 시티',league:39,opponent:66,scenes:[
     ['awayTrain','스카이 블루 스페셜',
-      '코번트리에는 원정 팬을 태우던 열차 ‘스카이 블루 스페셜’이 있었습니다. 차창과 승차권, 하늘색 머플러를 한 장면에 담았습니다.',
-      '검표기가 승차권에 구멍을 뚫어 O를 만들면 양옆의 머플러가 펴지며 나머지 글자가 나타납니다.',
-      [refs.skyBlue]]
+      '코번트리에는 원정 팬을 태우던 열차 ‘스카이 블루 스페셜’이 있었습니다. 차창과 승차권, 하늘색 머플러를 한 장면에 담았습니다. 창밖에는 ‘세 첨탑의 도시’로 불리는 코번트리의 세인트 마이클, 홀리 트리니티, 크라이스트 처치 첨탑과 벽돌집을 그렸습니다. 테니슨은 시 「고다이바」에서 코번트리역의 기차를 기다리며 이 첨탑들을 바라봤다고 썼습니다.',
+      '첨탑과 벽돌집이 창밖으로 지나갑니다. 검표기가 승차권에 구멍을 뚫어 O를 만들면 양옆의 머플러가 펴지며 나머지 글자가 나타납니다.',
+      [refs.skyBlue,
+        {publisher:'Wikisource',title:'테니슨의 「고다이바」',url:'https://en.wikisource.org/wiki/Poems_(Tennyson,_1843)/Volume_2/Godiva'},
+        {publisher:'Wikimedia Commons',title:'배긴턴에서 본 코번트리 전경',url:'https://commons.wikimedia.org/wiki/File:Coventry_skyline_-_view_from_baginton_3g06.JPG'},
+        {publisher:'Britain Express',title:'크라이스트 처치 첨탑',url:'https://www.britainexpress.com/counties/westmid/coventry/christchurch-spire.htm'}]]
   ]},
   {id:52,name:'크리스탈 팰리스',league:39,opponent:51,opponentColors:['#ffffff','#0054a5'],cups:[3],scenes:[
     ['glassRoof','발톱과 유리 지붕',
-      '구단 이름은 1851년 만국박람회의 수정궁에서 왔습니다. 엠블럼에 함께 있는 독수리와 유리 건물을 맞닿게 했습니다.',
+      '구단 이름은 1851년 만국박람회의 수정궁에서 왔습니다. 시드넘에 다시 세운 수정궁의 둥근 유리 지붕과 양끝 급수탑을 엠블럼 속 독수리와 함께 그렸습니다.',
       '발톱이 접힌 유리 지붕을 들어 올립니다. 네 면이 펴지면 어긋나 있던 반사상이 GOAL로 맞습니다.',
-      [refs.palace, refs.plBadges]]
+      [refs.palace, refs.sydenham, refs.plBadges]]
   ]},
   {id:45,name:'에버튼',league:39,opponent:40,scenes:[
     ['toffee','토피 사탕',
@@ -166,9 +185,9 @@ export const clubs=[
   ]},
   {id:36,name:'풀럼',league:39,opponent:49,scenes:[
     ['cottage','크레이븐 코티지',
-      '홈구장 모퉁이에는 구장의 이름이 된 집 ‘코티지’가 있습니다. 박공지붕과 창 네 칸만 남겼습니다.',
-      '창에 차례로 불이 켜지고 창문이 올라가면 유리에 나뉘어 있던 글자가 GOAL로 맞습니다.',
-      [refs.cottage]]
+      '크레이븐 코티지의 경기장 모퉁이에 있는 파빌리온을 참고했습니다. 지붕 가운데 솟은 박공과 긴 발코니, 흰 철제 난간의 둥근 무늬를 살렸습니다.',
+      '발코니 뒤편을 네 칸으로 나눈 건 득점 연출을 위한 각색입니다. 득점 팀 쪽부터 창이 등번호 색으로 바뀌고, 창틀 아래에서 팀 색으로 쓴 G·O·A·L이 차례로 올라옵니다.',
+      [refs.pavilion, refs.balcony, refs.cottage]]
   ]},
   {id:64,name:'헐 시티',league:39,opponent:63,scenes:[
     ['maul','호랑이의 습격',
@@ -183,13 +202,13 @@ export const clubs=[
   {id:57,name:'입스위치 타운',league:39,opponent:47,scenes:[
     ['tractor','트랙터의 바퀴 자국',
       '입스위치 팬과 선수단은 ‘트랙터 보이스’로 불립니다. 작은 앞바퀴와 큰 뒷바퀴로 트랙터를 알아볼 수 있게 했습니다.',
-      '큰 뒷바퀴가 지나간 순서대로 흰 타이어 자국 속에 GOAL이 찍힙니다.',
+      '큰 뒷바퀴가 지나가면 등번호 색으로 자국이 남고 그 안에 유니폼 색으로 GOAL이 찍힙니다.',
       [refs.tractorSticker, refs.tractorBoys]]
   ]},
   {id:63,name:'리즈 유나이티드',league:39,opponent:33,scenes:[
     ['peacock','장미와 공작',
       '리즈의 옛 별명 ‘피콕스’와 엠블럼의 요크셔 흰 장미를 묶었습니다.',
-      '장미 뒤에서 파랑과 노랑 깃이 펼쳐지고, 접혀 있던 띠가 펴지며 GOAL이 섭니다.',
+      '흰 장미 뒤에서 파란색과 노란색 공작 깃이 부채처럼 펼쳐집니다. 가운데에서 양쪽으로 머플러가 펴지면 팀명과 같은 배색으로 GOAL이 드러납니다.',
       [refs.peacocks, refs.plBadges]]
   ]},
   {id:40,name:'리버풀',league:39,opponent:45,cups:[2],scenes:[
@@ -245,6 +264,10 @@ export const clubs=[
       [refs.blackCats, refs.roker]]
   ]},
   {id:47,name:'토트넘 홋스퍼',league:39,opponent:42,scenes:[
+    ['southStand','남쪽 지붕의 황금 수탉',
+      '1909년부터 화이트 하트 레인을 지켰던 수탉을 본떠 새 경기장의 남쪽 스탠드 지붕에 세운 금빛 조형물에서 출발했습니다.',
+      '황금 수탉이 지붕에 내려앉는 순간 조명이 득점 팀 쪽부터 켜집니다. 빛이 지나가는 순서대로 GOAL이 지붕 위로 튀어 오르고, 마지막에 금빛이 한 번 반짝입니다.',
+      [{publisher:'Tottenham Hotspur',title:'새 경기장 지붕에 오른 황금 수탉',url:'https://www.tottenhamhotspur.com/news/983067/golden-cockerel-to-grace-new-stadium-roof'}]],
     ['cockerel','공을 멈춘 수탉',
       '구단 엠블럼은 공 위에 선 수탉입니다. 그 자세가 만들어지는 순간을 골 장면으로 옮겼습니다.',
       '수탉이 굴러온 가죽 공을 발로 멈추면 공이 O가 되어 GOAL이 완성됩니다.',
@@ -285,9 +308,28 @@ export const clubs=[
       [refs.tiger]]
   ]}
 ];
+// 전용 장면이 없는 팀에 나오는 공통 장면이다.
+const common=[['centerCircle','센터서클과 함성',
+  '어느 팀에나 쓰는 장면이라 구단 소재 대신 그라운드의 센터서클과 ‘GOOOAL’ 하고 길게 외치는 함성을 썼습니다. 배경과 글자에는 그 경기의 팀 색이 들어갑니다.',
+  '득점한 쪽에서 굴러온 공이 중앙선을 밀어 센터서클을 엽니다. 원이 GOAL의 O가 됩니다. 함성에 맞춰 G와 AL이 양쪽으로 벌어지며 GOOOAL이 됐다가 다시 GOAL로 모입니다.',
+  []]];
+// 특정 팀의 것이 아니므로 가상의 팀 하나로 보여 주고, 밝기가 다른 팀 색을 골라 볼 수 있게 한다.
+export const commonClub={id:-1,name:'공통 애니메이션',league:39,cups:[78,292,2,1],opponent:-2,scenes:common,
+  palette:[['파랑','#1f4fa3','#ffffff'],['빨강','#c8102e','#ffffff'],['흰색','#ffffff','#111111'],['노랑','#ffd500','#111111'],['검정','#111111','#ffffff']]};
 // 왼쪽 목록과 모아 보기가 함께 쓰는 묶음이다. 클럽대항전에는 국내 리그 묶음이 없는 팀만 넣는다.
 // 리그에 이미 있는 팀의 대항전 점수판은 상세 화면의 대회 버튼으로 본다.
 // 리그와 클럽대항전은 장면이 있는 팀이 생기면 나타나고, 국가대표는 비어 있어도 준비 중으로 보여 준다.
+// 갤러리에서 고른 팀별 기본 시안이다. {팀 ID: 시안 이름}으로 저장하며 A는 저장하지 않는다.
+// 방송 화면(js/core/goal-player.js)이 득점할 때마다 읽으므로 경기 중에 바꿔도 다음 골부터 쓰인다.
+const SCENES='obs.goal.scenes.v1';
+function savedScenes(){
+  try{return JSON.parse(localStorage.getItem(SCENES))||{}}catch{return {}}
+}
+export const defaultScene=club=>Math.max(0,club.scenes.findIndex(([key])=>key===savedScenes()[club.id]));
+export function setDefaultScene(club,index){
+  const {[club.id]:_,...rest}=savedScenes();
+  try{localStorage.setItem(SCENES,JSON.stringify(index?{...rest,[club.id]:club.scenes[index][0]}:rest));return true}catch{return false}
+}
 export const boards=club=>[club.league,...(club.cups||[])];
 const group=id=>({key:String(id),league:id,name:leagues[id].name,logo:leagues[id].logo,
   teams:clubs.filter(club=>boards(club).includes(id)&&(leagues[id].type!=='cup'||leagues[club.league].type==='cup'))});
@@ -298,5 +340,6 @@ export const categories=[
   {name:'클럽대항전',groups:competitionGroups('cup')},
   {name:'국가대표 대회',groups:[1,8,7,22,6].map(group)},
   {name:'국가대표 대륙별',groups:Object.entries(continents).map(([key,name])=>(
-    {key,name,continent:true,teams:clubs.filter(club=>club.continent===key)}))}
+    {key,name,continent:true,teams:clubs.filter(club=>club.continent===key)}))},
+  {name:'공통',groups:[{key:'common',name:commonClub.name,single:true,teams:[commonClub]}]}
 ];

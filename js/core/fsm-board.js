@@ -1233,9 +1233,9 @@ function writeFsmTeamName(text, label) {
     const board = currentFsmBoard();
     setFsmBoardThemeAttr(board, _currentTheme);
     setFsmTeamName('home', 'team-text-left');
-    setFsmText('.fsm-board #homeScore', state.homeScore);
+    setFsmText('.fsm-board #homeScore', shownScore('home'));
     setFsmTeamName('away', 'team-text-right');
-    setFsmText('.fsm-board #awayScore', state.awayScore);
+    setFsmText('.fsm-board #awayScore', shownScore('away'));
 
 
 
@@ -1340,8 +1340,8 @@ function writeFsmTeamName(text, label) {
     board.style.setProperty('--fsm-aggregate-ink', fixedAggregatePalette ? chromaSafeText(palette[1]) : getColorContract(chromaSafe(palette[0])));
     if(supportsAggregate) {
       if(state.aggEnabled) {
-        var aggHome = (Number(state.aggHomeBase)||0)+(Number(state.homeScore)||0);
-        var aggAway = (Number(state.aggAwayBase)||0)+(Number(state.awayScore)||0);
+        var aggHome = (Number(state.aggHomeBase)||0)+(Number(shownScore('home'))||0);
+        var aggAway = (Number(state.aggAwayBase)||0)+(Number(shownScore('away'))||0);
         setFsmText('.fsm-board #totalScoreLeft', aggHome);
         setFsmText('.fsm-board #totalScoreRight', aggAway);
         setFsmStyle('.fsm-board .total-score', {display: 'flex', opacity: '100%'});
@@ -2301,6 +2301,11 @@ function adjustScoreboardWidth(doc = document) {
     });
   }
 
+  // 갤러리의 빠른 색 미리보기와 실제 점수판이 같은 글자색을 선택한다.
+  function plTeamInk(bg,num) {
+    return num && teamColorContrastRatio(bg,num)>=TEAM_COLOR_MIN_TEXT_CONTRAST ? num : getColorContract(bg);
+  }
+
   /** 테마별 팀 컬러 적용 분기 — applyText()와 applyTheme() 양쪽에서 호출. 크로마키 모드면 안전한 색으로 바꿔 적용. */
   function applyTeamColors() {
     const teamColors = Object.fromEntries(Object.entries(state.colors).map(([key, value]) => [key, chromaSafe(value)]));
@@ -2344,10 +2349,7 @@ function adjustScoreboardWidth(doc = document) {
       setFsmStyle('.fsm-board .teams-left, .fsm-board .teams-right', {background: '', color: '', borderBottom: '5px solid transparent', borderTop: 'none'});
     } else if(theme == 'pl') {
       // 팀명 글자: 등번호 색이 팀 칸 위에서 충분히 읽히면(WCAG 3:1) 등번호 색, 아니면 흰색/검은색.
-      const plInk = side => {
-        const bg = teamColors[`${side}Bg`], num = teamColors[`${side}Text`];
-        return num && teamColorContrastRatio(bg, num) >= TEAM_COLOR_MIN_TEXT_CONTRAST ? num : getColorContract(bg);
-      };
+      const plInk = side => plTeamInk(teamColors[side+'Bg'],teamColors[side+'Text']);
       setFsmStyle('.fsm-board .teams-left', {background: teamColors.homeBg, color: plInk('home'), borderBottom: 'none', borderTop: 'none'});
       setFsmStyle('.fsm-board .teams-right', {background: teamColors.awayBg, color: plInk('away'), borderBottom: 'none', borderTop: 'none'});
       const board = currentFsmBoard();

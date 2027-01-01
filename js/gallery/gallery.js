@@ -1,5 +1,5 @@
 import {loadBoard,fitBoard,boardLogo} from './board.js';
-import {boards,categories,clubs,leagues,teamInfo} from './catalog.js';
+import {boards,categories,clubs,commonClub,defaultScene,leagues,setDefaultScene,teamInfo} from './catalog.js';
 import {createOverview} from './overview.js';
 import {exportWebp,frameCount} from './export.js';
 
@@ -11,18 +11,20 @@ const groups=categories.flatMap(c=>c.groups);
 let group,club,competition,variant,away;
 function readUrl(){
   const query=new URLSearchParams(location.search),league=query.get('league');
-  club=clubs.find(c=>c.id===Number(query.get('team')));
+  club=[...clubs,commonClub].find(c=>c.id===Number(query.get('team')));
   const fits=g=>g.teams.length&&(!club||g.teams.includes(club));
   group=groups.find(g=>fits(g)&&g.key===(query.get('continent')||league))||groups.find(fits);
+  if(group.single)club=group.teams[0]; // 공통 애니메이션은 팀 목록이나 모아 보기 없이 바로 연다
   competition=club&&(boards(club).includes(Number(league))?Number(league):club.league);
-  variant=Math.max(0,club?.scenes.findIndex(s=>s[0]===query.get('scene'))??0);
+  variant=club?club.scenes.findIndex(s=>s[0]===query.get('scene')):0;
+  if(variant<0)variant=defaultScene(club);
   away=query.get('side')==='away';
 }
 function saveUrl(push){
-  const side=away?'away':'home',continent=group.continent?{continent:group.key}:{};
+  const side=away?'away':'home',continent=group.continent||group.key==='common'?{continent:group.key}:{};
   const url='?'+new URLSearchParams(club
     ? {team:club.id,league:competition,...continent,scene:club.scenes[variant][0],side}
-    : {...(group.continent?continent:{league:group.key}),side});
+    : {...(continent.continent?continent:{league:group.key}),side});
   if(url!==location.search)history[push?'pushState':'replaceState'](null,'',url);
 }
 readUrl();
@@ -49,7 +51,7 @@ function icon(src){
 }
 function browse(){
   const list=$('browse'), term=$('search').value.trim().toLowerCase();
-  const active=document.activeElement?.closest('#browse button')?.dataset,used=new Set();
+  const active=document.activeElement?.closest('#browse button')?.dataset,used=new Set(),scrolled=list.scrollTop;
   list.replaceChildren();
   for(const category of categories){
     const section=document.createElement('section'),heading=document.createElement('h3');
@@ -57,7 +59,7 @@ function browse(){
     for(const item of category.groups){
       const matches=item.teams.filter(c=>(c.name+' '+item.name+' '+category.name+' '+teamInfo(c.id).logo.split('/').pop().split('.')[0]).toLowerCase().includes(term));
       if(term&&!matches.length)continue;
-      const open=!!matches.length&&(!!term||expanded.has(item.key));
+      const open=!item.single&&!!matches.length&&(!!term||expanded.has(item.key));
       const toggle=button(item.name,()=>{
         // 이미 보고 있는 묶음을 다시 누르면 목록만 접거나 편다.
         if(!term&&item===group&&!club){
@@ -69,12 +71,14 @@ function browse(){
       });
       toggle.dataset.group=item.key;
       toggle.disabled=!item.teams.length;
-      toggle.setAttribute('aria-expanded',open);
-      pressed(toggle,item===group&&!club);
+      if(!item.single)toggle.setAttribute('aria-expanded',open);
+      pressed(toggle,item===group&&(!club||!!item.single));
       if(item.logo)toggle.prepend(icon(item.logo));
-      const count=document.createElement('small');
-      count.textContent=item.teams.length?matches.length:'준비 중';
-      toggle.append(count);
+      if(!item.single){
+        const count=document.createElement('small');
+        count.textContent=item.teams.length?matches.length:'준비 중';
+        toggle.append(count);
+      }
       section.append(toggle);
       if(open)for(const team of matches){
         const pick=button(team.name,()=>openTeam(team,item));
@@ -89,6 +93,7 @@ function browse(){
     }
     if(section.children.length>1)list.append(section);
   }
+  list.scrollTop=scrolled;
   if(!list.children.length)list.innerHTML='<p>일치하는 팀이 없습니다.</p>';
   if(active)list.querySelector('[data-group="'+active.group+'"]'+(active.team?'[data-team="'+active.team+'"]':':not([data-team])'))?.focus({preventScroll:true});
 }
@@ -100,18 +105,28 @@ const overview=createOverview($('rows'),{
 // 아래로 내린 상태에서 다른 묶음이나 팀을 고르면 새 화면의 처음으로 올린다.
 function showTop(){
   const section=$(club?'detail':'overview');
-  if(section.getBoundingClientRect().top<0)section.scrollIntoView();
+  const top=section.getBoundingClientRect().top+scrollY-parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+  if(scrollY>top)scrollTo(0,top);
+  // 주소나 모아 보기에서 연 팀이 왼쪽 목록 밖에 있으면 보이는 곳까지만 목록을 움직인다.
+  const list=$('browse'),item=list.querySelector('[aria-pressed=true]');
+  if(!item||getComputedStyle(list).overflowY!=='auto')return;
+  const a=list.getBoundingClientRect(),b=item.getBoundingClientRect();
+  if(b.top<a.top||b.bottom>a.bottom)list.scrollTop+=b.top-a.top-a.height/3;
 }
 function openGroup(item){
+  if(item.single)return openTeam(item.teams[0],item);
   group=item;club=null;expanded.add(item.key);
   saveUrl(true);show();showTop();
 }
-function openTeam(team,item,scene=0){
+function openTeam(team,item,scene=defaultScene(team)){
   group=item;club=team;variant=scene;expanded.add(item.key);
   competition=item.league||team.league;
   saveUrl(true);show();showTop();
 }
 function show(){
+  cancelPreview();
+  $('picker').hidePopover();
+  if(club!==save.club){custom=null;useMatch=false;tone=0}
   $('overview').hidden=!!club;$('detail').hidden=!club;
   stopExport();
   // 저장 창은 하나를 두고 보고 있는 화면으로 옮긴다. 팀이 바뀌면 고른 시안을 처음 상태로 되돌린다.
@@ -163,11 +178,77 @@ function choices(id,entries,selected,change){
   const box=$(id),focus=box.contains(document.activeElement);
   box.replaceChildren();
   for(const [value,label,disabled=false] of entries){
-    const item=button(label,()=>{if(value!==selected)change(value)});
+    const item=button(label,()=>{if(item.getAttribute('aria-pressed')!=='true')change(value)});
     pressed(item,value===selected);item.disabled=disabled;box.append(item);
     if(focus&&value===selected)item.focus({preventScroll:true});
   }
 }
+// 공통 장면은 고른 팀 색으로 보여 준다.
+let tone=0,custom=null,repaint,useMatch=false;
+const picker=$('picker');
+const currentKit=()=>Object.assign(teamInfo(club.id),pickedColors());
+// 점수판과 같은 입력기를 사용한다. 갤러리에서는 경기 설정을 저장하지 않는다.
+let previewFrame=0;
+function cancelPreview(){
+  cancelAnimationFrame(previewFrame);
+  previewFrame=0;
+}
+function kitRow(key,label,chip){
+  const row=document.createElement('div'),swatch=document.createElement('input');
+  swatch.type='color';swatch.id='kit-'+key;swatch.setAttribute('aria-label',label+' 선택');
+  row.append(label,swatch);$('kitRows').append(row);
+  const sync=bindColorEditor(swatch,label,{
+    gallery:true,read:()=>club?currentKit()[key]:swatch.value,
+    preview:value=>{
+      chip.style.background=value;
+      if(previewFrame)return;
+      previewFrame=requestAnimationFrame(()=>{
+        previewFrame=0;
+        if(paint&&club)repaint({...currentKit(),[key]:swatch.value},false);
+      });
+    },
+    commit:value=>{
+      const {bg,ink}=currentKit();
+      custom={bg,ink,[key]:value.toLowerCase()};
+      updateKit();
+    }
+  });
+  return team=>{chip.style.background=team[key];sync(team[key])};
+}
+const fields=[kitRow('bg','배경 색',$('editKit').children[0]),kitRow('ink','글자 색',$('editKit').children[1])];
+function reflectColors(team,source){
+  for(const sync of fields)sync(team,source);
+  $('kitTitle').textContent=(away?'원정':'홈')+' 팀컬러 · '+team.name;
+}
+function updateKit(source){
+  cancelPreview();
+  const team=currentKit();
+  reflectColors(team,source);
+  const presets=$('palette').children;
+  const selected=presets[club.palette?tone:Number(useMatch)];
+  for(const item of presets)pressed(item,!custom&&item===selected);
+  if(paint)repaint(team);
+}
+picker.ontoggle=()=>{
+  if(!picker.matches(':popover-open'))return;
+  const r=$('editKit').getBoundingClientRect();
+  picker.style.left=Math.max(6,Math.min(innerWidth-picker.offsetWidth-20,r.right-picker.offsetWidth))+'px';
+  const height=picker.offsetHeight,stage=frame.parentElement.getBoundingClientRect();
+  // 모바일에서 편집 창이 점수판을 덮으면 색을 비교할 수 없어 무대 위쪽 빈 공간을 쓴다.
+  let y=r.bottom+height+12<innerHeight?r.bottom+6:r.top-height-6;
+  if(y<stage.bottom&&y+height>stage.top&&stage.top>height+12)y=stage.top-height-6;
+  picker.style.top=Math.max(6,y)+'px';
+};
+$('swapKit').onclick=()=>{
+  const {bg,ink}=currentKit();
+  custom={bg:ink,ink:bg};updateKit();
+};
+$('resetKit').onclick=()=>{custom=null;useMatch=false;tone=0;updateKit()};
+function pickedColors(){
+  if(custom)return custom;
+  if(!club.palette)return useMatch&&matchColors(club.id)||undefined;
+  const [,bg,ink]=club.palette[tone];return {bg,ink};
+};
 // 경기 색은 현재 선택된 점수판에서 같은 팀 ID가 확인될 때만 제안한다.
 function matchColors(id){
   try{
@@ -178,20 +259,23 @@ function matchColors(id){
     if([bg,ink].every(c=>/^#[0-9a-f]{6}$/i.test(c)))return {bg,ink};
   }catch{}
 }
-let useMatch=false;
 function refresh(){
+  cancelPreview();
+  picker.hidePopover();
   const team=teamInfo(club.id),other=teamInfo(club.opponent,club.opponentColors);
   const colors=matchColors(club.id);
   if(!colors)useMatch=false;
-  if(useMatch)Object.assign(team,colors);
+  Object.assign(team,pickedColors());
   const [key,title,motif,story,sources]=club.scenes[variant];
   $('crest').src=team.logo;
-  $('club').textContent=team.name;
-  $('league').textContent=group.continent?group.name:club.continent?'국가대표':leagues[club.league].name;
+  $('club').textContent=club.name;
+  $('league').textContent=group.single?'전용 애니메이션이 없는 팀에 나옵니다':group.continent?group.name:club.continent?'국가대표':leagues[club.league].name;
+  $('back').hidden=!!group.single;
   $('back').textContent='← '+group.name+' 전체 보기';
   $('title').textContent=title;
   $('motif').textContent=motif;
   $('story').textContent=story;
+  $('sources').hidden=$('sources').previousElementSibling.hidden=!sources.length;
   $('sources').replaceChildren(...sources.map(({publisher,title,url})=>{
     const link=document.createElement('a');
     link.href=url;
@@ -203,9 +287,12 @@ function refresh(){
   $('variants').hidden=club.scenes.length===1;
   if(!$('export').hidden)exportOptions();
   choices('variants',club.scenes.map((s,i)=>[i,'시안 '+String.fromCharCode(65+i)]),variant,v=>{variant=v;refresh()});
+  markDefault();
   choices('competitions',boards(club).map(id=>[id,leagues[id].name]),competition,v=>{competition=v;refresh()});
-  $('colors').hidden=!colors;
-  choices('palette',[[false,'기본색'],[true,'경기 색']],useMatch,v=>{useMatch=v;refresh()});
+  reflectColors(team);
+  $('colors').hidden=!colors&&!club.palette;
+  if(club.palette)choices('palette',club.palette.map(([name],i)=>[i,name]),custom?null:tone,v=>{custom=null;tone=v;updateKit()});
+  else choices('palette',[[false,'기본색'],[true,'경기 색']],custom?null:useMatch,v=>{custom=null;useMatch=v;updateKit()});
   pressed($('home'),!away);pressed($('away'),away);
   saveUrl();
 
@@ -224,7 +311,14 @@ function refresh(){
     board.clearGoal();
     const theme=await setup({league:competition,home:away?other:team,away:away?team:other});
     if(serial!==sequence)return;
+    // 색만 바꿀 때는 테마와 엠블럼을 다시 받지 않고 같은 시간의 장면을 그린다.
     paint=board.prepareGoal(team,theme,key,away,ms);
+    repaint=({bg,ink},commit=true)=>{
+      board.previewColors(away?'away':'home',bg,ink,commit);
+      if(!playing)paint(position);
+    };
+    const latest=currentKit();
+    if(latest.bg!==team.bg||latest.ink!==team.ink)repaint(latest);
     fit();
     seek(0);frame.style.visibility='visible';$('status').textContent='';
     for(const id of ['play','restart','seek'])$(id).disabled=false;
@@ -236,12 +330,32 @@ function refresh(){
     $('retry').hidden=false;
   });
 }
+// 실제 득점에 나올 시안을 표시한다. 버튼은 지금 보고 있는 시안을 기본으로 정한다.
+function markDefault(){
+  const chosen=defaultScene(club),item=$('setDefault'),current=variant===chosen;
+  item.hidden=club.scenes.length===1;
+  item.textContent=current?'✓ 기본 애니메이션':'기본으로 설정';
+  item.title=current?'실제로 골이 들어가면 이 시안이 나옵니다':'실제로 골이 들어가면 지금 보는 시안이 나오게 합니다';
+  item.setAttribute('aria-disabled',current);
+  [...$('variants').children].forEach((button,i)=>{
+    button.classList.toggle('chosen',i===chosen);
+    button.title=i===chosen?'기본 애니메이션':'';
+  });
+}
+$('setDefault').onclick=()=>{
+  if(variant===defaultScene(club))return;
+  if(setDefaultScene(club,variant))markDefault();
+  else $('setDefault').textContent='저장하지 못했습니다';
+};
+// 다른 탭의 갤러리에서 바꾼 기본 시안도 바로 표시한다.
+addEventListener('storage',()=>{if(club)markDefault()});
 const fit=()=>fitBoard(frame);
 new ResizeObserver(fit).observe(frame.parentElement);
 $('search').oninput=browse;
 $('home').onclick=()=>{away=false;refresh()};
 $('away').onclick=()=>{away=true;refresh()};
 $('back').onclick=()=>openGroup(group);
+$('commonOpen').onclick=()=>openGroup(groups.find(item=>item.key==='common'));
 $('playAll').onclick=()=>overview.toggle();
 $('restartAll').onclick=()=>overview.restart();
 for(const side of ['home','away'])$(side+'All').onclick=()=>{
@@ -257,7 +371,7 @@ function stopExport(){exporting?.abort();exporting=null;$('exportRun').textConte
 const chosen=()=>save.scenes||new Set([club.scenes[variant][0]]);
 function exportItems(){
   if(club){
-    const colors=useMatch&&matchColors(club.id)||undefined;
+    const colors=pickedColors();
     return club.scenes.filter(([scene])=>chosen().has(scene)).map(([scene])=>({club,scene,league:competition,colors}));
   }
   return group.teams.flatMap(team=>(save.all?team.scenes:[team.scenes[overview.picked(team)]])
@@ -348,3 +462,4 @@ $('share').onclick=async()=>{
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 saveUrl();
 show();
+showTop();

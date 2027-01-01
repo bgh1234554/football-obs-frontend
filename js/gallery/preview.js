@@ -46,3 +46,24 @@ window.previewBoard = async ({league,home,away})=>{
   currentFsmBoard().classList.remove('fsm-starting');
   return entry.theme;
 };
+
+// 드래그 중에는 선택한 칸과 장면만 갱신하고, 확정 시에만 테마별 색 적용을 실행한다.
+window.previewColors=(side,bg,ink,commit=true)=>{
+  const board=currentFsmBoard(),theme=currentBoard().theme.current;
+  const text=theme==='bundes'?getColorContract(bg):plTeamInk(bg,ink);
+  if(commit){
+    state.colors[side+'Bg']=bg;
+    state.colors[side+'Text']=ink;
+    applyTeamColors();
+  }else{
+    const cell=board.querySelector(side==='home'?'.teams-left':'.teams-right');
+    board.style.setProperty('--fsm-'+side+'-primary-color',bg);
+    board.style.setProperty('--fsm-'+side+'-number-color',ink);
+    if(theme==='pl'||theme==='bundes'){
+      cell.style.background=bg;cell.style.color=text;
+      if(theme==='bundes')cell.querySelector('.team-name').style.color=text;
+      else board.style.setProperty('--fsm-pl-'+side+'-accent',plZigzagAccentColor(bg,ink));
+    }else if(cell.style.borderBottomWidth)cell.style.borderBottomColor=bg;
+  }
+  window.previewGoalColors(bg,text);
+};
