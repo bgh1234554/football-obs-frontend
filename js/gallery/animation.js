@@ -2,7 +2,7 @@
 // 시간은 모두 ms이며 render(time)만으로 화면이 정해져 정지와 탐색에서도 같은 그림이 나온다.
 import * as scenes from './scenes.js';
 import * as england from './scenes-england.js';
-import {sceneColors} from './scene-colors.js';
+import {sceneColors,cupTheme} from './scene-colors.js';
 const SWAP=710; // 띠가 점수를 가린 동안 새 점수로 바꾸는 시각
 const part=(board,k)=>board.querySelector('[data-fsm-part="'+k+'"]');
 function decorateBand(board,fill,theme,ink,dir,track){
@@ -10,36 +10,31 @@ function decorateBand(board,fill,theme,ink,dir,track){
   art.className='league-art';
   art.setAttribute('aria-hidden','true');
   fill.append(art);
-  if(theme==='cl'){
-    art.style.background='linear-gradient(90deg,transparent 12%,#ffffff44 29%,white 33%,transparent 35% 65%,white 67%,#ffffff44 71%,transparent 88%)';
-    track(art,[{scale:'.1 1'},{scale:'1.65 1'}],300,150,'ease-out');
-  }else{
-    const motif=document.createElement('div');
-    motif.style.cssText='position:absolute;inset:0 -120px;color:'+ink;
-    art.append(motif);
-    art.style.transform='scaleX('+dir+')';
-    if(theme==='pl'){
-      // 점수판 가운데 지그재그(background_pl_zigzag.svg)의 사선 경계를 같은 크기로 반복한다.
-      // 점수판처럼 바깥 경계는 강조색, 안쪽은 팀색으로 흐려진다. 원정은 이동 방향만 뒤집고 사선 방향은 유지한다.
-      const accent=getComputedStyle(board).getPropertyValue('--fsm-pl-'+(dir<0?'away':'home')+'-accent').trim()||ink;
-      const [from,to]=dir<0?[1,0]:[0,1];
-      motif.style.color=accent;
-      motif.innerHTML='<svg viewBox="0 0 1248 48" preserveAspectRatio="xMinYMid slice" fill="url(#plZig'+dir+')" style="width:auto;height:100%'+(dir<0?';transform:scaleX(-1)':'')+'">'+
-        '<linearGradient id="plZig'+dir+'" x1="'+from+'" x2="'+to+'"><stop offset=".12" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>'+
-        Array.from({length:13},(_,i)=>'<path transform="translate('+(i*96)+')" d="M0 0H70L96 22.5H78L100 48H30L8 22.5H26Z"/>').join('')+'</svg>';
-    }else if(theme==='bundes'){
-      motif.style.background=[12,26,42,58,74,88].map((y,i)=>
-        'linear-gradient(90deg,currentColor 64%,transparent 64%) '+(i*91)+'px '+y+'% / '+(154+i*43)+'px '+(i%3+2)+'px repeat-x').join(',');
-    }else if(theme==='kleague'){
-      // 리그 배지의 위쪽 꼭짓점과 K 사이 곡선을 확대해 띠의 위아래로 이어지게 한다.
-      const shard='<path d="M0 32 Q9 24 21 16 Q31 -3 44 -16 L43 1 Q22 17 13 41Z"/>'+
-        '<path opacity=".62" d="M10 67 Q13 7 91 -2 Q62 16 51 32 Q57 49 78 68 Q47 58 31 45Z"/>';
-      motif.innerHTML='<svg viewBox="0 0 1120 56" preserveAspectRatio="none" fill="currentColor">'+
-        Array.from({length:13},(_,i)=>'<g transform="translate('+(i*92)+')">'+shard+'</g>').join('')+'</svg>';
-    }
-    track(motif,[{translate:'-100px 0'},{translate:'100px 0'}],300,150,'ease-out');
+  const motif=document.createElement('div');
+  motif.style.cssText='position:absolute;inset:0 -120px;color:'+ink;
+  art.append(motif);
+  art.style.transform='scaleX('+dir+')';
+  if(theme==='pl'){
+    // 점수판 가운데 지그재그(background_pl_zigzag.svg)의 사선 경계를 같은 크기로 반복한다.
+    // 점수판처럼 바깥 경계는 강조색, 안쪽은 팀색으로 흐려진다. 원정은 이동 방향만 뒤집고 사선 방향은 유지한다.
+    const accent=getComputedStyle(board).getPropertyValue('--fsm-pl-'+(dir<0?'away':'home')+'-accent').trim()||ink;
+    const [from,to]=dir<0?[1,0]:[0,1];
+    motif.style.color=accent;
+    motif.innerHTML='<svg viewBox="0 0 1248 48" preserveAspectRatio="xMinYMid slice" fill="url(#plZig'+dir+')" style="width:auto;height:100%'+(dir<0?';transform:scaleX(-1)':'')+'">'+
+      '<linearGradient id="plZig'+dir+'" x1="'+from+'" x2="'+to+'"><stop offset=".12" stop-color="currentColor"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>'+
+      Array.from({length:13},(_,i)=>'<path transform="translate('+(i*96)+')" d="M0 0H70L96 22.5H78L100 48H30L8 22.5H26Z"/>').join('')+'</svg>';
+  }else if(theme==='bundes'){
+    motif.style.background=[12,26,42,58,74,88].map((y,i)=>
+      'linear-gradient(90deg,currentColor 64%,transparent 64%) '+(i*91)+'px '+y+'% / '+(154+i*43)+'px '+(i%3+2)+'px repeat-x').join(',');
+  }else if(theme==='kleague'){
+    // 리그 배지의 위쪽 꼭짓점과 K 사이 곡선을 확대해 띠의 위아래로 이어지게 한다.
+    const shard='<path d="M0 32 Q9 24 21 16 Q31 -3 44 -16 L43 1 Q22 17 13 41Z"/>'+
+      '<path opacity=".62" d="M10 67 Q13 7 91 -2 Q62 16 51 32 Q57 49 78 68 Q47 58 31 45Z"/>';
+    motif.innerHTML='<svg viewBox="0 0 1120 56" preserveAspectRatio="none" fill="currentColor">'+
+      Array.from({length:13},(_,i)=>'<g transform="translate('+(i*92)+')">'+shard+'</g>').join('')+'</svg>';
   }
-  const peak=theme==='cl' ? .52 : theme==='bundes' ? .23 : theme==='pl' ? 1 : .29;
+  track(motif,[{translate:'-100px 0'},{translate:'100px 0'}],300,150,'ease-out');
+  const peak=theme==='bundes' ? .23 : theme==='pl' ? 1 : .29;
   track(art,[{opacity:0},{offset:.4,opacity:peak},{offset:.6,opacity:peak},{opacity:0}],300,150);
 }
 const nameMetrics=document.createElement('canvas').getContext('2d');
@@ -121,12 +116,42 @@ function mount(board,first,theme,key,swap,ms,scores,calm){
     const colors=[first.ink,light>dark ? '#ffffff':'#000000'];
     if(hasTeamFill(label,board,first.bg))colors.unshift(hex(style.color));
     const ink=colors.find(color=>teamColorContrastRatio(first.bg,color)>=TEAM_COLOR_MIN_TEXT_CONTRAST)||colors.at(-1);
+    const europe=cupTheme(theme);
     const scene=england[key]||scenes[key];
-    const palette=sceneColors({...first,ink},key),sceneBg=palette.bg;
+    const palette=sceneColors({...first,ink},key,theme),sceneBg=palette.bg;
     const accent=add('gt-a',{background:ink});
     const fill=add('gt-f',{background:'linear-gradient(to '+(swap?'left':'right')+','+first.bg+' 49%,'+sceneBg+' 51%)'});
-    const text=add('gt-n',{[swap?'right':'left']:0,width:space+'px',color:ink,
+    // 유럽대항전은 점수판 양쪽 칸의 실제 바탕을 이어 붙인다. 팀색 띠는 점수판의 칸을
+    // 복제해 점수판과 같은 CSS가 그대로 걸리게 한다. 점수판의 띠 모양이 바뀌면 여기도 따라 바뀐다.
+    let stripe;
+    if(europe){
+      const card=getComputedStyle(part(board,side+'Card'));
+      layer.dataset.cup=theme;
+      layer.style.height=h+'px';
+      accent.style.background=theme==='cl'?'#3232ff':getComputedStyle(board.querySelector('.scoreboard-main')).outlineColor;
+      fill.style.background=theme==='cl'?getComputedStyle(board.querySelector('.scoreboard-main')).backgroundColor:card.backgroundColor;
+      for(const [name,edge] of [['homeCard','left'],['awayCard','right']]){
+        const cell=getComputedStyle(part(board,name));
+        const half=document.createElement('div');
+        Object.assign(half.style,{position:'absolute',[edge]:0,top:0,bottom:0,width:'50%',backgroundColor:cell.backgroundColor,backgroundImage:cell.backgroundImage});
+        if(theme!=='cl'||name!==side+'Card')fill.append(half);
+      }
+      // 챔스는 팀명 칸의 아래 테두리가, 유로파와 컨퍼런스는 따로 있는 색 칸이 팀색 띠다.
+      const source=part(board,side+(theme==='cl'?'Card':'Color')),width=theme==='cl'?space:source.offsetWidth;
+      stripe=source.cloneNode(false);
+      stripe.removeAttribute('id');
+      delete stripe.dataset.fsmPart;
+      stripe.classList.add('gt-stripe');
+      Object.assign(stripe.style,{position:'absolute',top:0,height:'100%',margin:0,boxSizing:'border-box',transition:'none',
+        [swap?'right':'left']:space-width+'px',minWidth:width+'px',maxWidth:width+'px'});
+      fill.append(stripe);
+    }
+    const text=add('gt-n',{[swap?'right':'left']:0,width:space+'px',color:europe?style.color:ink,
       fontFamily:style.fontFamily,fontSize:style.fontSize,fontWeight:style.fontWeight});
+    if(europe){
+      if(theme==='cl')text.style.bottom=parseFloat(getComputedStyle(stripe).borderBottomWidth)+1+'px';
+      else text.style.width=(space-stripe.offsetWidth)+'px';
+    }
     centerTeamName(text,first.names||[first.name],k);
     const area=add('scene',{[swap?'left':'right']:0,width:space+'px'});
     const canvas=document.createElement('canvas');area.append(canvas);
@@ -136,6 +161,10 @@ function mount(board,first,theme,key,swap,ms,scores,calm){
     const fonts=scenes.useTeamFont(label,Math.min(h*.66,space/4.4)*56/area.clientHeight,56/area.clientHeight);
     const bg=getComputedStyle(logo.parentElement).backgroundColor;
     const tile=add('gt-l',{left:space+'px',width:lw+'px',background:/, 0\)$/.test(bg)?'#f5f5f5':bg});
+    if(europe){
+      const css=getComputedStyle(logo.parentElement);
+      Object.assign(tile.style,{boxSizing:'border-box',backgroundImage:css.backgroundImage,border:css.border});
+    }
     const image=new Image();image.alt='';image.src=first.tile||logo.src;if(image.src)tile.append(image);
     // 기존 E의 전환을 같은 시간축에 두어 일시정지와 탐색에도 색 띠와 로고가 함께 움직인다.
     const masks=[],sweep='cubic-bezier(.65,0,.35,1)',slide='cubic-bezier(.2,.8,.2,1)';
@@ -145,14 +174,32 @@ function mount(board,first,theme,key,swap,ms,scores,calm){
       return a;
     }
     const hidden='inset(0 100% 0 0)',full='inset(0 0 0 0)',out='inset(0 0 0 100%)';
-    const enter=[{clipPath:swap?out:hidden},{clipPath:full}];
-    const cover=track(accent,enter,260,0,sweep);
+    const center='inset(0 50% 0 50%)';
+    const enter=[{clipPath:europe?center:swap?out:hidden},{clipPath:full}];
+    const cover=track(accent,enter,260,europe?155:0,sweep);
     if(calm)track(layer,[{opacity:0},{opacity:1}],200,0);
-    track(fill,enter,300,150,sweep);
-    if(['pl','cl','bundes','kleague'].includes(theme))decorateBand(board,fill,theme,ink,dir,track);
-    track(tile,[{translate:(own.left+own.width/2-x-w/2)+'px 0'},{translate:'0 0'}],480,140,slide);
+    track(fill,enter,europe?260:300,europe?164:150,sweep);
+    if(europe){
+      // 양 끝에서 가는 선이 만나면 중앙 배지가 서고 그 뒤로 두 칸이 동시에 열린다.
+      for(const s of [-1,1]){
+        const line=add('gt-trace',{left:'50%',width:'15%',height:'3px',top:s<0?'0':'auto',background:'var(--goal-stripe)'});
+        track(line,[{translate:(s*3.85-.5)*100+'% 0'},{offset:.76,translate:'-50% 0',opacity:1},{translate:'-50% 0',opacity:0}],225,0,sweep);
+      }
+      layer.style.setProperty('--goal-stripe',first.bg);
+      // 중앙에 새 배지가 뜰 때 양 끝에 이전 배지와 잘린 팀명이 남지 않도록 함께 걷는다.
+      if(!calm)for(const name of ['homeLogo','awayLogo','homeName','awayName']){
+        track(part(board,name),[
+          {opacity:1},{offset:160/ms,opacity:1},{offset:240/ms,opacity:0},
+          {offset:(ms-395)/ms,opacity:0},{offset:(ms-225)/ms,opacity:1},{opacity:1}
+        ],ms,0,'linear','none');
+      }
+      track(tile,[{scale:'.1 .8',opacity:0},{offset:.7,scale:'1.04 1',opacity:1},{scale:'1 1',opacity:1}],280,195,slide);
+    }else{
+      if(['pl','bundes','kleague'].includes(theme))decorateBand(board,fill,theme,ink,dir,track);
+      track(tile,[{translate:(own.left+own.width/2-x-w/2)+'px 0'},{translate:'0 0'}],480,140,slide);
+    }
     track(text,[{opacity:0,translate:-dir*24+'px 0'},{opacity:1,translate:'0 0'}],360,330,slide);
-    const uncover=calm?track(layer,[{opacity:1},{opacity:0}],200,ms-200,'linear','forwards'):track(layer,[{clipPath:full},{clipPath:swap?hidden:out}],380,ms-380,sweep);
+    const uncover=calm?track(layer,[{opacity:1},{opacity:0}],200,ms-200,'linear','forwards'):track(layer,[{clipPath:full},{clipPath:europe?center:swap?hidden:out}],380,ms-380,sweep);
     // 전후 점수 상태를 모두 재서 숫자 폭이 달라져도 그림자까지 함께 숨긴다.
     const nodes=[...board.querySelectorAll('.team-score,.score-div,.total-score')]
       .filter(n=>n.offsetWidth&&n.offsetHeight);
@@ -175,8 +222,8 @@ function mount(board,first,theme,key,swap,ms,scores,calm){
         :(end?box.right:box.left)-band.left;
       const first=Math.min(...before.map(b=>edge(b,false)))-6;
       const last=Math.max(...after.map(b=>edge(b,true)))+6;
-      const hideBy=sweepTime(cover,Math.max(0,first/band.width));
-      const showFrom=sweepTime(uncover,Math.min(1,last/band.width));
+      const hideBy=europe?155:sweepTime(cover,Math.max(0,first/band.width));
+      const showFrom=europe?ms-65:sweepTime(uncover,Math.min(1,last/band.width));
       nodes.forEach((node,i)=>{
         // 막대 안쪽으로 살짝 들어갔다가 제자리로 나온다. 원래 레이아웃은 유지한다.
         const shift=b=>Math.max(-12,Math.min(12,(band.top+band.bottom-b.top-b.bottom)/2/k));
@@ -193,8 +240,14 @@ function mount(board,first,theme,key,swap,ms,scores,calm){
     // 색을 변경해도 레이아웃, 엠블럼, 캔버스, 전환 애니메이션과 재생 위치는 그대로 둔다.
     const motif=fill.querySelector('.league-art>div');
     const view={scene,canvas,masks,layer,fonts,colors:palette,ink:canvas.getContext('2d')};
-    view.recolor=(bg,ink)=>{
-      view.colors=sceneColors({...first,bg,ink},key);
+    view.recolor=(bg,ink,number=ink)=>{
+      if(europe){
+        layer.style.setProperty('--goal-stripe',bg);
+        if(theme==='cl')stripe.style.borderBottomColor=bg;
+        else stripe.style.background='linear-gradient('+bg+' 50%,'+number+' 50%)';
+        return;
+      }
+      view.colors=sceneColors({...first,bg,ink},key,theme);
       accent.style.background=text.style.color=ink;
       fill.style.background='linear-gradient(to '+(swap?'left':'right')+','+bg+' 49%,'+view.colors.bg+' 51%)';
       if(motif)motif.style.color=theme==='pl'?'var(--fsm-pl-'+side+'-accent)':ink;
@@ -235,7 +288,7 @@ export function createGoal(board,team,{theme,key,swap,ms,scores,calm=false}){
 
 // 갤러리의 점수판 프레임이 쓰는 통로다. 점수판 전환 전에 이전 장면의 마스크와 애니메이션을 해제한다.
 let active;
-window.previewGoalColors=(bg,ink)=>active?.recolor(bg,ink);
+window.previewGoalColors=(bg,ink,number)=>active?.recolor(bg,ink,number);
 window.clearGoal = () => {active?.stop();active=null};
 window.prepareGoal = (team,theme,key,swap,ms) => {
   const board=document.getElementById('board');

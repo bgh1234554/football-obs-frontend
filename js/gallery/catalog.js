@@ -76,10 +76,15 @@ const refs={
   villanTifo: {publisher:'Aston Villa',title:'빌라 빌란의 대형 걸개들',url:'https://www.avfc.co.uk/news/2026/october/13/news-The-Villa-Villan-s-next-chapter-set-to-unfold/'},
   villanCards: {publisher:'Premier League',title:'카드를 든 빌라 빌란과 ‘클로버 에이스’',url:'https://www.premierleague.com/en/news/4607177/villa-villan-returns'},
   cherries: {publisher:'Dean Court Days',title:'디키 다우셋의 헤딩과 체리 별명 (PDF)',url:'https://www.pitchpublishing.co.uk/sites/default/files/associated_downloads/Dean%20Court%20Days%20sample.pdf#page=10'},
+  beesName: {publisher:'위키백과 영어판',title:'브렌트포드의 역사 · 1894-95시즌과 별명',url:'https://en.wikipedia.org/wiki/History_of_Brentford_F.C.'},
+  beesHive: {publisher:'Logo Design Love',title:'벌통이 그려진 옛 엠블럼과 새 엠블럼의 스케치',url:'https://www.logodesignlove.com/brentford-fc-crest-redesign'},
+  beesDance: {publisher:'NC State Extension',title:'The Honey Bee Dance Language',url:'https://content.ces.ncsu.edu/honey-bee-dance-language'},
   bees: {publisher:'Design Week',title:'Brentford FC · 벌을 앞세운 새 엠블럼',url:'https://www.designweek.co.uk/issues/7-13-november-2016/brentford-fc-new-simpler-bolder-bee-crest/'},
   skyBlue: {publisher:'Historic Coventry',title:'스카이 블루 스페셜 · 팬 원정 열차 (PDF)',url:'https://www.historiccoventry.co.uk/skybluebirth/birth-of-sky-blues.pdf#page=16'},
   sydenham: {publisher:'Historic England',title:'시드넘 수정궁의 급수탑과 정원 · 필립 헨리 델라모트 사진',url:'https://historicengland.org.uk/images-books/photos/item/DP004605'},
   palace: {publisher:'Crystal Palace',title:'구단의 역사와 수정궁',url:'https://www.cpfc.co.uk/information/crystal-palace-history/'},
+  leitchStand: {publisher:'Everton FC Heritage Society',title:'불런스 로드 스탠드 이야기',url:'https://efcheritagesociety.com/?p=16057'},
+  leitchBrick: {publisher:'The Construction Index',title:'새 홈구장 벽돌에 담은 리치의 무늬',url:'https://theconstructionindex.co.uk/news/view/new-everton-kit-pays-homage-to-stadium-architect'},
   toffeeLady: {publisher:'Everton',title:'1950년대 토피 레이디의 회고',url:'https://www.evertonfc.com/news/2025/october/23/my-everton--149--life-as-a-1950s-toffee-lady/'},
   toffeeReturn: {publisher:'Premier League',title:'새 홈구장에 돌아온 토피 레이디',url:'https://www.premierleague.com/en/news/4475963/toffee-lady-returns-to-matchdays-at-hill-dickinson-stadium'},
   pavilion: {publisher:'Historic England',title:'경기장에서 본 파빌리온의 박공과 발코니 난간 · 사진 14.7',url:'https://historicengland.org.uk/images-books/publications/played-in-london-directory-sporting-assets-london/directoryofhistoricsportingassetsinlondon/#page=61'},
@@ -90,6 +95,8 @@ const refs={
   mauledSong: {publisher:'Hull City Southern Supporters',title:'응원가 ‘Mauled by the Tigers’의 노랫말과 동작을 만든 팬들',url:'https://www.hcss.org.uk/hull-city-fans-chants-support-terrace-songs/'},
   tractorSticker: {publisher:'Ipswich Town',title:'The Tractor Boys 스티커',url:'https://shop.itfc.co.uk/products/the-tractor-boys-car-sticker'},
   tractorBoys: {publisher:'Foot The Ball',title:'트랙터 보이스라는 별명',url:'https://www.foottheball.com/explainer/tractor-boys-in-the-pl/'},
+  leedsBadges: {publisher:'The Scratching Shed',title:'리즈 엠블럼의 역사',url:'https://www.thescratchingshed.com/2009/09/an-history-of-leeds-united-badges/'},
+  leedsSmiley: {publisher:'FourFourTwo',title:'리즈의 스마일리 엠블럼 이야기',url:'https://www.fourfourtwo.com/us/news/leeds-uniteds-smiley-badge-explained-as-fans-heap-praise-on-clubs-retro-away-kit'},
   peacocks: {publisher:'Groundhopper Guides',title:'리즈의 별명 피콕스와 요크셔 장미',url:'https://groundhopperguides.com/club/leeds-united/'},
   shankly: {publisher:'Liverpool FC',title:'구단 문장과 문구 안내 (PDF)',url:'https://assets.liverpoolfc.com/uploads/LFCBrandGuidelines_May2016.pdf#page=12'},
   bananas: {publisher:'Manchester City',title:'관중석의 바나나 풍선',url:'https://www.mancity.com/features/citybananas/'},
@@ -128,7 +135,11 @@ export const clubs=[
     ['villa','사자와 별',
       '엠블럼의 사자와 별을 가져왔습니다. 사자가 앞발로 별을 쳐 올리는 동작은 이 시안을 위해 구상했습니다.',
       '떨어진 별이 하늘색 선을 튕기면 누워 있던 GOAL이 한 번에 일어섭니다.',
-      [refs.villa, refs.plBadges]]
+      [refs.villa, refs.plBadges]],
+    ['villanBadge','빌란의 클로버 에이스 · 엠블럼풍',
+      '빌라 파크의 걸개에서 클로버 에이스를 든 빌란을 골랐습니다. A의 얼굴과 콧수염, 모자 형태를 유지하고 엠블럼 방패처럼 하늘색 모자에 클라렛 선을 둘렀습니다. 모자 띠에는 사자의 노란색을 썼습니다.',
+      'A와 같은 순서로 모자챙이 들리고 카드가 펼쳐집니다. 빌란이 던진 에이스가 네 장을 차례로 뒤집어 GOAL을 완성합니다.',
+      [refs.villan, refs.villanCards, refs.villanTifo, refs.plBadges]]
   ]},
   {id:35,name:'본머스',league:39,opponent:51,cups:[3],scenes:[
     ['cherries','헤딩과 체리',
@@ -137,10 +148,22 @@ export const clubs=[
       [refs.cherries, refs.plBadges]]
   ]},
   {id:55,name:'브렌트포드',league:39,opponent:36,scenes:[
+    ['waggleDance','8자 춤',
+      '꿀벌은 벌집 위에서 8자로 춤추며 먹이가 있는 곳을 동료에게 알립니다. 별명 ‘비스’와 엠블럼의 벌에 이 습성을 더했습니다.',
+      '벌이 벌집에 내려앉아 8자를 그리면 칸마다 꿀이 찹니다. 벌이 발을 구르자 꿀이 튀며 칸이 뒤집혀 GOAL이 나오고, 춤을 본 동료들이 날아와 함께 꼬리를 흔듭니다.',
+      [refs.beesDance, refs.bees, refs.plBadges]],
+    ['beesHeadline','신문에 실린 비스',
+      '별명 ‘비스’는 잘못 전해진 응원에서 나왔다고 합니다. 1894-95시즌 보로 로드 칼리지 학생들이 친구 조지프 게틴스를 응원하며 외친 “Buck up B’s”가 신문에 ‘Bees’로 실렸습니다.',
+      '학생들의 말풍선이 그대로 신문으로 바뀌면서 B’S가 BEES로 잘못 찍힙니다. 신문을 넘기면 다음 장에 GOAL이 실려 있고, 날아오른 벌들이 둘레에 벌집을 짓고 꿀을 채웁니다. 신문 지면과 학생들의 모습은 창작입니다.',
+      [refs.beesName]],
     ['beehive','벌집 뒤집기',
       '구단의 별명은 ‘비스’입니다. 엠블럼의 벌을 그대로 가져와 육각 벌집 위에 앉혔습니다.',
       '벌이 밟은 칸부터 벌집이 차례로 뒤집히고, 흰 면에 나뉘어 있던 획이 GOAL로 맞춰집니다.',
-      [refs.bees, refs.plBadges]]
+      [refs.bees, refs.plBadges]],
+    ['buckUpBees','벅 업, 비스!',
+      'B와 같은 별명 이야기입니다. 학생들이 외친 “Buck up B’s”가 신문에 ‘Bees’로 실리면서 별명이 됐다고 전해집니다. 벌통은 1993년 엠블럼에서 가져왔습니다.',
+      '밀짚모자를 쓴 학생들이 B를 외칩니다. 날아간 B가 날개를 펴 벌이 되고, 벌통에 들어갔다가 GOAL을 물고 나옵니다. 변신과 글자를 나르는 모습은 창작입니다.',
+      [refs.beesName, refs.beesHive]]
   ]},
   {id:51,name:'브라이튼',league:39,opponent:52,opponentColors:['#ffffff','#1b458f'],cups:[848],scenes:[
     ['seagull','갈매기의 비행',
@@ -181,7 +204,11 @@ export const clubs=[
     ['toffee','토피 사탕',
       '에버튼 홈 경기에는 관중석에 토피 사탕을 던져 주는 ‘토피 레이디’가 있습니다. 별명 ‘토피스’와도 이어지는 소재입니다.',
       '관중이 받은 토피의 양쪽 매듭을 당기면 구겨진 은박이 펴지며 GOAL이 드러납니다.',
-      [refs.toffeeLady, refs.toffeeReturn]]
+      [refs.toffeeLady, refs.toffeeReturn]],
+    ['leitch','리치의 X자 난간',
+      '건축가 아치볼드 리치가 설계한 구디슨 파크 불런스 로드 스탠드의 2층 난간입니다. 파란 철골이 X자로 이어지는 이 무늬는 새 홈구장의 벽돌 벽에도 남았습니다.',
+      '접혀 있던 철골이 펼쳐지며 2층 난간이 됩니다. 가운데 네 칸의 X가 양옆으로 열리면 GOAL이 나오고, 위층 관중이 머플러를 들고 뜁니다. 펼쳐지고 열리는 동작은 창작입니다.',
+      [refs.leitchStand, refs.leitchBrick]]
   ]},
   {id:36,name:'풀럼',league:39,opponent:49,scenes:[
     ['cottage','크레이븐 코티지',
@@ -206,10 +233,26 @@ export const clubs=[
       [refs.tractorSticker, refs.tractorBoys]]
   ]},
   {id:63,name:'리즈 유나이티드',league:39,opponent:33,scenes:[
+    ['peacockScarf','공작과 흰 장미의 머플러',
+      '1980년대 초 리즈 배지의 파란 공작과 지금 엠블럼의 요크셔 흰 장미를 한 장면에 담았습니다. 두 마리가 마주 보는 구도는 이 시안을 위해 만들었습니다.',
+      '공작 두 마리가 가운데 핀 흰 장미에 고개를 숙이면 양쪽 꼬리깃이 펼쳐집니다. 두 마리가 물러나며 머플러가 팽팽해지고, 가운데 핀 장미가 두 송이로 나뉘어 머플러 끝을 장식합니다. 그 사이에서 GOAL이 커집니다.',
+      [refs.leedsBadges, refs.peacocks, refs.plBadges]],
+    ['peacockDisplay','정면으로 펼친 공작 깃',
+      '리즈의 옛 공작 배지와 요크셔 흰 장미를 함께 담았습니다. 옆모습에서 정면으로 돌아서는 동작과 날개를 펼친 모습은 이 시안을 위해 그렸습니다.',
+      '공작 한 마리가 중앙까지 걸어와 정면을 바라봅니다. 꼬리깃이 부채처럼 솟고 날개가 펼쳐지면 양옆에 GO와 AL이 드러나고 그 끝에 흰 장미가 핍니다.',
+      [refs.leedsBadges, refs.peacocks, refs.plBadges]],
     ['peacock','장미와 공작',
       '리즈의 옛 별명 ‘피콕스’와 엠블럼의 요크셔 흰 장미를 묶었습니다.',
       '흰 장미 뒤에서 파란색과 노란색 공작 깃이 부채처럼 펼쳐집니다. 가운데에서 양쪽으로 머플러가 펴지면 팀명과 같은 배색으로 GOAL이 드러납니다.',
-      [refs.peacocks, refs.plBadges]]
+      [refs.peacocks, refs.plBadges]],
+    ['peacockTrain','피콕의 꼬리깃',
+      '별명 ‘피콕스’와 1980~1984년에 쓴 공작 엠블럼에서 가져왔습니다. 노란 원 앞에 선 왕관 쓴 파란 공작을 옮겼습니다.',
+      '공작이 걸어간 자리마다 노란 깃이 일어서 막대를 덮습니다. 깃을 부르르 떨고 나면 큰 눈무늬 네 개가 열리며 GOAL이 됩니다. 걷는 모습과 글자가 되는 눈무늬는 창작입니다.',
+      [refs.peacocks, refs.leedsBadges]],
+    ['smiley','스마일리',
+      '1973년에 나온 옛 엠블럼 ‘스마일리’입니다. 두 조각이 맞물려 웃는 얼굴이 되는 모양으로, 지금도 팬들이 아낍니다.',
+      '두 조각이 굴러와 웃는 얼굴로 맞물립니다. 얼굴이 막대를 구르며 글자를 세우고, 되돌아와 O 자리에 멈춰 고개를 갸웃합니다. 구르는 동작은 창작입니다.',
+      [refs.leedsSmiley, refs.leedsBadges]]
   ]},
   {id:40,name:'리버풀',league:39,opponent:45,cups:[2],scenes:[
     ['shankly','샹클리 게이트와 콥',
@@ -310,11 +353,11 @@ export const clubs=[
 ];
 // 전용 장면이 없는 팀에 나오는 공통 장면이다.
 const common=[['centerCircle','센터서클과 함성',
-  '어느 팀에나 쓰는 장면이라 구단 소재 대신 그라운드의 센터서클과 ‘GOOOAL’ 하고 길게 외치는 함성을 썼습니다. 배경과 글자에는 그 경기의 팀 색이 들어갑니다.',
+  '그라운드의 센터서클과 ‘GOOOAL’ 하고 길게 외치는 함성을 썼습니다. 유럽대항전에서는 대회 바탕을 유지하고 팀색은 점수판의 띠에 담습니다.',
   '득점한 쪽에서 굴러온 공이 중앙선을 밀어 센터서클을 엽니다. 원이 GOAL의 O가 됩니다. 함성에 맞춰 G와 AL이 양쪽으로 벌어지며 GOOOAL이 됐다가 다시 GOAL로 모입니다.',
   []]];
 // 특정 팀의 것이 아니므로 가상의 팀 하나로 보여 주고, 밝기가 다른 팀 색을 골라 볼 수 있게 한다.
-export const commonClub={id:-1,name:'공통 애니메이션',league:39,cups:[78,292,2,1],opponent:-2,scenes:common,
+export const commonClub={id:-1,name:'공통 애니메이션',league:39,cups:[78,292,2,3,848,1],opponent:-2,scenes:common,
   palette:[['파랑','#1f4fa3','#ffffff'],['빨강','#c8102e','#ffffff'],['흰색','#ffffff','#111111'],['노랑','#ffd500','#111111'],['검정','#111111','#ffffff']]};
 // 왼쪽 목록과 모아 보기가 함께 쓰는 묶음이다. 클럽대항전에는 국내 리그 묶음이 없는 팀만 넣는다.
 // 리그에 이미 있는 팀의 대항전 점수판은 상세 화면의 대회 버튼으로 본다.

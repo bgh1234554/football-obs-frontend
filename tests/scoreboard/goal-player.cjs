@@ -136,13 +136,14 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
       const swapped = sceneColors({ ...tractor, bg: tractor.ink, ink: tractor.bg }, 'tractor');
       const arsenal = teamInfo(42);
       const leeds = teamInfo(63);
-      const fan = sceneColors({ ...leeds, bg: leeds.ink, ink: leeds.bg }, 'peacock');
+      const fan = ['peacock', 'peacockScarf', 'peacockDisplay'].map(key =>
+        sceneColors({ ...leeds, bg: leeds.ink, ink: leeds.bg }, key));
       return { bad, kit, tractor, swapped, leeds, fan, label: arsenal.ink, goal: sceneColors(arsenal, 'cannon').ink, common: sceneColors({ ...teamInfo(165), ...kit }, 'centerCircle'),
         away: sceneColors({ ...teamInfo(33), ...kit }, 'inferno'), hull: sceneColors({ ...teamInfo(64), bg: '#111111' }, 'maul') };
     });
     assert.deepEqual(palettes.bad, []);
     const { fan, leeds } = palettes;
-    assert.deepEqual([fan.bg, fan.scarf, fan.print], [leeds.bg, leeds.ink, leeds.bg],
+    for (const palette of fan) assert.deepEqual([palette.bg, palette.scarf, palette.print], [leeds.bg, leeds.ink, leeds.bg],
       '리즈는 공작의 흰 바탕을 유지하고 머플러와 GOAL만 맞바꾼다');
     assert.deepEqual(palettes.common, palettes.kit);
     assert.equal(palettes.goal, palettes.label, '팀명과 같은 면에 놓인 아스날 GOAL은 기본 글자색을 유지한다');
@@ -185,6 +186,39 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
         reused: !!canvas && canvas === frame.document.querySelector('.scene canvas') };
     });
     assert.deepEqual(preview, { calls: 1, swapped: '#226699', restored: true, time: '2200', reused: true });
+    // 대회 바탕을 쓰는 세 테마는 득점 팀을 바꾸거나 색을 편집해도 팀명과 글자판 배경을 유지한다.
+    const cups = await gallery.frames().find(f => f.parentFrame()).evaluate(async () => {
+      const { teamInfo, commonClub } = await import('/js/gallery/catalog.js');
+      const checks = [];
+      for (const league of [2, 3, 848]) {
+        const home = teamInfo(commonClub.id), away = teamInfo(commonClub.opponent);
+        clearGoal();
+        const theme = await previewBoard({ league, home, away });
+        for (const swap of [false, true]) {
+          clearGoal();
+          const paint = prepareGoal(swap ? away : home, theme, 'centerCircle', swap, 3500);
+          paint(2300);
+          const layer = document.querySelector('.gt'), side = swap ? 'away' : 'home';
+          const card = getComputedStyle(document.querySelector('[data-fsm-part="' + side + 'Card"]'));
+          const name = getComputedStyle(document.querySelector('[data-fsm-part="' + side + 'Name"]'));
+          const stripe = layer.querySelector('.gt-stripe');
+          // 팀색 띠는 점수판의 칸과 경계선, 모서리까지 같아야 한다.
+          const real = document.querySelector('[data-fsm-part="' + side + (theme === 'cl' ? 'Card' : 'Color') + '"]');
+          const edge = node => { const css = getComputedStyle(node); return [css.backgroundImage, css.borderBottom, css.boxShadow, css.borderRadius, css.outline].join(); };
+          const surface = theme === 'cl' ? stripe : layer.querySelector('.gt-f').children[Number(swap)];
+          previewColors(side, '#123456', '#fedcba', false);
+          const style = getComputedStyle(surface);
+          checks.push(layer.dataset.cup === theme && style.backgroundColor === card.backgroundColor &&
+            style.backgroundImage === card.backgroundImage && getComputedStyle(layer.querySelector('.gt-n')).color === name.color &&
+            stripe.offsetWidth > 0 && stripe.offsetHeight > 0 && edge(stripe) === edge(real) &&
+            edge(stripe).includes('18, 52, 86') && edge(stripe).includes('254, 220, 186'));
+          paint(3500);
+          clearGoal();
+        }
+      }
+      return checks;
+    });
+    assert.deepEqual(cups, Array(6).fill(true), '유럽대항전의 팀색은 득점 팀 쪽 띠에만 적용한다');
     await gallery.close();
 
     // 9. 갤러리에서 정한 기본 시안이 실제 득점에 나온다. 없어진 시안이 저장돼 있으면 첫 시안으로 돌아간다.

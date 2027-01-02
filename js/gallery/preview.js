@@ -63,7 +63,9 @@ window.previewColors=(side,bg,ink,commit=true)=>{
       cell.style.background=bg;cell.style.color=text;
       if(theme==='bundes')cell.querySelector('.team-name').style.color=text;
       else board.style.setProperty('--fsm-pl-'+side+'-accent',plZigzagAccentColor(bg,ink));
+    }else if(theme==='uel'||theme==='uecl'){
+      board.querySelector('[data-fsm-part="'+side+'Color"]').style.background='linear-gradient('+bg+' 50%,'+ink+' 50%)';
     }else if(cell.style.borderBottomWidth)cell.style.borderBottomColor=bg;
   }
-  window.previewGoalColors(bg,text);
+  window.previewGoalColors(bg,text,ink);
 };

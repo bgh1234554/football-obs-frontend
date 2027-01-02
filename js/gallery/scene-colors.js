@@ -22,12 +22,25 @@ export function deepen(color){
   return dark;
 }
 // 장면의 실제 바탕과 글자가 닿는 면을 구분한다. 밝은 종이·유리·리본의 글자는 각 그림에서 정한다.
-export function sceneColors({id,bg,ink,baseColor},key){
+export const cupTheme=theme=>['cl','uel','uecl'].includes(theme);
+
+// 장면은 시안 키로 한 번만 선택한다. 유럽대항전에서는 점수판의 실제 바탕을 비워 두고
+// 소품과 맞닿는 색을 고를 때만 대회 바탕의 대표색을 쓴다. 경기색 두 개는 DOM의 띠가 맡는다.
+export function sceneColors(team,key,theme){
+  if(!cupTheme(theme))return clubColors(team,key);
+  const bg=theme==='cl'?'#00008b':'#000000',ink='#ffffff';
+  return {...clubColors({...team,bg,ink},key),bg,ink,cup:true,bright:false,custom:false,
+    accent:bg,secondary:ink,outline:null};
+}
+
+function clubColors({id,bg,ink,baseColor},key){
   // 팀명과 같은 면은 완성된 팀명 색을 사용한다. 별도 면만 자체 대비를 계산한다.
   const number=ratio(bg,ink)>=TEAM_COLOR_MIN_TEXT_CONTRAST?ink:readable(bg,ink);
   if(key==='centerCircle')return {bg,ink:number};
   // 리즈의 공작은 흰 바탕에 두고 머플러 앞면과 문구만 팀명 배색에 맞춘다.
-  if(key==='peacock')return {bg:baseColor,ink:'#0060a9',scarf:bg,print:number};
+  if(key==='peacock'||key==='peacockScarf'||key==='peacockDisplay')return {bg:baseColor,ink:'#0060a9',scarf:bg,print:number};
+  // 옛 배지나 경기장의 글자판은 팀색과 팀명 글자색을 짝으로 쓴다. 상징은 장면이 제 색으로 그린다.
+  if(key==='peacockTrain'||key==='smiley'||key==='leitch')return {bg,ink:number};
   if(fixed.has(id))return {bg:baseColor,ink:readable(baseColor,ink),accent:bg,secondary:number,custom:bg!==baseColor};
   // 타이어 자국은 등번호색, 그 안에 찍히는 글자는 유니폼색이다. 둘을 함께 뒤집는다.
   if(id===57)return {bg,ink:number,track:number,print:bg};

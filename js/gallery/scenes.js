@@ -133,7 +133,7 @@ function prepareMotifs(id,logo){
     Math.abs(x-200)+Math.abs(y-200)>170?ramp(r,30,255):0,'#fff');
   if(id===2767)motifs.tiger=isolate(logo,[76,151,248,194],(r,g,b,x,y)=>y>316&&Math.abs(x-200)>78?0:ramp(r,20,240),'#fff');
 }
-function cannon(t,dir,{ink,outline,bright}){
+function cannon(t,dir,{ink,outline,bright,cup}){
   const fire=.38;
   const flash=ease(t,fire,.41),wave=1-(1-ramp(t,fire,.61))**3;
   for(const sign of [-1,1]) group(220,28,sign,1,()=>{
@@ -148,7 +148,7 @@ function cannon(t,dir,{ink,outline,bright}){
   // 측면 문양의 바퀴 축을 회전 중심으로 삼아 포신은 짧아지고 양쪽 바퀴는 벌어지게 한다.
   const rotation=ease(t,.185,.325)*pi/2,side=cos(rotation),front=sin(rotation);
   const z=(.8+.2*ease(t,.06,.2))*(1-.19*flash+.45*ease(t,.395,.49));
-  const ivory='#fff5da',red='#ef0107';
+  const ivory=cup?'#fff':'#fff5da',red=cup?'#000070':'#ef0107';
   group(220,29,dir*z,z,()=>{
     ctx.globalAlpha*=1-ease(t,.39,.48);
     if(bright){ctx.shadowColor='#74111c';ctx.shadowBlur=4;ctx.shadowOffsetY=1}
@@ -204,8 +204,8 @@ function cannon(t,dir,{ink,outline,bright}){
 const span=()=>ctx.canvas.width/ctx.canvas.height*28;
 const halfWidth=()=>Math.max(220,ctx.canvas.width/ctx.canvas.height*28);
 // 수면을 스친 날개가 물결을 밀어내고 그 뒤의 수면 아래에서 글자가 올라온다.
-function seagull(t,dir,{bg,ink,bright,outline}){
-  const waves=bg==='#0054a5'?['#bcf8ff','#0575c9','#003e93']:
+function seagull(t,dir,{bg,ink,bright,outline,cup}){
+  const waves=cup?['#88deff','#207f97','#095265']:bg==='#0054a5'?['#bcf8ff','#0575c9','#003e93']:
     [mixColor(bg,ink,.65),mixColor(bg,ink,.22),mixColor(bg,'#000000',.28)];
   const half=halfWidth(),edge=rimFor(bg,'#ffffff','#0054a5');
   group(220-dir*half,0,dir,1,()=>{
@@ -253,7 +253,7 @@ function seagull(t,dir,{bg,ink,bright,outline}){
 }
 
 // D는 관중의 첫 파도가 끝나는 박자에 머플러를 들어 올린다. 좌우가 바뀌어도 글자와 문양은 정방향을 유지한다.
-function waveScarf(t,dir){
+function waveScarf(t,dir,{cup}){
   const gold='#ffe600',ink='#101113';
   const span=28*ctx.canvas.width/ctx.canvas.height;
   const half=Math.min(119,span*.68),fit=half/119;
@@ -270,7 +270,7 @@ function waveScarf(t,dir){
         const jump=sin(pi*ramp(p,.055,.16));
         const bounce=ease(p,.15,.23)*Math.max(0,sin(35*p+.35*row))**2;
         const top=68-(41-13*row)*ease(p,0,.078)-11*jump-8*bounce;
-        const color=row?ink:'#443b06',arms=jump+bounce;
+        const color=cup?(row?'#151222':'#e5bf13'):row?ink:'#443b06',arms=jump+bounce;
         disc(color,x,top,4.6);
         ctx.beginPath();ctx.roundRect(x-step*.44,top+5,step*.88,30,5);ctx.fill();
         for(const s of [-1,1])stroke(color,3,x+s*4,top+10,x+s*8,top+1-10*arms);
@@ -355,10 +355,10 @@ function cardStand(t,dir){
   }
 }
 // 경기장 양쪽에 네 개씩 선 기둥이 지붕을 끌어올린다. 글자와 외곽 구조물을 따로 배치한다.
-function pylons(t,dir){
+function pylons(t,dir,{cup}){
   const ink='#111214',gold='#ffe600',half=halfWidth(),span=Math.min(half-4,ctx.canvas.width/ctx.canvas.height*28);
   const lift=ease(t,.25,.46),roof=48-43*lift,light=ease(t,.38,.56);
-  rect(ink,218-half,-2,2*half+4,60);
+  if(!cup)rect(ink,218-half,-2,2*half+4,60);
   group(220,0,dir,1,()=>{
     for(let i=0;i<8;i++){
       const s=i<4?-1:1,j=i<4?i:7-i;
@@ -377,7 +377,7 @@ function pylons(t,dir){
       rect('#343437',x,56-12*rise,w-1,13);
       rect('#736727',x,56-13*rise,w-1,2);
     }
-    rect(ink,-86,roof,172,56-roof);
+    rect(cup?'#000057':ink,-86,roof,172,56-roof);
     rect(gold,-span,roof,span*2,3);
     for(let i=0;i<16;i++){
       const x=span*((i+.5)/8-1),on=ease(t,.29+i*.013,.33+i*.013);
@@ -441,13 +441,13 @@ function scarfChant(t,spread,goal=null){
   });
 }
 // 여러 줄의 관중이 파도처럼 일어난 뒤 가운데 머플러를 양쪽에서 당겨 펼친다.
-function terrace(t,dir){
+function terrace(t,dir,{cup}){
   const half=halfWidth(),extra=Math.ceil((half-220)/14);
   for(let row=1;row<3;row++)for(let j=-extra;j<32+extra;j++){
     const x=j*14+row*3;
     const jump=ease(t,.08+(dir>0?x:440-x)*.00042,.31+(dir>0?x:440-x)*.00042);
     const y=32+row*12-jump*(22+4*sin(t*34+noise(j)*4))+noise(j+row)*6;
-    const ink=row===1?'#b99600':'#111';
+    const ink=row===1?(cup?'#ffdb21':'#b99600'):'#111';
     disc(ink,x,y,3.6);rect(ink,x-4.5,y+4,9,14);
     if((j+extra*3)%3===1){
       stroke(ink,2.7,x-4,y+7,x-8,y-5);stroke(ink,2.7,x+4,y+6,x+10,y-6);
@@ -489,7 +489,7 @@ function terrace(t,dir){
   for(let i=0;i<53;i++){
     const x=220+(noise(i+93)*2-1)*half;
     if(Math.abs(x-220)>120)group(x,(noise(i)*88+t*106)%88-10,1,1,()=>{
-      ctx.rotate(i+t*15);rect(i%3?'#ffda00':'#111',0,0,2,5);
+      ctx.rotate(i+t*15);rect(i%3?'#ffda00':cup?'#ffffff':'#111',0,0,2,5);
     });
   }
 }
