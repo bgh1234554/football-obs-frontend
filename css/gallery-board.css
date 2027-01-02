@@ -1,0 +1,5 @@
+html,body{background:transparent!important;overflow:hidden!important;margin:0}
+body::before{content:none}
+#boardStageWrap{position:absolute!important;inset:0!important;display:flex!important;align-items:center;justify-content:center;height:100%!important;width:100%!important;margin:0!important;padding:0!important}
+#boardStageInner{margin:0!important}
+#boardStageInner *{transition:none!important}

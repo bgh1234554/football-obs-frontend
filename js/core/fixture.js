@@ -316,6 +316,7 @@
    * 되돌릴 때는 보관한 응답을 쓰므로 새로 조회하지 않으며, 돌아가던 시계는 그사이 흐른 시간을 더한다.
    */
   function captureBoardFixture(board) {
+    window.boardTest?.stop(board);
     const { data, activeId, cacheId, last, ftFirstDetectedAt, intFirstDetectedAt, intAlertShown, abdAlertShown } = board.poll;
     const saved = JSON.parse(JSON.stringify(boardOnlyState(board.state)));
     if (saved.running) saved.lastRunningTickMs = Date.now();
@@ -627,14 +628,17 @@
     };
 
     if (_flashSnapshot) {
-      // 변경된 항목만 깜빡임. 점수는 숫자, 득점자는 변경된 쪽 텍스트 박스만 반응.
-      if (_flashSnapshot.homeScore !== next.homeScore && typeof window.flashScore === 'function') window.flashScore('home');
-      if (_flashSnapshot.awayScore !== next.awayScore && typeof window.flashScore === 'function') window.flashScore('away');
+      // 변경된 항목만 반응. 점수가 늘면 골 애니메이션(goal-player.js)이 맡고, 재생할 수 없거나 줄었으면 숫자를 깜빡인다.
+      for (const side of ['home', 'away']) {
+        const before = _flashSnapshot[`${side}Score`], after = next[`${side}Score`];
+        if (before !== after && !window.goalPlayer?.scored(side, before, after)) window.flashScore?.(side);
+      }
       if (_flashSnapshot.homeNote  !== next.homeNote  && typeof window.flashNote  === 'function') window.flashNote('home');
       if (_flashSnapshot.awayNote  !== next.awayNote  && typeof window.flashNote  === 'function') window.flashNote('away');
     }
 
     _flashSnapshot = next;
+    window.goalPlayer?.prepare();
   }
 
   /**
@@ -1166,6 +1170,7 @@
    * 5) 라인업/이벤트/스탯 패널 비우고 render+persist+상태 배지 갱신.
    */
   function resetFixtureDrivenState({ clearFixtureId = false, clearCache = false, statusMessage = '' } = {}) {
+    window.boardTest?.stop(currentBoard());
     // 지금 다루는 점수판(withBoard 대상)을 비운다. 패널·경기 ID 입력·캐시·상태 표시는 선택된 점수판일 때만 바꾼다.
     const isSelected = currentBoard() === selectedBoard();
     const hadFixture = !!_lastFixtureData;
@@ -1204,6 +1209,7 @@
       return;
     }
 
+    window.goalPlayer?.stop(currentBoard());
     state.teamNicknameTeams = null;
     state.homeName = 'HOME';
     state.awayName = 'AWAY';
@@ -1378,6 +1384,8 @@
     // 시작된 호출이 있으면 이 응답은 폐기 — _lastFetchId(fixtureId 문자열) 비교로는 같은
     // fixtureId끼리 겹친 요청을 구분할 수 없었음.
     if (requestSeq !== _fetchSeq || state.manualMode) return null;
+    // 표시 테스트 중에 응답이 오면 원래 값으로 되돌린 뒤 반영한다.
+    window.boardTest?.stop(board);
     if (!data?.matchInfo && request.previousPoll) return failFixtureRequest(request, new Error('경기 데이터 없음'));
     if(!data || (request.notifyFail && !data.matchInfo)){
       if (request.notifyFail) notifyFixtureLoadFail(board);
@@ -1425,6 +1433,7 @@
       state.extraManualOverride = false;
       // 다른 경기로 전환 — 깜빡임 비교용 스냅샷도 초기화 (이전 경기와 비교하면 의미 없음)
       _flashSnapshot = null;
+      window.goalPlayer?.stop(board);
       // HTH 패널 초기화 (Iter 7)
       if (isSelected) resetPanelModes(data);
     }
@@ -1743,6 +1752,7 @@
    *     다른 경기를 조회하면 00:00으로 초기화하고, 같은 경기 갱신/설정 재적용은 수동 시계를 보존한다.
    */
   function applyFixtureToState(data, options){
+    window.boardTest?.stop(currentBoard());
     if (state.psoModeForced && String(state.psoModeFixtureId ?? '') !== String(data?.matchInfo?.fixtureId ?? '')) {
       state.psoModeForced = false;
       state.psoModeFixtureId = null;
@@ -2074,7 +2084,7 @@
    * @returns {string}
    */
   function boardNoteText(side, level = boardNameLevel) {
-    const text = state.notes?.[side] ?? '', events = _lastFixtureData?.events;
+    const text = state.notes?.[side] ?? '', events = window.boardTest?.noteEvents(currentBoard()) || _lastFixtureData?.events;
     const choice = boards.length > 1 && state.boardLongNames?.scorer;
     if ((level < 2 && !choice) || !text || !Array.isArray(events) || buildScorers(events, side) !== text) return text;
     scorerNameOptions = choice === true ? { forceLong: true } : { forceShort: true };

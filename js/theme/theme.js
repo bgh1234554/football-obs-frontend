@@ -23,9 +23,6 @@
     ['inNoteStroke','noteStroke','--note-stroke'],
   ];
 
-  /** #RGB 또는 #RRGGBB 형식의 HEX 색상 문자열을 정규화. 유효하지 않으면 null 반환 */
-  function normalizeHex(v){ if(!v) return null; v=String(v).trim(); if(/^#?[0-9a-fA-F]{3}$/.test(v)){ const h=v.replace('#',''); return '#'+h[0]+h[0]+h[1]+h[1]+h[2]+h[2]; } if(/^#?[0-9a-fA-F]{6}$/.test(v)) return '#'+v.replace('#','').toLowerCase(); return null; }
-
   // 사용자가 테마 탭에서 직접 만지면 state.teamColorOverride=true로 마킹할 키 목록.
   // applyFixtureToState가 API 컬러로 덮어쓰지 않도록 가드.
   const TEAM_COLOR_KEYS = new Set(['homeBg','homeText','awayBg','awayText']);
@@ -71,99 +68,13 @@
    * 결과: 60fps로 점수판이 즉시 반영되면서도 드래그 도중 lag 없음.
    */
   function bindColorWithHex(colorId, key, cssVar, signal){
-    const colorInput=$(colorId); if(!colorInput) return;
-    const hexInput=document.createElement('input'); hexInput.type='text'; hexInput.id=colorId+'Hex'; hexInput.placeholder='#RRGGBB'; hexInput.setAttribute('aria-label', `${colorInput.labels?.[0]?.textContent.trim() || ''} 색상 코드`.trim()); hexInput.style.width='92px'; hexInput.style.marginLeft='6px'; hexInput.value=state.colors[key]||colorInput.value||'#000000';
-    // bootstrap 스타일 적용
-    hexInput.style.background='var(--ui-control-surface, #0b1220)'; hexInput.style.color='var(--ui-text, #e5e7eb)'; hexInput.style.border='1px solid rgba(var(--ui-ink-rgb, 255, 255, 255), .125)'; hexInput.style.borderRadius='10px'; hexInput.style.padding='4px 8px'; hexInput.style.height='36px';
-    colorInput.insertAdjacentElement('afterend', hexInput);
-    const editor = document.createElement('span');
-    editor.className = 'theme-color-editor';
-    editor.dataset.themeColor = key;
-    colorInput.before(editor);
-    editor.append(colorInput, hexInput);
-    hexInput.classList.add('sp-color-code');
-    const rgb = document.createElement('div');
-    rgb.className = 'sp-color-rgb';
-    rgb.hidden = true;
-    ['R', 'G', 'B'].forEach((name, index) => {
-      const label = document.createElement('label');
-      const input = document.createElement('input');
-      Object.assign(input, { type: 'number', min: '0', max: '255', step: '1', inputMode: 'numeric' });
-      input.dataset.colorChannel = index;
-      input.setAttribute('aria-label', `${key} ${name}`);
-      label.append(name, input);
-      rgb.append(label);
-    });
-    const sync = (value = state.colors[key]) => {
-      value = normalizeHex(value) || '#000000';
-      rgb.querySelectorAll('input').forEach((input, index) => {
-        input.value = parseInt(value.slice(1 + index * 2, 3 + index * 2), 16);
-      });
-    };
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'sp-color-format-btn';
-    toggle.innerHTML = document.getElementById('settingsBgColorFormat').innerHTML;
-    const updateToggle = () => {
-      toggle.title = rgb.hidden ? 'RGB 입력으로 전환' : 'HEX 입력으로 전환';
-      toggle.setAttribute('aria-label', toggle.title);
-    };
-    toggle.addEventListener('click', () => {
-      rgb.hidden = !rgb.hidden;
-      hexInput.hidden = !rgb.hidden;
-      editor.classList.toggle('is-rgb', !rgb.hidden);
-      sync();
-      updateToggle();
-      (rgb.hidden ? hexInput : rgb.querySelector('input')).focus();
-    });
-    /** 세 채널이 모두 유효할 때만 HEX로 변환해 저장해, 입력 중인 빈 칸은 색상에 반영하지 않는다. */
-    const commitRgb = () => {
-      const inputs = [...rgb.querySelectorAll('input')];
-      if (inputs.some(input => input.value === '' || !input.validity.valid)) return false;
-      commitThemeColors({ [key]: '#' + inputs.map(input => Number(input.value).toString(16).padStart(2, '0')).join('') });
-      return true;
-    };
-    rgb.querySelectorAll('input').forEach(input => {
-      input.addEventListener('input', commitRgb);
-      input.addEventListener('change', () => { if (!commitRgb()) sync(); });
-    });
-    colorInput.syncRgb = sync;
-    document.addEventListener('theme:colors-changed', () => {
-      colorInput.value = hexInput.value = state.colors[key];
-      sync();
-    }, signal ? { signal } : undefined);
-    editor.append(rgb, toggle);
-    sync();
-    updateToggle();
-
-    /** 드래그 중 가벼운 라이브 프리뷰 — CSS 변수와 hex 표시만 갱신. state/persist/render/dispatch 안 함. */
-    const previewThemeColor = value => {
-      setCSS(cssVar, value);
-      hexInput.value = value;
-      sync(value);
-    };
-
-    /** 피커 닫힘/HEX 입력 확정 시 한 번만 실행되는 무거운 commit. */
-    const commitThemeColor = (value, syncColorInput = false) => {
-      commitThemeColors({ [key]: value }, syncColorInput);
-    };
-
-    // input(드래그): 라이브 프리뷰만. change(피커 닫힘): 최종 commit.
-    colorInput.addEventListener('input', e => previewThemeColor(e.target.value));
-    colorInput.addEventListener('change', e => commitThemeColor(e.target.value));
-
-    // 16진수 색상 입력 직접 변경은 피커 드래그가 아니므로 즉시 commit. colorInput.value도 같이 동기화.
-    hexInput.addEventListener('change', e => {
-      const nv = normalizeHex(e.target.value);
-      if (!nv) {
-        hexInput.value = state.colors[key];
-        // 별도 창에는 알림이 없으므로 브라우저 경고창을 쓴다.
-        const message = 'HEX 형식은 #RRGGBB 또는 #RGB입니다.';
-        if (window.boardEditing) window.boardEditing.notify(message);
-        else alert(message);
-        return;
-      }
-      commitThemeColor(nv, true);
+    const input=$(colorId);
+    if(!input)return;
+    bindColorEditor(input,key,{
+      read:()=>state.colors[key],
+      preview:value=>setCSS(cssVar,value),
+      commit:(value,sync=true)=>commitThemeColors({[key]:value},sync),
+      signal
     });
   }
   window.colorMap.forEach(([id,key,varName])=>bindColorWithHex(id,key,varName));
@@ -519,7 +430,8 @@
         return;
       }
     }
-    // 3. state 및 체크박스 UI 반영
+    // 3. state 및 체크박스 UI 반영. 표시 테스트 값은 먼저 되돌린다.
+    window.boardTest?.stopActive();
     state.manualMode = turningOn;
     if(checkbox) checkbox.checked = turningOn;
     // 4. 수동 모드 입력 섹션 표시/숨김
@@ -585,10 +497,19 @@
   el.manualAwayNote?.addEventListener('input', e=>{ state.notes.away=e.target.value; render(); persist(); });
 
   // [이벤트 등록] 수동 모드 — 점수 +/- 버튼 (0 미만으로 내려가지 않음)
-  el.manualHomePlus?.addEventListener('click',  ()=>{ state.homeScore++; syncManualInputs(); render(); persist(); });
-  el.manualHomeMinus?.addEventListener('click', ()=>{ state.homeScore=Math.max(0,state.homeScore-1); syncManualInputs(); render(); persist(); });
-  el.manualAwayPlus?.addEventListener('click',  ()=>{ state.awayScore++; syncManualInputs(); render(); persist(); });
-  el.manualAwayMinus?.addEventListener('click', ()=>{ state.awayScore=Math.max(0,state.awayScore-1); syncManualInputs(); render(); persist(); });
+  /** 수동 점수를 delta만큼 바꾼다. 버튼과 단축키가 같이 쓴다. 점수가 늘면 공통 골 애니메이션을 재생한다. */
+  function changeManualScore(team, delta){
+    const key = team + 'Score', before = state[key];
+    state[key] = Math.max(0, before + delta);
+    window.goalPlayer?.scored(team, before, state[key], { manual: true });
+    syncManualInputs();
+    render();
+    persist();
+  }
+  el.manualHomePlus?.addEventListener('click',  ()=>changeManualScore('home', 1));
+  el.manualHomeMinus?.addEventListener('click', ()=>changeManualScore('home', -1));
+  el.manualAwayPlus?.addEventListener('click',  ()=>changeManualScore('away', 1));
+  el.manualAwayMinus?.addEventListener('click', ()=>changeManualScore('away', -1));
   // [이벤트 등록] 수동 모드 — 점수 초기화
   function resetManualScore(){
     state.homeScore = 0;

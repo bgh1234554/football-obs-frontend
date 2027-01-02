@@ -392,8 +392,8 @@
     el.awayName.setAttribute('role', 'button');
     el.awayName.tabIndex = 0;
     el.awayName.setAttribute('aria-label', '원정 팀 닉네임 편집');
-    el.homeScore.textContent = state.homeScore;
-    el.awayScore.textContent = state.awayScore;
+    el.homeScore.textContent = shownScore('home');
+    el.awayScore.textContent = shownScore('away');
 
     // 2. 합산 점수(Aggregate) 표시
     if (isSelected) {

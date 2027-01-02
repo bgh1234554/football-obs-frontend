@@ -170,6 +170,15 @@
     return board ? boardPartIn(board.root, part) : document.getElementById(part);
   }
 
+  /**
+   * 지금 다루는 점수판에 표시할 점수. 골 장면이 새 점수를 드러내기 전에는 이전 점수(goalHold)를 계속 보여 준다.
+   * state 점수는 즉시 바뀌므로 득점 취소로 더 낮아졌으면 그 값을 쓴다.
+   */
+  function shownScore(side){
+    const actual = state[`${side}Score`], held = currentBoard().goalHold?.[side];
+    return held === undefined ? actual : Math.min(held, actual);
+  }
+
   /** 전역 state/el의 점수판 항목을 지금 다루는 점수판으로 맞춘다. */
   function bindBoardGlobals(board){
     state = board.state;

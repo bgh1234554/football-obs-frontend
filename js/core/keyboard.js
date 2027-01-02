@@ -35,7 +35,7 @@ const shortcutActions = [
   ['extra','타이머','추가시간 표시 전환','KeyT',onShortcutBoards(()=>toggleManualExtra())],
   ['extraMinus','타이머','추가시간 −1분','BracketLeft',onShortcutBoards(()=>setManualExtra(state.extra-1))],
   ['extraPlus','타이머','추가시간 +1분','BracketRight',onShortcutBoards(()=>setManualExtra(state.extra+1))],
-  ...[['homePlus','홈 점수 + / PK 득점','KeyQ','home','G',1],['homeMinus','홈 점수 − / PK 실축','KeyA','home','M',-1],['awayPlus','원정 점수 + / PK 득점','KeyW','away','G',1],['awayMinus','원정 점수 − / PK 실축','KeyS','away','M',-1]].map(([id,label,key,team,result,delta])=>[id,'점수 · 승부차기',label,key,onShortcutBoards(()=>{if(state.half==='PK') pkPush(team,result); else if(state.manualMode){state[team+'Score']=Math.max(0,state[team+'Score']+delta);syncManualInputs();render();persist();}})]),
+  ...[['homePlus','홈 점수 + / PK 득점','KeyQ','home','G',1],['homeMinus','홈 점수 − / PK 실축','KeyA','home','M',-1],['awayPlus','원정 점수 + / PK 득점','KeyW','away','G',1],['awayMinus','원정 점수 − / PK 실축','KeyS','away','M',-1]].map(([id,label,key,team,result,delta])=>[id,'점수 · 승부차기',label,key,onShortcutBoards(()=>{if(state.half==='PK') pkPush(team,result); else if(state.manualMode) changeManualScore(team,delta);})]),
   ['scoreReset','점수 · 승부차기','수동 점수 초기화','KeyF',onShortcutBoards(()=>{if(state.manualMode)resetManualScore();})],
   // 수동 모드 퇴장 수 조절 (점수 키에 Shift 조합)
   ...[['homeRedPlus','홈 퇴장 +1','Shift+KeyQ','home',1],['homeRedMinus','홈 퇴장 −1','Shift+KeyA','home',-1],['awayRedPlus','원정 퇴장 +1','Shift+KeyW','away',1],['awayRedMinus','원정 퇴장 −1','Shift+KeyS','away',-1]].map(([id,label,key,team,delta])=>[id,'퇴장 (수동 모드)',label,key,onShortcutBoards(()=>{if(state.manualMode)changeManualRedCards(team,delta);})]),
@@ -143,7 +143,11 @@ window.addEventListener('keydown',event=>{
   const action=shortcutActions.find(action=>shortcutBinding(action)===key)
     || (/Numpad[0-9]$/.test(key) ? shortcutActions.find(action=>shortcutBinding(action)===key.replace(/Numpad([0-9])$/, 'Digit$1')) : null)
     || (noteKey!==key ? shortcutActions.find(action=>['noteSizePlus','noteSizeMinus'].includes(action[0]) && shortcutBinding(action)===noteKey) : null);
-  if(action){event.preventDefault();action[4]();}
+  if(!action)return;
+  event.preventDefault();
+  // 표시 테스트 값 위에 실제 점수·시계 조작이 쌓이지 않게 먼저 되돌린다(board-test.js).
+  if(['타이머','점수 · 승부차기','퇴장 (수동 모드)'].includes(action[1]))window.boardTest?.stopActive();
+  action[4]();
 });
 
 /**

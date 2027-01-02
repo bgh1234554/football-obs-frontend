@@ -77,6 +77,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.5.1/gsap.min.js"></script>
   <script src="https://code.jquery.com/jquery-4.0.0.min.js" integrity="sha256-OaVG6prZf4v69dPg6PhVattBXkcOWQB62pdZ3ORyrao=" crossorigin="anonymous"></script>
 <link rel="stylesheet" href="css/core/event-icons.css">
+<link rel="stylesheet" href="css/core/goal-scene.css">
 <link rel="stylesheet" href="css/core/appearance.css">
 <link rel="stylesheet" href="css/panels/other-matches-panel.css">
 <link rel="stylesheet" href="css/watch.css">
@@ -245,7 +246,10 @@
       <div class="manual-toggle-wrap"><label class="toggle-switch" for="sidebarManualMirror"><input type="checkbox" id="sidebarManualMirror" /><span class="toggle-track"></span></label><label for="sidebarManualMirror">수동 모드</label></div>
     </div>
     <!-- 업데이트 안내 창 다시 보기 (js/core/update-notice.js) -->
+    <div class="sidebar-tools">
     <button class="sp-gear-btn sidebar-notice-btn" id="updateNoticeBtn" type="button" title="업데이트 내역" aria-label="업데이트 내역 보기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></button>
+    <a class="sp-gear-btn" href="goal-gallery.html" target="_blank" rel="noopener" title="골 애니메이션 갤러리" aria-label="골 애니메이션 갤러리 열기 (새 탭)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="15" rx="3"/><path d="M6 2.5h12"/><path d="m10 10 6 3.5-6 3.5z" fill="currentColor" stroke="none"/></svg></a>
+    </div>
   </nav>
 
   <!-- 경기 데이터 로딩 오버레이 -->
@@ -838,6 +842,14 @@
               <span class="sp-toggle-side" data-side="on">ON</span>
             </div>
           </div>
+          <div class="sp-section-title">골 애니메이션</div>
+          <div class="sp-row">
+            <div class="sp-row-label">
+              <span class="sp-label-main">골 애니메이션</span>
+              <span class="sp-label-sub">골이 들어가면 점수판 위에 3.5초 동안 애니메이션을 재생합니다. 팀 전용 애니메이션이 없으면 공통 애니메이션이 나옵니다.<br>OFF로 두면 점수만 깜빡입니다. <a href="goal-gallery.html" target="_blank" rel="noopener">갤러리에서 미리 보기</a></span>
+            </div>
+            <div class="sp-toggle-cluster"><span class="sp-toggle-side" data-side="off">OFF</span><label class="sp-switch"><input type="checkbox" data-settings-cat="goalScene" checked aria-label="골 애니메이션" /><span class="sp-switch-slider"></span></label><span class="sp-toggle-side" data-side="on">ON</span></div>
+          </div>
           <div class="sp-section-title">신규 이벤트 표시</div>
           <div class="sp-row">
             <div class="sp-row-label">
@@ -1398,6 +1410,17 @@
         <div class="manual-toggle-wrap" style="margin:0;flex-shrink:0;"><label class="toggle-switch" for="manualModeToggle"><input type="checkbox" id="manualModeToggle" onchange="toggleManualMode()" /><span class="toggle-track"></span></label><label for="manualModeToggle">수동 모드</label></div>
       </div>
 
+      <!-- ─── 표시 테스트 (버튼은 board-test.js가 만든다) ─── -->
+      <details id="boardTestCard" class="theme-card board-test-card">
+        <summary class="section-title">표시 테스트 <small>점수, 득점자 박스, 이벤트 알림을 경기 없이 확인</small></summary>
+        <div class="board-test-bar">
+          <div class="board-test-sides" role="group" aria-label="테스트할 팀"><button type="button" data-board-test-side="home" aria-pressed="true">홈</button><button type="button" data-board-test-side="away" aria-pressed="false">원정</button></div>
+          <button type="button" id="boardTestStop" disabled>테스트 끝내기 (원래대로)</button>
+          <span id="boardTestStatus" role="status"></span>
+        </div>
+        <div id="boardTestGroups" class="board-test-groups"></div>
+      </details>
+
       <!-- ─── 수동 모드 ─── -->
       <div id="manual-section" class="theme-card">
         <div class="section-title">수동 모드 입력</div>
@@ -1801,8 +1824,10 @@
 <script src="js/core/render.js"></script>
 <script src="js/core/timer.js"></script>
 <script src="js/core/fixture-poll-policy.js"></script>
+<script src="js/core/goal-player.js"></script>
 <script src="js/core/fixture.js"></script>
 <script src="js/core/api.js"></script>
+<script src="js/theme/color-editor.js"></script>
 <script src="js/theme/theme.js"></script>
 <script src="js/core/router.js"></script>
 <script src="js/core/schedule-resize.js"></script>
@@ -1855,6 +1880,7 @@
 <script src="js/core/board-list.js"></script>
 <script src="js/core/board-swap.js"></script>
 <script src="js/core/board-schedule.js"></script>
+<script src="js/theme/board-test.js"></script>
 <script src="js/core/support-buttons.js"></script>
 <script src="js/core/about-blocks.js"></script>
 <script src="js/core/about-search.js"></script>

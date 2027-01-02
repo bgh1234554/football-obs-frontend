@@ -1,0 +1,10 @@
+/* 골 장면 레이어(js/gallery/animation.js). 방송 점수판과 갤러리 견본이 같이 쓴다. */
+.gt{position:absolute;z-index:9;overflow:hidden;pointer-events:none}
+.gt>*{position:absolute;top:0;bottom:0}
+.gt-a,.gt-f{left:0;right:0}
+.gt-n{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.gt-l{display:flex;align-items:center;justify-content:center}
+.gt-l img{max-width:86%;max-height:86%;width:auto;height:auto}
+.gt .scene{overflow:hidden}
+.gt .scene canvas,.league-art svg{display:block;width:100%;height:100%}
+.gt-f .league-art{position:absolute;inset:0;overflow:hidden}

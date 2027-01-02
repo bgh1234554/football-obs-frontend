@@ -138,7 +138,7 @@
     const copy = board.root.cloneNode(true);
     [copy, ...copy.querySelectorAll('[id]')].forEach(node => node.removeAttribute('id'));
     copy.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
-    copy.querySelectorAll('.clock-editor, .clock-hover-controls, .note-inline-editor').forEach(node => node.remove());
+    copy.querySelectorAll('.gt, .clock-editor, .clock-hover-controls, .note-inline-editor').forEach(node => node.remove());
     copy.inert = true;
     Object.assign(copy.style, { zoom: 1, translate: 'none', transform: 'none' });
     box.replaceChildren(copy);
