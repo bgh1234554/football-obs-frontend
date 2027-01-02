@@ -203,11 +203,49 @@ function cannon(t,dir,{ink,outline,bright,cup}){
 // 화면에 보이는 자리의 절반이다. 끝에 붙이는 소품은 이 값을 기준으로 놓는다.
 const span=()=>ctx.canvas.width/ctx.canvas.height*28;
 const halfWidth=()=>Math.max(220,ctx.canvas.width/ctx.canvas.height*28);
-// 수면을 스친 날개가 물결을 밀어내고 그 뒤의 수면 아래에서 글자가 올라온다.
-function seagull(t,dir,{bg,ink,bright,outline,cup}){
+// 상대 로고는 크기가 제각각이라 작은 캔버스에 한 번 옮겨 두고 쓴다. 바로 줄이면 가는 선이 뭉개져 고운 축소를 쓴다.
+const preys=new WeakMap();
+function preyImage(image){
+  if(!preys.has(image)){
+    const layer=document.createElement('canvas'),{naturalWidth:w,naturalHeight:h}=image,size=96/Math.max(w,h);
+    layer.width=Math.round(w*size);layer.height=Math.round(h*size);
+    const g=layer.getContext('2d');g.imageSmoothingQuality='high';
+    g.drawImage(image,0,0,layer.width,layer.height);
+    preys.set(image,layer);
+  }
+  return preys.get(image);
+}
+// 오른쪽을 보는 갈매기. 날갯짓(beat 1은 위, -1은 아래)과 날개를 접은 정도(fold)를 따로 받아 급강하와 비행을 한 그림으로 그린다.
+// 엠블럼의 갈매기는 머리와 부리가 구분되지 않아 로고를 무는 모습이 보이지 않는다. edge는 밝은 바탕에서 두르는 윤곽색이다.
+function gull(beat,fold,edge,open){
+  const mix=(a,b)=>a+(b-a)*fold;
+  const wing=(x,k)=>{
+    const tx=mix(x-15-5*Math.abs(beat),x-36),ty=mix(-10-17*beat*k,-6),ex=mix(x+4,x-12),ey=mix(-13-9*beat*k,-10);
+    const at=(u,a,b,c)=>(1-u)**2*a+2*u*(1-u)*b+u*u*c;
+    const bx=mix(x-8,x-22),by=mix(-1-6*beat*k,-2),root=mix(x-11,x-14);
+    const whole=new Path2D(`M${x+6} -5Q${ex} ${ey} ${tx} ${ty}Q${bx} ${by} ${root} -1Z`);
+    // 날개 끝 검은 깃은 앞뒤 가장자리 곡선의 바깥쪽 일부를 잇는다.
+    const u=.66,tip=new Path2D(`M${at(u,x+6,ex,tx)} ${at(u,-5,ey,ty)}L${tx} ${ty}L${at(1-u,tx,bx,root)} ${at(1-u,ty,by,-1)}Z`);
+    return [whole,tip];
+  };
+  const far=wing(7,.86),near=wing(3,1);
+  const body=new Path2D('M-31 0L-20 -4Q-6 -9 8 -7.5Q13 -12 19 -12Q26 -11.5 26 -5.5Q25 0 17 3Q5 9 -9 6L-20 3L-32 4.5Z');
+  const beak=new Path2D(`M25 -8.5L32 -7.6Q36.5 -7 36 -3Q34 -4.6 31 -4.8L25 -5Z`),jaw=new Path2D(`M24.5 -5.2L31.5 ${-4.6+open}L24.5 -3Z`);
+  if(edge){
+    ctx.strokeStyle=edge;ctx.lineWidth=2.6;ctx.lineJoin='round';
+    for(const shape of [far[0],body,near[0],beak])ctx.stroke(shape);
+  }
+  const fill=(color,shape)=>{ctx.fillStyle=color;ctx.fill(shape)};
+  fill('#9fb3c1',far[0]);fill('#1b2733',far[1]);
+  fill('#e39a12',jaw);fill('#ffffff',body);fill('#ffc12e',beak);
+  disc('#e0452c',32.5,-5.6,.9);disc('#10202d',20.5,-7.6,1.35);
+  fill('#c6d3dc',near[0]);fill('#1b2733',near[1]);
+}
+// 갈매기가 바다로 내리꽂혀 물보라를 일으키고, 그 물결을 따라 글자가 올라온다. 갈매기는 글자 옆에서 상대 팀 로고를 먹이처럼 물고 나온다.
+function seagull(t,dir,{bg,ink,bright,outline,cup,foe}){
   const waves=cup?['#88deff','#207f97','#095265']:bg==='#0054a5'?['#bcf8ff','#0575c9','#003e93']:
     [mixColor(bg,ink,.65),mixColor(bg,ink,.22),mixColor(bg,'#000000',.28)];
-  const half=halfWidth(),edge=rimFor(bg,'#ffffff','#0054a5');
+  const half=halfWidth(),seen=span(),edge=rimFor(bg,'#ffffff','#0054a5');
   group(220-dir*half,0,dir,1,()=>{
     ctx.globalAlpha*=.65*(1-ease(t,.37,.56));
     rect('#033e79',0,33,121,2);
@@ -217,39 +255,44 @@ function seagull(t,dir,{bg,ink,bright,outline,cup}){
     stroke('#07396d',1,86,22,86,11);
     path('#fff3cf','M86 11L94 13 86 15Z');
   });
-  const lift=ease(t,.34,.57);
+  const lift=ease(t,.34,.55);
   word(ink,64-38*lift-3*sin(pi*lift),1,'GOAL',outline);
+  // 뛰어든 자리와 나온 자리. 물속에서 글자 밑을 지나가므로 물고 나온 로고가 글자에 가리지 않는다.
+  const into=-.26*seen,outOf=.62*seen,wet=.31,dry=.44;
+  const climb=1-(1-ramp(t,dry,.62))**2,leave=ramp(t,.62,.84);
+  const x=t<wet?-seen-50+(into+seen+50)*ramp(t,.06,wet)
+    :t<dry?into+(outOf-50-into)*ramp(t,wet,dry):outOf-50+(.13*seen+28)*climb+(.37*seen+87)*leave**2;
+  const dive=ramp(t,.2,wet);
+  const y=t<wet?23-4*sin(pi*ramp(t,.1,.24))+43*dive*dive:t<dry?64+34*sin(pi*ramp(t,wet,dry)):64-37*climb-7*leave+1.2*sin(t*55+1)*climb;
+  const tilt=t<wet?.95*ease(t,.2,.28)-.1*sin(pi*ramp(t,.08,.2)):-.85*(1-ease(t,dry+.03,.6))-.06;
+  group(220+dir*x,y,dir,1,()=>{
+    const caught=t>=dry&&foe?.complete&&foe.naturalWidth;
+    if(caught){
+      // 부리 끝이 로고 윗부분을 물도록 로고를 먼저 그린다. 로고는 좌우가 뒤집히지 않게 세우고, 부리에 매달려 흔들린다.
+      const {width,height}=preyImage(foe),w=21*width/Math.max(width,height),h=w*height/width;
+      group(33*cos(tilt)+6*sin(tilt),33*sin(tilt)-6*cos(tilt),dir,1,()=>{
+        ctx.rotate(dir*(.3*sin(t*38)*(1-.55*climb)));
+        // 로고가 바탕색과 비슷해도 보이도록 흰 테두리만 얇게 두른다.
+        ctx.imageSmoothingQuality='high';
+        rim(preyImage(foe),'#ffffff',.6,-w/2,-1.5,w,h);
+        ctx.drawImage(preyImage(foe),-w/2,-1.5,w,h);
+      });
+    }
+    ctx.rotate(tilt);
+    gull(t<wet?.35+.5*sin(t*40):.15+.85*sin(t*55),t<wet?ease(t,.19,.27):0,edge,caught?1.6:0);
+  });
+  // 새보다 나중에 그린 물결이 물에 잠긴 몸을 가린다.
   for(let k=0;k<3;k++){
     const y=39+5*k+7*lift;
     ctx.beginPath();ctx.moveTo(220-half,60);
     for(let i=220-half;i<=225+half;i+=3)ctx.lineTo(i,y+2.2*sin(i*.063+dir*t*17+k*2)+1.3*sin(i*.11-t*12));
     ctx.lineTo(225+half,60);ctx.fillStyle=waves[k];ctx.fill();
   }
-  const p=ramp(t,.06,.69),x=220+dir*(p*(100+2*half)-half-44);
-  const y=17+17*Math.exp(-((p-.435)**2)/.027)+6*sin(p*5);
-  for(let i=0;i<27;i++){
-    const u=ramp(t,.29+noise(i)*.09,.56+noise(i)*.12);
-    if(u>0&&u<1)disc(edge?waves[0]:'#ceffff',220+dir*((noise(i+7)-.5)*(64+u*302)),45-4*u*(1-u)*(6+noise(i+2)*33),1.8*(1-u)+.25);
+  // 들어갈 때와 나올 때 각각 물이 튄다. 나온 뒤에는 로고에서 물방울이 떨어진다.
+  for(const [at,start,count,wide] of [[into,wet-.02,26,58],[outOf-34,dry+.005,24,46]])for(let i=0;i<count;i++){
+    const u=ramp(t,start+noise(i)*.03,start+.13+noise(i)*.07);
+    if(u>0&&u<1)disc(edge?waves[0]:'#ceffff',220+dir*(at+(noise(i+7)-.5)*(12+wide*u*2)),43-4*u*(1-u)*(10+noise(i+2)*30),2*(1-u)+.3);
   }
-  group(x,y,dir,1,()=>{
-    ctx.rotate(.28*cos(p*pi*2.3-1.3));
-    if(motifs.bird){
-      ctx.rotate(.14*sin(t*23));
-      // 흰 새가 밝은 하늘에 묻히면 구단의 파랑으로 윤곽을 두른다.
-      rim(motifs.bird,edge,1.3,-45,-12,90,23);
-      if(bright&&!edge){ctx.shadowColor='#07396d';ctx.shadowBlur=5;ctx.shadowOffsetY=2}
-      ctx.drawImage(motifs.bird,-45,-12,90,23);
-      return;
-    }
-    const f=sin(p*13+.6);
-    group(0,-2,1,.55+f*.4,()=>path('#b4d8e9','M-6 1Q5 -26 30 -27Q13 -21 6 2Z'));
-    path('#fffefa','M-31 -5L-19 -4Q-7 -9 8 -5Q16 -14 23 -5L23 -2Q12 -1 7 3Q-5 8 -19 0L-32 0Z');
-    path('#ffbb3f','M22 -6L32 -2 22 -2Z');disc('#082949',18,-6,1.3);
-    group(0,-2,1,.1+f*.9,()=>{
-      path('#f5fdff','M9 2Q-3 -24 -18 -22L-45 -15 -33 -13 -37 -10 -17 -12 -6 3Z');
-      path('#173d60','M-45 -15L-24 -20 -30 -14 -24 -14 -37 -10 -33 -13Z');
-    });
-  });
 }
 
 // D는 관중의 첫 파도가 끝나는 박자에 머플러를 들어 올린다. 좌우가 바뀌어도 글자와 문양은 정방향을 유지한다.
@@ -738,6 +781,6 @@ export function drawScene(view,time,ms,swap){
   const unit=canvas.height/56;
   ctx.setTransform(unit,0,0,unit,canvas.width/2-220*unit,0);
   ctx.globalAlpha=ease(time,450,570);
-  view.scene(.1+.74*ramp(time,450,ms-380),swap?-1:1,view.colors);
+  view.scene(.1+.74*ramp(time,450,ms-380),swap?-1:1,{...view.colors,foe:view.foe});
   ctx.globalAlpha=1;
 }

@@ -168,7 +168,7 @@ export const clubs=[
   {id:51,name:'브라이튼',league:39,opponent:52,opponentColors:['#ffffff','#1b458f'],cups:[848],scenes:[
     ['seagull','갈매기의 비행',
       '크리스털 팰리스 팬들이 ‘이글스’를 외치자 브라이튼 팬들은 ‘시걸스’로 응수했습니다. 그 구호 속 갈매기를 부두 위에 띄웠습니다.',
-      '부두 위를 날던 갈매기가 수면을 스치면 물결을 따라 GOAL이 떠오릅니다.',
+      '부두 위를 날던 갈매기가 바다로 내리꽂히면 물결을 따라 GOAL이 떠오릅니다. 갈매기는 상대 팀 로고를 먹이처럼 물고 나와 날아갑니다. 로고를 사냥하는 모습은 창작입니다.',
       [refs.seagulls]]
   ]},
   {id:49,name:'첼시',league:39,opponent:36,scenes:[

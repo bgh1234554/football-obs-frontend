@@ -244,7 +244,10 @@ function mount(board,first,theme,key,swap,ms,scores,calm,width){
 
     // 색을 변경해도 레이아웃, 엠블럼, 캔버스, 전환 애니메이션과 재생 위치는 그대로 둔다.
     const motif=fill.querySelector('.league-art>div');
-    const view={scene,canvas,masks,layer,fonts,colors:palette,ink:canvas.getContext('2d')};
+    // 상대 팀 로고를 쓰는 장면(브라이튼)에 넘긴다. 캔버스를 파일로 저장할 수 있게 CORS로 받고, 받지 못하면 장면은 로고 없이 그린다.
+    const rival=part(board,swap?'homeLogo':'awayLogo').src,foe=new Image();
+    foe.crossOrigin='anonymous';if(rival)foe.src=rival;
+    const view={scene,canvas,masks,layer,fonts,colors:palette,foe,ink:canvas.getContext('2d')};
     view.recolor=(bg,ink,number=ink)=>{
       if(europe){
         layer.style.setProperty('--goal-stripe',bg);
