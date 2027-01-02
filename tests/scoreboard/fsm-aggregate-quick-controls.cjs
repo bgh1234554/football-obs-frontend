@@ -30,12 +30,16 @@ const { openPage, settle } = require('../helpers');
       assert.equal(await panel.isVisible(), true, `${theme}: opens on score click`);
       // 배율 레이어(will-change: transform)는 축소 이미지로 그려 글씨가 번지므로 메뉴는 그 밖에 띄운다.
       assert.equal(await panel.evaluate(node => document.getElementById('boardStageInner').contains(node)), false, `${theme}: menu outside scaled board layer`);
-      const sound = panel.getByRole('checkbox', { name: '점수·득점자 알림음' });
-      await sound.locator('..').click();
-      assert.equal(await page.evaluate(() => getSetting('boardFlashSound')), 'on');
-      assert.equal(await page.locator('#settingsBackdrop [data-settings-cat="boardFlashSound"]').isChecked(), true);
-      await page.evaluate(() => setSetting('boardFlashSound', 'off'));
-      assert.equal(await sound.isChecked(), false);
+      // 메뉴 아래쪽 스위치는 설정창과 양방향으로 맞춘다.
+      for (const [category, name] of [['goalScene', '골 애니메이션'], ['boardFlashSound', '점수·득점자 알림음']]) {
+        const option = panel.getByRole('checkbox', { name });
+        const before = await option.isChecked();
+        await option.locator('..').click();
+        assert.equal(await page.evaluate(key => getSetting(key), category), before ? 'off' : 'on');
+        assert.equal(await page.locator(`#settingsBackdrop [data-settings-cat="${category}"]`).isChecked(), !before);
+        await page.evaluate(([key, value]) => setSetting(key, value), [category, before ? 'on' : 'off']);
+        assert.equal(await option.isChecked(), before);
+      }
       const scoreRange = panel.locator('[data-scale-key="boardScale"] input');
       await scoreRange.fill('90');
       await settle(page);
