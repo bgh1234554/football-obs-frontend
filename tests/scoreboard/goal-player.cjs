@@ -25,7 +25,7 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
     const read = (index = 0) => page.evaluate(index => {
       const board = boards[index], text = part => boardPartIn(board.root, part).textContent;
       return { home: text('homeScore'), away: text('awayScore'), total: text('totalScoreLeft'), state: board.state.homeScore,
-        scenes: board.root.querySelectorAll('.gt').length, flash: !!board.root.querySelector('.score.flash-update, [data-fsm-part$="Score"].flash-update'),
+        scenes: board.root.querySelectorAll('.gt').length, flash: board.root.matches('.flash-update') || !!board.root.querySelector('.score.flash-update, [data-fsm-part$="Score"].flash-update'),
         busy: goalPlayer.busy(board) };
     }, index);
     const playing = (index = 0) => page.waitForFunction(index => boards[index].root.querySelector('.gt'), index, { polling: 50 });
@@ -110,6 +110,55 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
     }
     await page.clock.runFor(4000);
     assert.deepEqual([(await read(0)).home, (await read(1)).away, (await read(0)).busy, (await read(1)).busy], ['1', '1', false, false]);
+
+    // 같이보기에서 점수판을 끄면 하단의 그 경기 이벤트 칸에서 재생한다. 두 경기에서 함께 들어가면 차례로 나온다.
+    const panel = () => page.evaluate(() => {
+      const host = document.querySelector('.gt-panel'), content = document.getElementById('wt-content');
+      const rect = node => node.getBoundingClientRect(), band = host && rect(host.querySelector('.gt')), box = rect(content);
+      return { mode: content.dataset.mode, other: content.dataset.other || '', shown: !!host, board: !!document.querySelector('#boardStageWrap .gt'),
+        fits: !!band && Math.abs(band.width - box.width) < 2 && Math.abs(band.top + band.bottom - box.top - box.bottom) < 4 && band.height <= box.height + 2 };
+    });
+    const inPanel = () => page.waitForSelector('.gt-panel .gt', { state: 'attached' });
+    await page.evaluate(() => {
+      activatePage('watch');
+      applySelectedFixturePanels(_lastFixtureData, buildEffectiveFixtureData(_lastFixtureData), { isNewFixture: true });
+    });
+    await page.clock.runFor(300);
+    for (const height of [950, 1080]) {
+      await page.setViewportSize({ width: 1920, height });
+      await page.clock.runFor(300);
+      await load(0); await load(1);
+      await respond({ homeScore: 1 }, 0);
+      await respond({ awayScore: 1 }, 1);
+      await inPanel();
+      await page.clock.runFor(1500);
+      assert.deepEqual(await panel(), { mode: 'events', other: '', shown: true, board: false, fits: true }, `${height}: 선택된 경기`);
+      await page.clock.runFor(2300);
+      assert.equal((await panel()).shown, false, '이벤트를 이어서 보여 준다');
+      assert.equal((await panel()).mode, 'events');
+      await page.clock.runFor(5300);
+      await inPanel();
+      await page.clock.runFor(1500);
+      assert.deepEqual(await panel(), { mode: 'events', other: '2', shown: true, board: false, fits: true }, `${height}: 다른 경기`);
+      await page.clock.runFor(8000);
+      assert.deepEqual([(await read(0)).busy, (await read(1)).busy, (await panel()).shown], [false, false, false]);
+    }
+    // 패널 전환을 멈춘 채 다른 패널을 보고 있으면 옮기지 않는다. 재생 중 점수판을 켜면 바로 치운다.
+    await page.evaluate(() => { document.querySelector('.wt-panel-pause').click(); });
+    await page.evaluate(() => { while (document.getElementById('wt-content').dataset.mode === 'events') document.getElementById('wt-choose').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); });
+    await load(0);
+    await respond({ homeScore: 1 });
+    assert.equal((await read()).busy, false);
+    await page.evaluate(() => { document.querySelector('.wt-panel-pause').click(); });
+    await load(0);
+    await respond({ homeScore: 1 });
+    await inPanel();
+    await page.evaluate(() => setSetting('watchBoard', 'on'));
+    await page.clock.runFor(200);
+    assert.deepEqual([(await read()).busy, (await panel()).shown, (await read()).home], [false, false, '1']);
+    await page.evaluate(() => { setSetting('watchBoard', 'off'); activatePage('main-big'); });
+    await page.setViewportSize({ width: 1920, height: 950 });
+    await page.clock.runFor(1000);
 
     // 6. 설정을 끄거나 점수가 줄었거나 장면을 받지 못하면 예전처럼 숫자를 깜빡인다.
     await page.evaluate(() => setSetting('goalScene', 'off'));

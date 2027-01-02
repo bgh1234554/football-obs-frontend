@@ -1254,12 +1254,13 @@ const assert = require('node:assert/strict');
     await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
     assert.deepEqual([(await others()).selected,(await others()).events],[1,1]);
     // 마우스를 패널 버튼 위에 둔 채로도 목록이 저절로 열려 표시를 끊지 않는다.
+    // 골이면 골 애니메이션이 끝난 뒤부터 이벤트를 보여 주는 시간을 센다.
     // 자동 전환 대상에서 빼도 새 이벤트가 나온 경기는 잠시 보여 주고 원래 패널로 돌아간다.
     await set('watchShow_others','off');
-    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:13000});
     await p.evaluate(()=>{multiEvents[703].push({...multiEvents[701][0],elapsed:62,playerId:10});boards[2].poll.refreshUntil=0;syncForceRefreshButtons();document.querySelector('.board-row-refresh[data-board-id="3"]').click();});
     await p.waitForFunction(()=>document.querySelector('.wt-other-card:not([hidden]) .wt-match-row[aria-current]')?.dataset.board==='3');
-    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:8000});
+    await p.waitForFunction(()=>document.querySelector('.wt-other-card').hidden,null,{timeout:13000});
     await set('watchShow_others','on');
     // 끄면 점수 목록이 사라지고, 하단 메뉴에는 점수판이 한 줄로 놓인다.
     await set('watchAuto','off');

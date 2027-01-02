@@ -83,21 +83,26 @@ function hasTeamFill(node,board,bg){
   }
   return false;
 }
-function mount(board,first,theme,key,swap,ms,scores,calm){
+// 장면이 덮는 막대의 자리. 방송 화면은 점수판 배율과 화면 배율이 함께 걸려, 화면에서 잰 값을 점수판 안의 단위로 바꿔 쓴다.
+function bandOf(board,side){
+  const r=board.getBoundingClientRect();
+  const k=Math.abs(r.width-board.offsetWidth)<1?1:r.width/board.offsetWidth;
+  const bounds=name=>{
+    const q=part(board,name).getBoundingClientRect();
+    return {left:q.left/k,top:q.top/k,right:q.right/k,bottom:q.bottom/k,width:q.width/k};
+  };
+  const a=bounds('team-logo-left'),b=bounds('team-logo-right'),c=bounds(side+'Card');
+  const x=Math.min(a.left,bounds('homeCard').left),y=Math.min(a.top,c.top);
+  return {r,k,a,b,x,y,w:Math.max(b.right,bounds('awayCard').right)-x,h:Math.max(a.bottom,c.bottom)-y};
+}
+function mount(board,first,theme,key,swap,ms,scores,calm,width){
     const logo=part(board,swap?'awayLogo':'homeLogo');
     const side=swap?'away':'home',dir=swap?-1:1;
     const label=part(board,side+'Name').querySelector('.text'),style=getComputedStyle(label);
-    // 방송 화면은 점수판 배율과 화면 배율이 함께 걸린다. 화면에서 잰 값을 점수판 안의 단위로 바꿔 쓴다.
-    const r=board.getBoundingClientRect();
-    const k=Math.abs(r.width-board.offsetWidth)<1?1:r.width/board.offsetWidth;
-    const bounds=name=>{
-      const q=part(board,name).getBoundingClientRect();
-      return {left:q.left/k,top:q.top/k,right:q.right/k,bottom:q.bottom/k,width:q.width/k};
-    };
-    const a=bounds('team-logo-left'),b=bounds('team-logo-right'),c=bounds(side+'Card');
+    const bar=bandOf(board,side),{r,k,a,b,y,h}=bar;
     const own=swap?b:a;
-    const x=Math.min(a.left,bounds('homeCard').left),y=Math.min(a.top,c.top);
-    const w=Math.max(b.right,bounds('awayCard').right)-x,h=Math.max(a.bottom,c.bottom)-y;
+    // width를 주면 점수판 가운데를 기준으로 그 너비만큼 펼친다.
+    const w=width||bar.w,x=bar.x+(bar.w-w)/2;
     const lw=Math.min(own.width,110),space=(w-lw)/2;
     const layer=document.createElement('div');layer.className='gt ga';layer.dataset.scene=key;
     const left=getComputedStyle(part(board,'team-logo-left')),right=getComputedStyle(part(board,'team-logo-right'));
@@ -264,12 +269,12 @@ export function prepareMotifs(id,image){
  * @param {HTMLElement} board data-fsm-part="board" 요소
  * @param {{id,bg,ink,baseColor,name,names,tile}} team names는 앞에서부터 칸에 들어가는 이름을 쓴다. tile은 점수판 로고 대신 보여 줄 이미지다
  * @param {{theme:string,key:string,swap:boolean,ms:number,calm?:boolean,scores:{show:(after:boolean)=>void}}} options
- *   swap은 원정 득점, scores.show는 점수 글자를 득점 전후 값으로 바꾸는 함수, calm은 움직임을 줄인 재생이다.
+ *   width는 점수판보다 넓게 펼칠 막대 너비다. swap은 원정 득점, scores.show는 점수 글자를 득점 전후 값으로 바꾸는 함수, calm은 움직임을 줄인 재생이다.
  */
-export function createGoal(board,team,{theme,key,swap,ms,scores,calm=false}){
+export function createGoal(board,team,{theme,key,swap,ms,scores,calm=false,width}){
   // 공통 장면은 구단 기본색이 따로 없고 경기 색으로 그린다.
   if(key==='centerCircle')team={...team,baseColor:team.bg};
-  const view=mount(board,team,theme,key,swap,ms,scores,calm);
+  const view=mount(board,team,theme,key,swap,ms,scores,calm,width);
   // 움직임을 줄일 때는 띠와 장면을 완성된 상태로 두고 전체를 짧게 나타냈다가 지운다.
   const still=ms*.72;
   return {
@@ -283,6 +288,41 @@ export function createGoal(board,team,{theme,key,swap,ms,scores,calm=false}){
       view.masks.forEach(animation=>animation.cancel());
       view.layer.remove();
     }
+  };
+}
+
+/**
+ * 점수판이 보이지 않을 때 host 칸 안에 장면만 재생한다. 점수판을 복제해 같은 CSS로 그리고, 복제본 자체는 숨긴다.
+ * 막대는 칸 너비에 맞춰 키우고 세로 가운데에 둔다. 그 높이가 칸보다 크면 칸 전체를 채운다.
+ * @param {HTMLElement} board 원래 점수판. 숨어 있어도 된다
+ * @param {HTMLElement} host 크기가 정해진 칸. 뒤쪽은 어둡게 덮는다
+ */
+export function createPanelGoal(board,host,team,options){
+  const shade=document.createElement('div'),copy=board.cloneNode(true);
+  shade.className='gt-shade';
+  copy.classList.add('gt-copy');
+  for(const node of [copy,...copy.querySelectorAll('[id]')])node.removeAttribute('id');
+  copy.querySelectorAll('.gt').forEach(node=>node.remove());
+  host.append(shade,copy);
+  let goal;
+  const stop=()=>{goal?.stop();shade.remove();copy.remove()};
+  try{
+    const side=options.swap?'away':'home',{w,h}=bandOf(copy,side);
+    const zoom=Math.min(host.clientWidth/w,host.clientHeight/h);
+    copy.style.zoom=zoom;
+    // 배율을 바꾼 뒤의 자리로 가운데를 맞춘다. 화면 배율(body zoom)이 걸려 있어도 칸과의 차이로 잰다.
+    const band=bandOf(copy,side),box=host.getBoundingClientRect(),{k}=band;
+    copy.style.left=(box.left+box.right)/2/k-(band.x+band.w/2)+'px';
+    copy.style.top=(box.top+box.bottom)/2/k-(band.y+band.h/2)+'px';
+    goal=createGoal(copy,team,{...options,width:box.width/k});
+    if(band.h*k>=box.height-1)copy.querySelector('.gt').style.borderRadius=0; // 칸을 모두 채우면 모서리에 틈이 보이지 않게 한다
+  }catch(error){stop();throw error}
+  return {
+    render(time){
+      shade.style.opacity=Math.min(1,time/200,(options.ms-time)/380);
+      goal.render(time);
+    },
+    stop
   };
 }
 

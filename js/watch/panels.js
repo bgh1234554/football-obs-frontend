@@ -75,13 +75,47 @@
     return list[list.indexOf(viewedOther())+1] || null;
   }
   function endHold() { hold=false; holdQueue=[]; }
+  /** 지금 하단에 이벤트를 보여 주는 경기. 'events'(선택된 경기), 점수판 번호, 다른 패널이면 null이다. */
+  const shownKey = () => !v.active() || !drawer.hidden || content.dataset.mode!=='events' ? null
+    : content.dataset.other ? Number(content.dataset.other) : 'events';
+  const goalKey = board => board===selectedBoard() ? 'events' : board.id;
+  const goalPlaying = () => boards.some(board => goalKey(board)===shownKey() && window.goalPlayer?.busy(board));
+  /**
+   * 점수판을 껐을 때 골 애니메이션을 재생할 자리(js/core/goal-player.js). 그 경기의 이벤트 패널을 연 뒤 그 위에 겹친다.
+   * 자동 전환을 멈췄거나 꺼 두었으면 패널을 옮기지 않으므로, 이미 그 경기의 이벤트를 보고 있을 때만 재생한다.
+   */
+  window.watchGoals = {
+    available: board => v.active() && !!v.box && !document.body.classList.contains('watch-board') && !board.state.manualMode
+      && (board===selectedBoard() ? !v.manualRoster() && !!current()?.matchInfo : v.others.list().includes(board) && v.others.isFixture(board))
+      && (running() || shownKey()===goalKey(board)),
+    request(board) { if (running() && hold!==goalKey(board)) startHold(goalKey(board)); },
+    shows: board => window.watchGoals.available(board) && shownKey()===goalKey(board),
+    /** 앞선 경기의 표시가 끝나기를 기다리는 중인지. */
+    waiting: board => holdQueue.includes(goalKey(board)),
+    /** @returns {HTMLElement} 이벤트 칸과 같은 자리에 겹친 빈 칸 */
+    open() {
+      const host = document.createElement('div');
+      host.className = 'gt-panel';
+      host.setAttribute('aria-hidden','true');
+      bottom.append(host);
+      window.watchGoals.place(host);
+      return host;
+    },
+    /** 칸을 이벤트 목록 자리에 맞춘다. @returns {string} 크기가 바뀌었는지 비교할 값 */
+    place(host) {
+      const box = [content.offsetLeft,content.offsetTop,content.offsetWidth,content.offsetHeight];
+      ['left','top','width','height'].forEach((side,i) => host.style[side]=box[i]+'px');
+      return box.join();
+    },
+  };
   /**
    * 새 이벤트가 들어온 경기를 잠시 보여 준다. 선택된 경기는 바로 보여 주고, 다른 경기는 앞선 표시가 끝난 뒤 이어서 보여 준다.
    * @param {'events'|number} key 'events' 또는 점수판 번호
    */
   function startHold(key) {
     if (hold && hold!==key) {
-      if (key!=='events') { if (!holdQueue.includes(key)) holdQueue.push(key); return; }
+      // 골 애니메이션이 나오는 중이면 이 경기의 새 이벤트도 그 장면이 끝난 뒤에 보여 준다.
+      if (key!=='events' || goalPlaying()) { if (!holdQueue.includes(key)) holdQueue.push(key); return; }
       holdQueue.unshift(hold);
     }
     hold=key;
@@ -1061,7 +1095,8 @@
   function schedule() {
     stopScroll();
     clearTimeout(timer);
-    if (!paging()) return;
+    // 골 애니메이션이 끝나면(goal:end) 그때부터 이벤트를 보여 주는 시간을 센다.
+    if (!paging() || goalPlaying()) return;
     const scrollTime = borrowed && mode!=='hth' && !hold ? scrollLists() : 0;
     timer = setTimeout(() => {
       if (!paging()) return;
@@ -1267,6 +1302,7 @@
       if (shown && viewedOther(Number(shown))?.id !== Number(shown)) draw(); else syncOthers();
     });
   };
+  document.addEventListener('goal:end',() => { if (v.active()) schedule(); });
   page.addEventListener('watch:layout',update);
   // 하단 선발의 팀 전환 버튼은 lineup.js가 직접 다시 그린다. 페이지 이름만 맞춘다.
   page.addEventListener('watch:bottom-page',syncPagePause);

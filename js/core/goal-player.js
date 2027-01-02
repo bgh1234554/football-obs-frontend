@@ -11,6 +11,9 @@
  *  3. 장면 모듈과 엠블럼을 기다렸다가 재생한다. 늦거나 오류가 나면 새 점수를 보여 주고 숫자를 깜빡인다.
  *  4. 대기열이 비면 goal:end를 보내 미뤄 둔 이벤트 알림을 띄우게 한다(event-spotlight.js).
  *
+ * 같이보기에서 점수판을 꺼 두었으면 하단의 이벤트 칸(다른 경기는 타구장 소식)에서 재생한다. 그 경기의 차례가 될 때까지
+ * 기다리며, 자리는 js/watch/panels.js watchGoals가 정한다.
+ *
  * 득점 취소로 점수가 줄거나 테마, 탭, 설정이 바뀌면 바로 끝내고 지금 점수를 보여 준다.
  */
 (() => {
@@ -60,6 +63,8 @@
 
   const enabled = () => typeof getSetting === 'function' && getSetting('goalScene') === 'on';
   const visible = board => !document.hidden && stagedBoards().includes(board) && !!boardPartIn(board.root, 'board')?.offsetWidth;
+  /** 점수판이나 같이보기 하단 칸 중 한 곳에서 재생할 수 있는지. */
+  const playable = board => visible(board) || (!document.hidden && !!window.watchGoals?.available(board));
 
   // ━━━ [점수 표시] ━━━
 
@@ -106,36 +111,46 @@
 
   function start(board, goal, { tools, key, club }) {
     const root = boardPartIn(board.root, 'board');
-    const { side } = goal, theme = board.theme.current;
+    const { side } = goal, theme = board.theme.current, inPanel = !visible(board);
+    let host = null;
     const team = teamOf(board, side, key, club, tools);
     const show = after => hold(board, after);
     const create = () => {
-      goal.width = 0;
-      goal.scene = tools.createGoal(root, team, { theme, key, swap: side === 'away', ms: MS, calm: calm.matches, scores: { show } });
+      goal.size = '';
+      const options = { theme, key, swap: side === 'away', ms: MS, calm: calm.matches, scores: { show } };
+      if (inPanel) { host = window.watchGoals.open(); goal.host = host; }
+      goal.scene = inPanel ? tools.createPanelGoal(root, host, team, options) : tools.createGoal(root, team, options);
     };
+    const sizeNow = () => inPanel ? window.watchGoals.place(host) : String(root.offsetWidth);
     create();
     const begun = performance.now();
     const tick = now => {
       try {
         // 득점 취소, 테마 변경, 점수판 숨김이면 더 보여 주지 않는다.
-        if (board.state[`${side}Score`] < goal.to || board.theme.current !== theme || board.theme.pendingLink || !visible(board)) return stop(board);
+        if (board.state[`${side}Score`] < goal.to || board.theme.current !== theme || board.theme.pendingLink
+          || (inPanel ? visible(board) || !window.watchGoals.shows(board) : !visible(board))) return stop(board);
         const time = Math.max(0, now - begun);
         if (time >= MS) return finish(board, goal);
-        // 이름이나 점수 자릿수가 바뀌어 점수판 폭이 달라지면 같은 시각에서 다시 배치한다.
-        if (goal.width && goal.width !== root.offsetWidth) { goal.scene.stop(); create(); }
+        // 이름이나 점수 자릿수가 바뀌어 점수판 폭이 달라지거나 하단 칸의 크기가 바뀌면 같은 시각에서 다시 배치한다.
+        if (goal.size && goal.size !== sizeNow()) { clearScene(goal); create(); }
         goal.scene.render(time);
-        goal.width = root.offsetWidth;
+        goal.size = sizeNow();
         goal.frame = requestAnimationFrame(tick);
       } catch (error) { fail(board, goal, error); }
     };
     tick(begun);
   }
 
+  function clearScene(goal) {
+    goal.scene?.stop();
+    goal.host?.remove();
+    goal.scene = goal.host = null;
+  }
+
   function clear(goal) {
     goal.done = true;
     cancelAnimationFrame(goal.frame);
-    goal.scene?.stop();
-    goal.scene = null;
+    clearScene(goal);
   }
 
   function finish(board, goal) {
@@ -167,9 +182,22 @@
     const late = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('장면 준비 시간 초과')), LOAD_MS); });
     Promise.race([loadScene(goal.teamId), late]).then(scene => {
       if (goal.done) return;
-      if (!visible(board) || board.state[`${goal.side}Score`] < goal.to) stop(board);
-      else start(board, goal, scene);
+      if (!playable(board) || board.state[`${goal.side}Score`] < goal.to) stop(board);
+      else if (visible(board)) start(board, goal, scene);
+      else waitForPanel(board, goal, scene);
     }).catch(error => { if (!goal.done) fail(board, goal, error); }).finally(() => clearTimeout(timer));
+  }
+
+  /** 하단 칸이 이 경기의 이벤트를 보여 줄 때까지 기다렸다가 재생한다. 앞선 경기의 표시가 끝나야 차례가 온다. */
+  function waitForPanel(board, goal, scene) {
+    window.watchGoals.request(board);
+    const check = () => {
+      if (goal.done) return;
+      if (visible(board) || window.watchGoals.shows(board)) { start(board, goal, scene); return; }
+      if (!playable(board) || !window.watchGoals.waiting(board) || board.state[`${goal.side}Score`] < goal.to) { stop(board); return; }
+      goal.frame = requestAnimationFrame(check);
+    };
+    check();
   }
 
   function add(board, goals) {
@@ -205,7 +233,7 @@
     scored(side, before, after, { manual = false } = {}) {
       const board = currentBoard();
       const count = Number(after) - Number(before);
-      if (!(count > 0 && count <= MAX_GOALS) || !enabled() || !visible(board)) return false;
+      if (!(count > 0 && count <= MAX_GOALS) || !enabled() || !playable(board)) return false;
       const waiting = manual && plays.get(board)?.findLast(goal => goal.side === side);
       if (waiting) {
         const revealed = board.goalHold?.[side] === waiting.to;
@@ -217,13 +245,13 @@
       const teamId = manual ? 0 : teamIdOf(board, side);
       add(board, Array.from({ length: manual ? 1 : count }, (_, index) =>
         ({ side, teamId, from: before + index, to: manual ? after : before + index + 1 })));
-      if (!manual) window.notificationSounds?.score(board.el[`${side}Score`]);
+      if (!manual && visible(board)) window.notificationSounds?.score(board.el[`${side}Score`]);
       return true;
     },
     /** 표시 테스트용. 점수를 바꾸지 않고 공통 장면을 보여 준다. 설정이 꺼져 있어도 재생한다. */
     preview(side) {
       const board = currentBoard(), score = state[`${side}Score`];
-      if (visible(board)) add(board, [{ side, teamId: 0, from: score, to: score }]);
+      if (playable(board)) add(board, [{ side, teamId: 0, from: score, to: score }]);
     },
     /** 이 점수판 경기의 전용 장면을 미리 받아 두어 골이 들어가면 바로 재생한다. */
     prepare() {

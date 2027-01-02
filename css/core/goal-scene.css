@@ -8,3 +8,10 @@
 .gt .scene{overflow:hidden}
 .gt .scene canvas,.league-art svg{display:block;width:100%;height:100%}
 .gt-f .league-art{position:absolute;inset:0;overflow:hidden}
+/* 같이보기에서 점수판을 껐을 때 하단 이벤트 칸에서 재생하는 자리(animation.js createPanelGoal). 복제한 점수판은 숨기고 장면만 보인다. */
+.gt-panel{position:absolute;z-index:3;overflow:hidden;pointer-events:none}
+.gt-shade{position:absolute;inset:0;background:rgba(0,0,0,.72)}
+.gt-panel .gt-copy{position:absolute;left:0;top:0;margin:0;overflow:visible!important;visibility:hidden!important}
+.gt-panel .gt-copy *{transition:none!important}
+.gt-panel .gt-copy :not(.gt,.gt *){visibility:hidden!important}
+.gt-panel .gt{visibility:visible}
