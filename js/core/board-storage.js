@@ -44,7 +44,7 @@
   function boardOnlyState(source){
     const result = {};
     Object.keys(source).forEach(key => {
-      if (!['boardId', 'tab', 'fromPopout'].includes(key) && !SHARED_BOARD_STATE_KEYS.includes(key)) result[key] = source[key];
+      if (!['boardId', 'fixtureId', 'tab', 'fromPopout'].includes(key) && !SHARED_BOARD_STATE_KEYS.includes(key)) result[key] = source[key];
     });
     if (source.colors && typeof source.colors === 'object') {
       result.colors = Object.fromEntries(Object.entries(source.colors).filter(([key]) => !SHARED_BOARD_COLOR_KEYS.includes(key)));

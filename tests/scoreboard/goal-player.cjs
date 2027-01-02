@@ -108,6 +108,24 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
       }, index);
       assert(gap <= 1.5, `점수판 ${index + 1}을 덮지 못함: ${gap}`);
     }
+    // 첫 득점자나 퇴장 선수가 나타나 점수판 자리가 밀려도 점수판 전체를 깜빡이지 않고 득점자 박스만 깜빡인다.
+    await page.evaluate(() => { [...boards].forEach(goalPlayer.stop); state.noteEnabled = boards[1].state.noteEnabled = true; });
+    await load(1);
+    for (const goal of [true, false]) {
+    const moved = await page.evaluate(goal => withBoard(boards[1], () => {
+      goalPlayer.stop(boards[1]);
+      const { root, el: nodes } = boards[1];
+      state.notes = { home: '', away: '' };
+      render(); syncBoardPosition(); _flashSnapshot = scoreFlashSnapshot();
+      root.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
+      const before = root.style.translate;
+      if (goal) state.awayScore += 1;
+      state.notes = { home: '', away: "90' 긴 이름의 첫 번째 득점자" };
+      render(); syncBoardPosition(); maybeTriggerFixtureFlash(); syncBoardPosition();
+      return { moved: root.style.translate !== before, busy: goalPlayer.busy(boards[1]), whole: root.classList.contains('flash-update'), note: nodes.awayNoteSide.classList.contains('flash-update') };
+    }), goal);
+    assert.deepEqual(moved, { moved: true, busy: goal, whole: false, note: true });
+    }
     await page.clock.runFor(4000);
     assert.deepEqual([(await read(0)).home, (await read(1)).away, (await read(0)).busy, (await read(1)).busy], ['1', '1', false, false]);
 

@@ -171,8 +171,29 @@ function receiveBoardRenumber(newValue) {
 }
 
 /**
+ * 선택을 따라가는 별도 창이 메인 창의 지금 경기를 알게 한다. 창을 연 뒤 메인 창이 경기를 바꿨는데 이전 응답을
+ * 계속 들고 있으면 색 변경·초기화와 이름 설정이 이전 경기 기준으로 저장된다.
+ */
+function syncPopoutFixture() {
+  if (!POPOUT_FOLLOW_SELECTION.includes(window.__POPOUT_PARAMS__?.popout)) return;
+  try {
+    const source = window.opener && !window.opener.closed ? window.opener.selectedBoard?.() : null;
+    if (!source || source.id !== boards[0].id || boardFixtureId(source) === boardFixtureId(boards[0])) return;
+    boards[0].poll.data = JSON.parse(JSON.stringify(source.poll.data));
+    boards[0].poll.cacheId = source.poll.cacheId;
+  } catch {}
+}
+
+/** 저장값에서 모든 경기가 같이 쓰는 설정만 남긴다. 창마다 다른 배율은 뺀다. */
+function sharedScoreboardValues(saved) {
+  const pick = (source, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(source || {}, key)).map(key => [key, source[key]]));
+  return { ...pick(saved, SHARED_BOARD_STATE_KEYS.filter(key => !key.startsWith('boardScale'))), colors: pick(saved.colors, SHARED_BOARD_COLOR_KEYS) };
+}
+
+/**
  * SKEY storage 이벤트를 저장값에 적힌 점수판(boardId)으로 보낸다. 별도 창이 고치는 사이 메인 창에서
  * 선택을 바꿔도 다른 점수판을 덮지 않는다. boardId가 없는 값(이전 버전 탭)은 선택된 점수판으로 본다.
+ * 보낸 창이 다른 경기를 보고 있으면 팀 컬러나 테마가 섞이지 않게 공통 설정만 받는다.
  * 점수판이 여러 개면 탭마다 목록과 번호가 달라 다른 탭이 적은 번호는 이 탭의 다른 경기일 수 있으므로 무시한다.
  */
 function receiveScoreboardStorage(newValue) {
@@ -182,25 +203,23 @@ function receiveScoreboardStorage(newValue) {
   if ((saved.tab ?? null) !== currentBoardsTab() && Math.max(boards.length, readSavedBoards().length) > 1) return;
   const boardId = saved.boardId ?? selectedBoard().id;
   const board = boards.find(item => item.id === boardId);
+  if (!saved.fromPopout) syncPopoutFixture();
+  const sameFixture = board && (saved.fixtureId ?? null) === boardFixtureId(board);
+  const received = sameFixture ? newValue : JSON.stringify(sharedScoreboardValues(saved));
   if (window.__POPOUT_MODE__) {
-    if (board) syncScoreboardStateFromStorage(newValue);
+    if (board) syncScoreboardStateFromStorage(received);
     else {
       // 특정 경기 편집창은 선택을 따라가지 않아도 다음 저장에서 공통 설정을 되돌리지 않아야 한다.
       // 창마다 다른 미리보기 배율은 같은 점수판의 저장 이벤트와 마찬가지로 유지한다.
-      for (const key of SHARED_BOARD_STATE_KEYS) {
-        if (!key.startsWith('boardScale') && Object.hasOwn(saved, key)) state[key] = saved[key];
-      }
-      for (const key of SHARED_BOARD_COLOR_KEYS) {
-        if (Object.hasOwn(saved.colors || {}, key)) state.colors[key] = saved.colors[key];
-      }
+      Object.assign(state, sharedScoreboardValues(saved)); // colors는 키 단위로 합쳐진다
       if (!saved.fromPopout) popoutFollowSelection(boardId);
     }
     return;
   }
-  if (board) withBoard(board, () => syncScoreboardStateFromStorage(newValue));
-  // 별도 창이 선택되지 않은 점수판을 SKEY에 적었으면 선택된 점수판으로 되돌려 적는다. 메인 창끼리는
+  if (board) withBoard(board, () => syncScoreboardStateFromStorage(received));
+  // 별도 창이 선택되지 않은 점수판이나 이전 경기의 값을 SKEY에 적었으면 선택된 점수판으로 되돌려 적는다. 메인 창끼리는
   // 서로 되돌려 쓰기를 반복할 수 있어 별도 창이 쓴 값에만 한다.
-  if (saved.fromPopout && board !== selectedBoard()) persist();
+  if (saved.fromPopout && (board !== selectedBoard() || !sameFixture)) persist();
 }
 
 /**
@@ -369,7 +388,7 @@ if (window.__POPOUT_MODE__) {
     // rAF 한 번 더 미뤄 순서를 보장한다. fixture 캐시가 아예 없는 targets(settings/theme)는
     // 어차피 그 체인과 무관하게 항상 존재하는 DOM을 찾으므로 늦게 실행돼도 문제 없다.
     document.addEventListener('DOMContentLoaded', () => {
-      requestAnimationFrame(() => requestAnimationFrame(activate));
+      requestAnimationFrame(() => requestAnimationFrame(() => { syncPopoutFixture(); activate(); }));
     });
 
     // 모달/설정 팝업의 저장·취소·닫기 버튼을 클릭하면 창도 함께 닫는다. 실제 저장/닫기 로직은

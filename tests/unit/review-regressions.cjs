@@ -409,7 +409,7 @@ const extract=(p,name,end)=>{const s=read(p);return s.slice(s.indexOf('function 
 const persist=extract('js/core/state.js','persist','  /**');
 for(const larger of ['home','away'])for(const combined of [false,true]){
  const state={homeLogo:'h',homeLogoManual:'',awayLogo:'a',awayLogoManual:'',score:3};state[larger+'LogoManual']='x'.repeat(100);
- const attempts=[];const c={state,SKEY:'state',isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{getItem(){return null;},setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
+ const attempts=[];const c={state,SKEY:'state',boardFixtureId:()=>null,isQuotaError:e=>e.name==='QuotaExceededError',console:{warn(){}},localStorage:{getItem(){return null;},setItem(k,v){const s=JSON.parse(v);attempts.push(s);if(attempts.length< (combined?3:2)){const e=new Error();e.name='QuotaExceededError';throw e;}}}};
  vm.runInNewContext(persist+';persist()',c);assert.equal(attempts[1][larger+'Logo'],'');assert.equal(attempts[1].score,3);assert.equal(state[larger+'LogoManual'].length,100);
  if(combined){assert.equal(attempts[2].homeLogo,'');assert.equal(attempts[2].awayLogo,'');}
 }

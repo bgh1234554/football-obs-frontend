@@ -265,6 +265,21 @@
     state.teamColorsByFixture[id] = colors;
   }
 
+  /**
+   * 팀 컬러를 직접 바꿨음을 지금 경기에 기록한다. 수동 모드의 색은 직전에 불러온 경기의 색이 아니므로
+   * 경기별로 보관하지 않는다.
+   */
+  function markTeamColorOverride() {
+    state.teamColorOverride = true;
+    state.teamColorOverrideFixtureId = !state.manualMode && typeof getLastFixtureId === 'function' ? getLastFixtureId() : null;
+    saveFixtureTeamColors();
+  }
+
+  /** 점수판이 보여 주는 경기 ID. 저장값을 받는 창이 같은 경기인지 가릴 때 쓴다(popout.js). 경기가 없으면 null. */
+  function boardFixtureId(board){
+    return String(board.poll?.data?.matchInfo?.fixtureId ?? board.poll?.cacheId ?? '').trim() || null;
+  }
+
   const isQuotaError = e => e?.name === 'QuotaExceededError' || e?.name === 'NS_ERROR_DOM_QUOTA_REACHED';
 
   /**
@@ -300,7 +315,7 @@
       return snap;
     };
     const write = () => {
-      localStorage.setItem(SKEY, JSON.stringify({ ...snapshot(selected), boardId: selected.id, tab: typeof currentBoardsTab === 'function' ? currentBoardsTab() : null, ...(fromPopout ? { fromPopout } : {}) }));
+      localStorage.setItem(SKEY, JSON.stringify({ ...snapshot(selected), boardId: selected.id, fixtureId: boardFixtureId(selected), tab: typeof currentBoardsTab === 'function' ? currentBoardsTab() : null, ...(fromPopout ? { fromPopout } : {}) }));
       if (saveList) localStorage.setItem(BOARDS_KEY, serializeBoardList(snapshot));
     };
     // 저장에 성공하면 true, 용량 초과면 false. 다른 오류는 그대로 던진다.
@@ -356,7 +371,7 @@
   function restore(createRoot = null){
     try{
       const saved = JSON.parse(localStorage.getItem(SKEY)||'null');
-      if (saved) { delete saved.boardId; delete saved.tab; delete saved.fromPopout; }
+      if (saved) { delete saved.boardId; delete saved.fixtureId; delete saved.tab; delete saved.fromPopout; }
       const migrated = applySavedBoardState(saved, { shared: true });
       if (typeof restoreBoards === 'function') restoreBoards(createRoot);
       if (migrated) persist();

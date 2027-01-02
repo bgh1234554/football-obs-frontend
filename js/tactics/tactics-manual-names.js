@@ -108,9 +108,7 @@ function tacticsCommitTeamColor(side, part, value) {
     if (hexInput) hexInput.value = normalized;
   }
 
-  state.teamColorOverride = true;
-  state.teamColorOverrideFixtureId = (typeof getLastFixtureId === 'function') ? getLastFixtureId() : null;
-  saveFixtureTeamColors();
+  markTeamColorOverride();
 
   if (typeof persist === 'function') persist();
   if (typeof render === 'function') render();

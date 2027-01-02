@@ -685,19 +685,9 @@
     target.classList.add('flash-update');
     target.addEventListener('animationend', () => target.classList.remove('flash-update'), { once: true });
   }
-  // 외부(fixture.js)에서 호출용. side: 'home'|'away'
-  // 이번 프레임에 자리가 옮겨진 점수판. 옮겨지는 점수판은 점수 칸 대신 점수판 전체를 깜빡인다.
-  const pendingPositionFlash = new Set();
-  function flashBoardUpdate(target) {
-    const stage = currentBoard().root;
-    if (pendingPositionFlash.has(stage) || stage?.classList.contains('flash-update')) {
-      stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
-      flashElement(stage);
-      pendingPositionFlash.delete(stage);
-    } else flashElement(target);
-  }
-  window.flashScore = side => flashBoardUpdate(side === 'away' ? el.awayScore : el.homeScore);
-  window.flashNote  = side => flashBoardUpdate(side === 'home' ? el.homeNoteSide : el.awayNoteSide);
+  // 외부(fixture.js)에서 호출용. side: 'home'|'away'. 득점자가 늘어 점수판 자리가 옮겨져도 바뀐 칸만 깜빡인다.
+  window.flashScore = side => flashElement(side === 'away' ? el.awayScore : el.homeScore);
+  window.flashNote  = side => flashElement(side === 'home' ? el.homeNoteSide : el.awayNoteSide);
 
   /** state.pk 시퀀스를 양 팀 모두 빈 배열로 리셋. PK 종료 후 retention 만료 등에서 호출. */
   function clearPkState() {
@@ -1747,14 +1737,6 @@
         const { stage, board, previous } = unit;
         // 이동으로 로고 경계의 픽셀 정렬이 달라지지 않도록 화면 픽셀 단위로 옮깁니다.
         const shift = Math.round((unit.offset + rowShift) * dpr) / dpr;
-        if (Math.abs(shift - previous) > .5 || Math.abs(rowShiftY - Number(stage.dataset.rowShiftY || 0)) > .5) {
-          pendingPositionFlash.add(stage);
-          requestAnimationFrame(() => pendingPositionFlash.delete(stage));
-          if (stage.querySelector('.flash-update')) {
-            stage.querySelectorAll('.flash-update').forEach(node => node.classList.remove('flash-update'));
-            flashElement(stage);
-          }
-        }
         stage.dataset.positionShift = shift / surfaceScale;
         const shiftY = boardPixelSnapShiftY(stage, board, surfaceScale) + rowShiftY;
         stage.dataset.rowShiftY = rowShiftY;
