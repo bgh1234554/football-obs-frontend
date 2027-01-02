@@ -41,6 +41,17 @@ const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/163
     await load(0);
     assert.equal((await read()).busy, false, '경기를 처음 불러올 때는 재생하지 않는다');
 
+    // 장면의 팀 이름은 점수판의 풀네임 설정을 따른다.
+    await page.evaluate(() => Object.assign(_lastFixtureData.matchInfo, { homeTeamName: '맨체스터 유나이티드', homeTeamNameShort: '맨유' }));
+    for (const mode of ['long', 'short']) {
+      await page.evaluate(mode => setSetting('teamName', mode), mode);
+      await respond({});
+      await page.evaluate(() => goalPlayer.preview('home'));
+      await playing();
+      assert.equal(await page.evaluate(() => boards[0].root.querySelector('.gt-n').textContent), mode === 'long' ? '맨체스터 유나이티드' : '맨유');
+      await page.evaluate(() => goalPlayer.stop(boards[0]));
+    }
+
     // 1. 점수는 state에 바로 들어가고, 화면에서는 장면이 숫자를 가린 뒤에 바뀐다. 합계 점수도 함께 바뀐다.
     await respond({ homeScore: 1 });
     await page.evaluate(() => { evSpotlightTest([evCreateMarkerRow({ label: '하프타임', elapsed: 45 })], boards[0]); });

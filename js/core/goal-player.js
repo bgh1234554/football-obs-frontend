@@ -96,16 +96,13 @@
   const teamOf = (board, side, key, club, tools) => withBoard(board, () => {
     const color = name => normalizeTeamColorHex(chromaSafe(state.colors[side + name]));
     const bg = color('Bg') || '#1f2937';
-    const info = state.manualMode ? null : board.poll.data?.matchInfo;
-    const label = scoreboardTeamLabel(side), full = info?.[`${side}TeamName`];
     return {
       // 네이션스리그 점수판은 로고 자리에 무늬를 두고 국기를 배경에 깐다. 장면에서는 국기를 보여 준다.
       id: club?.id || 0, tile: _currentTheme === 'unl' ? state[`${side}Logo`] : '', bg, ink: color('Text') || '#ffffff',
       // 전용 장면을 그릴 때 쓴 구단 기본색이다. 경기 색이 다르면 장면을 그 색에 맞춰 칠한다(scene-colors.js).
       baseColor: key === COMMON ? bg : tools.teamInfo(club.id).baseColor,
       baseInk: key === COMMON ? '' : tools.teamInfo(club.id).baseInk,
-      // 닉네임이 없으면 풀네임을 먼저 쓰고, 칸에 안 들어가면 점수판에 나온 이름을 쓴다.
-      names: getTeamNickname(scoreboardTeamIdentity(side)) || !full ? [label] : [full, label],
+      name: scoreboardTeamLabel(side), // 풀네임 설정과 닉네임을 포함해 점수판에 나온 이름 그대로
     };
   });
 

@@ -38,12 +38,11 @@ function decorateBand(board,fill,theme,ink,dir,track){
   track(art,[{opacity:0},{offset:.4,opacity:peak},{offset:.6,opacity:peak},{opacity:0}],300,150);
 }
 const nameMetrics=document.createElement('canvas').getContext('2d');
-function centerTeamName(box,names,k){
-  // 풀네임이 칸보다 길면 점수판에 쓰던 이름으로 바꾸고, 그래도 길면 글자를 줄인다.
+function centerTeamName(box,name,k){
+  // 이름이 칸보다 길면 글자를 줄인다.
   const room=box.clientWidth-20,boxCss=getComputedStyle(box);
   nameMetrics.font=boxCss.fontStyle+' '+boxCss.fontWeight+' '+boxCss.fontSize+' '+boxCss.fontFamily;
   const wide=text=>nameMetrics.measureText(text).width;
-  const name=names.find(text=>wide(text)<=room)||names.at(-1);
   if(wide(name)>room)box.style.fontSize=parseFloat(boxCss.fontSize)*room/wide(name)+'px';
   const line=document.createElement('span'),baseline=document.createElement('span');
   baseline.style.cssText='display:inline-block;width:0;height:0;vertical-align:baseline';
@@ -157,7 +156,7 @@ function mount(board,first,theme,key,swap,ms,scores,calm,width){
       if(theme==='cl')text.style.bottom=parseFloat(getComputedStyle(stripe).borderBottomWidth)+1+'px';
       else text.style.width=(space-stripe.offsetWidth)+'px';
     }
-    centerTeamName(text,first.names||[first.name],k);
+    centerTeamName(text,first.name,k);
     const area=add('scene',{[swap?'left':'right']:0,width:space+'px'});
     const canvas=document.createElement('canvas');area.append(canvas);
     const density=Math.max(2,devicePixelRatio*k);
@@ -270,7 +269,7 @@ export function prepareMotifs(id,image){
 /**
  * 점수판에 장면 하나를 준비한다. 처음에는 0ms 상태로 멈춰 있다.
  * @param {HTMLElement} board data-fsm-part="board" 요소
- * @param {{id,bg,ink,baseColor,name,names,tile}} team names는 앞에서부터 칸에 들어가는 이름을 쓴다. tile은 점수판 로고 대신 보여 줄 이미지다
+ * @param {{id,bg,ink,baseColor,name,tile}} team tile은 점수판 로고 대신 보여 줄 이미지다
  * @param {{theme:string,key:string,swap:boolean,ms:number,calm?:boolean,scores:{show:(after:boolean)=>void}}} options
  *   width는 점수판보다 넓게 펼칠 막대 너비다. swap은 원정 득점, scores.show는 점수 글자를 득점 전후 값으로 바꾸는 함수, calm은 움직임을 줄인 재생이다.
  */
