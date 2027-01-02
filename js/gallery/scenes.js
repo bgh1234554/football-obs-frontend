@@ -215,31 +215,37 @@ function preyImage(image){
   }
   return preys.get(image);
 }
-// 오른쪽을 보는 갈매기. 날갯짓(beat 1은 위, -1은 아래)과 날개를 접은 정도(fold)를 따로 받아 급강하와 비행을 한 그림으로 그린다.
-// 엠블럼의 갈매기는 머리와 부리가 구분되지 않아 로고를 무는 모습이 보이지 않는다. edge는 밝은 바탕에서 두르는 윤곽색이다.
-function gull(beat,fold,edge,open){
-  const mix=(a,b)=>a+(b-a)*fold;
-  const wing=(x,k)=>{
-    const tx=mix(x-15-5*Math.abs(beat),x-36),ty=mix(-10-17*beat*k,-6),ex=mix(x+4,x-12),ey=mix(-13-9*beat*k,-10);
-    const at=(u,a,b,c)=>(1-u)**2*a+2*u*(1-u)*b+u*u*c;
-    const bx=mix(x-8,x-22),by=mix(-1-6*beat*k,-2),root=mix(x-11,x-14);
-    const whole=new Path2D(`M${x+6} -5Q${ex} ${ey} ${tx} ${ty}Q${bx} ${by} ${root} -1Z`);
-    // 날개 끝 검은 깃은 앞뒤 가장자리 곡선의 바깥쪽 일부를 잇는다.
-    const u=.66,tip=new Path2D(`M${at(u,x+6,ex,tx)} ${at(u,-5,ey,ty)}L${tx} ${ty}L${at(1-u,tx,bx,root)} ${at(1-u,ty,by,-1)}Z`);
-    return [whole,tip];
+// 엠블럼의 갈매기를 윤곽 그대로 옮긴 그림. 좌표는 400 크기 엠블럼 기준이며 beat가 0이면 엠블럼과 같은 자세다.
+// 몸은 그대로 두고 날개 끝만 위(1)아래(-1)로 휘게 하며, fold는 급강하할 때 앞날개를 접고 뒷날개를 몸에 붙인다.
+const GULL=.225;
+function gull(beat,fold,edge){
+  const shape=(root,length,draw)=>{
+    const path=new Path2D(),far=root>220;
+    const at=(x,y)=>{
+      const reach=Math.min(1,Math.abs(x-root)/length)**1.4;
+      x=root+(x-root)*(1-fold*(far?1:.04));
+      return [x,y-44*beat*(1-fold)*reach+fold*Math.sqrt(reach)*25];
+    };
+    draw((x,y)=>path.moveTo(...at(x,y)),(a,b,x,y)=>path.quadraticCurveTo(...at(a,b),...at(x,y)),(x,y)=>path.lineTo(...at(x,y)));
+    return path;
   };
-  const far=wing(7,.86),near=wing(3,1);
-  const body=new Path2D('M-31 0L-20 -4Q-6 -9 8 -7.5Q13 -12 19 -12Q26 -11.5 26 -5.5Q25 0 17 3Q5 9 -9 6L-20 3L-32 4.5Z');
-  const beak=new Path2D(`M25 -8.5L32 -7.6Q36.5 -7 36 -3Q34 -4.6 31 -4.8L25 -5Z`),jaw=new Path2D(`M24.5 -5.2L31.5 ${-4.6+open}L24.5 -3Z`);
+  const front=shape(245,137,(M,Q,L)=>{M(230,185);Q(278,158,304,157);Q(345,161,382,178);Q(381,182,372,180);L(332,170);Q(318,167,300,175);Q(285,182,268,196);L(240,200)});
+  const back=shape(210,193,(M,Q,L)=>{M(250,198);L(228,185);Q(198,162,183,158);Q(174,155,160,159);Q(110,177,80,183);L(19,190);Q(18,199,45,199);Q(70,200,97,197);Q(130,190,150,193);Q(163,196,174,204);L(215,215)});
+  const body=new Path2D('M72 207Q69 215 77 225Q90 240 108 241Q118 239 130 234Q145 231 165 236Q200 246 220 244Q250 241 280 230L304 225 306 212Q299 209 292 203Q282 195 268 193L240 186 190 180 167 201Q150 206 135 209Q112 211 90 207Q75 204 72 207Z');
+  const beak=new Path2D('M306 212Q323 213 328 225Q315 222 304 225Q300 221 287 220Q300 218 304 216Q306 215 306 212Z');
+  ctx.scale(GULL,GULL);ctx.translate(-200,-200);
+  ctx.lineJoin=ctx.lineCap='round';
   if(edge){
-    ctx.strokeStyle=edge;ctx.lineWidth=2.6;ctx.lineJoin='round';
-    for(const shape of [far[0],body,near[0],beak])ctx.stroke(shape);
+    ctx.strokeStyle=edge;ctx.lineWidth=11;
+    for(const part of [front,body,back,beak])ctx.stroke(part);
   }
-  const fill=(color,shape)=>{ctx.fillStyle=color;ctx.fill(shape)};
-  fill('#9fb3c1',far[0]);fill('#1b2733',far[1]);
-  fill('#e39a12',jaw);fill('#ffffff',body);fill('#ffc12e',beak);
-  disc('#e0452c',32.5,-5.6,.9);disc('#10202d',20.5,-7.6,1.35);
-  fill('#c6d3dc',near[0]);fill('#1b2733',near[1]);
+  ctx.fillStyle='#fff';
+  ctx.fill(front);ctx.fill(body);
+  // 엠블럼처럼 앞뒤 날개와 몸이 만나는 곳에만 파란 선을 남긴다.
+  ctx.fill(back);
+  ctx.strokeStyle='#005daa';ctx.lineWidth=3.4;ctx.stroke(new Path2D('M229 186L250 198M160 197Q168 199 174 205'));
+  ctx.fillStyle='#ffb80c';ctx.fill(beak);
+  ctx.fillStyle='#005daa';ctx.beginPath();ctx.ellipse(282,210,4.2,3.4,0,0,tau);ctx.fill();
 }
 // 갈매기가 바다로 내리꽂혀 물보라를 일으키고, 그 물결을 따라 글자가 올라온다. 갈매기는 글자 옆에서 상대 팀 로고를 먹이처럼 물고 나온다.
 function seagull(t,dir,{bg,ink,bright,outline,cup,foe}){
@@ -263,14 +269,14 @@ function seagull(t,dir,{bg,ink,bright,outline,cup,foe}){
   const x=t<wet?-seen-50+(into+seen+50)*ramp(t,.06,wet)
     :t<dry?into+(outOf-50-into)*ramp(t,wet,dry):outOf-50+(.13*seen+28)*climb+(.37*seen+87)*leave**2;
   const dive=ramp(t,.2,wet);
-  const y=t<wet?23-4*sin(pi*ramp(t,.1,.24))+43*dive*dive:t<dry?64+34*sin(pi*ramp(t,wet,dry)):64-37*climb-7*leave+1.2*sin(t*55+1)*climb;
+  const y=t<wet?22-4*sin(pi*ramp(t,.1,.24))+44*dive*dive:t<dry?64+34*sin(pi*ramp(t,wet,dry)):64-44*climb-4*leave+1.2*sin(t*55+1)*climb;
   const tilt=t<wet?.95*ease(t,.2,.28)-.1*sin(pi*ramp(t,.08,.2)):-.85*(1-ease(t,dry+.03,.6))-.06;
   group(220+dir*x,y,dir,1,()=>{
     const caught=t>=dry&&foe?.complete&&foe.naturalWidth;
     if(caught){
       // 부리 끝이 로고 윗부분을 물도록 로고를 먼저 그린다. 로고는 좌우가 뒤집히지 않게 세우고, 부리에 매달려 흔들린다.
-      const {width,height}=preyImage(foe),w=21*width/Math.max(width,height),h=w*height/width;
-      group(33*cos(tilt)+6*sin(tilt),33*sin(tilt)-6*cos(tilt),dir,1,()=>{
+      const {width,height}=preyImage(foe),w=20*width/Math.max(width,height),h=w*height/width;
+      group(27*cos(tilt)-4*sin(tilt),27*sin(tilt)+4*cos(tilt),dir,1,()=>{
         ctx.rotate(dir*(.3*sin(t*38)*(1-.55*climb)));
         // 로고가 바탕색과 비슷해도 보이도록 흰 테두리만 얇게 두른다.
         ctx.imageSmoothingQuality='high';
@@ -279,7 +285,7 @@ function seagull(t,dir,{bg,ink,bright,outline,cup,foe}){
       });
     }
     ctx.rotate(tilt);
-    gull(t<wet?.35+.5*sin(t*40):.15+.85*sin(t*55),t<wet?ease(t,.19,.27):0,edge,caught?1.6:0);
+    gull(t<wet?.35*sin(t*34):.1+.8*sin(t*50),t<wet?ease(t,.19,.27):0,edge);
   });
   // 새보다 나중에 그린 물결이 물에 잠긴 몸을 가린다.
   for(let k=0;k<3;k++){
