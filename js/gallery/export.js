@@ -1,4 +1,4 @@
-import {loadBoard,boardLogo} from './board.js';
+import {loadBoard,boardLogo,untilAborted} from './board.js';
 import {teamInfo} from './catalog.js';
 
 // 모아 보기의 점수판을 움직이는 WebP나 MP4 영상으로 저장한다. 서버 없이 브라우저가 프레임을 그리고 파일로 묶는다.
@@ -266,19 +266,19 @@ export async function exportFiles({items,away,perFile,type,width,fps,quality,sig
   document.body.append(frame);
   let stop;
   try{
-    const setup=await loadBoard(frame);
+    const setup=await untilAborted(loadBoard(frame),signal);
     stop=keepRunning(frame.contentWindow);
     for(let from=0;from<items.length;from+=perFile){
       const group=items.slice(from,from+perFile),rows=[];
       for(const [i,{club,scene,league,colors}] of group.entries()){
         signal.throwIfAborted();
         const team={...teamInfo(club.id),...colors},other=teamInfo(club.opponent,club.opponentColors);
-        await Promise.all([boardLogo(team.logo),boardLogo(other.logo)]);
+        await untilAborted(Promise.all([boardLogo(team.logo),boardLogo(other.logo)]),signal);
         frame.contentWindow.clearGoal();
-        const theme=await setup({league,home:away?other:team,away:away?team:other});
+        const theme=await untilAborted(setup({league,home:away?other:team,away:away?team:other}),signal);
         const paint=frame.contentWindow.prepareGoal(team,theme,scene,away,ms);
         paint(0);
-        const shoot=await camera(frame),box=boardBox(frame.contentDocument);
+        const shoot=await untilAborted(camera(frame),signal),box=boardBox(frame.contentDocument);
         const scale=Math.min(1,(width-2*margin)/box.width),canvas=document.createElement('canvas');
         canvas.width=width;canvas.height=Math.ceil((box.bottom-box.y)*scale)+margin;
         const pen=canvas.getContext('2d',{alpha:false}),shots=[];

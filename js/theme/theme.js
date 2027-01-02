@@ -431,7 +431,7 @@
       }
     }
     // 3. state 및 체크박스 UI 반영. 표시 테스트 값은 먼저 되돌린다.
-    window.boardTest?.stop();
+    window.boardTest?.stopActive();
     state.manualMode = turningOn;
     if(checkbox) checkbox.checked = turningOn;
     // 4. 수동 모드 입력 섹션 표시/숨김

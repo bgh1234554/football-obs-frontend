@@ -65,6 +65,9 @@ window.previewColors=(side,bg,ink,commit=true)=>{
       else board.style.setProperty('--fsm-pl-'+side+'-accent',plZigzagAccentColor(bg,ink));
     }else if(theme==='uel'||theme==='uecl'){
       board.querySelector('[data-fsm-part="'+side+'Color"]').style.background='linear-gradient('+bg+' 50%,'+ink+' 50%)';
+    }else if(theme==='wc26'){
+      // 테두리는 대회 고유색이고 팀컬러는 점수 옆 원이 보여 준다.
+      board.querySelector('[data-fsm-part="'+side+'Color"]').style.background=bg;
     }else if(cell.style.borderBottomWidth)cell.style.borderBottomColor=bg;
   }
   window.previewGoalColors(bg,text,ink);

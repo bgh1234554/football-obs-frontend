@@ -62,6 +62,15 @@ export function boardLogo(url) {
   if (!logos.has(url)) logos.set(url,shrink(url).catch(()=>{logos.delete(url);return url}));
   return logos.get(url);
 }
+// iframe을 치우면 그 안의 load와 requestAnimationFrame이 오지 않아 기다림이 끝나지 않는다. 취소하면 바로 끝낸다.
+export function untilAborted(work,signal) {
+  return new Promise((resolve,reject)=>{
+    const cancel = () => reject(signal.reason);
+    if (signal.aborted) cancel();
+    signal.addEventListener('abort',cancel,{once:true});
+    work.then(resolve,reject).finally(()=>signal.removeEventListener('abort',cancel));
+  });
+}
 export async function loadBoard(frame) {
   const {html} = await getSource();
   await new Promise((resolve,reject)=>{

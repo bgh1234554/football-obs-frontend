@@ -146,7 +146,7 @@ window.addEventListener('keydown',event=>{
   if(!action)return;
   event.preventDefault();
   // 표시 테스트 값 위에 실제 점수·시계 조작이 쌓이지 않게 먼저 되돌린다(board-test.js).
-  if(['타이머','점수 · 승부차기'].includes(action[1]))window.boardTest?.stop();
+  if(['타이머','점수 · 승부차기','퇴장 (수동 모드)'].includes(action[1]))window.boardTest?.stopActive();
   action[4]();
 });
 

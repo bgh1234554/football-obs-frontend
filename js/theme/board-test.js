@@ -20,6 +20,8 @@
   // 진행 중인 테스트. board, base(시작할 때 값), events(테스트 이벤트), touched(바꾼 항목의 원래 값)
   let session = null;
   let message = '';
+  // 별도 창에서는 메인 창의 점수판으로 테스트한다. 메인 창이 닫혔으면 이 창에서 실행한다.
+  const main = window.__POPOUT_MODE__ && window.opener && !window.opener.closed && window.opener.boardTest ? window.opener : window;
 
   const copy = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const changed = () => document.dispatchEvent(new CustomEvent('board-test:change'));
@@ -148,16 +150,19 @@
 
   /** VAR 취소: 취소할 테스트 이벤트가 없으면 먼저 하나 넣고 잠시 뒤 취소한다. */
   function cancelLast(matches, create, ruling) {
-    const cancel = () => {
-      const event = session.events.findLast(matches);
-      session.events.splice(session.events.indexOf(event), 1);
+    const cancel = event => {
+      const index = session.events.indexOf(event);
+      if (index < 0) return; // 기다리는 사이 버튼을 다시 눌러 이미 취소했다
+      session.events.splice(index, 1);
       apply();
       varRuling(event.side, ruling, event.playerName);
     };
-    if (session.events.some(matches)) { cancel(); return; }
-    session.events.push(create());
+    const last = session.events.findLast(matches);
+    if (last) { cancel(last); return; }
+    const event = create();
+    session.events.push(event);
     apply();
-    later(cancel);
+    later(() => cancel(event));
   }
 
   function shootout(side, result) {
@@ -290,16 +295,19 @@
 
   // ━━━ [자동으로 끝내는 경우] ━━━
 
+  /** 점수·시계를 직접 조작할 때 부른다. 별도 창에서 조작해도 메인 창에서 진행 중인 테스트를 끝낸다. */
+  const stopActive = () => main.boardTest?.stop();
+
   document.addEventListener('board:will-select', () => stop());
   document.addEventListener('boards:change', () => stop());
   document.addEventListener('page:activated', () => stop());
   // 점수판이나 시계·점수 입력을 직접 조작하면 그 클릭이 처리되기 전에 원래 값으로 되돌린다.
   ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, event => {
-    if (session && event.target.closest?.('[data-fsm-part], #boardMenuLayer, .theme-timer-card, #manual-section')) stop();
+    if (event.target.closest?.('[data-fsm-part], #boardMenuLayer, .theme-timer-card, #manual-section')) stopActive();
   }, true));
 
   window.boardTest = {
-    run, stop,
+    run, stop, stopActive,
     status: () => ({ active: !!session, message }),
     /** persist()가 테스트 값 대신 저장할 원래 값. 사용자가 그사이 바꾼 항목은 뺀다. */
     savedValues: board => session?.board !== board ? null : Object.fromEntries([...session.touched]
@@ -313,8 +321,6 @@
 
   let side = 'home';
   const byId = id => document.getElementById(id);
-  // 별도 창에서는 메인 창의 점수판으로 테스트한다. 메인 창이 닫혔으면 이 창에서 실행한다.
-  const main = window.__POPOUT_MODE__ && window.opener && !window.opener.closed && window.opener.boardTest ? window.opener : window;
 
   function syncCard() {
     const { active, message: text } = main.boardTest.status();

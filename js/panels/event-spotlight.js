@@ -243,6 +243,8 @@
 
   function displayNext() {
     if (!queue.length) return;
+    // 표시를 예약한 뒤 골 애니메이션이 시작됐으면 대기열에 둔 채 goal:end를 기다린다.
+    if (window.goalPlayer?.busy(queue[0].board)) return;
     const item = queue.shift();
     const target = layoutFor(item);
     if (!target) { showNext(); return; }
@@ -488,7 +490,7 @@
       // 구간 마커는 이벤트 키가 없으므로 마커 키로 따로 대조한다.
       const latestMarkers = new Map(markers.map(row => [row.dataset.evMarkerKey, row]));
       queue = queue.map(item => {
-        if (item.board !== board) return item;
+        if (item.board !== board || item.test) return item; // 테스트 행은 경기 목록에 없으므로 대조하지 않는다
         const row = item.row.dataset.evMarkerKey
           ? latestMarkers.get(item.row.dataset.evMarkerKey)
           : latestByKey.get(item.row.dataset.evKey);

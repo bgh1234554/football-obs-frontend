@@ -1,4 +1,4 @@
-import {loadBoard,fitBoard,boardLogo} from './board.js';
+import {loadBoard,fitBoard,boardLogo,untilAborted} from './board.js';
 import {defaultScene,teamInfo} from './catalog.js';
 
 // 묶음에 속한 팀을 한 줄씩 놓고 같은 시계로 재생한다. 가까운 줄부터 점수판을 만들어 두고 화면에 보이는 줄만 그린다.
@@ -46,11 +46,12 @@ export function createOverview(box,{autoplay,open,changed}){
     Object.assign(frame,{width:1400,height:210,tabIndex:-1,title:row.club.name+' 골 애니메이션'});
     row.stage.prepend(frame);
     row.setup=null;
+    row.removed=new AbortController();
     prepare(row);
   }
   // 홈과 원정만 바꿀 때는 만들어 둔 점수판을 다시 쓴다.
   function prepare(row){
-    const {frame,club,league}=row,serial=row.serial=(row.serial||0)+1;
+    const {frame,club,league,removed:{signal}}=row,serial=row.serial=(row.serial||0)+1;
     const team=teamInfo(club.id),other=teamInfo(club.opponent,club.opponentColors);
     const stale=()=>row.frame!==frame||row.serial!==serial;
     row.paint=row.perform=null;
@@ -60,10 +61,10 @@ export function createOverview(box,{autoplay,open,changed}){
     const run=async()=>{
       if(stale())return;
       const {away}=row;
-      row.setup??=await loadBoard(frame);
+      row.setup??=await untilAborted(loadBoard(frame),signal);
       if(stale())return;
       frame.contentWindow.clearGoal();
-      const theme=await row.setup({league,home:away?other:team,away:away?team:other});
+      const theme=await untilAborted(row.setup({league,home:away?other:team,away:away?team:other}),signal);
       if(stale())return;
       // 시안만 바꿀 때는 점수판을 다시 준비하지 않고 장면만 갈아 끼운다.
       row.perform=()=>{
@@ -88,6 +89,7 @@ export function createOverview(box,{autoplay,open,changed}){
   function unmount(row){
     row.frame?.remove();row.stage.classList.remove('loading');
     row.frame=row.paint=row.perform=row.setup=null;
+    row.removed?.abort(); // 만들던 중이면 다음 줄로 넘어간다
   }
   const find=element=>rows.find(row=>row.stage===element);
   const near=new IntersectionObserver(entries=>{

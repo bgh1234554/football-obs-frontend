@@ -15,7 +15,7 @@ const KEYS = ['homeScore', 'awayScore', 'notes', 'redHome', 'redAway', 'subsUsed
     const page = await browser.newPage({ viewport: { width: 1920, height: 950 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.route('**/*', route => serveApp(route));
+    await page.context().route('**/*', route => serveApp(route));
     await page.goto('http://localhost/');
     await page.clock.install();
     const advance = async ms => { await page.clock.runFor(ms); };
@@ -71,6 +71,28 @@ const KEYS = ['homeScore', 'awayScore', 'notes', 'redHome', 'redAway', 'subsUsed
       assert.equal(await page.evaluate(() => state.homeScore), score + 1);
       assert.doesNotMatch(await page.evaluate(() => state.notes.home), /E. 홀란/);
 
+      // 취소를 기다리는 사이 다시 누르면 그 골만 한 번 취소하고 다른 이벤트는 남긴다.
+      await page.evaluate(() => { boardTest.stop(); boardTest.run('red', 'home'); boardTest.run('varGoalCancel', 'home'); boardTest.run('varGoalCancel', 'home'); });
+      const red = await page.evaluate(() => state.redHome);
+      await advance(2000);
+      assert.deepEqual(await page.evaluate(() => [state.homeScore, state.redHome]), [score, red]);
+
+      // 이어서 띄울 테스트 알림은 이벤트 패널을 다시 그려도 남고, 그사이 골 장면이 시작되면 끝난 뒤에 보인다.
+      if (linked) {
+        await page.evaluate(() => { applyEventsPanel(_lastFixtureData); boardTest.run('alertQueue', 'home'); applyEventsPanel(_lastFixtureData); });
+        await advance(200);
+        assert.match(await alertText(), /손흥민/);
+        await advance(5400);
+        assert.match(await alertText(), /카세미루/);
+        await page.evaluate(() => { boardTest.run('yellow', 'home'); window.__busy = goalPlayer.busy; goalPlayer.busy = () => true; });
+        await advance(200);
+        assert.equal(await alertText(), '');
+        await page.evaluate(() => { goalPlayer.busy = window.__busy; document.dispatchEvent(new CustomEvent('goal:end')); });
+        await advance(200);
+        assert.match(await alertText(), /카세미루/);
+      }
+      await page.evaluate(() => boardTest.run('goal', 'home'));
+
       // 4. 실제 타이머 조작이나 화면 이동은 테스트를 먼저 끝낸다.
       await page.locator('#extraPlus').click();
       const changed = await page.evaluate(() => ({ active: boardTest.status().active, score: state.homeScore, extra: state.extra }));
@@ -88,6 +110,24 @@ const KEYS = ['homeScore', 'awayScore', 'notes', 'redHome', 'redAway', 'subsUsed
       await advance(121000);
       assert.equal((await read()).active, false);
     }
+
+    // 6. 수동 모드의 퇴장 단축키와 별도 창에서 고친 점수는 테스트를 끝낸 원래 값에 반영된다.
+    await page.evaluate(() => { activatePage('theme'); state.manualMode = true; showManualSection(true); syncManualInputs(); render(); persist(); document.activeElement?.blur(); });
+    const real = await page.evaluate(() => ({ score: state.homeScore, red: state.redHome || 0 }));
+    await page.evaluate(() => boardTest.run('red', 'home'));
+    await page.keyboard.press('Shift+KeyQ');
+    assert.deepEqual(await page.evaluate(() => [boardTest.status().active, state.redHome]), [false, real.red + 1]);
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.evaluate(() => { Popout.open('theme', {}); })]);
+    popup.on('pageerror', error => errors.push(error.message));
+    await popup.waitForFunction(() => window.boardTest && document.getElementById('page-theme').classList.contains('active'));
+    await popup.evaluate(() => { document.getElementById('boardTestCard').open = true; });
+    await popup.locator('[data-board-test="goal"]').click();
+    assert.equal(await page.evaluate(() => state.homeScore), real.score + 1);
+    await popup.evaluate(() => document.activeElement?.blur());
+    await popup.keyboard.press('KeyQ');
+    await page.waitForFunction(expected => !boardTest.status().active && state.homeScore === expected, real.score + 1, { polling: 50 }).catch(() => {});
+    assert.deepEqual(await page.evaluate(() => [boardTest.status().active, state.homeScore]), [false, real.score + 1]);
+    assert.equal(await popup.evaluate(() => state.homeScore), real.score + 1);
     assert.deepEqual(errors, []);
     console.log('PASS: board test buttons');
   } finally { await browser.close(); }
